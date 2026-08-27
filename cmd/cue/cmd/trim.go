@@ -107,7 +107,10 @@ func runTrim(cmd *Command, args []string) error {
 	if defCfg.loadCfg.LanguageVersion, err = languageVersionFlag(cmd.Flags()); err != nil {
 		return err
 	}
-	binst := loadFromArgs(args, defCfg.loadCfg)
+	binst, err := loadFromArgs(cmd, args, defCfg.loadCfg)
+	if err != nil {
+		return err
+	}
 	if binst == nil {
 		return nil
 	}
@@ -156,7 +159,11 @@ func runTrim(cmd *Command, args []string) error {
 		}
 	}
 
-	tinsts, err := buildInstances(cmd, load.Instances(args, &cfg))
+	tbinst, err := loadInstances(cmd, args, &cfg)
+	if err != nil {
+		return err
+	}
+	tinsts, err := buildInstances(cmd, tbinst)
 	if err != nil {
 		return err
 	}

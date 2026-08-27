@@ -22,6 +22,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/pprof"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -184,7 +185,10 @@ func mkRunE(c *Command, f runFunction) func(*cobra.Command, []string) error {
 		if err := cuedebug.Init(); err != nil {
 			return err
 		}
-		c.ctx = newContext()
+		c.ctx, err = c.newContext()
+		if err != nil {
+			return err
+		}
 		// Some init work, such as in internal/filetypes, evaluates CUE by design.
 		// We don't want that work to count towards $CUE_STATS.
 		adt.ResetStats()
@@ -226,13 +230,24 @@ func mkRunE(c *Command, f runFunction) func(*cobra.Command, []string) error {
 }
 
 // newContext returns a new [cue.Context] with the injections cmd/cue
-// supports: @embed, which [cuecontext.New] includes, and Wasm.
-func newContext() *cue.Context {
+// supports: @embed, which [cuecontext.New] includes, and Wasm, followed by
+// the options of the command's extensions.
+func (c *Command) newContext() (*cue.Context, error) {
 	var opts []cuecontext.Option
 	if wasmInterp != nil {
 		opts = append(opts, cuecontext.WithInjection(wasmInterp))
 	}
-	return cuecontext.New(opts...)
+	for _, ext := range c.extensions {
+		if ext.ContextOptions == nil {
+			continue
+		}
+		extOpts, err := ext.ContextOptions(c)
+		if err != nil {
+			return nil, err
+		}
+		opts = append(opts, extOpts...)
+	}
+	return cuecontext.New(opts...), nil
 }
 
 // rootWorkingDir avoids repeated calls to [os.Getwd] in cmd/cue.
@@ -292,6 +307,13 @@ func (chdirFlag) Set(string) error {
 // New creates the top-level command.
 // The returned error is always nil, and is a historical artifact.
 func New(args []string) (*Command, error) {
+	return NewWithExtensions(args)
+}
+
+// NewWithExtensions is like [New] but composes the given extensions into
+// the command. Passing none is exactly equivalent to calling [New].
+func NewWithExtensions(args []string, extensions ...Extension) (*Command, error) {
+	args = slices.Clone(args)
 	args, err := handleChdirFlag(args)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
@@ -320,9 +342,12 @@ func New(args []string) (*Command, error) {
 	}
 
 	c := &Command{
-		Command: cmd,
-		root:    cmd,
+		Command:        cmd,
+		root:           cmd,
+		invocationArgs: slices.Clone(args),
+		extensions:     slices.Clone(extensions),
 	}
+	c.workingDir, c.workingDirErr = os.Getwd()
 	c.cmdCmd = newCmdCmd(c)
 
 	addGlobalFlags(cmd)
@@ -369,14 +394,37 @@ func New(args []string) (*Command, error) {
 		cmd.AddCommand(sub)
 	}
 
+	for _, ext := range c.extensions {
+		for _, sub := range ext.Commands {
+			cmd.AddCommand(newSubcommand(c, sub))
+		}
+	}
+	for _, ext := range c.extensions {
+		if ext.Configure != nil {
+			ext.Configure(c)
+		}
+	}
+
 	cmd.SetArgs(lspLegacyArgs(cmd, lspCmd, args))
 	return c, nil
 }
 
 // Main runs the cue tool and returns the code for passing to os.Exit.
 func Main() int {
+	return MainWithExtensions()
+}
+
+// MainWithExtensions is like [Main] but composes the given extensions into
+// the command. Passing none is exactly equivalent to calling [Main].
+func MainWithExtensions(extensions ...Extension) int {
+	return mainWithArgs(os.Args[1:], os.Stderr, extensions)
+}
+
+// mainWithArgs implements [MainWithExtensions] for the given arguments,
+// reporting errors to stderr.
+func mainWithArgs(args []string, stderr io.Writer, extensions []Extension) int {
 	start := time.Now()
-	cmd, _ := New(os.Args[1:])
+	cmd, _ := NewWithExtensions(args, extensions...)
 	// CUE_BENCH makes the cue tool act like a `go test -bench=. -benchmem` benchmark,
 	// doing all of its work and then only printing a benchmark result line to stdout
 	// including the elapsed time, Go allocated bytes, and Go allocations count.
@@ -394,11 +442,29 @@ func Main() int {
 	)
 	exitCode := 0
 	if err := cmd.Run(ctx); err != nil {
+		for _, ext := range cmd.extensions {
+			if ext.HandleError == nil {
+				continue
+			}
+			if code, handled := ext.HandleError(err); handled {
+				return code
+			}
+		}
 		if err != ErrPrintedError {
-			printErrors(os.Stderr, err, &errors.Config{
+			printErrors(stderr, err, &errors.Config{
 				Cwd:     rootWorkingDir(),
 				ToSlash: testing.Testing(),
 			})
+		}
+		for _, ext := range cmd.extensions {
+			if ext.ErrorSuggestions == nil {
+				continue
+			}
+			for _, suggestion := range ext.ErrorSuggestions(err) {
+				if suggestion != "" {
+					fmt.Fprintf(stderr, "\n%s\n", suggestion)
+				}
+			}
 		}
 		exitCode = 1
 	}
@@ -428,10 +494,23 @@ type Command struct {
 
 	root *cobra.Command
 
+	invocationArgs []string
+
 	// _tool.cue subcommands.
 	cmdCmd *cobra.Command
 
-	ctx *cue.Context
+	// workingDir is the directory the command was constructed in,
+	// or workingDirErr the reason it is not known.
+	workingDir    string
+	workingDirErr error
+
+	// helpErr is an [Extension.BeforeLoad] error from loading workflow
+	// commands for a help text. Help functions cannot fail, so [Command.Run]
+	// returns it once they are done.
+	helpErr error
+
+	ctx        *cue.Context
+	extensions []Extension
 
 	hasErr bool
 }
@@ -517,6 +596,9 @@ func (c *Command) Run(ctx context.Context) (err error) {
 	// For the latter two, we need to use the default loading.
 	if err := c.root.ExecuteContext(ctx); err != nil {
 		return err
+	}
+	if c.helpErr != nil {
+		return c.helpErr
 	}
 	if c.hasErr {
 		return ErrPrintedError

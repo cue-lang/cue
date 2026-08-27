@@ -71,6 +71,9 @@ func newHelpCmd(c *Command) *cobra.Command {
 				// Plain `cue help cmd` is left to the help func of `cue cmd`.
 				if len(args) > 1 {
 					loaded = addHelpCommands(c, pkgArgs)
+					if c.helpErr != nil {
+						return
+					}
 					// For the sake of `cue help cmd mycmd`, find the command again.
 					cmd, found = findCmd()
 				}

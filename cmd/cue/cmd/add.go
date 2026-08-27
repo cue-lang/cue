@@ -76,6 +76,10 @@ func doAdd(cmd *Command, args []string) (err error) {
 		}
 	}()
 
+	if err := cmd.beforeLoad(); err != nil {
+		return err
+	}
+
 	// build instance cache
 	builds := map[string]*build.Instance{}
 	langVersion, err := languageVersionFlag(cmd.Flags())
@@ -90,6 +94,7 @@ func doAdd(cmd *Command, args []string) (err error) {
 		if b, ok := builds[path]; ok {
 			return b
 		}
+		// cmd.beforeLoad ran above.
 		b := load.Instances([]string{path}, &load.Config{LanguageVersion: langVersion})[0]
 		if e := (*langversion.Error)(nil); versionErr == nil && errors.As(b.Err, &e) {
 			versionErr = b.Err

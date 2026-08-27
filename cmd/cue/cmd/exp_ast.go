@@ -147,6 +147,7 @@ func runExpASTPrint(cmd *Command, args []string) error {
 }
 
 func loadExpASTInstances(cmd *Command, args []string, langVersion string) []*build.Instance {
+	// Only syntax is read, so [Command.beforeLoad] does not apply.
 	return load.Instances(args, &load.Config{
 		// cue exp ast only cares about syntax trees; loading the imports just causes
 		// extra work and may lead to errors we don't care about.

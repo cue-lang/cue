@@ -76,6 +76,7 @@ func runCRD(cmd *Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	// The instance only locates the package, so [Command.beforeLoad] does not apply.
 	insts := load.Instances(args, &load.Config{LanguageVersion: langVersion})
 	if len(insts) != 1 {
 		if len(insts) > 1 {

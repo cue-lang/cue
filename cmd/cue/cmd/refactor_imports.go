@@ -209,6 +209,7 @@ func runRefactorImports(cmd *Command, args []string) error {
 		// so the only thing left to check is the major version.
 		return oldImportPath.Version == "" || ip.Version == oldImportPath.Version
 	}
+	// Only syntax is rewritten, so [Command.beforeLoad] does not apply.
 	binst := load.Instances([]string{"./..."}, &load.Config{
 		Dir:         modRoot,
 		ModuleRoot:  modRoot,

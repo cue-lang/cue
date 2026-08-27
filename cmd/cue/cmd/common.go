@@ -60,13 +60,48 @@ func getLang() language.Tag {
 	return language.Make(loc)
 }
 
-func loadFromArgs(args []string, cfg *load.Config) []*build.Instance {
-	binst := load.Instances(args, cfg)
+// beforeLoad runs every [Extension.BeforeLoad] hook. A command must call it,
+// directly or through [loadInstances], before it loads instances which it
+// goes on to evaluate. A command which only reads or rewrites their syntax
+// calls [load.Instances] directly.
+func (c *Command) beforeLoad() error {
+	for _, ext := range c.extensions {
+		if ext.BeforeLoad == nil {
+			continue
+		}
+		if err := ext.BeforeLoad(c); err != nil {
+			return &beforeLoadError{err}
+		}
+	}
+	return nil
+}
+
+// beforeLoadError marks an error as that of an [Extension.BeforeLoad] hook.
+type beforeLoadError struct{ err error }
+
+func (e *beforeLoadError) Error() string { return e.err.Error() }
+func (e *beforeLoadError) Unwrap() error { return e.err }
+
+// loadInstances is [load.Instances] for a command, running
+// [Command.beforeLoad] first. The error is that of the hooks alone, as load
+// errors are reported on the instances themselves.
+func loadInstances(cmd *Command, args []string, cfg *load.Config) ([]*build.Instance, error) {
+	if err := cmd.beforeLoad(); err != nil {
+		return nil, err
+	}
+	return load.Instances(args, cfg), nil
+}
+
+func loadFromArgs(cmd *Command, args []string, cfg *load.Config) ([]*build.Instance, error) {
+	binst, err := loadInstances(cmd, args, cfg)
+	if err != nil {
+		return nil, err
+	}
 	if len(binst) == 0 {
-		return nil
+		return nil, nil
 	}
 
-	return binst
+	return binst, nil
 }
 
 // A buildPlan defines what should be done based on command line
@@ -559,7 +594,10 @@ func parseArgs(cmd *Command, args []string, cfg *config) (p *buildPlan, err erro
 		return nil, err
 	}
 
-	builds := loadFromArgs(args, cfg.loadCfg)
+	builds, err := loadFromArgs(cmd, args, cfg.loadCfg)
+	if err != nil {
+		return nil, err
+	}
 	if builds == nil {
 		return nil, errors.Newf(token.NoPos, "invalid args")
 	}
@@ -787,10 +825,15 @@ func buildInstances(cmd *Command, binst []*build.Instance) ([]*instance, error) 
 // API, as [cue.Merge] and [cue.Instance.Build] have no exact replacement:
 // Merge keeps only the regular fields of each package, and Build compiles the
 // tool files in the scope of the package before unifying the two.
-func buildToolInstances(ctx *cue.Context, binst []*build.Instance) ([]*cue.Instance, error) {
-	// Note that ctx is nil for help text such as `cue help cmd`.
+func buildToolInstances(cmd *Command, binst []*build.Instance) ([]*cue.Instance, error) {
+	// Note that cmd.ctx is nil for help text such as `cue help cmd`.
+	// It is left that way, as [mergeToolData] relies on it.
+	ctx := cmd.ctx
 	if ctx == nil {
-		ctx = newContext()
+		var err error
+		if ctx, err = cmd.newContext(); err != nil {
+			return nil, err
+		}
 	}
 	r := (*cue.Runtime)(ctx)                //lint:ignore SA1019 see above
 	instances, _ := r.BuildInstances(binst) //lint:ignore SA1019 see above
@@ -877,7 +920,10 @@ func loadTools(cmd *Command, args []string) ([]*build.Instance, error) {
 		return nil, err
 	}
 
-	binst := loadFromArgs(args, &loadCfg)
+	binst, err := loadFromArgs(cmd, args, &loadCfg)
+	if err != nil {
+		return nil, err
+	}
 	if len(binst) == 0 {
 		return nil, nil
 	}
@@ -913,7 +959,7 @@ func buildLoadedTools(cmd *Command, binst []*build.Instance) (*cue.Instance, err
 		})
 	}
 
-	insts, err := buildToolInstances(cmd.ctx, binst)
+	insts, err := buildToolInstances(cmd, binst)
 	if err != nil {
 		return nil, err
 	}

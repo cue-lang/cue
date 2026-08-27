@@ -594,7 +594,8 @@ func extract(cmd *Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	binst := loadFromArgs([]string{"."}, &load.Config{LanguageVersion: langVersion})[0]
+	// The instance only locates the module, so [Command.beforeLoad] does not apply.
+	binst := load.Instances([]string{"."}, &load.Config{LanguageVersion: langVersion})[0]
 	// The CUE package may well be empty, and other load errors are tolerated
 	// too, but not a @version attribute that a module forbids: it must stop
 	// us before we generate anything.

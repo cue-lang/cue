@@ -85,7 +85,8 @@ Examples:
 
 			var foundBadlyFormatted bool
 			if !flagFiles.Bool(cmd) { // format packages
-				builds := loadFromArgs(args, &load.Config{
+				// Only syntax is read, so [Command.beforeLoad] does not apply.
+				builds := load.Instances(args, &load.Config{
 					Tests:           true,
 					Tools:           true,
 					AllCUEFiles:     true,

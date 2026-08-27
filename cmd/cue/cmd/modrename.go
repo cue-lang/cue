@@ -92,6 +92,7 @@ func runModRename(cmd *Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	// Only syntax is rewritten, so [Command.beforeLoad] does not apply.
 	binst := load.Instances([]string{"./..."}, &load.Config{
 		Dir:         modRoot,
 		ModuleRoot:  modRoot,

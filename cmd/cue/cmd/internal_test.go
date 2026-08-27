@@ -337,3 +337,56 @@ command: unused: text: "test \(p.good)"`)},
 	qt.Assert(t, qt.HasLen(imports, 1))
 	qt.Assert(t, qt.IsTrue(r.LoadInstance(imports[0]).IsUnprocessed()))
 }
+
+// TestMainExtensionErrors checks how the main entry point reports errors
+// with extensions: one may claim an error and choose the exit code, and
+// each may add suggestions to an error which is printed.
+func TestMainExtensionErrors(t *testing.T) {
+	t.Chdir(t.TempDir())
+	args := []string{"export", "nosuchfile.cue"}
+	var seen []error
+	suggest := func(lines ...string) Extension {
+		return Extension{ErrorSuggestions: func(err error) []string {
+			seen = append(seen, err)
+			return lines
+		}}
+	}
+
+	// Unclaimed errors are printed, followed by the suggestions.
+	var stderr bytes.Buffer
+	code := mainWithArgs(args, &stderr, []Extension{
+		{HandleError: func(error) (int, bool) { return 3, false }},
+		suggest("try something", ""),
+		suggest("or something else"),
+	})
+	qt.Assert(t, qt.Equals(code, 1))
+	qt.Assert(t, qt.Equals(len(seen), 2))
+	qt.Assert(t, qt.IsNotNil(seen[0]))
+	qt.Assert(t, qt.Matches(stderr.String(), `(?s).*nosuchfile\.cue.*\n\ntry something\n\nor something else\n`))
+
+	// The first extension to claim an error decides the exit code,
+	// and nothing is printed.
+	seen = nil
+	stderr.Reset()
+	var handled error
+	code = mainWithArgs(args, &stderr, []Extension{
+		{HandleError: func(err error) (int, bool) { handled = err; return 7, true }},
+		{HandleError: func(error) (int, bool) { return 8, true }},
+		suggest("try something"),
+	})
+	qt.Assert(t, qt.Equals(code, 7))
+	qt.Assert(t, qt.IsNotNil(handled))
+	qt.Assert(t, qt.Equals(len(seen), 0))
+	qt.Assert(t, qt.Equals(stderr.String(), ""))
+
+	// Without an error, neither hook runs.
+	handled = nil
+	qt.Assert(t, qt.IsNil(os.WriteFile("x.cue", []byte("a: 1\n"), 0o666)))
+	code = mainWithArgs([]string{"vet", "x.cue"}, &stderr, []Extension{
+		{HandleError: func(err error) (int, bool) { handled = err; return 7, true }},
+		suggest("try something"),
+	})
+	qt.Assert(t, qt.Equals(code, 0))
+	qt.Assert(t, qt.IsNil(handled))
+	qt.Assert(t, qt.Equals(len(seen), 0))
+}

@@ -169,6 +169,7 @@ func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) (
 	if err != nil {
 		return nil, errors.Promote(err, "")
 	}
+	// Only syntax is rewritten, so [Command.beforeLoad] does not apply.
 	instances := load.Instances(args, &load.Config{
 		Tests:           true,
 		Tools:           true,

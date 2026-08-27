@@ -105,9 +105,12 @@ func readModuleFile() (string, *modfile.File, []byte, error) {
 }
 
 func findModuleRoot() (string, error) {
+	return findModuleRootFrom(rootWorkingDir())
+}
+
+func findModuleRootFrom(dir string) (string, error) {
 	// TODO this logic is duplicated in multiple places. We should
 	// consider deduplicating it.
-	dir := rootWorkingDir()
 	if modpkgload.InsideCueMod(dir) {
 		return "", fmt.Errorf("cannot run this command inside the cue.mod directory")
 	}

@@ -259,6 +259,14 @@ func runModUpload(cmd *Command, args []string) error {
 			VCSCommitTime: status.CommitTime,
 		}
 	}
+	for _, ext := range cmd.extensions {
+		if ext.BeforePublish == nil {
+			continue
+		}
+		if err := ext.BeforePublish(ctx, cmd, modRoot); err != nil {
+			return err
+		}
+	}
 	info, err := zf.Stat()
 	if err != nil {
 		return err

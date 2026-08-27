@@ -141,7 +141,10 @@ func runExpGenGoTypes(cmd *Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	insts := load.Instances(args, &load.Config{LanguageVersion: langVersion})
+	insts, err := loadInstances(cmd, args, &load.Config{LanguageVersion: langVersion})
+	if err != nil {
+		return err
+	}
 	writeFile := defaultGenGoTypesWrite
 	if outFile != "" {
 		if len(insts) != 1 {

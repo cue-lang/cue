@@ -82,6 +82,9 @@ workflow commands.
 				pkgArgs = posArgs[1:]
 			}
 			addHelpCommands(c, pkgArgs)
+			if c.helpErr != nil {
+				return
+			}
 		}
 		defaultHelp(cmd, args)
 	})
@@ -98,6 +101,12 @@ workflow commands.
 func addHelpCommands(c *Command, args []string) bool {
 	binst, err := loadTools(c, args)
 	if err != nil {
+		if hookErr := (*beforeLoadError)(nil); errors.As(err, &hookErr) {
+			// Not a failure to describe in a help text: the command
+			// fails with it, as any other command would.
+			c.helpErr = err
+			return false
+		}
 		printError(c, err)
 		return false
 	}

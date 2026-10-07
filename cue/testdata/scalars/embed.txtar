@@ -220,9 +220,11 @@ selfRefInEmbed: t1: {
 [incomplete] outPattern.sum.out: non-concrete value int in operand to +:
     ./in.cue:64:8
     ./in.cue:65:8
+    ./in.cue:66:8
 [incomplete] arithmetic.sum: non-concrete value int in operand to +:
     ./in.cue:80:3
     ./in.cue:81:7
+    ./in.cue:82:7
 -- out/eval/stats --
 Leaks:  8
 Freed:  106

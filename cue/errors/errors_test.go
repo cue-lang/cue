@@ -108,8 +108,7 @@ func TestRemoveMultiplesRenders(t *testing.T) {
 		} else {
 			withInputs(e, pos(95), pos(99))
 		}
-		// TODO: sorting is not stable, so the third of them is kept.
-		tests = append(tests, testCase{e, i == 2, 1})
+		tests = append(tests, testCase{e, i == 0, 1})
 	}
 
 	var err errors.Error
@@ -134,18 +133,15 @@ func TestRemoveMultiplesRenders(t *testing.T) {
 
 	// A merged error lists each input position of the errors it merges once,
 	// including those added to them since.
-	// TODO: only those of the error kept are listed.
 	first := tests[firstF].countingError
 	first.inputs = append(first.inputs, pos(97))
 	merged := l[len(l)-1] // position 80 sorts last
-	if got, want := merged.InputPositions(), []token.Pos{pos(95), pos(99)}; !slices.Equal(got, want) {
+	if got, want := merged.InputPositions(), []token.Pos{pos(90), pos(95), pos(97), pos(99)}; !slices.Equal(got, want) {
 		t.Errorf("input positions of merged error: got %v, want %v", got, want)
 	}
 
 	// The surviving errors must be sorted by position, then path, then
 	// message, with duplicates merged into one error with all their positions.
-	// TODO: the merged errors are missing the input positions test:1:71,
-	// test:1:91, and test:1:98.
 	want := `invalid position, grouped regardless of path (first)
 invalid position, grouped regardless of path (second)
 invalid position, grouped regardless of path (third)
@@ -172,9 +168,12 @@ d: one of three distinct at position 40 path d (third):
 e: identical errors at position 50 path e, merged:
     test:1:51
     test:1:61
+    test:1:71
 f: identical errors at position 80 path f:
     test:1:81
+    test:1:91
     test:1:96
+    test:1:98
     test:1:100
 `
 	if got := errors.Details(err, nil); got != want {

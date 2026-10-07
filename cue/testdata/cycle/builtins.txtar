@@ -444,6 +444,8 @@ issue3443.cycle2.fail.#S.n.n: invalid value {n:{n:{n:_}}} (does not satisfy matc
 [eval] selfRefConcrete.x: invalid value 3 (does not satisfy matchN): 0 matched, expected 2:
     ./matchn.cue:71:7
     ./matchn.cue:71:14
+    ./matchn.cue:71:18
+    ./matchn.cue:71:23
     ./matchn.cue:72:7
 selfRefConcrete.x: invalid value 3 (does not satisfy matchN): structural cycle:
     ./matchn.cue:71:7

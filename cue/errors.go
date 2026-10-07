@@ -112,6 +112,8 @@ func IsIncomplete(err error) bool {
 		return false
 	case bottomer:
 		return x.Bottom().IsIncomplete()
+	case merged:
+		return IsIncomplete(x.Unmerged())
 	case interface{ Unwrap() []error }:
 		return allIncomplete(x.Unwrap())
 	case interface{ Unwrap() error }:
@@ -129,6 +131,12 @@ func allIncomplete(errs []error) bool {
 		}
 	}
 	return len(errs) > 0
+}
+
+// merged is implemented by an error which [errors.Sanitize] merged from many;
+// the first of them stands for all.
+type merged interface {
+	Unmerged() errors.Error
 }
 
 // bottomer is implemented by errors which carry an [adt.Bottom],

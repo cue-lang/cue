@@ -381,7 +381,9 @@ func (p list) Unwrap() []error {
 	return errs
 }
 
-// Sanitize sorts multiple errors and removes duplicates on a best effort basis.
+// Sanitize sorts multiple errors and merges duplicates on a best effort basis:
+// errors sharing a position, path, and message become the first of them,
+// with the positions of all of them.
 // If err represents a single or no error, it returns the error as is.
 func Sanitize(err Error) Error {
 	if err == nil {
@@ -406,8 +408,8 @@ func (p list) sanitize() list {
 	return a
 }
 
-// removeMultiples sorts the list and removes duplicate errors, namely those
-// that share a position, path, and message.
+// removeMultiples sorts the list and merges duplicates as described in
+// [Sanitize].
 //
 // Messages are rendered only to disambiguate errors that share a position and
 // path, and each such error is rendered exactly once; errors with a unique
@@ -419,8 +421,9 @@ func (p *list) removeMultiples() {
 		return
 	}
 	// Sort by position and path alone, with no rendering, so that any potential
-	// duplicates end up adjacent.
-	slices.SortFunc(a, func(x, y Error) int {
+	// duplicates end up adjacent, keeping their order so that merging keeps
+	// the first of them.
+	slices.SortStableFunc(a, func(x, y Error) int {
 		if c := comparePosWithNoPosFirst(x.Position(), y.Position()); c != 0 {
 			return c
 		}
@@ -428,7 +431,7 @@ func (p *list) removeMultiples() {
 	})
 
 	// rendered pairs an error with its message so that a group can be ordered
-	// and deduplicated by message after rendering each member just once.
+	// and merged by message after rendering each member just once.
 	type rendered struct {
 		err Error
 		msg string
@@ -447,24 +450,64 @@ func (p *list) removeMultiples() {
 			i = j
 			continue
 		}
-		// Render each message once, then order and deduplicate by it.
+		// Render each message once, then order and merge by it.
 		group := make([]rendered, j-i)
 		for k, e := range a[i:j] {
 			group[k] = rendered{e, e.Error()}
 		}
-		slices.SortFunc(group, func(x, y rendered) int {
+		slices.SortStableFunc(group, func(x, y rendered) int {
 			return cmp.Compare(x.msg, y.msg)
 		})
-		group = slices.CompactFunc(group, func(x, y rendered) bool {
-			return x.msg == y.msg
-		})
-		for _, r := range group {
-			out = append(out, r.err)
+		for k := 0; k < len(group); {
+			first := group[k].err
+			l := k + 1
+			for l < len(group) && group[l].msg == group[k].msg {
+				l++
+			}
+			if l-k == 1 {
+				out = append(out, first)
+			} else {
+				m := &mergedError{cueError: first}
+				for _, r := range group[k+1 : l] {
+					m.others = append(m.others, r.err.InputPositions()...)
+				}
+				out = append(out, m)
+			}
+			k = l
 		}
 		i = j
 	}
 	*p = out
 }
+
+// mergedError stands for the first of a group of duplicate errors, with the
+// input positions of all of them. Like [pathlessError], it unwraps past the
+// first error so that [writeErr] prints its message once.
+//
+// It holds the positions of the other errors and not the errors themselves,
+// which may keep large values alive, such as each failed disjunct.
+type mergedError struct {
+	cueError             // the first of the errors
+	others   []token.Pos // the input positions of the rest when merged
+}
+
+// InputPositions is computed on each call, as positions may be added to the
+// first error after merging.
+func (e *mergedError) InputPositions() []token.Pos {
+	ps := slices.Concat(e.cueError.InputPositions(), e.others)
+	// Pos.Compare does not order invalid positions; drop them like [Positions].
+	ps = slices.DeleteFunc(ps, func(p token.Pos) bool { return p.File() == nil })
+	slices.SortFunc(ps, token.Pos.Compare)
+	return slices.Compact(ps)
+}
+
+func (e *mergedError) Unwrap() error        { return Unwrap(e.cueError) }
+func (e *mergedError) Is(target error) bool { return Is(e.cueError, target) }
+func (e *mergedError) As(target any) bool   { return As(e.cueError, target) }
+
+// Unmerged returns the first of the errors that e merges, which stands for
+// all of them. Other packages reach it through an interface.
+func (e *mergedError) Unmerged() Error { return e.cueError }
 
 // A list implements the error interface by returning the
 // string for the first error in the list.

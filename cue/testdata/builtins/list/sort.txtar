@@ -37,9 +37,11 @@ openInput: {
 [incomplete] closeDisjunction.#D.s: error in call to list.Sort: unresolved disjunction {p?:int,x?:string} | {p?:int,y?:string} (type struct):
     ./in.cue:12:6
     ./in.cue:12:45
+    ./in.cue:12:51
 [incomplete] defDisjunction.#D.s: error in call to list.Sort: unresolved disjunction {p?:int,x?:string} | {p?:int,y?:string} (type struct):
     ./in.cue:22:6
     ./in.cue:22:45
+    ./in.cue:22:51
 -- out/eval/stats --
 Leaks:  37
 Freed:  171

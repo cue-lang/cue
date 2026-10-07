@@ -1598,11 +1598,15 @@ meet.wr: function returns _, but its signature requires number:
     ./in.cue:1332:43
     ./in.cue:1332:60
     ./in.cue:1332:70
+    ./in.cue:1332:86
     ./in.cue:1333:19
     ./in.cue:1333:24
 [eval] errorPaths.mergedNested.v.w.t: conflicting values "x" and "y":
     ./in.cue:1335:14
     ./in.cue:1335:29
+    ./in.cue:1335:45
+    ./in.cue:1335:66
+    ./in.cue:1335:82
     ./in.cue:1337:19
     ./in.cue:1337:24
 [structural_cycle] cycles.recursive.out: structural cycle:

@@ -2494,11 +2494,24 @@ func (c *OpContext) atCallSite(b *Bottom, site, args, result *Vertex) *Bottom {
 // interpolation, takes the path of the error it wraps and is moved with it.
 // An error already moved to the site of a call nested in this one is moved
 // again, keeping its path below that site, so that it ends up at the
-// outermost call in the configuration.
+// outermost call in the configuration. An error merged by [errors.Sanitize]
+// is moved as the first of the errors it merges, with the positions of all.
 func (c *OpContext) moveToCallSite(e errors.Error, site, args, result *Vertex) (errors.Error, bool) {
 	var base *baseError
 	var moved errors.Error
 	switch x := e.(type) {
+	case interface{ Unmerged() errors.Error }:
+		inner, ok := c.moveToCallSite(x.Unmerged(), site, args, result)
+		if !ok {
+			return e, false
+		}
+		var v interface{ AddPos(token.Pos) }
+		if errors.As(inner, &v) {
+			for _, p := range e.InputPositions() {
+				v.AddPos(p)
+			}
+		}
+		return inner, true
 	case *ValueError:
 		m := *x
 		base, moved = &m.baseError, &m

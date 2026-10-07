@@ -2339,6 +2339,8 @@ func (o *options) updateOptions(opts []Option) {
 
 // Validate reports errors in v, recursively. The returned error may
 // represent more than one error, retrievable with [errors.Errors].
+// The errors are sorted, and an error held by many values is reported once
+// with the positions of all of them, as by [errors.Sanitize].
 //
 // By default, incomplete values such as non-concrete fields are not
 // reported; use [Concrete] for that. Use [Concrete] or [Final] to report
@@ -2354,11 +2356,7 @@ func (v Value) Validate(opts ...Option) error {
 		DisallowCycles: o.disallowCycles,
 	}
 
-	var err errors.Error
-	for _, b := range adt.ValidateAll(v.ctx(), v.v, cfg) {
-		err = errors.Append(err, v.toErr(b))
-	}
-	return err
+	return v.toErrs(adt.ValidateAll(v.ctx(), v.v, cfg))
 }
 
 // Walk descends into all values of v, calling f. If f returns false, Walk

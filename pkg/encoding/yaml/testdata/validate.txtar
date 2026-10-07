@@ -40,7 +40,6 @@ multiConflictPartial: yaml.ValidatePartial(#"{field1: "bad1", field2: "bad2"}"#,
 
 // The same error reached through each reference is reported once,
 // with the positions of all of them.
-// TODO: it is reported once for each reference.
 repeatedError: yaml.Validate("{}", {
 	#f: {in: number, out: in + 1}
 	a: (#f & {in: b}).out
@@ -48,7 +47,6 @@ repeatedError: yaml.Validate("{}", {
 })
 
 // Likewise for a builtin failing on such an error.
-// TODO: it is reported once for each reference.
 repeatedErrorMarshal: yaml.Marshal({
 	#f: {in: int, out: in * 2}
 	a: (#f & {in: "s"}).out
@@ -87,18 +85,18 @@ multiConflictPartial: error in call to encoding/yaml.ValidatePartial: conflictin
     ./in.cue:38:104
     yaml.ValidatePartial:1:26
 repeatedError: error in call to encoding/yaml.Validate: non-concrete value number in operand to +:
-    ./in.cue:43:16
-    ./in.cue:44:11
-    ./in.cue:44:24
+    ./in.cue:42:16
+    ./in.cue:43:11
+    ./in.cue:43:24
+    ./in.cue:44:16
     ./in.cue:45:16
-    ./in.cue:46:16
 repeatedErrorMarshal: error in call to encoding/yaml.Marshal: conflicting values "s" and int (mismatched types string and int):
-    ./in.cue:51:23
-    ./in.cue:52:11
-    ./in.cue:53:6
-    ./in.cue:53:16
-    ./in.cue:54:6
-    ./in.cue:54:16
+    ./in.cue:49:23
+    ./in.cue:50:11
+    ./in.cue:51:6
+    ./in.cue:51:16
+    ./in.cue:52:6
+    ./in.cue:52:16
 
 Result:
 import "encoding/yaml"
@@ -154,7 +152,7 @@ validatePartial: {
 		ok2: "'foo'"
 	}
 }
-invalidDisjuntion: _|_ // invalidDisjuntion: error in call to encoding/yaml.Validate: invalidDisjuntion.a: 2 errors in empty disjunction: (and 2 more errors)
+invalidDisjuntion: _|_ // invalidDisjuntion: error in call to encoding/yaml.Validate: invalidDisjuntion.a: conflicting values 1 and 3 (and 2 more errors)
 
 // Both Validate and ValidatePartial must report every conflict, not just the
 // first one. Regression test for https://cuelang.org/issue/2079.
@@ -163,9 +161,7 @@ multiConflictPartial: _|_ // multiConflictPartial: error in call to encoding/yam
 
 // The same error reached through each reference is reported once,
 // with the positions of all of them.
-// TODO: it is reported once for each reference.
-repeatedError: _|_ // repeatedError: error in call to encoding/yaml.Validate: in: non-concrete value number in operand to + (and 1 more errors)
+repeatedError: _|_ // repeatedError: error in call to encoding/yaml.Validate: in: non-concrete value number in operand to +
 
 // Likewise for a builtin failing on such an error.
-// TODO: it is reported once for each reference.
-repeatedErrorMarshal: _|_ // repeatedErrorMarshal: error in call to encoding/yaml.Marshal: in: conflicting values "s" and int (mismatched types string and int) (and 1 more errors)
+repeatedErrorMarshal: _|_ // repeatedErrorMarshal: error in call to encoding/yaml.Marshal: in: conflicting values "s" and int (mismatched types string and int)

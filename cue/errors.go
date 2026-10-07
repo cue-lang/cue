@@ -15,6 +15,8 @@
 package cue
 
 import (
+	"slices"
+
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
@@ -31,6 +33,44 @@ func (v Value) toErr(b *adt.Bottom) (err errors.Error) {
 		return err
 	}
 	return &valueError{v: v, err: b}
+}
+
+// toErrs returns the errors of bs as by [Value.toErr], sorted and merged by
+// [errors.Sanitize], as many vertices may hold the same error.
+//
+// TODO(perf): this is quadratic in the number of errors, as [errors.Append]
+// looks for each error among those before it.
+func (v Value) toErrs(bs []*adt.Bottom) errors.Error {
+	// Add permanent errors first, so that repeated errors of which any is
+	// permanent merge into a permanent one, as merging keeps the first.
+	var all errors.Error
+	for _, incomplete := range []bool{false, true} {
+		for _, b := range bs {
+			if b.IsIncomplete() == incomplete {
+				all = errors.Append(all, v.toErr(b))
+			}
+		}
+	}
+	all = errors.Sanitize(all)
+	list := errors.Errors(all)
+	isMerged := func(e errors.Error) bool { _, ok := e.(merged); return ok }
+	if !slices.ContainsFunc(list, isMerged) {
+		return all
+	}
+	// Keep merged errors as valueErrors, with a Bottom holding the merged
+	// error, so that type assertions find the Bottom and builtins using it
+	// keep all the positions.
+	var errs errors.Error
+	for _, e := range list {
+		var ve *valueError
+		if isMerged(e) && errors.As(e, &ve) {
+			b := *ve.err
+			b.Err = e
+			e = &valueError{v: v, err: &b}
+		}
+		errs = errors.Append(errs, e)
+	}
+	return errs
 }
 
 var _ errors.Error = &valueError{}

@@ -121,6 +121,22 @@ func TestIsIncomplete(t *testing.T) {
 		path:         "",
 		wantErr:      true,
 		isIncomplete: false, // eval error from failed disjunction
+	}, {
+		// Validate merges the repeated error into one, which a builtin
+		// still reports as incomplete.
+		name: "builtin failing on one repeated incomplete error",
+		cueValue: `
+		import "encoding/yaml"
+		#f: {in: number, out: in + 1}
+		x: {
+			a: (#f & {in: x.b}).out
+			b: (#f & {in: x.a}).out
+		}
+		y: yaml.Marshal(x)
+		`,
+		path:         "y",
+		wantErr:      true,
+		isIncomplete: true,
 	}}
 
 	ctx := cuecontext.New()
@@ -179,18 +195,16 @@ func TestIsIncompleteValidate(t *testing.T) {
 		b: (f & {in: a}).out
 		`,
 		isIncomplete: true,
-		// TODO: one error is repeated with a different position for each reference.
-		errors: []string{"f.in incomplete", "f.out incomplete", "in incomplete", "in incomplete"},
+		errors:       []string{"f.in incomplete", "f.out incomplete", "in incomplete"},
 	}, {
 		// The errors are sorted by position, as cue vet prints them.
-		// TODO: they are not sorted.
 		name: "permanent error positioned after an incomplete one",
 		cueValue: `
 		#D: {a: int}
 		x: #D & {b: 1}
 		`,
 		isIncomplete: false,
-		errors:       []string{"x.b permanent", "x.a incomplete"},
+		errors:       []string{"x.a incomplete", "x.b permanent"},
 	}}
 
 	ctx := cuecontext.New()

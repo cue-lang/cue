@@ -165,7 +165,7 @@ validate: {
 	invalidDisjuntion: {
 		str: *"{\"a\":10}" | string
 		schema: a: 1 | 2
-		result: _|_ // validate.invalidDisjuntion.result: error in call to encoding/json.Validate: validate.invalidDisjuntion.result.a: 2 errors in empty disjunction: (and 2 more errors)
+		result: _|_ // validate.invalidDisjuntion.result: error in call to encoding/json.Validate: validate.invalidDisjuntion.result.a: conflicting values 1 and 10 (and 2 more errors)
 	}
 
 	// Issue #2395

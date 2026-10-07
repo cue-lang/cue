@@ -4107,6 +4107,33 @@ func TestValidate(t *testing.T) {
 		},
 		err:   true,
 		count: 2,
+	}, {
+		desc: "same error held by many fields",
+		in: `
+		l: [1, 2, 3]
+		for k, v in l {
+			y: v
+			let X = y * 4
+			"\(k)": X
+		}
+		`,
+		// TODO: the two errors are repeated by each field holding them.
+		err:   true,
+		count: 8,
+	}, {
+		desc: "same error reached through different references",
+		in: `
+		f: {
+			in:  number
+			out: in + 1
+		}
+		a: (f & {in: b}).out
+		b: (f & {in: a}).out
+		`,
+		opts: []cue.Option{cue.Concrete(true)},
+		// TODO: one error is repeated with a different position for each reference.
+		err:   true,
+		count: 4,
 	}}
 	for _, tc := range testCases {
 		cuetdtest.FullMatrix.Run(t, tc.desc, func(t *testing.T, m *cuetdtest.M) {

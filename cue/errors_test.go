@@ -168,6 +168,29 @@ func TestIsIncompleteValidate(t *testing.T) {
 		cueValue:     `a: x, b: x, x: 1 & 2`,
 		isIncomplete: false,
 		errors:       []string{"x permanent"},
+	}, {
+		name: "same incomplete error reached through different references",
+		cueValue: `
+		f: {
+			in:  number
+			out: in + 1
+		}
+		a: (f & {in: b}).out
+		b: (f & {in: a}).out
+		`,
+		isIncomplete: true,
+		// TODO: one error is repeated with a different position for each reference.
+		errors: []string{"f.in incomplete", "f.out incomplete", "in incomplete", "in incomplete"},
+	}, {
+		// The errors are sorted by position, as cue vet prints them.
+		// TODO: they are not sorted.
+		name: "permanent error positioned after an incomplete one",
+		cueValue: `
+		#D: {a: int}
+		x: #D & {b: 1}
+		`,
+		isIncomplete: false,
+		errors:       []string{"x.b permanent", "x.a incomplete"},
 	}}
 
 	ctx := cuecontext.New()

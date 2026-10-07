@@ -115,6 +115,8 @@ func IsIncomplete(err error) bool {
 	case interface{ Unwrap() []error }:
 		return allIncomplete(x.Unwrap())
 	case interface{ Unwrap() error }:
+		// TODO: a permanent error wrapping an incomplete one, as with
+		// [errors.Wrap], should be permanent.
 		return IsIncomplete(x.Unwrap())
 	}
 	return false

@@ -201,6 +201,10 @@ func TestIsIncompleteCombined(t *testing.T) {
 		return err.(errors.Error)
 	}
 	_, jsonErr := json.Marshal(v.LookupPath(cue.ParsePath("a")))
+	permanent := v.LookupPath(cue.ParsePath("b")).Err().(errors.Error)
+
+	// The same incomplete error again, as another error value.
+	repeated := ctx.CompileString(`a: int`).Validate(cue.Concrete(true)).(errors.Error)
 
 	testCases := []struct {
 		name         string
@@ -258,6 +262,23 @@ func TestIsIncompleteCombined(t *testing.T) {
 		name:         "incomplete marshal and plain errors joined",
 		err:          stderrs.Join(marshal("a"), plain),
 		isIncomplete: false,
+	}, {
+		// See the TODO in IsIncomplete.
+		name:         "permanent error wrapping an incomplete one",
+		err:          errors.Wrap(permanent, incomplete),
+		isIncomplete: true,
+	}, {
+		name:         "incomplete error wrapping a permanent one",
+		err:          errors.Wrap(incomplete, permanent),
+		isIncomplete: false,
+	}, {
+		name:         "incomplete error wrapping a plain one",
+		err:          errors.Wrap(incomplete, plain),
+		isIncomplete: false,
+	}, {
+		name:         "repeated incomplete errors sanitized",
+		err:          errors.Sanitize(errors.Append(incomplete, repeated)),
+		isIncomplete: true,
 	}}
 
 	for _, tc := range testCases {

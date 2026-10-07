@@ -39,14 +39,17 @@ func (e *posError) Position() token.Pos         { return e.pos }
 
 // countingError is a [posError] that counts how often its message is rendered
 // via Error, so tests can assert that [errors.Sanitize] only renders errors it
-// must compare to deduplicate. It overrides Path, which posError leaves nil.
+// must compare to deduplicate. It overrides Path and InputPositions, which
+// posError leaves nil.
 type countingError struct {
 	posError
 	path    []string
+	inputs  []token.Pos
 	renders int
 }
 
-func (e *countingError) Path() []string { return e.path }
+func (e *countingError) Path() []string              { return e.path }
+func (e *countingError) InputPositions() []token.Pos { return e.inputs }
 
 func (e *countingError) Error() string {
 	e.renders++
@@ -67,12 +70,17 @@ func TestRemoveMultiplesRenders(t *testing.T) {
 	newErr := func(p token.Pos, msg string, path ...string) *countingError {
 		return &countingError{posError: posError{pos: p, Message: errors.NewMessagef("%s", msg)}, path: path}
 	}
+	withInputs := func(e *countingError, inputs ...token.Pos) *countingError {
+		e.inputs = inputs
+		return e
+	}
 
-	tests := []struct {
+	type testCase struct {
 		*countingError
 		wantKept    bool // whether the error survives deduplication
 		wantRenders int  // expected number of Error calls
-	}{
+	}
+	tests := []testCase{
 		{newErr(pos(10), "unique position and path", "a"), true, 0},
 		{newErr(pos(15), "unique with a multi-element path", "a", "b"), true, 0},
 		{newErr(pos(20), "shares position 20 but has a different path", "z"), true, 0},
@@ -87,6 +95,21 @@ func TestRemoveMultiplesRenders(t *testing.T) {
 		{newErr(token.NoPos, "invalid position, grouped regardless of path (first)"), true, 1},
 		{newErr(token.NoPos, "invalid position, grouped regardless of path (second)"), true, 1},
 		{newErr(token.NoPos, "invalid position, grouped regardless of path (third)"), true, 1},
+		{withInputs(newErr(pos(50), "identical errors at position 50 path e, merged", "e"), pos(60)), true, 1},
+		{withInputs(newErr(pos(50), "identical errors at position 50 path e, merged", "e"), pos(70)), false, 1},
+	}
+	// Enough identical errors that sorting reorders them unless it is stable,
+	// so that the first of them is kept, with overlapping input positions.
+	firstF := len(tests)
+	for i := range 20 {
+		e := newErr(pos(80), "identical errors at position 80 path f", "f")
+		if i == 0 {
+			withInputs(e, pos(90), pos(95))
+		} else {
+			withInputs(e, pos(95), pos(99))
+		}
+		// TODO: sorting is not stable, so the third of them is kept.
+		tests = append(tests, testCase{e, i == 2, 1})
 	}
 
 	var err errors.Error
@@ -98,7 +121,9 @@ func TestRemoveMultiplesRenders(t *testing.T) {
 
 	for i, tt := range tests {
 		msg := tt.posError.Error() // not counted as a render
-		kept := slices.Contains(l, errors.Error(tt.countingError))
+		kept := slices.ContainsFunc(l, func(e errors.Error) bool {
+			return errors.Is(e, tt.countingError)
+		})
 		if kept != tt.wantKept {
 			t.Errorf("error %q (#%d): kept = %v, want %v", msg, i, kept, tt.wantKept)
 		}
@@ -107,8 +132,20 @@ func TestRemoveMultiplesRenders(t *testing.T) {
 		}
 	}
 
+	// A merged error lists each input position of the errors it merges once,
+	// including those added to them since.
+	// TODO: only those of the error kept are listed.
+	first := tests[firstF].countingError
+	first.inputs = append(first.inputs, pos(97))
+	merged := l[len(l)-1] // position 80 sorts last
+	if got, want := merged.InputPositions(), []token.Pos{pos(95), pos(99)}; !slices.Equal(got, want) {
+		t.Errorf("input positions of merged error: got %v, want %v", got, want)
+	}
+
 	// The surviving errors must be sorted by position, then path, then
-	// message, with the lone duplicate collapsed.
+	// message, with duplicates merged into one error with all their positions.
+	// TODO: the merged errors are missing the input positions test:1:71,
+	// test:1:91, and test:1:98.
 	want := `invalid position, grouped regardless of path (first)
 invalid position, grouped regardless of path (second)
 invalid position, grouped regardless of path (third)
@@ -132,6 +169,13 @@ d: one of three distinct at position 40 path d (second):
     test:1:41
 d: one of three distinct at position 40 path d (third):
     test:1:41
+e: identical errors at position 50 path e, merged:
+    test:1:51
+    test:1:61
+f: identical errors at position 80 path f:
+    test:1:81
+    test:1:96
+    test:1:100
 `
 	if got := errors.Details(err, nil); got != want {
 		t.Errorf("deduplicated errors:\ngot:\n%s\nwant:\n%s", got, want)

@@ -1298,8 +1298,8 @@ type bracketedLayout struct {
 	// forceOpenBreak opens the body broken whatever the first element's
 	// RelPos says: the first row starts with a comment the element does
 	// not own, as a parameter's doc comment hoisted from its constraint
-	// or default does (see [funcParamComments]), or the closer of a
-	// synthesized struct must break after a comment (see
+	// or default does (see [converter.funcParamComments]), or the
+	// closer of a synthesized struct must break after a comment (see
 	// [converter.structLit]).
 	forceOpenBreak bool
 
@@ -1784,7 +1784,8 @@ func (c *converter) elementRows(elems []ast.Expr, trailingComma, wrapLinked, omi
 // label is a named call argument's label, or nil. A named argument
 // starts at its label, which carries the argument's leading RelPos and
 // any comment before it; a comment after the label's colon trails the
-// row, as one after a parameter's colon does (see [funcParamComments]).
+// row, as one after a parameter's colon does (see
+// [converter.funcParamComments]).
 func (c *converter) listElemRow(label ast.Label, e ast.Expr, last, trailing, omitCommas bool) (row, []*ast.CommentGroup) {
 	var comma doc
 	switch {
@@ -3259,16 +3260,16 @@ func (c *converter) funcExpr(x *ast.Func) doc {
 	// row's comma and can swallow neither the next parameter nor the
 	// closing parenthesis, and a comment on its own line keeps that line.
 	// Comments on a parameter's constraint or default count as the
-	// parameter's own; see [funcParamComments]. params may contain nil
-	// entries when the AST is constructed programmatically; skip them, as
-	// funcParamRows does.
+	// parameter's own; see [converter.funcParamComments]. params may
+	// contain nil entries when the AST is constructed programmatically;
+	// skip them, as funcParamRows does.
 	var anyComment, anyNewline, anyDoc, anyPost, firstHoistedDoc bool
 	first := true
 	for _, p := range params {
 		if p == nil {
 			continue
 		}
-		slots := funcParamComments(p)
+		slots := c.funcParamComments(p, false)
 		if slots.any() {
 			anyComment = true
 		}
@@ -3371,7 +3372,7 @@ func (c *converter) funcResult(d doc, x *ast.Func) doc {
 
 // funcParamCore renders a parameter without any comment: the caller
 // places the parameter's comments, including those of its constraint and
-// default (see [funcParamComments]), around the row it occupies.
+// default (see [converter.funcParamComments]), around the row it occupies.
 func (c *converter) funcParamCore(p *ast.FuncParam) doc {
 	if p == nil {
 		return nil
@@ -3424,7 +3425,7 @@ func (c *converter) funcParamRows(params []*ast.FuncParam, ellipsis token.Pos, t
 		// slot becomes the row's doc comment, a same-line comment goes in
 		// the trailing cell after the comma, and any other comment
 		// follows the row on a line of its own.
-		slots := funcParamComments(p)
+		slots := c.funcParamComments(p, true)
 		var trailing doc
 		var post []*ast.CommentGroup
 		for _, cg := range slots.nonDoc() {
@@ -3480,20 +3481,20 @@ func funcParamLeadingRelPos(p *ast.FuncParam, slots commentSlots) token.RelPos {
 // but a parameter renders as a single table cell, so such a comment is
 // treated as the parameter's: a doc comment precedes the row and any
 // other comment follows it. The interior comments of a bracketed
-// expression stay inside it (see [nodeManagesInteriorComments]).
-func funcParamComments(p *ast.FuncParam) commentSlots {
+// expression stay inside it (see [nodeManagesInteriorComments]). The
+// comments ending either expression, including those its operands move
+// after their closing brackets, would swallow the tokens following it,
+// so they follow the row too; see [tailOperands]. They are lifted out
+// of the expression's rendering if lift is set.
+func (c *converter) funcParamComments(p *ast.FuncParam, lift bool) commentSlots {
 	slots := classifyComments(p)
 	for _, e := range []ast.Expr{p.Value, p.Default} {
-		if e == nil {
-			continue
+		if e != nil {
+			slots.doc = append(slots.doc, classifyComments(e).doc...)
 		}
-		es := classifyComments(e)
-		slots.doc = append(slots.doc, es.doc...)
-		if !nodeManagesInteriorComments(e) {
-			slots.prefix = append(slots.prefix, es.prefix...)
-			slots.suffix = append(slots.suffix, es.suffix...)
-		}
-		slots.trailing = append(slots.trailing, es.trailing...)
+	}
+	if tail := c.operandTails(p, lift, false); len(tail) > 0 {
+		slots.trailing = slices.Concat(tail, slots.trailing)
 	}
 	return slots
 }
@@ -3615,8 +3616,9 @@ func (c *converter) letClause(x *ast.LetClause) doc {
 	return cats(stringLit("let "), stringLit(x.Ident.Name), c.exprAfter(spaceEqualsLit, equalsSpaceLit, x.Expr))
 }
 
-// forClause converts a ForClause. The comments trailing the key or the
-// value go after the source; see [tailOperands].
+// forClause converts a ForClause. The comments ending the key, the
+// value, and the source go after the source, in that order; see
+// [tailOperands].
 func (c *converter) forClause(x *ast.ForClause) doc {
 	var key doc
 	tok, tokSep := forLit, forSpaceLit
@@ -4410,10 +4412,13 @@ func (c *converter) liftedChildComment(n ast.Node) (lifts, ownLine bool) {
 // them follow them, so that they would be swallowed. Such tokens are the
 // closing bracket of a parenthesized expression, the index after its
 // receiver, the `in` after the value of a for clause, a postfix
-// operator, or a field's attributes. n's renderer moves their comments
-// to the end of its output; see [converter.liftOperandTails]. Missing
-// operands are nil. See [lastOperand] for the operand which n renders
-// last.
+// operator, the body after the result of a function, or the attributes
+// or comma after a field or a function parameter. n's renderer moves
+// their comments to the end of its output; see
+// [converter.liftOperandTails]. The source of a for clause and the body
+// of a function are included too, although nothing follows them, so
+// that the comments stay in order. Missing operands are nil. See
+// [lastOperand] for the operand which any other n renders last.
 func tailOperands(n ast.Node) (lifted [3]ast.Node) {
 	switch n := n.(type) {
 	case *ast.ParenExpr:
@@ -4428,19 +4433,24 @@ func tailOperands(n ast.Node) (lifted [3]ast.Node) {
 		if n.Key != nil {
 			lifted[0] = n.Key
 		}
-		lifted[1] = n.Value
+		lifted[1], lifted[2] = n.Value, n.Source
 	case *ast.Field:
 		if len(n.Attrs) > 0 {
 			lifted[0] = n.Value
 		}
+	case *ast.FuncParam:
+		lifted = [3]ast.Node{n.Value, n.Default}
 	case *ast.PostfixExpr:
 		lifted[0] = n.X
+	case *ast.Func:
+		lifted = [3]ast.Node{n.Ret, n.Body}
 	}
 	return lifted
 }
 
 // lastOperand returns the operand which n renders last, with nothing
-// after it but its comments, or nil if it has none such.
+// after it but its comments, or nil if it has none such. A
+// comprehension ends in its body, or in that of its fallback clause.
 func lastOperand(n ast.Node) ast.Node {
 	switch n := n.(type) {
 	case *ast.BinaryExpr:
@@ -4449,6 +4459,11 @@ func lastOperand(n ast.Node) ast.Node {
 		return n.X
 	case *ast.Ellipsis:
 		return n.Type
+	case *ast.Comprehension:
+		if n.Fallback != nil {
+			return n.Fallback.Body
+		}
+		return n.Value
 	}
 	return nil
 }

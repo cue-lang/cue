@@ -687,7 +687,14 @@ func (g *generator) makeItem0(v cue.Value, mode closedMode) item {
 		// and can follow its value even if it's a reference itself.
 		v1 := pkg.LookupPath(path)
 		if !v1.Exists() {
-			g.addErrorf(v, "reference %v not found", path)
+			// The path cannot be looked up when it crosses a disjunction,
+			// as for a definition declared beside one and referenced from
+			// an arm, so follow the reference itself instead.
+			if d := cue.Dereference(v); d != v && d.Exists() {
+				v1 = d
+			} else {
+				g.addErrorf(v, "reference %v not found", path)
+			}
 		}
 		v = v1
 		ref := &CUERef{

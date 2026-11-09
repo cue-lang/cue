@@ -838,40 +838,30 @@ func TestNodes(t *testing.T) {
 	}, {
 		// The closing bracket follows the comment ending the index, on
 		// the next line.
-		//
-		// The comment swallows the closing bracket.
 		name: "index ending in a comment",
 		in:   ast.NewList(&ast.IndexExpr{X: ast.NewIdent("a"), Index: withComment(ast.NewIdent("i"), "c")}, ast.NewIdent("z")),
-		out:  "[\n\ta[\n\t\ti // c],\n\tz,\n]",
+		out:  "[\n\ta[\n\t\ti // c\n\t],\n\tz,\n]",
 	}, {
 		// The closing parenthesis follows the comment ending the
 		// interpolated expression, on the next line.
-		//
-		// The comment swallows the closing parenthesis.
 		name: "interpolation ending in a comment",
 		in: &ast.Field{Label: ast.NewIdent("x"), Value: &ast.Interpolation{Elts: []ast.Expr{
 			&ast.BasicLit{Kind: token.STRING, Value: `"a\(`},
 			ast.NewBinExpr(token.ADD, ast.NewIdent("b"), withComment(ast.NewIdent("c"), "c")),
 			&ast.BasicLit{Kind: token.STRING, Value: `)"`},
 		}}},
-		out: "x: \"a\\(b+c // c)\"",
+		out: "x: \"a\\(b+c // c\n)\"",
 	}, {
 		// The closing bracket of a list whose sole element ends in a
 		// comment goes on its own line, as it does with more elements.
-		//
-		// The element hugs the brackets, so the comment swallows the
-		// closing one.
 		name: "list hugging an element ending in a comment",
 		in:   ast.NewList(&ast.ParenExpr{X: withComment(ast.NewIdent("c"), "c")}),
-		out:  "[(c) // c]",
+		out:  "[\n\t(c), // c\n]",
 	}, {
 		// The same for the closing parenthesis of a call.
-		//
-		// The argument hugs the parentheses, so the comment swallows the
-		// closing one.
 		name: "call hugging an argument ending in a comment",
 		in:   ast.NewCall(ast.NewIdent("f"), &ast.ParenExpr{X: withComment(ast.NewIdent("c"), "c")}),
-		out:  "f((c) // c)",
+		out:  "f(\n\t(c), // c\n)",
 	}, {
 		// An index or call after a receiver spanning lines, as the
 		// exporter builds for an index into a unification, stays on the

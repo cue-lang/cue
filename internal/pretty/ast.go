@@ -1466,8 +1466,9 @@ func (c *converter) listLit(x *ast.ListLit) doc {
 	omitCommas := listOmitsCommas(elems, x.Lbrack, x.Rbrack)
 
 	// A comment ending the last row would swallow the closer.
+	lastEndsComment := c.endsWithLineComment(lastElem)
 	closerRel := x.Rbrack.RelPos()
-	if closerRel < token.Newline && c.endsWithLineComment(lastElem) {
+	if closerRel < token.Newline && lastEndsComment {
 		closerRel = token.Newline
 	}
 
@@ -1491,7 +1492,8 @@ func (c *converter) listLit(x *ast.ListLit) doc {
 		allowsTrailingComma: !omitCommas,
 	}
 	policy := c.computeBracketedPolicy(layout)
-	useBodyShape := !hasInterior && !layout.anyDoc && !layout.anyPost && allBracketsLackRelPos(elems)
+	useBodyShape := !hasInterior && !layout.anyDoc && !layout.anyPost && allBracketsLackRelPos(elems) &&
+		!lastEndsComment
 	if useBodyShape {
 		// docBodyShape's hug shape renders the body in modeBreak so a
 		// per-row commaWhenBroken would emit a stray `,` against the
@@ -1519,7 +1521,7 @@ func (c *converter) computeBracketedPolicy(b bracketedLayout) bracketedPolicy {
 	// hug strips the closer's line break entirely (`{a:1}]` style), so
 	// a post-element comment on any element would land on the closer's
 	// line and `//` would swallow the bracket - anyPost disqualifies
-	// it.
+	// it, as does a comment ending the last element.
 	//
 	// hugFirst and hugLast fire together only for the single-element
 	// `[{...}]` / `({...})` shape, where dropping both edges leaves
@@ -1528,7 +1530,7 @@ func (c *converter) computeBracketedPolicy(b bracketedLayout) bracketedPolicy {
 	// is handled by the [docBodyShape] / [docNextGroupNoop] machinery
 	// at render time (see [bracketedPolicy.useBodyShape]), so the
 	// policy here keeps the conservative single-elt-only gate.
-	hugPermitted := !b.hasInterior && !b.anyDoc && !b.anyPost
+	hugPermitted := !b.hasInterior && !b.anyDoc && !b.anyPost && !c.endsWithLineComment(b.lastElem)
 	soleElem := hugPermitted && b.numElems == 1
 	hugFirst, hugLast := false, false
 	if soleElem && b.firstElem != nil && nodeIsContiguousOpener(b.firstElem) {
@@ -2805,7 +2807,7 @@ func (c *converter) callExpr(x *ast.CallExpr) doc {
 		allowsTrailingComma: true,
 	}
 	policy := c.computeBracketedPolicy(layout)
-	useBodyShape := !layout.anyDoc && !layout.anyPost && allBracketsLackRelPos(x.Args)
+	useBodyShape := !layout.anyDoc && !layout.anyPost && allBracketsLackRelPos(x.Args) && !lastEndsWithComment
 	if useBodyShape {
 		policy.wantTrailingComma = false
 	}
@@ -2944,6 +2946,10 @@ func (c *converter) indexExpr(x *ast.IndexExpr) doc {
 	// b)[i]`).
 	recv := c.wrapForPrecedence(x.X, token.HighestPrec, c.expr)
 	index := c.expr(x.Index)
+	// A `//` comment ending the index would swallow the `]`.
+	if closeBreak == nil && c.endsWithLineComment(x.Index) {
+		closeBreak = lineBreakHard
+	}
 	// The receiver stays out of the group, so that a receiver spanning
 	// lines does not break the line after the opening bracket.
 	return cats(recv, c.maybeGroup(x, cats(
@@ -3046,11 +3052,11 @@ func (c *converter) interpolation(x *ast.Interpolation) doc {
 		}
 	}
 
-	// A comment beside a `\(` or `)` delimiter, or before an
+	// A comment beside a `\(` or `)` delimiter, or before or ending an
 	// interpolated expression, forces line breaks within the string,
 	// which the multi-line path knows how to place.
 	if !multiLine && !slices.ContainsFunc(x.Elts, func(e ast.Expr) bool {
-		return len(ast.Comments(e)) > 0
+		return len(ast.Comments(e)) > 0 || c.endsWithLineComment(e)
 	}) {
 		parts := make([]doc, len(x.Elts))
 		for i, e := range x.Elts {
@@ -3209,7 +3215,7 @@ func (c *converter) multiLineInterpolation(x *ast.Interpolation, multiLine bool)
 		for _, cg := range after {
 			emit(cat(spaceLit, c.commentGroup(cg)))
 		}
-		forceBreak = len(after) > 0
+		forceBreak = len(after) > 0 || (!isStr && c.endsWithLineComment(e))
 
 		// A string Elt other than the last ends with the `\(` that opens
 		// the next interpolation: route the following content (the

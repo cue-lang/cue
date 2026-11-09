@@ -863,6 +863,89 @@ func TestNodes(t *testing.T) {
 		in:   ast.NewCall(ast.NewIdent("f"), &ast.ParenExpr{X: withComment(ast.NewIdent("c"), "c")}),
 		out:  "f(\n\t(c), // c\n)",
 	}, {
+		// The comment ending a parameter's constraint follows the
+		// parameter's attributes and comma, as the comment ending its
+		// last operand does.
+		//
+		// The comment swallows the attributes and the closing
+		// parenthesis.
+		name: "function parameter ending in a comment",
+		in: &ast.Field{Label: ast.NewIdent("f"), Value: &ast.Func{
+			Params: []*ast.FuncParam{{
+				Label: ast.NewIdent("a"),
+				Value: &ast.ParenExpr{X: withComment(ast.NewIdent("c"), "c")},
+				Attrs: []*ast.Attribute{{Text: "@attr()"}},
+			}},
+			Ret: ast.NewIdent("int"),
+		}},
+		out: "f: func(a: (c) // c @attr()) -> int",
+	}, {
+		// A comment ending the body of a function goes after a closing
+		// parenthesis following the function.
+		//
+		// The comment swallows the closing parenthesis.
+		name: "parenthesized function ending in a comment",
+		in:   &ast.Field{Label: ast.NewIdent("x"), Value: &ast.ParenExpr{X: &ast.Func{Body: withComment(ast.NewIdent("b"), "c")}}},
+		out:  "x: (func(): b // c)",
+	}, {
+		// As above, for the comma following a list element.
+		//
+		// The comment swallows the comma.
+		name: "function list element ending in a comment",
+		in:   ast.NewList(&ast.Func{Body: withComment(ast.NewIdent("b"), "c")}, ast.NewIdent("z")),
+		out:  "[\n\tfunc(): b // c,\n\tz,\n]",
+	}, {
+		// A comment ending the result of a function goes after its body.
+		//
+		// The comment swallows the colon and the body.
+		name: "function result ending in a comment",
+		in:   &ast.Field{Label: ast.NewIdent("x"), Value: &ast.Func{Ret: withComment(ast.NewIdent("r"), "c"), Body: ast.NewIdent("b")}},
+		out:  "x: func() -> r // c: b",
+	}, {
+		// A comment ending the body of a comprehension goes after the
+		// comma following the comprehension.
+		//
+		// The comment swallows the comma.
+		name: "comprehension list element ending in a comment",
+		in: ast.NewList(&ast.Comprehension{
+			Clauses: []ast.Clause{&ast.IfClause{Condition: ast.NewIdent("y")}},
+			Value:   withComment(ast.NewStruct("a", ast.NewIdent("b")), "c"),
+		}, ast.NewIdent("z")),
+		out: "[\n\tif y {\n\t\t\"a\": b\n\t} // c,\n\tz,\n]",
+	}, {
+		// As above, for the body of a fallback clause.
+		//
+		// The comment swallows the comma.
+		name: "comprehension list element with a fallback ending in a comment",
+		in: ast.NewList(&ast.Comprehension{
+			Clauses:  []ast.Clause{&ast.IfClause{Condition: ast.NewIdent("y")}},
+			Value:    ast.NewStruct("a", ast.NewIdent("b")),
+			Fallback: &ast.FallbackClause{Body: withComment(ast.NewStruct("a", ast.NewIdent("c")), "c")},
+		}, ast.NewIdent("z")),
+		out: "[\n\tif y {\n\t\t\"a\": b\n\t} else {\n\t\t\"a\": c\n\t} // c,\n\tz,\n]",
+	}, {
+		// The comments ending the key, the value, and the source of a for
+		// clause go after the source, in that order.
+		//
+		// The comment ending the source comes first.
+		name: "for clause operands ending in comments on their own lines",
+		in: func() ast.Node {
+			commented := func(name, text string) *ast.Ident {
+				n := ast.NewIdent(name)
+				ast.AddComment(n, ownLineComment(text))
+				return n
+			}
+			return &ast.Comprehension{
+				Clauses: []ast.Clause{&ast.ForClause{
+					Key:    commented("k", "c1"),
+					Value:  commented("v", "c2"),
+					Source: commented("y", "c3"),
+				}},
+				Value: ast.NewStruct("a", ast.NewIdent("v")),
+			}
+		}(),
+		out: "for k, v in y\n// c3\n// c1\n// c2\n{\n\t\"a\": v\n}",
+	}, {
 		// An index or call after a receiver spanning lines, as the
 		// exporter builds for an index into a unification, stays on the
 		// receiver's last line.

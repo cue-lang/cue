@@ -1025,7 +1025,7 @@ func (c *converter) expr(x ast.Expr) doc {
 }
 
 // exprCore converts an expression without handling comments on it,
-// except for those ending its [liftedOperands], which go at the end.
+// except for those ending its lifted [tailOperands], which go at the end.
 func (c *converter) exprCore(x ast.Expr) doc {
 	if x == nil {
 		return nil
@@ -1168,7 +1168,7 @@ func (c *converter) label(l ast.Label) doc {
 		// the inner expression follow it, as neither the ")" nor the
 		// ":" may start a line.
 		slots := classifyComments(x)
-		cgs := slices.Concat(slots.prefix, c.liftTailComments(x.X), slots.suffix, slots.trailing)
+		cgs := slices.Concat(slots.prefix, c.liftOperandTails(x), slots.suffix, slots.trailing)
 		if len(cgs) == 0 {
 			return c.parenExpr(x)
 		}
@@ -1814,33 +1814,18 @@ func (c *converter) listElemRow(label ast.Label, e ast.Expr, last, trailing, omi
 	// stays glued to the value rather than being swallowed by a `//`
 	// comment.
 	slots := classifyComments(e)
-	var core doc
-	inner := e
-	if ell, ok := e.(*ast.Ellipsis); ok && ell.Type != nil {
-		inner = ell.Type
-	}
 	// A comment ending one of e's operands would be followed by the
 	// comma, so it moves to the end of the row too, before e's own.
 	// This includes those which e's renderer moves after a bracket.
-	tail := slices.Concat(c.liftOperandTails(inner), c.liftTailComments(lastOperand(e)))
-	// The parser attaches a trailing comment on `...T` to T (the
-	// rightmost token), not to the Ellipsis. exprCore would then
-	// render the comment inline after T, so the comma appended below
-	// would land inside the `//` comment and be lost. Render T's core
-	// instead and fold T's comments into this row's slots so the
-	// trailing comment is routed to the trailing cell, after the
-	// comma. The comments ending T's operands are lifted above.
-	if inner != e {
-		if ts := classifyComments(inner); len(ts.doc)+len(ts.prefix)+len(ts.suffix)+len(ts.trailing) > 0 {
-			core = cat(ellipsisLit, c.exprBody(inner))
-			slots.doc = append(slots.doc, ts.doc...)
-			slots.prefix = append(slots.prefix, ts.prefix...)
-			slots.suffix = append(slots.suffix, ts.suffix...)
-			slots.trailing = append(slots.trailing, ts.trailing...)
+	tail := c.operandTails(e, true, true)
+	core := c.exprBody(e)
+	// The doc comments of T in `...T` would go between the ellipsis and
+	// T, so they document the row instead.
+	if ell, ok := e.(*ast.Ellipsis); ok && ell.Type != nil {
+		if docs := classifyComments(ell.Type).doc; len(docs) > 0 {
+			core = cat(ellipsisLit, c.exprCore(ell.Type))
+			slots.doc = append(slots.doc, docs...)
 		}
-	}
-	if core == nil {
-		core = c.exprBody(e)
 	}
 	skipInterior := nodeManagesInteriorComments(e)
 	var trailingComment doc
@@ -1996,7 +1981,7 @@ func unaryInteriorComments(x *ast.UnaryExpr) []*ast.CommentGroup {
 // postfixExpr converts a PostfixExpr. [converter.wrapForPrecedence]
 // parenthesizes a binary operand, as `a & b ...` would parse back as
 // `a & (b ...)`. The comments ending the operand go after the operator;
-// see [liftedOperands].
+// see [tailOperands].
 func (c *converter) postfixExpr(x *ast.PostfixExpr) doc {
 	xDoc := c.wrapForPrecedence(x.X, token.HighestPrec, c.exprCore)
 	body := cat(xDoc, stringLit(x.Op.String()))
@@ -2109,10 +2094,10 @@ func (c *converter) liftTailComments(e ast.Expr) []*ast.CommentGroup {
 	return c.tails(e, true)
 }
 
-// liftOperandTails lifts the comments ending the [liftedOperands] of
-// n, for n's renderer to place at the end of its output.
+// liftOperandTails lifts the comments ending the lifted [tailOperands]
+// of n, for n's renderer to place at the end of its output.
 func (c *converter) liftOperandTails(n ast.Node) []*ast.CommentGroup {
-	return c.operandTails(n, true)
+	return c.operandTails(n, true, false)
 }
 
 // tails implements [converter.tailComments], marking the nodes whose
@@ -2121,15 +2106,7 @@ func (c *converter) tails(n ast.Node, lift bool) []*ast.CommentGroup {
 	if !c.endsWithLineComment(n) {
 		return nil
 	}
-	var out []*ast.CommentGroup
-	switch n := n.(type) {
-	case *ast.BinaryExpr:
-		out = c.tails(n.Y, lift)
-	case *ast.UnaryExpr:
-		out = c.tails(n.X, lift)
-	default:
-		out = c.operandTails(n, lift)
-	}
+	out := c.operandTails(n, lift, true)
 	if c.nodeFlags[n]&afterCommentsLifted != 0 {
 		return out // they render elsewhere
 	}
@@ -2144,12 +2121,16 @@ func (c *converter) tails(n ast.Node, lift bool) []*ast.CommentGroup {
 	return append(out, own...)
 }
 
-// operandTails returns the [converter.tails] of the [liftedOperands]
-// of n.
-func (c *converter) operandTails(n ast.Node, lift bool) []*ast.CommentGroup {
+// operandTails returns the [converter.tails] of the lifted
+// [tailOperands] of n, followed by those of its last one if last is set.
+func (c *converter) operandTails(n ast.Node, lift, last bool) []*ast.CommentGroup {
+	lifted, lastOp := tailOperands(n)
 	var out []*ast.CommentGroup
-	for _, x := range liftedOperands(n) {
+	for _, x := range lifted {
 		out = append(out, c.tails(x, lift)...)
+	}
+	if last {
+		out = append(out, c.tails(lastOp, lift)...)
 	}
 	return out
 }
@@ -3598,7 +3579,7 @@ func (c *converter) comprehension(x *ast.Comprehension) doc {
 }
 
 // clause converts a single clause. The comments ending its
-// [liftedOperands] go at the end.
+// lifted [tailOperands] go at the end.
 func (c *converter) clause(cl ast.Clause) doc {
 	tail := c.liftOperandTails(cl)
 	return cat(c.clauseBody(cl), c.trailingComments(tail))
@@ -3627,7 +3608,7 @@ func (c *converter) letClause(x *ast.LetClause) doc {
 }
 
 // forClause converts a ForClause. The comments trailing the key or the
-// value go after the source; see [liftedOperands].
+// value go after the source; see [tailOperands].
 func (c *converter) forClause(x *ast.ForClause) doc {
 	var key doc
 	tok, tokSep := forLit, forSpaceLit
@@ -3872,10 +3853,8 @@ func (c *converter) fieldRow(chain []*ast.Field) ([]row, []*ast.CommentGroup) {
 	// The comments trailing the value go after its attributes, which
 	// they would otherwise swallow.
 	trailing := slots.trailing
-	if len(leaf.Attrs) > 0 {
-		if tail := c.liftTailComments(leaf.Value); len(tail) > 0 {
-			trailing = slices.Concat(tail, trailing)
-		}
+	if tail := c.liftOperandTails(leaf); len(tail) > 0 {
+		trailing = slices.Concat(tail, trailing)
 	}
 	for _, cg := range trailing {
 		hasComment = true
@@ -4122,7 +4101,7 @@ func (c *converter) fieldValDoc(f *ast.Field, preVal doc) doc {
 	if len(f.Attrs) > 0 {
 		// The comments trailing the value go after the attributes,
 		// which they would otherwise swallow.
-		tail := c.liftTailComments(f.Value)
+		tail := c.liftOperandTails(f)
 		val = cat(appendAttrs(c.expr(f.Value), f.Attrs), c.trailingComments(tail))
 	} else {
 		val = c.fieldValExpr(f.Value)
@@ -4412,12 +4391,8 @@ func hasTrailingCommentLine(s commentSlots) bool {
 // swallow the tokens after the child, and whether the last one is on a
 // line of its own.
 func (c *converter) liftedChildComment(n ast.Node) (lifts, ownLine bool) {
-	ops := liftedOperands(n)
-	if f, ok := n.(*ast.Field); ok && len(f.Attrs) > 0 {
-		// A field's attributes go before its value's comments.
-		ops[0] = f.Value
-	}
-	for _, x := range ops {
+	lifted, _ := tailOperands(n)
+	for _, x := range lifted {
 		if c.endsWithLineComment(x) {
 			lifts, ownLine = true, c.nodeFlags[x]&endsWithOwnLineComment != 0
 		}
@@ -4425,51 +4400,48 @@ func (c *converter) liftedChildComment(n ast.Node) (lifts, ownLine bool) {
 	return lifts, ownLine
 }
 
-// liftedOperands returns the operands of n followed by a token which
-// cannot start a line, such as a closing paren, an index, the `in` of a
-// for clause, or a postfix operator. [converter.exprCore] and
-// [converter.clause] move the comments ending them to the end of n's
-// output. Missing operands are nil.
-func liftedOperands(n ast.Node) (ops [3]ast.Expr) {
+// tailOperands returns the operands of n whose ending `//` comments end
+// n's output too, so that any token following n on the same line would
+// be swallowed by them. Missing operands are nil.
+//
+// The lifted operands are followed by tokens of n which no line break
+// can separate from them, such as the closing bracket of a
+// parenthesized expression, the index after its receiver, the `in`
+// after the value of a for clause, a postfix operator, or a field's
+// attributes. n's renderer moves their comments to the end of its
+// output; see [converter.liftOperandTails].
+//
+// The last operand is the one which n renders last, with nothing after
+// it but its comments.
+func tailOperands(n ast.Node) (lifted [3]ast.Node, last ast.Node) {
 	switch n := n.(type) {
 	case *ast.ParenExpr:
-		ops[0] = n.X
+		lifted[0] = n.X
 	case *ast.IndexExpr:
-		ops[0] = n.X
+		lifted[0] = n.X
 	case *ast.CallExpr:
-		ops[0] = n.Fun
+		lifted[0] = n.Fun
 	case *ast.SliceExpr:
-		ops = [3]ast.Expr{n.X, n.Low, n.High}
+		lifted = [3]ast.Node{n.X, n.Low, n.High}
 	case *ast.ForClause:
 		if n.Key != nil {
-			ops[0] = n.Key
+			lifted[0] = n.Key
 		}
-		ops[1] = n.Value
+		lifted[1] = n.Value
+	case *ast.Field:
+		if len(n.Attrs) > 0 {
+			lifted[0] = n.Value
+		}
 	case *ast.PostfixExpr:
-		ops[0] = n.X
-	}
-	return ops
-}
-
-// lastOperand returns the operand which e renders last, or nil if e
-// has none. An operand of a binary expression with the same operator is
-// part of the same chain, whose renderer places its comments itself.
-// For `...T`, it is the last operand of T, as the ellipsis places T's
-// own comments.
-func lastOperand(e ast.Expr) ast.Expr {
-	switch x := e.(type) {
+		lifted[0] = n.X
 	case *ast.BinaryExpr:
-		if y, ok := x.Y.(*ast.BinaryExpr); !ok || y.Op != x.Op {
-			return x.Y
-		}
+		last = n.Y
 	case *ast.UnaryExpr:
-		return x.X
+		last = n.X
 	case *ast.Ellipsis:
-		if x.Type != nil {
-			return lastOperand(x.Type)
-		}
+		last = n.Type
 	}
-	return nil
+	return lifted, last
 }
 
 // endsWithLineComment reports whether n's output ends in a `//` comment,

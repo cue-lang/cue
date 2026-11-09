@@ -461,6 +461,12 @@ func init() {
 	}
 }
 
+// withComment adds a trailing comment with text to n.
+func withComment[T ast.Node](n T, text string) T {
+	ast.AddComment(n, internal.NewComment(false, text))
+	return n
+}
+
 // TestNodes tests manually constructed AST nodes,
 // which would not be produced by cue/parser but are accepted by cue/format.
 func TestNodes(t *testing.T) {
@@ -532,45 +538,33 @@ func TestNodes(t *testing.T) {
 		// A line comment runs to the end of the line, so an operator
 		// following an operand which ends with one must go before it.
 		name: "line comment ending a left operand",
-		in: func() ast.Node {
-			a := ast.NewIdent("a")
-			ast.AddComment(a, internal.NewComment(false, "c"))
-			return &ast.Field{
-				Label: ast.NewIdent("x"),
-				Value: ast.NewBinExpr(token.SUB, a,
-					ast.NewBinExpr(token.SUB, ast.NewIdent("b"), ast.NewIdent("c"))),
-			}
-		}(),
+		in: &ast.Field{
+			Label: ast.NewIdent("x"),
+			Value: ast.NewBinExpr(token.SUB, withComment(ast.NewIdent("a"), "c"),
+				ast.NewBinExpr(token.SUB, ast.NewIdent("b"), ast.NewIdent("c"))),
+		},
 		out: "x: a - // c\n\t(b - c)",
 	}, {
 		// As above, for a disjunct, such as the commented default
 		// error which cue def exports for `*_|_ | int | string`.
 		name: "line comment ending a disjunct",
-		in: func() ast.Node {
-			bottom := &ast.BottomLit{}
-			ast.AddComment(bottom, internal.NewComment(false, "c"))
-			return &ast.Field{
-				Label: ast.NewIdent("x"),
-				Value: ast.NewBinExpr(token.OR,
-					&ast.UnaryExpr{Op: token.MUL, X: bottom},
-					ast.NewIdent("int"), ast.NewIdent("string")),
-			}
-		}(),
+		in: &ast.Field{
+			Label: ast.NewIdent("x"),
+			Value: ast.NewBinExpr(token.OR,
+				&ast.UnaryExpr{Op: token.MUL, X: withComment(&ast.BottomLit{}, "c")},
+				ast.NewIdent("int"), ast.NewIdent("string")),
+		},
 		out: "x: *_|_ | // c\n\tint |\n\tstring",
 	}, {
 		// As above, for a conjunct ending with a nested binary
 		// expression.
 		name: "line comment ending a conjunct",
-		in: func() ast.Node {
-			b := ast.NewIdent("b")
-			ast.AddComment(b, internal.NewComment(false, "c"))
-			return &ast.Field{
-				Label: ast.NewIdent("x"),
-				Value: ast.NewBinExpr(token.AND,
-					ast.NewBinExpr(token.ADD, ast.NewIdent("a"), b),
-					ast.NewIdent("d")),
-			}
-		}(),
+		in: &ast.Field{
+			Label: ast.NewIdent("x"),
+			Value: ast.NewBinExpr(token.AND,
+				ast.NewBinExpr(token.ADD, ast.NewIdent("a"), withComment(ast.NewIdent("b"), "c")),
+				ast.NewIdent("d")),
+		},
 		out: "x: a+b & // c\n\td",
 	}, {
 		// As the JSON decoder builds a list without RelPos, which
@@ -587,52 +581,30 @@ func TestNodes(t *testing.T) {
 	}, {
 		// As cue def prints an erroneous comparison.
 		name: "list operand ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewList(ast.NewBinExpr(token.NEQ, ast.NewIdent("a"), v), ast.NewIdent("b"))
-		}(),
-		out: "[\n\ta != _|_, // c\n\tb,\n]",
+		in:   ast.NewList(ast.NewBinExpr(token.NEQ, ast.NewIdent("a"), withComment(&ast.BottomLit{}, "c")), ast.NewIdent("b")),
+		out:  "[\n\ta != _|_, // c\n\tb,\n]",
 	}, {
 		// As above, for a call argument.
 		name: "call operand ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewCall(ast.NewIdent("f"), ast.NewBinExpr(token.NEQ, ast.NewIdent("a"), v), ast.NewIdent("b"))
-		}(),
-		out: "f(\n\ta != _|_, // c\n\tb,\n)",
+		in:   ast.NewCall(ast.NewIdent("f"), ast.NewBinExpr(token.NEQ, ast.NewIdent("a"), withComment(&ast.BottomLit{}, "c")), ast.NewIdent("b")),
+		out:  "f(\n\ta != _|_, // c\n\tb,\n)",
 	}, {
 		// As above, for the type of an ellipsis.
 		name: "ellipsis operand ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewList(ast.NewIdent("b"), &ast.Ellipsis{Type: ast.NewBinExpr(token.NEQ, ast.NewIdent("a"), v)})
-		}(),
-		out: "[\n\tb,\n\t...a != _|_, // c\n]",
+		in:   ast.NewList(ast.NewIdent("b"), &ast.Ellipsis{Type: ast.NewBinExpr(token.NEQ, ast.NewIdent("a"), withComment(&ast.BottomLit{}, "c"))}),
+		out:  "[\n\tb,\n\t...a != _|_, // c\n]",
 	}, {
 		// As above, for an operand which a bracket follows, whose comment
 		// goes after the bracket.
 		name: "parenthesized list element ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewList(&ast.ParenExpr{X: v}, ast.NewIdent("b"))
-		}(),
-		out: "[\n\t(_|_), // c\n\tb,\n]",
+		in:   ast.NewList(&ast.ParenExpr{X: withComment(&ast.BottomLit{}, "c")}, ast.NewIdent("b")),
+		out:  "[\n\t(_|_), // c\n\tb,\n]",
 	}, {
 		// As above, for the type of an ellipsis, which has a comment of
 		// its own too.
 		name: "parenthesized ellipsis type ending in a comment",
-		in: func() ast.Node {
-			x := ast.NewIdent("x")
-			ast.AddComment(x, internal.NewComment(false, "c"))
-			p := &ast.ParenExpr{X: x}
-			ast.AddComment(p, internal.NewComment(false, "d"))
-			return ast.NewList(ast.NewIdent("a"), &ast.Ellipsis{Type: p})
-		}(),
-		out: "[\n\ta,\n\t...(x), // c\n\t// d\n]",
+		in:   ast.NewList(ast.NewIdent("a"), &ast.Ellipsis{Type: withComment(&ast.ParenExpr{X: withComment(ast.NewIdent("x"), "c")}, "d")}),
+		out:  "[\n\ta,\n\t...(x), // c\n\t// d\n]",
 	}, {
 		// The comments after the "(" of a parenthesized label stay
 		// there, each on its own line after the first.
@@ -648,12 +620,8 @@ func TestNodes(t *testing.T) {
 		// A comment ending the expression of a parenthesized label goes
 		// after its "(", as neither the ")" nor the ":" may start a line.
 		name: "parenthesized label ending in a comment",
-		in: func() ast.Node {
-			k := ast.NewIdent("k")
-			ast.AddComment(k, internal.NewComment(false, "c"))
-			return &ast.Field{Label: &ast.ParenExpr{X: k}, Value: ast.NewIdent("v")}
-		}(),
-		out: "( // c\n\tk): v",
+		in:   &ast.Field{Label: &ast.ParenExpr{X: withComment(ast.NewIdent("k"), "c")}, Value: ast.NewIdent("v")},
+		out:  "( // c\n\tk): v",
 	}, {
 		// The other comments of a parenthesized label, which only a
 		// programmatic AST can carry, go after its "(" as well.
@@ -661,8 +629,7 @@ func TestNodes(t *testing.T) {
 		in: func() ast.Node {
 			p := &ast.ParenExpr{X: ast.NewIdent("k")}
 			ast.AddComment(p, &ast.CommentGroup{Line: true, Position: 2, List: []*ast.Comment{{Text: "// c1"}}})
-			ast.AddComment(p, internal.NewComment(false, "c2"))
-			return &ast.Field{Label: p, Value: ast.NewIdent("v")}
+			return &ast.Field{Label: withComment(p, "c2"), Value: ast.NewIdent("v")}
 		}(),
 		out: "( // c1\n\t// c2\n\tk): v",
 	}, {
@@ -694,31 +661,21 @@ func TestNodes(t *testing.T) {
 		out: "f: [\n\tfor x in y\n\t// c\n\t{\n\t\t\"a\": x\n\t},\n]",
 	}, {
 		name: "struct ending in a comment",
-		in: func() ast.Node {
-			v := ast.NewLit(token.INT, "1")
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewStruct("a", v)
-		}(),
-		out: "{\n\ta: 1 // c\n}",
+		in:   ast.NewStruct("a", withComment(ast.NewLit(token.INT, "1"), "c")),
+		out:  "{\n\ta: 1 // c\n}",
 	}, {
 		name: "disjunction of structs ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewBinExpr(token.OR,
-				ast.NewStruct(&ast.Field{Label: ast.NewIdent("a"), Constraint: token.OPTION, Value: v}),
-				ast.NewStruct(&ast.Field{Label: ast.NewIdent("b"), Value: ast.NewLit(token.INT, "1")}),
-			)
-		}(),
+		in: ast.NewBinExpr(token.OR,
+			ast.NewStruct(&ast.Field{Label: ast.NewIdent("a"), Constraint: token.OPTION, Value: withComment(&ast.BottomLit{}, "c")}),
+			ast.NewStruct(&ast.Field{Label: ast.NewIdent("b"), Value: ast.NewLit(token.INT, "1")}),
+		),
 		out: "{\n\ta?: _|_ // c\n} | {b: 1}",
 	}, {
 		// As the YAML decoder builds a flow sequence with a comment.
 		name: "list ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BasicLit{ValuePos: token.Blank.Pos(), Kind: token.STRING, Value: `"a"`}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return &ast.ListLit{Lbrack: token.Blank.Pos(), Rbrack: token.Blank.Pos(), Elts: []ast.Expr{v}}
-		}(),
+		in: &ast.ListLit{Lbrack: token.Blank.Pos(), Rbrack: token.Blank.Pos(), Elts: []ast.Expr{
+			withComment(&ast.BasicLit{ValuePos: token.Blank.Pos(), Kind: token.STRING, Value: `"a"`}, "c"),
+		}},
 		out: "[\"a\", // c\n]",
 	}, {
 		// As decoders build a list with an interior comment, which
@@ -750,9 +707,11 @@ func TestNodes(t *testing.T) {
 		in: func() ast.Node {
 			y := ast.NewIdent("y")
 			ast.AddComment(y, &ast.CommentGroup{Line: true, Position: 2, List: []*ast.Comment{{Text: "// c"}}})
-			f := &ast.Field{Label: ast.NewIdent("a"), Value: ast.NewBinExpr(token.ADD, ast.NewIdent("x"), y)}
-			f.Attrs = []*ast.Attribute{{Text: "@x()"}}
-			return &ast.Field{Label: ast.NewIdent("o"), Value: ast.NewStruct(f)}
+			return &ast.Field{Label: ast.NewIdent("o"), Value: ast.NewStruct(&ast.Field{
+				Label: ast.NewIdent("a"),
+				Value: ast.NewBinExpr(token.ADD, ast.NewIdent("x"), y),
+				Attrs: []*ast.Attribute{{Text: "@x()"}},
+			})}
 		}(),
 		out: "o: {\n\ta: x + y @x() // c\n}",
 	}, {
@@ -761,8 +720,7 @@ func TestNodes(t *testing.T) {
 		in: func() ast.Node {
 			v := ast.NewLit(token.INT, "1")
 			ast.AddComment(v, &ast.CommentGroup{Position: 2, List: []*ast.Comment{{Text: "// c"}}})
-			f := &ast.Field{Label: ast.NewIdent("a"), Value: v}
-			f.Attrs = []*ast.Attribute{{Text: "@x()"}}
+			f := &ast.Field{Label: ast.NewIdent("a"), Value: v, Attrs: []*ast.Attribute{{Text: "@x()"}}}
 			return &ast.Field{Label: ast.NewIdent("o"), Value: ast.NewStruct(f, ast.NewIdent("b"), ast.NewIdent("z"))}
 		}(),
 		out: "o: {\n\ta: 1 @x() // c\n\tb: z\n}",
@@ -771,36 +729,20 @@ func TestNodes(t *testing.T) {
 		// same line goes after the bracket, as a line break cannot
 		// separate them.
 		name: "parenthesized operand ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewBinExpr(token.MUL, &ast.ParenExpr{X: ast.NewBinExpr(token.ADD, ast.NewIdent("x"), v)}, ast.NewIdent("z"))
-		}(),
-		out: "(x + _|_) * // c\n\tz",
+		in:   ast.NewBinExpr(token.MUL, &ast.ParenExpr{X: ast.NewBinExpr(token.ADD, ast.NewIdent("x"), withComment(&ast.BottomLit{}, "c"))}, ast.NewIdent("z")),
+		out:  "(x + _|_) * // c\n\tz",
 	}, {
 		name: "index receiver ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return &ast.IndexExpr{X: v, Index: ast.NewIdent("i")}
-		}(),
-		out: "_|_[i] // c",
+		in:   &ast.IndexExpr{X: withComment(&ast.BottomLit{}, "c"), Index: ast.NewIdent("i")},
+		out:  "_|_[i] // c",
 	}, {
 		name: "callee ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return ast.NewCall(v, ast.NewIdent("i"))
-		}(),
-		out: "_|_(i) // c",
+		in:   ast.NewCall(withComment(&ast.BottomLit{}, "c"), ast.NewIdent("i")),
+		out:  "_|_(i) // c",
 	}, {
 		name: "slice bound ending in a comment",
-		in: func() ast.Node {
-			v := &ast.BottomLit{}
-			ast.AddComment(v, internal.NewComment(false, "c"))
-			return &ast.SliceExpr{X: ast.NewIdent("s"), Low: v, High: ast.NewIdent("h")}
-		}(),
-		out: "s[_|_:h] // c",
+		in:   &ast.SliceExpr{X: ast.NewIdent("s"), Low: withComment(&ast.BottomLit{}, "c"), High: ast.NewIdent("h")},
+		out:  "s[_|_:h] // c",
 	}, {
 		// A same-line comment at the prefix position of a list or a
 		// binary expression trails it, so the closer of the struct
@@ -824,59 +766,35 @@ func TestNodes(t *testing.T) {
 		// A comment ending an operand which the formatter parenthesizes
 		// goes after the closing paren, which it would swallow.
 		name: "parenthesized right operand ending in a comment",
-		in: func() ast.Node {
-			c := ast.NewIdent("c")
-			ast.AddComment(c, internal.NewComment(false, "c"))
-			return &ast.Field{Label: ast.NewIdent("x"), Value: ast.NewBinExpr(token.SUB, ast.NewIdent("a"),
-				ast.NewBinExpr(token.SUB, ast.NewIdent("b"), c))}
-		}(),
+		in: &ast.Field{Label: ast.NewIdent("x"), Value: ast.NewBinExpr(token.SUB, ast.NewIdent("a"),
+			ast.NewBinExpr(token.SUB, ast.NewIdent("b"), withComment(ast.NewIdent("c"), "c")))},
 		out: "x: a - (b - c) // c",
 	}, {
 		// As with the commented bottom which cue def exports for an error.
 		name: "parenthesized disjunct ending in a comment",
-		in: func() ast.Node {
-			bottom := &ast.BottomLit{}
-			ast.AddComment(bottom, internal.NewComment(false, "c"))
-			return &ast.Field{Label: ast.NewIdent("x"), Value: ast.NewBinExpr(token.OR, ast.NewIdent("a"),
-				ast.NewBinExpr(token.OR, ast.NewIdent("b"), &ast.UnaryExpr{Op: token.MUL, X: bottom}))}
-		}(),
+		in: &ast.Field{Label: ast.NewIdent("x"), Value: ast.NewBinExpr(token.OR, ast.NewIdent("a"),
+			ast.NewBinExpr(token.OR, ast.NewIdent("b"), &ast.UnaryExpr{Op: token.MUL, X: withComment(&ast.BottomLit{}, "c")}))},
 		out: "x: a |\n\t(b | *_|_) // c",
 	}, {
 		name: "parenthesized unary operand ending in a comment",
-		in: func() ast.Node {
-			b := ast.NewIdent("b")
-			ast.AddComment(b, internal.NewComment(false, "c"))
-			return &ast.Field{Label: ast.NewIdent("x"), Value: &ast.UnaryExpr{Op: token.NOT, X: ast.NewBinExpr(token.AND, ast.NewIdent("a"), b)}}
-		}(),
-		out: "x: !(a & b) // c",
+		in:   &ast.Field{Label: ast.NewIdent("x"), Value: &ast.UnaryExpr{Op: token.NOT, X: ast.NewBinExpr(token.AND, ast.NewIdent("a"), withComment(ast.NewIdent("b"), "c"))}},
+		out:  "x: !(a & b) // c",
 	}, {
 		// The comment trails the head segment of the selector chain, as
 		// it would swallow the period otherwise.
 		name: "parenthesized selector head ending in a comment",
-		in: func() ast.Node {
-			b := ast.NewIdent("b")
-			ast.AddComment(b, internal.NewComment(false, "c"))
-			return &ast.Field{Label: ast.NewIdent("x"), Value: ast.NewSel(ast.NewBinExpr(token.AND, ast.NewIdent("a"), b), "f")}
-		}(),
-		out: "x: (a & b). // c\n\tf",
+		in:   &ast.Field{Label: ast.NewIdent("x"), Value: ast.NewSel(ast.NewBinExpr(token.AND, ast.NewIdent("a"), withComment(ast.NewIdent("b"), "c")), "f")},
+		out:  "x: (a & b). // c\n\tf",
 	}, {
 		// A postfix operator comes before the comment ending its operand,
 		// which the operand moves after its closing paren.
 		name: "postfix operator after an operand ending in a comment",
-		in: func() ast.Node {
-			c := ast.NewIdent("c")
-			ast.AddComment(c, internal.NewComment(false, "c"))
-			return &ast.Field{Label: ast.NewIdent("x"), Value: &ast.PostfixExpr{X: &ast.ParenExpr{X: c}, Op: token.ELLIPSIS}}
-		}(),
-		out: "x: (c)... // c",
+		in:   &ast.Field{Label: ast.NewIdent("x"), Value: &ast.PostfixExpr{X: &ast.ParenExpr{X: withComment(ast.NewIdent("c"), "c")}, Op: token.ELLIPSIS}},
+		out:  "x: (c)... // c",
 	}, {
 		name: "postfix operator after a parenthesized operand ending in a comment",
-		in: func() ast.Node {
-			b := ast.NewIdent("b")
-			ast.AddComment(b, internal.NewComment(false, "c"))
-			return ast.NewList(&ast.PostfixExpr{X: ast.NewBinExpr(token.AND, ast.NewIdent("a"), b), Op: token.ELLIPSIS})
-		}(),
-		out: "[\n\t(a & b)..., // c\n]",
+		in:   ast.NewList(&ast.PostfixExpr{X: ast.NewBinExpr(token.AND, ast.NewIdent("a"), withComment(ast.NewIdent("b"), "c")), Op: token.ELLIPSIS}),
+		out:  "[\n\t(a & b)..., // c\n]",
 	}, {
 		// A comment on its own line which moves to the end of a field
 		// after its attributes, or after a closing paren, is followed by

@@ -1,0 +1,222 @@
+JSON Schema patterns use ECMA-262 regular expressions, which validators
+evaluate with the "u" flag, so Go regular expressions must be translated
+to match the same strings. The translation must also be valid Go syntax
+with the same meaning, which the data tests check by decoding the
+generated schema.
+
+ECMA-262 differs for dot, which does not match \r, \u2028, or \u2029,
+and for \s. It has no inline flags, and it rejects or reads differently
+some escapes and classes. Shorthands which mean the same in both are
+kept. Multi-line anchors would need lookarounds, which Go does not
+support, so their pattern is left out.
+
+-- test.cue --
+package test
+
+dot?:       string & =~"^.+$"
+dotAll?:    string & =~"(?s)^a.b$"
+notDot?:    string & !~"^.+$"
+perlSpace?: string & =~"^\\s+$"
+
+foldCase?:  string & =~"(?i)^kelvin$"
+multiLine?: string & =~"(?m)^b$"
+ungreedy?:  string & =~"(?U)^a+$"
+
+quoted?:     string & =~"^\\Qa.b\\E$"
+punct?:      string & =~"^\\@\\#$"
+braces?:     string & =~"^a{,2}}$"
+bracket?:    string & =~"^[]a]$"
+posix?:      string & =~"^[[:alpha:]]+$"
+textAnchor?: string & =~"\\Aa\\z"
+named?:      string & =~"^(?P<x>ab|ac)$"
+control?:    string & =~"^\\a\\x00\\x{1F600}$"
+
+digits?:  string & =~"^\\d+\\b"
+word?:    string & =~"^\\w+$"
+letters?: string & =~"^\\pL\\PL$"
+
+noMatch?:    string & =~"^a[^\\s\\S]?$"
+anyChar?:    string & =~"^a[\\s\\S]b$"
+categories?: string & =~"^\\p{C}\\P{Cc}$"
+notMulti?:   string & matchN(0, [=~"(?m)^b$"])
+
+keys?: close({[=~"^.+$"]: string})
+-- datatest/tests.cue --
+package datatest
+
+ok: data: {
+	dot:        "a\rb\u2028c"
+	dotAll:     "a\nb"
+	notDot:     "a\nb"
+	perlSpace:  " \t\n\f\r"
+	foldCase:   "\u212Aelvin"
+	multiLine:  "a\nb\nc"
+	ungreedy:   "aaa"
+	quoted:     "a.b"
+	punct:      "@#"
+	braces:     "a{,2}}"
+	bracket:    "]"
+	posix:      "abc"
+	textAnchor: "a"
+	named:      "ac"
+	control:    "\u0007\u0000😀"
+	digits:     "123"
+	word:       "a_1"
+	letters:    "é1"
+	noMatch:    "a"
+	anyChar:    "a\nb"
+	categories: "\u0000a"
+	notMulti:   "a"
+	keys: "a\rb": "x"
+}
+errorDot: {
+	data: dot: "a\nb"
+	error: true
+}
+errorNotDot: {
+	data: notDot: "a\rb"
+	error: true
+}
+errorPerlSpace: {
+	data: perlSpace: "\u000b"
+	error: true
+}
+errorDotAll: {
+	data: dotAll: "a\n\nb"
+	error: true
+}
+errorQuoted: {
+	data: quoted: "axb"
+	error: true
+}
+errorPatternKey: {
+	data: keys: "a\nb": "x"
+	error: true
+}
+-- out/generate-v3/schema --
+{
+	$schema: "https://json-schema.org/draft/2020-12/schema"
+	type:    "object"
+	properties: {
+		anyChar: {
+			type:    "string"
+			pattern: "^a[\\s\\S]b$"
+		}
+		braces: {
+			type:    "string"
+			pattern: "^a{,2}}$"
+		}
+		bracket: {
+			type:    "string"
+			pattern: "^[]a]$"
+		}
+		categories: {
+			type:    "string"
+			pattern: "^\\p{C}\\P{Cc}$"
+		}
+		control: {
+			type:    "string"
+			pattern: "^\\a\\x00\\x{1F600}$"
+		}
+		digits: {
+			type:    "string"
+			pattern: "^\\d+\\b"
+		}
+		dot: {
+			type:    "string"
+			pattern: "^.+$"
+		}
+		dotAll: {
+			type:    "string"
+			pattern: "(?s)^a.b$"
+		}
+		foldCase: {
+			type:    "string"
+			pattern: "(?i)^kelvin$"
+		}
+		keys: {
+			type:                 "object"
+			additionalProperties: false
+			patternProperties: "^.+$": type: "string"
+		}
+		letters: {
+			type:    "string"
+			pattern: "^\\pL\\PL$"
+		}
+		multiLine: {
+			type:    "string"
+			pattern: "(?m)^b$"
+		}
+		named: {
+			type:    "string"
+			pattern: "^(?P<x>ab|ac)$"
+		}
+		noMatch: {
+			type:    "string"
+			pattern: "^a[^\\s\\S]?$"
+		}
+		notDot: {
+			type: "string"
+			not: pattern: "^.+$"
+		}
+		notMulti: {
+			type: "string"
+			not: {
+				type:    "string"
+				pattern: "(?m)^b$"
+			}
+		}
+		perlSpace: {
+			type:    "string"
+			pattern: "^\\s+$"
+		}
+		posix: {
+			type:    "string"
+			pattern: "^[[:alpha:]]+$"
+		}
+		punct: {
+			type:    "string"
+			pattern: "^\\@\\#$"
+		}
+		quoted: {
+			type:    "string"
+			pattern: "^\\Qa.b\\E$"
+		}
+		textAnchor: {
+			type:    "string"
+			pattern: "\\Aa\\z"
+		}
+		ungreedy: {
+			type:    "string"
+			pattern: "(?U)^a+$"
+		}
+		word: {
+			type:    "string"
+			pattern: "^\\w+$"
+		}
+	}
+}
+-- out/generate-v3/errorDot --
+errorDot.data.dot: invalid value "a\nb" (out of bound =~"^.+$"):
+    1:428
+    ./datatest/tests.cue:29:13
+-- out/generate-v3/errorDotAll --
+errorDotAll.data.dotAll: invalid value "a\n\nb" (out of bound =~"(?s)^a.b$"):
+    1:472
+    ./datatest/tests.cue:41:16
+-- out/generate-v3/errorNotDot --
+errorNotDot.data.notDot: invalid value "a\rb" (does not satisfy matchN): 1 matched, expected 0:
+    1:884
+    ./datatest/tests.cue:33:16
+-- out/generate-v3/errorPatternKey --
+errorPatternKey.data.keys."a\nb": field not allowed:
+    ./datatest/tests.cue:49:14
+-- out/generate-v3/errorPerlSpace --
+errorPerlSpace.data.perlSpace: invalid value "\v" (out of bound =~"^\\s+$"):
+    1:1012
+    ./datatest/tests.cue:37:19
+-- out/generate-v3/errorQuoted --
+errorQuoted.data.quoted: invalid value "axb" (out of bound =~"^\\Qa.b\\E$"):
+    1:1158
+    ./datatest/tests.cue:45:16
+-- out/generate-v3/ok --

@@ -801,6 +801,16 @@ func (g *generator) makeItem0(v cue.Value, mode closedMode) item {
 			g.addError(args[0], err)
 			return &itemFalse{}
 		}
+		str := &itemType{kinds: []string{"string"}}
+		re, err = ecmaRegexp(re)
+		if errors.Is(err, errUnsupportedRegexp) {
+			// Better to be overly lax than too strict.
+			return g.widened(str)
+		}
+		if err != nil {
+			g.addError(args[0], err)
+			return &itemFalse{}
+		}
 		m := g.unique.intern(&itemPattern{
 			regexp: re,
 		})
@@ -810,12 +820,7 @@ func (g *generator) makeItem0(v cue.Value, mode closedMode) item {
 			})
 		}
 		return &itemAllOf{
-			elems: []internItem{
-				g.unique.intern(&itemType{
-					kinds: []string{"string"},
-				}),
-				m,
-			},
+			elems: []internItem{g.unique.intern(str), m},
 		}
 	case cue.EqualOp,
 		cue.NotEqualOp:
@@ -1549,7 +1554,7 @@ func (g *generator) makeStructItem(v cue.Value, mode closedMode) item {
 			sel := iter.Selector()
 			switch sel.ConstraintType() {
 			case cue.PatternConstraint:
-				re, ok := regexpForValue(sel.Pattern())
+				re, ecmaRe, ok := regexpForValue(sel.Pattern())
 				if ok {
 					if re.String() == "" && acceptsAllString(sel.Pattern()) {
 						// Record the fact that we've seen a universal constraint
@@ -1558,7 +1563,7 @@ func (g *generator) makeStructItem(v cue.Value, mode closedMode) item {
 						hasUniversalConstraint = true
 					}
 					constraint := g.makeItem(iter.Value(), mode.descend())
-					addPatternProperty(re.String(), constraint)
+					addPatternProperty(ecmaRe, constraint)
 					p := pat{
 						pattern:     re,
 						constraints: make(map[internItem]bool),
@@ -2168,15 +2173,23 @@ func cueKindToJSONSchemaTypes(kind cue.Kind) []string {
 	return types
 }
 
-// regexpForValue tries to interpret v as a regular expression constraint,
-// It returns  the regular expression and reports whether it succeeded.
-func regexpForValue(v cue.Value) (*regexp.Regexp, bool) {
+// regexpForValue tries to interpret v as a regular expression constraint.
+// It returns the regular expression, its translation by [ecmaRegexp],
+// and reports whether it succeeded.
+func regexpForValue(v cue.Value) (*regexp.Regexp, string, bool) {
 	s, ok := regexpForValue1(v)
 	if !ok {
-		return nil, false
+		return nil, "", false
 	}
 	pat, err := regexp.Compile(s)
-	return pat, err == nil
+	if err != nil {
+		return nil, "", false
+	}
+	ecmaRe, err := ecmaRegexp(s)
+	if err != nil {
+		return nil, "", false
+	}
+	return pat, ecmaRe, true
 }
 
 func regexpForValue1(v cue.Value) (string, bool) {

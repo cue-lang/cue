@@ -104,11 +104,11 @@ errorPatternKey: {
 		}
 		braces: {
 			type:    "string"
-			pattern: "^a{,2}}$"
+			pattern: "^a\\{,2\\}\\}$"
 		}
 		bracket: {
 			type:    "string"
-			pattern: "^[]a]$"
+			pattern: "^[\\]a]$"
 		}
 		categories: {
 			type:    "string"
@@ -116,7 +116,7 @@ errorPatternKey: {
 		}
 		control: {
 			type:    "string"
-			pattern: "^\\a\\x00\\x{1F600}$"
+			pattern: "^\\x07\\x00😀$"
 		}
 		digits: {
 			type:    "string"
@@ -124,32 +124,29 @@ errorPatternKey: {
 		}
 		dot: {
 			type:    "string"
-			pattern: "^.+$"
+			pattern: "^[^\\n]+$"
 		}
 		dotAll: {
 			type:    "string"
-			pattern: "(?s)^a.b$"
+			pattern: "^a[\\s\\S]b$"
 		}
 		foldCase: {
 			type:    "string"
-			pattern: "(?i)^kelvin$"
+			pattern: "^[KkK][Ee][Ll][Vv][Ii][Nn]$"
 		}
 		keys: {
 			type:                 "object"
 			additionalProperties: false
-			patternProperties: "^.+$": type: "string"
+			patternProperties: "^[^\\n]+$": type: "string"
 		}
 		letters: {
 			type:    "string"
-			pattern: "^\\pL\\PL$"
+			pattern: "^\\p{L}\\P{L}$"
 		}
-		multiLine: {
-			type:    "string"
-			pattern: "(?m)^b$"
-		}
+		multiLine: type: "string"
 		named: {
 			type:    "string"
-			pattern: "^(?P<x>ab|ac)$"
+			pattern: "^(a[bc])$"
 		}
 		noMatch: {
 			type:    "string"
@@ -157,38 +154,32 @@ errorPatternKey: {
 		}
 		notDot: {
 			type: "string"
-			not: pattern: "^.+$"
+			not: pattern: "^[^\\n]+$"
 		}
-		notMulti: {
-			type: "string"
-			not: {
-				type:    "string"
-				pattern: "(?m)^b$"
-			}
-		}
+		notMulti: type: "string"
 		perlSpace: {
 			type:    "string"
-			pattern: "^\\s+$"
+			pattern: "^[\\x09\\x0A\\x0C\\x0D ]+$"
 		}
 		posix: {
 			type:    "string"
-			pattern: "^[[:alpha:]]+$"
+			pattern: "^[A-Za-z]+$"
 		}
 		punct: {
 			type:    "string"
-			pattern: "^\\@\\#$"
+			pattern: "^@#$"
 		}
 		quoted: {
 			type:    "string"
-			pattern: "^\\Qa.b\\E$"
+			pattern: "^a\\.b$"
 		}
 		textAnchor: {
 			type:    "string"
-			pattern: "\\Aa\\z"
+			pattern: "^a$"
 		}
 		ungreedy: {
 			type:    "string"
-			pattern: "(?U)^a+$"
+			pattern: "^a+?$"
 		}
 		word: {
 			type:    "string"
@@ -197,26 +188,26 @@ errorPatternKey: {
 	}
 }
 -- out/generate-v3/errorDot --
-errorDot.data.dot: invalid value "a\nb" (out of bound =~"^.+$"):
-    1:428
+errorDot.data.dot: invalid value "a\nb" (out of bound =~"^[^\\n]+$"):
+    1:432
     ./datatest/tests.cue:29:13
 -- out/generate-v3/errorDotAll --
-errorDotAll.data.dotAll: invalid value "a\n\nb" (out of bound =~"(?s)^a.b$"):
-    1:472
+errorDotAll.data.dotAll: invalid value "a\n\nb" (out of bound =~"^a[\\s\\S]b$"):
+    1:481
     ./datatest/tests.cue:41:16
 -- out/generate-v3/errorNotDot --
 errorNotDot.data.notDot: invalid value "a\rb" (does not satisfy matchN): 1 matched, expected 0:
-    1:884
+    1:897
     ./datatest/tests.cue:33:16
 -- out/generate-v3/errorPatternKey --
 errorPatternKey.data.keys."a\nb": field not allowed:
     ./datatest/tests.cue:49:14
 -- out/generate-v3/errorPerlSpace --
-errorPerlSpace.data.perlSpace: invalid value "\v" (out of bound =~"^\\s+$"):
-    1:1012
+errorPerlSpace.data.perlSpace: invalid value "\v" (out of bound =~"^[\\x09\\x0A\\x0C\\x0D ]+$"):
+    1:986
     ./datatest/tests.cue:37:19
 -- out/generate-v3/errorQuoted --
-errorQuoted.data.quoted: invalid value "axb" (out of bound =~"^\\Qa.b\\E$"):
-    1:1158
+errorQuoted.data.quoted: invalid value "axb" (out of bound =~"^a\\.b$"):
+    1:1145
     ./datatest/tests.cue:45:16
 -- out/generate-v3/ok --

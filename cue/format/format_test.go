@@ -467,6 +467,13 @@ func withComment[T ast.Node](n T, text string) T {
 	return n
 }
 
+// withInteriorComment adds a comment with text to n on a line of its own,
+// at the position of a comment inside the brackets of its last operand.
+func withInteriorComment[T ast.Node](n T, text string) T {
+	ast.AddComment(n, &ast.CommentGroup{Position: 1, List: []*ast.Comment{{Slash: token.Newline.Pos(), Text: "// " + text}}})
+	return n
+}
+
 // TestNodes tests manually constructed AST nodes,
 // which would not be produced by cue/parser but are accepted by cue/format.
 func TestNodes(t *testing.T) {
@@ -944,6 +951,23 @@ func TestNodes(t *testing.T) {
 		name: "call of a callee spanning lines",
 		in:   ast.NewCall(multiLineConjunction(), ast.NewIdent("s"), ast.NewIdent("t")),
 		out:  "(a & {\n\tb: c\n\td: e\n})(s, t)",
+	}, {
+		// The closing brace follows the comment ending the last field of a
+		// struct which also holds a comment of the enclosing expression, on
+		// the next line.
+		// TODO: the comment swallows the closer, here and in the list below.
+		name: "struct with an interior comment ending in a comment",
+		in: withInteriorComment(ast.NewBinExpr(token.AND, ast.NewIdent("a"),
+			ast.NewStruct("f", withComment(ast.NewLit(token.INT, "1"), "c"))), "i"),
+		out: "a & {\n\t// i\n\t\"f\": 1 // c}",
+	}, {
+		// The same for the closing bracket of a list.
+		name: "list with an interior comment ending in a comment",
+		in: withInteriorComment(ast.NewBinExpr(token.AND, ast.NewIdent("a"), &ast.ListLit{
+			Lbrack: token.NoSpace.Pos(),
+			Elts:   []ast.Expr{ast.NewIdent("z"), withComment(ast.NewLit(token.INT, "1"), "c")},
+		}), "i"),
+		out: "a & [\n\t// i\n\tz, 1 // c]",
 	}}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {

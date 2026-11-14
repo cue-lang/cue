@@ -2474,11 +2474,15 @@ func (c *converter) armExpr(e ast.Expr, outerPrec int) doc {
 func (c *converter) injectInteriorComments(x ast.Expr, extra []*ast.CommentGroup) doc {
 	var open, body, close doc
 	var closerRel token.RelPos
+	var lastElem ast.Node
 	switch n := x.(type) {
 	case *ast.StructLit:
 		open, close = structOpener(n), rBraceLit
 		body = c.declSlice(n.Elts)
 		closerRel = n.Rbrace.RelPos()
+		if len(n.Elts) > 0 {
+			lastElem = n.Elts[len(n.Elts)-1]
+		}
 	case *ast.ListLit:
 		open, close = listOpener(n), rBracketLit
 		omitCommas := listOmitsCommas(n.Elts, n.Lbrack, n.Rbrack)
@@ -2486,8 +2490,15 @@ func (c *converter) injectInteriorComments(x ast.Expr, extra []*ast.CommentGroup
 			body = table(rows)
 		}
 		closerRel = n.Rbrack.RelPos()
+		if len(n.Elts) > 0 {
+			lastElem = n.Elts[len(n.Elts)-1]
+		}
 	default:
 		panic(fmt.Sprintf("pretty: injectInteriorComments: unexpected %T", x))
+	}
+	// A comment ending the last element would swallow the closer.
+	if closerRel < token.Newline && c.endsWithLineComment(lastElem) {
+		closerRel = token.Newline
 	}
 	inner := c.wrapInteriorComments(body, extra, nil)
 	openBreak := doc(lineBreakHard)

@@ -955,11 +955,10 @@ func TestNodes(t *testing.T) {
 		// The closing brace follows the comment ending the last field of a
 		// struct which also holds a comment of the enclosing expression, on
 		// the next line.
-		// TODO: the comment swallows the closer, here and in the list below.
 		name: "struct with an interior comment ending in a comment",
 		in: withInteriorComment(ast.NewBinExpr(token.AND, ast.NewIdent("a"),
 			ast.NewStruct("f", withComment(ast.NewLit(token.INT, "1"), "c"))), "i"),
-		out: "a & {\n\t// i\n\t\"f\": 1 // c}",
+		out: "a & {\n\t// i\n\t\"f\": 1 // c\n}",
 	}, {
 		// The same for the closing bracket of a list.
 		name: "list with an interior comment ending in a comment",
@@ -967,7 +966,7 @@ func TestNodes(t *testing.T) {
 			Lbrack: token.NoSpace.Pos(),
 			Elts:   []ast.Expr{ast.NewIdent("z"), withComment(ast.NewLit(token.INT, "1"), "c")},
 		}), "i"),
-		out: "a & [\n\t// i\n\tz, 1 // c]",
+		out: "a & [\n\t// i\n\tz, 1 // c\n]",
 	}}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {

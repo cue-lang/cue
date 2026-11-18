@@ -4696,6 +4696,10 @@ language: version: "v0.17.0"
 
 #Inner: X: int
 #Outer: Inner: #Inner
+
+#D: a?: string
+bad: #D & {b: 2}
+list: [#D & {b: 2}]
 `)},
 		"leaf/leaf.cue": &fstest.MapFile{Data: []byte(`package leaf
 
@@ -4705,6 +4709,7 @@ import "example.com/lib"
 	lib.#Outer
 	Extra: string
 }
+#Schema: lib.#Inner
 `)},
 	}
 	insts := cueload.Instances([]string{"./leaf"}, &cueload.Config{FS: fsys})
@@ -4732,6 +4737,45 @@ import "example.com/lib"
 	}
 	if got, want := inst.ImportPath, "example.com/lib"; got != want {
 		t.Errorf("unexpected import path; got %q want %q", got, want)
+	}
+	// Evaluating leaf evaluates only part of lib; the root is all of lib,
+	// but without the errors it has when built on its own.
+	for _, tc := range []struct{ path, err string }{
+		{"bad", "<nil>"},     // should be "bad.b: field not allowed"
+		{"list[0]", "<nil>"}, // should be "list.0.b: field not allowed"
+	} {
+		got := fmt.Sprint(root.LookupPath(cue.ParsePath(tc.path)).Err())
+		if got != tc.err {
+			t.Errorf("unexpected error at %s; got %q want %q", tc.path, got, tc.err)
+		}
+	}
+
+	// Encoders compare roots, so lib has one root: its value when built on
+	// its own, whether a reference resolves before or after that build.
+	tests := []struct {
+		path          string
+		before, after bool
+	}{
+		{"#MyLeaf.Inner", false, false}, // should be true, true
+		{"#Schema", true, true},
+	}
+	resolve := func() (roots []cue.Value) {
+		for _, tc := range tests {
+			root, _ := val.LookupPath(cue.ParsePath(tc.path)).ReferencePath()
+			roots = append(roots, root)
+		}
+		return roots
+	}
+	before := resolve()
+	lib := ctx.BuildInstance(insts[0].Imports[0])
+	after := resolve()
+	for i, tc := range tests {
+		if got := before[i] == lib; got != tc.before {
+			t.Errorf("root of %s before building lib is the built lib: got %v want %v", tc.path, got, tc.before)
+		}
+		if got := after[i] == lib; got != tc.after {
+			t.Errorf("root of %s after building lib is the built lib: got %v want %v", tc.path, got, tc.after)
+		}
 	}
 }
 

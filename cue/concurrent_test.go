@@ -861,6 +861,7 @@ import "example.com/lib"
 `)},
 	}
 	for _, p := range []string{
+		"#MyLeaf.Inner",
 		"#Schema",
 	} {
 		insts := cueload.Instances([]string{"./leaf"}, &cueload.Config{FS: fsys})

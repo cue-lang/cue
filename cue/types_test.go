@@ -4685,8 +4685,8 @@ func TestZeroValue(t *testing.T) {
 
 // TestReferencePathEmbeddedImport is a regression test for
 // https://cuelang.org/issue/4436: a reference reached through an embedded
-// cross-package definition resolves to a per-evaluation instance of the
-// imported package, whose root must still map to its build instance.
+// cross-package definition resolves into the imported package, whose root
+// must map to its build instance.
 func TestReferencePathEmbeddedImport(t *testing.T) {
 	fsys := fstest.MapFS{
 		"cue.mod/module.cue": &fstest.MapFile{Data: []byte(`module: "example.com"
@@ -4739,10 +4739,10 @@ import "example.com/lib"
 		t.Errorf("unexpected import path; got %q want %q", got, want)
 	}
 	// Evaluating leaf evaluates only part of lib; the root is all of lib,
-	// but without the errors it has when built on its own.
+	// with the errors it has when built on its own.
 	for _, tc := range []struct{ path, err string }{
-		{"bad", "<nil>"},     // should be "bad.b: field not allowed"
-		{"list[0]", "<nil>"}, // should be "list.0.b: field not allowed"
+		{"bad", "bad.b: field not allowed"},
+		{"list[0]", "list.0.b: field not allowed"},
 	} {
 		got := fmt.Sprint(root.LookupPath(cue.ParsePath(tc.path)).Err())
 		if got != tc.err {
@@ -4756,7 +4756,7 @@ import "example.com/lib"
 		path          string
 		before, after bool
 	}{
-		{"#MyLeaf.Inner", false, false}, // should be true, true
+		{"#MyLeaf.Inner", true, true},
 		{"#Schema", true, true},
 	}
 	resolve := func() (roots []cue.Value) {

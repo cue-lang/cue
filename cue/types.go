@@ -2108,12 +2108,18 @@ func reference(rt *runtime.Runtime, c *adt.OpContext, env *adt.Environment, r ad
 
 // mkPath returns the root of v and the path from it to v, or nothing if v
 // lies within a let field or an anonymous vertex, such as a comprehension's
-// scope, which no path can address.
+// scope, which no path can address. The root of a package which r built comes
+// from [runtime.Runtime.FinalizedRoot].
 func mkPath(r *runtime.Runtime, v *adt.Vertex) (root *adt.Vertex, path []Selector) {
 	if !v.MayAttach() {
 		return nil, nil
 	}
 	if v.Parent == nil {
+		if t := v.ImportTemplate(); t != nil {
+			if root := r.FinalizedRoot(t); root != nil {
+				return root, nil
+			}
+		}
 		return v, nil
 	}
 	root, path = mkPath(r, v.Parent)

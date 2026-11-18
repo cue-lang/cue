@@ -138,6 +138,10 @@ type index struct {
 	id           uint64
 	nextUniqueID uint64
 	typeCache    sync.Map // map[reflect.Type]evaluated
+
+	// roots holds the finalized root of each shared build, by its template;
+	// see [Runtime.FinalizedRoot].
+	roots sync.Map // map[*adt.Vertex]func() *adt.Vertex
 }
 
 var lastIndexID atomic.Uint64
@@ -252,6 +256,36 @@ func (r *Runtime) GetInstanceFromNode(key *adt.Vertex) *build.Instance {
 	defer r.index.lock.RUnlock()
 
 	return r.index.imports[key]
+}
+
+// FinalizedRoot returns the finalized root of the package which r built
+// without options as template, or nil if template is not such a build.
+//
+// The root is an instance of template which r evaluates once and keeps, so
+// that a package has one root however it is reached: built on its own, or via
+// a reference from an importer. template itself is never evaluated, as each
+// importer reads it to make an instance of its own, which may be evaluated
+// only in part; see [adt.OpContext.ImportInstance].
+func (r *Runtime) FinalizedRoot(template *adt.Vertex) *adt.Vertex {
+	f, ok := r.index.roots.Load(template)
+	if !ok {
+		// Another runtime's template would be evaluated without its imports,
+		// and the index would keep it alive.
+		r.index.lock.RLock()
+		_, shared := r.index.imports[template]
+		r.index.lock.RUnlock()
+		if !shared {
+			return nil
+		}
+		f, _ = r.index.roots.LoadOrStore(template, sync.OnceValue(func() *adt.Vertex {
+			c := adt.NewContext(r, nil)
+			v := c.ImportInstance(template)
+			v.Finalize(c)
+			adt.AddStats(c)
+			return v
+		}))
+	}
+	return f.(func() *adt.Vertex)()
 }
 
 // built returns the root and the errors of an earlier build of key, if any.

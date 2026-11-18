@@ -2083,7 +2083,9 @@ func reference(rt *runtime.Runtime, c *adt.OpContext, env *adt.Environment, r ad
 
 	case *adt.ImportReference:
 		if x.Instance != nil {
-			inst = rt.LoadInstance(x.Instance)
+			if t := rt.LoadInstance(x.Instance); t != nil {
+				inst = rt.FinalizedRoot(t)
+			}
 		} else {
 			inst = rt.LoadBuiltin(rt.LabelStr(x.ImportPath))
 		}

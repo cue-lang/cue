@@ -833,6 +833,71 @@ func TestConcurrentReferencePath(t *testing.T) {
 
 }
 
+// TestConcurrentReferencePathImport tests concurrent
+// [cue.Value.ReferencePath] calls returning the root of an imported package,
+// while [cue.Context.BuildInstance] builds that package on its own.
+func TestConcurrentReferencePathImport(t *testing.T) {
+	fsys := fstest.MapFS{
+		"cue.mod/module.cue": &fstest.MapFile{Data: []byte(`module: "example.com"
+language: version: "v0.16.0"
+`)},
+		// Evaluating the ellipsis writes to the root which evaluates it.
+		"lib/lib.cue": &fstest.MapFile{Data: []byte(`package lib
+
+#Inner: X: int
+#Outer: Inner: #Inner
+other: [for i in [1, 2, 3] {i * 2}]
+...
+`)},
+		"leaf/leaf.cue": &fstest.MapFile{Data: []byte(`package leaf
+
+import "example.com/lib"
+
+#MyLeaf: {
+	lib.#Outer
+	Extra: string
+}
+#Schema: lib.#Inner
+`)},
+	}
+	for _, p := range []string{
+		"#Schema",
+	} {
+		insts := cueload.Instances([]string{"./leaf"}, &cueload.Config{FS: fsys})
+		if err := insts[0].Err; err != nil {
+			t.Fatal(err)
+		}
+		ctx := cuecontext.New()
+		v := ctx.BuildInstance(insts[0])
+		if err := v.Err(); err != nil {
+			t.Fatal(err)
+		}
+		ref := v.LookupPath(cue.ParsePath(p))
+		resolve := func() {
+			runConcurrent(t, func() {
+				root, _ := ref.ReferencePath()
+				if !root.Exists() {
+					t.Error("no root found for reference path")
+					return
+				}
+				if err := root.Validate(cue.Concrete(true)); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		// Resolve while and after lib is built on its own.
+		var lib cue.Value
+		var wg sync.WaitGroup
+		wg.Go(func() { lib = ctx.BuildInstance(insts[0].Imports[0]) })
+		resolve()
+		wg.Wait()
+		resolve()
+		if root, _ := ref.ReferencePath(); root != lib {
+			t.Errorf("root of %s is not the built lib", p)
+		}
+	}
+}
+
 // TestConcurrentKindAndType tests concurrent kind and type checking.
 func TestConcurrentKindAndType(t *testing.T) {
 	ctx := cuecontext.New()

@@ -47,7 +47,8 @@ func (c *Config) hasOptions() bool {
 // imports have no cycles, as [build.Instance.Imports] requires.
 //
 // Only a build without options is shared with later builds and importers of
-// b. A build with options compiles a copy of b each time.
+// b. A build with options compiles a copy of b each time. Importers read the
+// root of a shared build, so evaluate it via [Runtime.FinalizedRoot].
 func (x *Runtime) Build(cfg *Config, b *build.Instance) (*adt.Vertex, errors.Error) {
 	if err := b.Complete(); err != nil {
 		return nil, b.Err

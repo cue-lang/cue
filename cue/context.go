@@ -141,6 +141,16 @@ func (c *Context) BuildInstance(i *build.Instance, options ...BuildOption) Value
 	if err != nil {
 		return c.makeError(err)
 	}
+	return c.makeInstance(v)
+}
+
+// makeInstance is [Context.make] for the root of a built package. The runtime
+// evaluates a shared build, and keeps one root for it.
+func (c *Context) makeInstance(v *adt.Vertex) Value {
+	r := c.runtime()
+	if root := r.FinalizedRoot(v); root != nil {
+		return makeValue(r, root, nil)
+	}
 	return c.make(v)
 }
 
@@ -163,7 +173,7 @@ func (c *Context) BuildInstances(instances []*build.Instance) ([]Value, error) {
 			errs = errors.Append(errs, err)
 			a = append(a, c.makeError(err))
 		} else {
-			a = append(a, c.make(v))
+			a = append(a, c.makeInstance(v))
 		}
 	}
 	return a, errs

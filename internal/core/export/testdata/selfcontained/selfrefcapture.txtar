@@ -1,0 +1,23 @@
+# A hoisted value which refers to itself does so through the field which
+# wraps it. A declaration of that name within the value must not capture the
+# reference, also where it is not among the fields of the value: a field of a
+# let or of the source of a comprehension, or an alias.
+#path: out
+
+-- in.cue --
+y: string
+
+let L = {_x: {a: 5}, d: _h.s.a}
+_h: {s: {a: y, m: L}}
+
+#F: {a: y, for k, v in {#x: {a: 5}, q: #F.a} {(k): v}}
+#A: {a: y, b~#x: "\(a)!", c: #x, d: {e: #A.a}}
+
+out: {
+	viaLet:     _h.s
+	viaLet2:    _h.s
+	forSource:  #F
+	forSource2: #F
+	alias:      #A
+	alias2:     #A
+}

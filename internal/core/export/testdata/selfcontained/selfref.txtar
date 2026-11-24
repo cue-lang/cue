@@ -1,0 +1,28 @@
+# A hoisted value which refers to one of its own fields through the field or
+# let it is hoisted from cannot do so through the let it is hoisted to, as a
+# let cannot refer to itself.
+#path: out
+
+-- in.cue --
+y: string
+_h: {s: {a: y, b: "\(a)!", c: s.b}}
+#D: {a: y, b: "\(a)!", c: #D.b}
+let L = {s: {a: y, b: "\(a)!", c: s.b}}
+
+// These values have fields of their own named as the fields which wrap a
+// hoisted value.
+_g: {s: {a: y, _x: {a: 5}, c: {d: s.a}}}
+#E: {s: {a: y, #x: {a: 5}, c: {d: #E.s.a}}}
+out: {
+	hidden:       "\(_h.s.c)"
+	hiddenStruct: _h.s
+	def:          "\(#D.c)"
+	defStruct:    #D
+	viaLet:       "\(L.s.c)"
+	viaLetStruct: L.s
+
+	hiddenOwn:       "\(_g.s.c.d)"
+	hiddenOwnStruct: _g.s
+	defOwn:          "\(#E.s.c.d)"
+	defOwnStruct:    #E.s
+}

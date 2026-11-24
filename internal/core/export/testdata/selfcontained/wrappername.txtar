@@ -1,0 +1,11 @@
+# The definition which wraps a hoisted value must not capture a reference
+# from within that value to a field of the same name in the exported value.
+#path: out
+
+-- in.cue --
+#D: {v: out.#x.a, w: 1}
+out: {
+	#x: {a: string}
+	p: #D
+	q: #D
+}

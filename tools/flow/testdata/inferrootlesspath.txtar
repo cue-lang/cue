@@ -1,0 +1,85 @@
+#InferTasks: true
+# A task inferred within a rootless value has the path `t` relative to that
+# value, so the task at `t` outside the root, which nothing refers to, runs
+# in its place.
+-- in.cue --
+t: {
+	$id: "valToOut"
+	val: "top"
+	out: string
+}
+root: c: {
+	$id: "valToOut"
+	val: ({t: {$id: "valToOut", val: "x", out: string}, r: t.out}).r
+	out: string
+}
+-- out/run-v3/errors --
+-- out/run-v3/t0 --
+graph TD
+  t0("root.c [Waiting]")
+  t0-->t1
+  t1("t [Ready]")
+
+-- out/run-v3/t1 --
+graph TD
+  t0("root.c [Ready]")
+  t0-->t1
+  t1("t [Terminated]")
+
+-- out/run-v3/t1/value --
+{
+	$id: "valToOut"
+	val: "top"
+	out: "top"
+}
+-- out/run-v3/t1/stats --
+Leaks:  3
+Freed:  25
+Reused: 21
+Allocs: 7
+Retain: 0
+
+Unifications: 23
+Conjuncts:    30
+Disjuncts:    0
+ResolveDep:   2
+
+NumCloseIDs: 4
+-- out/run-v3/t2 --
+graph TD
+  t0("root.c [Terminated]")
+  t0-->t1
+  t1("t [Terminated]")
+
+-- out/run-v3/t2/value --
+{
+	$id: "valToOut"
+	val: string
+	out: string
+}
+-- out/run-v3/t2/stats --
+Leaks:  3
+Freed:  9
+Reused: 3
+Allocs: 9
+Retain: 0
+
+Unifications: 11
+Conjuncts:    12
+Disjuncts:    0
+ResolveDep:   2
+
+NumCloseIDs: 1
+-- out/run-v3/stats/totals --
+Leaks:  6
+Freed:  34
+Reused: 24
+Allocs: 16
+Retain: 0
+
+Unifications: 34
+Conjuncts:    42
+Disjuncts:    0
+ResolveDep:   4
+
+NumCloseIDs: 5

@@ -26,3 +26,127 @@ out: {
 	defOwn:          "\(#E.s.c.d)"
 	defOwnStruct:    #E.s
 }
+-- out/self-v3/default --
+hidden:       "\(S.c)"
+hiddenStruct: S
+def:          "\(D.#x_1.c)"
+defStruct:    D.#x_1
+viaLet: "\({
+	s: {
+		a: Y
+		b: "\(a)!"
+		c: s.b
+	}
+}.s.c)"
+viaLetStruct: {
+	s: {
+		a: Y
+		b: "\(a)!"
+		c: s.b
+	}
+}.s
+hiddenOwn:       "\(S_1.c.d)"
+hiddenOwnStruct: S_1
+defOwn:          "\(S_2.#x_1.c.d)"
+defOwnStruct:    S_2.#x_1
+
+//cue:path: y
+let Y = string
+
+//cue:path: _h.s
+let S = {
+	_x_1: {
+		a: Y
+		b: "\(a)!"
+		c: _x_1.b
+	}
+}._x_1
+
+//cue:path: #D
+let D = {
+	#x_1: {
+		a: Y
+		b: "\(a)!"
+		c: #x_1.b
+	}
+}
+
+//cue:path: _g.s
+let S_1 = {
+	_x_2: {
+		a: Y
+		_x: a: 5
+		c: d:  _x_2.a
+	}
+}._x_2
+
+//cue:path: #E.s
+let S_2 = {
+	#x_1: {
+		a: Y
+		#x: a: 5
+		c: d:  #x_1.a
+	}
+}
+-- out/self-v3-noshare/default --
+hidden:       "\(S.c)"
+hiddenStruct: S
+def:          "\(D.#x_1.c)"
+defStruct:    D.#x_1
+viaLet: "\({
+	s: {
+		a: Y
+		b: "\(a)!"
+		c: s.b
+	}
+}.s.c)"
+viaLetStruct: {
+	s: {
+		a: Y
+		b: "\(a)!"
+		c: s.b
+	}
+}.s
+hiddenOwn:       "\(S_1.c.d)"
+hiddenOwnStruct: S_1
+defOwn:          "\(S_2.#x_1.c.d)"
+defOwnStruct:    S_2.#x_1
+
+//cue:path: y
+let Y = string
+
+//cue:path: _h.s
+let S = {
+	_x_1: {
+		a: Y
+		b: "\(a)!"
+		c: _x_1.b
+	}
+}._x_1
+
+//cue:path: #D
+let D = {
+	#x_1: {
+		a: Y
+		b: "\(a)!"
+		c: #x_1.b
+	}
+}
+
+//cue:path: _g.s
+let S_1 = {
+	_x_2: {
+		a: Y
+		_x: a: 5
+		c: d:  _x_2.a
+	}
+}._x_2
+
+//cue:path: #E.s
+let S_2 = {
+	#x_1: {
+		a: Y
+		#x: a: 5
+		c: d:  #x_1.a
+	}
+}

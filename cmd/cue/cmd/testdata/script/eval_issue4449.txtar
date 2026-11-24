@@ -21,9 +21,11 @@ _ &
     }
 
 //cue:path: export.objects
-let OBJECTS = ({
-    in: _
-    out: p: {
-        for x in in.deployment {}
-    }
-} & {in: OBJECTS}).out & {{[string]: _}}
+let OBJECTS = {
+    _x: ({
+        in: _
+        out: p: {
+            for x in in.deployment {}
+        }
+    } & {in: _x}).out & {{[string]: _}}
+}._x

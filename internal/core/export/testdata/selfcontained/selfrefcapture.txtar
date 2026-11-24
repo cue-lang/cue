@@ -21,3 +21,77 @@ out: {
 	alias:      #A
 	alias2:     #A
 }
+-- out/self-v3/default --
+viaLet:     S
+viaLet2:    S
+forSource:  F.#x
+forSource2: F.#x
+alias:      A.#x
+alias2:     A.#x
+
+//cue:path: _h.s
+let S = {
+	_x~(_x_1): {
+		a: Y
+		m: {
+			_x: a: 5
+			d: _x_1.a
+		}
+	}
+}._x
+
+//cue:path: y
+let Y = string
+
+//cue:path: #F
+let F = {
+	#x~(#x_1): {
+		a: Y
+		for k, v in {
+			#x: a: 5
+			q: #x_1.a
+		} {
+			(k): v
+		}
+	}
+}
+
+//cue:path: #A
+let A = {#x~(#x_3): {a: Y, b~(#x_2): "\(a)!", c: #x_2, d: e: #x_3.a}}
+-- out/self-v3-noshare/default --
+viaLet:     S
+viaLet2:    S
+forSource:  F.#x
+forSource2: F.#x
+alias:      A.#x
+alias2:     A.#x
+
+//cue:path: _h.s
+let S = {
+	_x~(_x_1): {
+		a: Y
+		m: {
+			_x: a: 5
+			d: _x_1.a
+		}
+	}
+}._x
+
+//cue:path: y
+let Y = string
+
+//cue:path: #F
+let F = {
+	#x~(#x_1): {
+		a: Y
+		for k, v in {
+			#x: a: 5
+			q: #x_1.a
+		} {
+			(k): v
+		}
+	}
+}
+
+//cue:path: #A
+let A = {#x~(#x_3): {a: Y, b~(#x_2): "\(a)!", c: #x_2, d: e: #x_3.a}}

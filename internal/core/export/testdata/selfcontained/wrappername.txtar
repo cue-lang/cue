@@ -9,3 +9,27 @@ out: {
 	p: #D
 	q: #D
 }
+-- out/self-v3/default --
+#x: a: string
+p: D.#x_1
+q: D.#x_1
+
+//cue:path: #D
+let D = {
+	#x_1: {
+		v: #x.a
+		w: 1
+	}
+}
+-- out/self-v3-noshare/default --
+#x: a: string
+p: D.#x_1
+q: D.#x_1
+
+//cue:path: #D
+let D = {
+	#x_1: {
+		v: #x.a
+		w: 1
+	}
+}

@@ -16,6 +16,7 @@ package export
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -97,9 +98,11 @@ type pivotter struct {
 	inlining map[*adt.Vertex]bool
 
 	// exporting is the dep currently being exported by addExternal, used to
-	// detect self-referential lets and generate inner definition references
-	// instead.
+	// detect self-referential lets; see [pivotter.selfLabel].
 	exporting *depData
+
+	// def is the result of [pivotter.defLabel].
+	def adt.Feature
 
 	decls []ast.Decl
 }
@@ -110,8 +113,16 @@ type depData struct {
 	dstNode   *adt.Vertex
 	dstImport *adt.ImportReference
 
-	ident        adt.Feature
-	path         []adt.Feature
+	ident adt.Feature
+	path  []adt.Feature
+
+	// wrap is the field wrapping the hoisted value within its let, if any:
+	// the definition at the end of path, or else the hidden field of
+	// [pivotter.selfLabel]. selfRefs are the references to it from within
+	// the value.
+	wrap     adt.Feature
+	selfRefs []*ast.Ident
+
 	useCount     int // Other reference using this vertex
 	included     bool
 	needTopLevel bool
@@ -316,29 +327,30 @@ func (p *pivotter) makeParentPath(d *depData) {
 
 	// Make it a definition if we need it.
 	if d.dstNode.IsRecursivelyClosed() {
-		d.path = append(d.path, adt.MakeIdentLabel(p.x.ctx, "#x", ""))
+		d.wrap = p.defLabel()
+		d.path = append(d.path, d.wrap)
 	}
+}
+
+// defLabel returns the definition which wraps a closed hoisted value, named
+// apart from any name in use.
+func (p *pivotter) defLabel() adt.Feature {
+	if p.def == 0 {
+		p.def, _ = p.x.uniqueFeature("#x")
+	}
+	return p.def
 }
 
 // makeAlternativeReference computes the alternative path for the reference.
 func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Expr {
 	d := ref.dst
 
-	// If this reference points back to the dep we're currently exporting
-	// as a let binding, and the dep has a definition wrapper (len > 1),
-	// generate a reference to the inner definition label instead of the
-	// let identifier. This avoids self-referential lets, which CUE does
-	// not support, while definitions can be self-referential.
-	if d == p.exporting && d.parent == nil && len(d.path) > 1 {
-		return p.x.ident(d.path[len(d.path)-1])
-	}
-
 	// Determine if the reference can be inline.
 
 	var path []adt.Feature
 	if d.parent == nil {
 		// Get canonical vertexData.
-		path = d.path
+		path = p.basePath(d)
 	} else {
 		pathLen, pkgRef := relPathLength(r)
 		path = d.node().Path()
@@ -362,14 +374,18 @@ func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Ex
 		}
 
 		path = path[len(path)-count:]
-		path = append(d.parent.path, path...)
+		path = slices.Concat(p.basePath(d.parent), path)
 	}
 
 	if len(path) == 0 {
 		path = append(path, p.x.ctx.StringLabel("ROOT"))
 	}
 
-	var x ast.Expr = p.x.ident(path[0])
+	root := p.x.ident(path[0])
+	if e := p.exporting; e != nil && (d == e || d.parent == e) {
+		e.selfRefs = append(e.selfRefs, root)
+	}
+	var x ast.Expr = root
 
 	for _, f := range path[1:] {
 		if f.IsInt() {
@@ -386,6 +402,24 @@ func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Ex
 	}
 
 	return x
+}
+
+// basePath returns the path which refers to the root dependency d.
+func (p *pivotter) basePath(d *depData) []adt.Feature {
+	if d == p.exporting {
+		return []adt.Feature{p.selfLabel(d)}
+	}
+	return d.path
+}
+
+// selfLabel returns the field wrapping the value of d, through which the
+// value refers to itself, as a let cannot. A value which is not wrapped in a
+// definition gets a hidden field.
+func (p *pivotter) selfLabel(d *depData) adt.Feature {
+	if d.wrap == 0 {
+		d.wrap, _ = p.x.uniqueFeature("_x")
+	}
+	return d.wrap
 }
 
 func (d *depData) stepsToParent() int {
@@ -516,16 +550,29 @@ func (p *pivotter) addExternal(d *depData) {
 		return
 	}
 
-	saved := p.exporting
 	p.exporting = d
 	expr := p.x.expr(nil, d.node())
-	p.exporting = saved
+	p.exporting = nil
 
-	if len(d.path) > 1 {
+	// Link each self reference to the wrapped value, past any value alias,
+	// so that Sanitize binds an alias where the wrapper is shadowed.
+	var node ast.Node = expr
+	if a, ok := expr.(*ast.Alias); ok {
+		node = a.Expr
+	}
+	for _, r := range d.selfRefs {
+		r.Node = node
+	}
+
+	if d.wrap != 0 {
 		expr = ast.NewStruct(&ast.Field{
-			Label: p.x.stringLabel(d.path[1]),
+			Label: p.x.stringLabel(d.wrap),
 			Value: expr,
 		})
+		if len(d.path) == 1 {
+			// Select the value back out, so that d.path still refers to it.
+			expr = &ast.SelectorExpr{X: expr, Sel: p.x.stringLabel(d.wrap)}
+		}
 	}
 	let := &ast.LetClause{
 		Ident: p.x.ident(d.path[0]),

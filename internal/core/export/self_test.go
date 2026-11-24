@@ -49,17 +49,6 @@ func TestSelfContained(t *testing.T) {
 			"self-v3/selfcontained/cyclic":         `reference not properly substituted`,
 			"self-v3-noshare/selfcontained/cyclic": `reference not properly substituted`,
 
-			// A hoisted value refers to itself through its own let.
-			"self-v3/selfcontained/selfref":                `let[].c: reference "S" not found:`,
-			"self-v3-noshare/selfcontained/selfref":        `let[].c: reference "S" not found:`,
-			"self-v3/selfcontained/selfrefcapture":         `let[].m.d: reference "S" not found:`,
-			"self-v3-noshare/selfcontained/selfrefcapture": `let[].m.d: reference "S" not found:`,
-
-			// The definition wrapping a hoisted value captures a reference
-			// to a field of the exported value.
-			"self-v3/selfcontained/wrappername":         `p.v: undefined field: a`,
-			"self-v3-noshare/selfcontained/wrappername": `p.v: undefined field: a`,
-
 			// The hoisted let bindings leave self references dangling and
 			// replace the comprehension body with an unrelated reference.
 			"self-v3/selfcontained/issue2944":         `result.tests.0: field not allowed`,

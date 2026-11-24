@@ -268,7 +268,9 @@ func (c *Controller) findImpliedTask(d dep.Dependency) *Task {
 			return t
 		}
 
-		if !d.IsRoot() {
+		// A rootless value has no path to fill a result in, so no task is
+		// inferred there.
+		if !d.IsRoot() && n.Rooted() {
 			v := value.Make(c.opCtx, n)
 
 			if t := c.getTask(nil, v); t != nil {

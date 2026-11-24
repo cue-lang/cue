@@ -1,7 +1,7 @@
 #InferTasks: true
 # A reference into a rootless value, as in `({t: {...}, r: t.out}).r`, infers
-# a task at `t`, which has no path to fill a result in, so it never runs and
-# the flow deadlocks.
+# no task at `t`, which has no path to fill a result in, so the flow does not
+# wait for one which never runs.
 -- in.cue --
 root: c: {
 	$id: "valToOut"
@@ -9,14 +9,34 @@ root: c: {
 	out: string
 }
 -- out/run-v3/errors --
-error: run loop: deadlock
 -- out/run-v3/t0 --
 graph TD
-  t0("root.c [Waiting]")
-  t0-->t1
-  t1("t [Ready]")
+  t0("root.c [Ready]")
 
 -- out/run-v3/stats/totals --
+Leaks:  3
+Freed:  9
+Reused: 3
+Allocs: 9
+Retain: 0
+
+Unifications: 11
+Conjuncts:    12
+Disjuncts:    0
+ResolveDep:   2
+
+NumCloseIDs: 1
+-- out/run-v3/t1 --
+graph TD
+  t0("root.c [Terminated]")
+
+-- out/run-v3/t1/value --
+{
+	$id: "valToOut"
+	val: string
+	out: string
+}
+-- out/run-v3/t1/stats --
 Leaks:  3
 Freed:  9
 Reused: 3

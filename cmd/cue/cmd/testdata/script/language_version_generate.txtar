@@ -24,6 +24,30 @@ exec cue get crd --language-version v0.17.0 --group example.com crd.yaml
 exists v1/foo.cue
 cd ..
 
+# From outside any module, the flag applies even to input inside one:
+# v0.14.0 has no unary ==.
+exec cue get crd --language-version v0.14.0 --group example.com mod/crd.yaml
+grep 'weight\?: \(>=1 & <=1 \| >=2 & <=2\) & int' v1/foo.cue
+
+# Without the flag, cue get crd ignores the module's version, v0.14.0, and
+# writes unary == bounds, which need v0.15.0.
+cd oldmod
+exec cue get crd --group example.com crd.yaml
+cmp v1/foo.cue ../expect/crd-v0.14.0
+! exec cue vet ./v1
+stderr 'expected operand, found .==.'
+
+# Nor for input from outside the module, such as standard input.
+rm v1
+stdin crd.yaml
+exec cue get crd --language-version v0.17.0 --group example.com yaml: -
+grep 'weight\?: \(==1 \| ==2\) & int' v1/foo.cue
+rm v1
+cp crd.yaml ../outside.yaml
+exec cue get crd --language-version v0.17.0 --group example.com ../outside.yaml
+grep 'weight\?: \(==1 \| ==2\) & int' v1/foo.cue
+cd ..
+
 # cue fmt parses packages at the chosen version. --files rejects a chosen
 # version before changing any file.
 ! exec cue fmt alias.cue
@@ -115,6 +139,58 @@ spec:
     schema:
       openAPIV3Schema:
         type: object
+        properties:
+          weight:
+            type: integer
+            enum: [1, 2]
+-- oldmod/cue.mod/module.cue --
+module: "oldmod.test"
+language: version: "v0.14.0"
+-- oldmod/crd.yaml --
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+spec:
+  group: example.com
+  names:
+    plural: foos
+    singular: foo
+    kind: Foo
+  scope: Namespaced
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          weight:
+            type: integer
+            enum: [1, 2]
+-- expect/crd-v0.14.0 --
+package v1
+
+#Foo: {
+	_embeddedResource
+	weight?: (==1 | ==2) & int
+
+	_embeddedResource: {
+		apiVersion!: string
+		kind!:       string
+		metadata?:   {...}
+	}
+	apiVersion: "example.com/v1"
+	kind:       "Foo"
+	metadata!: {
+		name!:      string
+		namespace!: string
+		labels?: [string]:      string
+		annotations?: [string]: string
+		...
+	}
+}
 -- alias.cue --
 _alias:   X={a: 1, b: X.a}
 -- alias-unformatted.cue --

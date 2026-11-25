@@ -29,23 +29,21 @@ cd ..
 exec cue get crd --language-version v0.14.0 --group example.com mod/crd.yaml
 grep 'weight\?: \(>=1 & <=1 \| >=2 & <=2\) & int' v1/foo.cue
 
-# Without the flag, cue get crd ignores the module's version, v0.14.0, and
-# writes unary == bounds, which need v0.15.0.
+# Without the flag, cue get crd targets the module's version, v0.14.0.
 cd oldmod
 exec cue get crd --group example.com crd.yaml
 cmp v1/foo.cue ../expect/crd-v0.14.0
-! exec cue vet ./v1
-stderr 'expected operand, found .==.'
+exec cue vet ./v1
 
-# Nor for input from outside the module, such as standard input.
+# The same goes for input from outside the module, such as standard input.
 rm v1
 stdin crd.yaml
 exec cue get crd --language-version v0.17.0 --group example.com yaml: -
-grep 'weight\?: \(==1 \| ==2\) & int' v1/foo.cue
+grep 'weight\?: \(>=1 & <=1 \| >=2 & <=2\) & int' v1/foo.cue
 rm v1
 cp crd.yaml ../outside.yaml
 exec cue get crd --language-version v0.17.0 --group example.com ../outside.yaml
-grep 'weight\?: \(==1 \| ==2\) & int' v1/foo.cue
+grep 'weight\?: \(>=1 & <=1 \| >=2 & <=2\) & int' v1/foo.cue
 cd ..
 
 # cue fmt parses packages at the chosen version. --files rejects a chosen
@@ -174,7 +172,7 @@ package v1
 
 #Foo: {
 	_embeddedResource
-	weight?: (==1 | ==2) & int
+	weight?: (>=1 & <=1 | >=2 & <=2) & int
 
 	_embeddedResource: {
 		apiVersion!: string

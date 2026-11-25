@@ -221,12 +221,9 @@ func owningModuleFile(path string) (modFile, declared string, _ error) {
 		return "", "", nil
 	}
 	modFile = filepath.Join(root, "cue.mod", "module.cue")
-	data, err := os.ReadFile(modFile)
-	if err != nil {
+	declared, ok, _ := moduleFileVersion(modFile)
+	if !ok {
 		return "", "", nil // a cue.mod without a module file does not make a module
-	}
-	if mf, err := modfile.ParseNonStrict(data, modFile); err == nil && mf.Language != nil {
-		declared = mf.Language.Version
 	}
 	if rel, err := filepath.Rel(rootWorkingDir(), modFile); err == nil && !strings.HasPrefix(rel, "..") {
 		modFile = filepath.ToSlash(rel)
@@ -247,6 +244,67 @@ func checkVersionAttr(path string, syntax *ast.File) error {
 		return err
 	}
 	return langversion.AttrInModuleError(a.Pos(), modFile, declared)
+}
+
+// moduleFileVersion returns the language version declared by modFile and
+// whether that file exists. A parse error is reported unless the file only
+// lacks a language version.
+func moduleFileVersion(modFile string) (declared string, ok bool, _ error) {
+	data, err := os.ReadFile(modFile)
+	if err != nil {
+		return "", false, nil
+	}
+	mf, err := modfile.ParseNonStrict(data, modFile)
+	if err != nil {
+		if errors.Is(err, modfile.ErrNoLanguageVersion) {
+			err = nil
+		}
+		return "", true, err
+	}
+	if mf.Language != nil {
+		declared = mf.Language.Version
+	}
+	return declared, true, nil
+}
+
+// moduleVersions caches the language version of each directory's module.
+type moduleVersions map[string]moduleVersion
+
+type moduleVersion struct {
+	declared string
+	err      error
+}
+
+// enclosing returns the language version declared by the module enclosing
+// dir, or "" if there is none, even for a directory below cue.mod, unlike
+// [loaderModuleRoot].
+func (m *moduleVersions) enclosing(dir string) (string, error) {
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(rootWorkingDir(), dir)
+	}
+	if *m == nil {
+		*m = make(moduleVersions)
+	}
+	var v moduleVersion
+	var walked []string
+	for d := dir; ; d = filepath.Dir(d) {
+		var ok bool
+		if v, ok = (*m)[d]; ok {
+			break
+		}
+		walked = append(walked, d)
+		if _, err := os.Stat(filepath.Join(d, "cue.mod")); err == nil {
+			v.declared, _, v.err = moduleFileVersion(filepath.Join(d, "cue.mod", "module.cue"))
+			break
+		}
+		if filepath.Dir(d) == d {
+			break
+		}
+	}
+	for _, d := range walked {
+		(*m)[d] = v
+	}
+	return v.declared, v.err
 }
 
 // loaderModuleRoot returns the module root that cue/load finds for files in

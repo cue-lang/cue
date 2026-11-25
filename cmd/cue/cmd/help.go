@@ -528,15 +528,16 @@ Choosing the language version
 
 The --language-version flag selects a fallback language version
 for CUE that belongs to no module, such as files outside any
-module, standard input, and the --expression and --schema flags,
-and the target version of CUE that commands generate from it. It
-accepts a canonical semantic version, such as v0.17.0.
+module, standard input, and the --expression and --schema flags.
+It accepts a canonical semantic version, such as v0.17.0.
 
 The flag is only a fallback. The files of a module that declares a
 language version keep that version, and a file's @version attribute
 takes precedence. It is not an error if the flag applies to no
 input, so the same command can be repeated while files move into
-modules or gain @version attributes.
+modules or gain @version attributes. The CUE written by cue get crd
+targets the module it lands in, and the flag only outside any
+module.
 
 A file outside any module may declare its own version with a
 @version(v0.17.0) file attribute. It must be the file's first

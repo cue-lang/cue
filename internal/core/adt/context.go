@@ -354,7 +354,7 @@ type OpContext struct {
 	// importInstances memoizes a private, per-evaluation instance of each
 	// imported package root this context references, so concurrent evaluations
 	// do not share the runtime's mutable cached template.
-	// See [OpContext.importInstance].
+	// See [OpContext.ImportInstance].
 	importInstances map[*Vertex]*Vertex
 
 	// letCache holds let results per environment. It is per context as

@@ -913,7 +913,7 @@ func (x *ImportReference) resolve(ctx *OpContext, state Flags) *Vertex {
 		v = ctx.Runtime.LoadInstance(x.Instance)
 		// Resolve to a per-evaluation instance rather than the runtime's
 		// shared cached root, which would race when evaluated in place.
-		v = ctx.importInstance(v)
+		v = ctx.ImportInstance(v)
 	} else {
 		v = ctx.Runtime.LoadBuiltin(x.ImportPath.StringValue(ctx))
 	}
@@ -924,7 +924,7 @@ func (x *ImportReference) resolve(ctx *OpContext, state Flags) *Vertex {
 	return v
 }
 
-// importInstance returns a private, per-evaluation instance of an imported
+// ImportInstance returns a private, per-evaluation instance of an imported
 // package root. The runtime caches one shared, immutable compiled template per
 // package; evaluating it in place would race across goroutines, so each
 // evaluation gets its own instance sharing only the template's conjuncts.
@@ -933,7 +933,7 @@ func (x *ImportReference) resolve(ctx *OpContext, state Flags) *Vertex {
 // references to the vertex being evaluated (see [nodeContext.scheduleStruct]),
 // not to a pointer stored in the template, so a fresh root reusing those
 // conjuncts resolves its internal references against itself.
-func (c *OpContext) importInstance(template *Vertex) *Vertex {
+func (c *OpContext) ImportInstance(template *Vertex) *Vertex {
 	if template == nil {
 		return nil
 	}

@@ -358,7 +358,7 @@ func equalDeref(a, b *Vertex) bool {
 }
 
 // ImportTemplate returns the shared package root that v was instantiated from
-// by [OpContext.importInstance], or nil if v is not a per-evaluation instance
+// by [OpContext.ImportInstance], or nil if v is not a per-evaluation instance
 // of an imported package. The runtime registers only the shared root, so use
 // this to map an instance back to its [build.Instance].
 func (v *Vertex) ImportTemplate() *Vertex {
@@ -372,7 +372,7 @@ func (v *Vertex) ImportTemplate() *Vertex {
 // share it.
 type rootOrigin struct {
 	// template is the shared package root that an instance created by
-	// [OpContext.importInstance] was instantiated from.
+	// [OpContext.ImportInstance] was instantiated from.
 	template *Vertex
 
 	// root is the vertex which info was recorded for, so that its copies are

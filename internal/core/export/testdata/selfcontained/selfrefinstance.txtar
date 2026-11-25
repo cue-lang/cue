@@ -1,0 +1,26 @@
+# A struct literal which refers to itself may be instantiated several times.
+# The self reference of each hoisted instance is to that instance, rather
+# than to the first one.
+#path: out
+
+-- in.cue --
+y: string
+
+#T: {s: {a: y, n: {c: s.a}}}
+_j: #T & {s: a: "j"}
+_k: #T & {s: a: "k"}
+
+_t: {s: {a: y, b: "\(a)!", c: s.b}}
+_l: _t & {s: a: "l"}
+_m: _t & {s: a: "m"}
+
+out: {
+	def1:    _j.s
+	def1b:   _j.s
+	def2:    _k.s
+	def2b:   _k.s
+	plain1:  _l.s
+	plain1b: _l.s
+	plain2:  _m.s
+	plain2b: _m.s
+}

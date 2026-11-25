@@ -998,7 +998,7 @@ func (c *OpContext) evalStateCI(v Expr, state Flags) (result Value, ci CloseInfo
 				// created it.
 				if arc.Internal() && !arc.IsDynamic && !allTasksFinished(s) {
 					if n := c.rootedTaskNode(); n != nil {
-						n.scheduleTask(handleDeferred, nil, arc, CloseInfo{})
+						n.scheduleDeferred(arc)
 					}
 				}
 

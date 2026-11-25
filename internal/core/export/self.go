@@ -381,9 +381,15 @@ func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Ex
 		path = append(path, p.x.ctx.StringLabel("ROOT"))
 	}
 
+	return p.pathExpr(path, d == p.exporting || d.parent == p.exporting)
+}
+
+// pathExpr returns a reference to path, which starts at the field wrapping
+// the value being exported if self is set.
+func (p *pivotter) pathExpr(path []adt.Feature, self bool) ast.Expr {
 	root := p.x.ident(path[0])
-	if e := p.exporting; e != nil && (d == e || d.parent == e) {
-		e.selfRefs = append(e.selfRefs, root)
+	if self && p.exporting != nil {
+		p.exporting.selfRefs = append(p.exporting.selfRefs, root)
 	}
 	var x ast.Expr = root
 
@@ -402,6 +408,33 @@ func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Ex
 	}
 
 	return x
+}
+
+// instanceSelfRef exports r where it refers to the value being exported or
+// one of its fields, yet refMap, keyed by the reference alone, records
+// another instance of the same struct literal. If ok is set and x is nil, r
+// resolves as written.
+//
+// TODO: key refMap by the environment as well.
+func (p *pivotter) instanceSelfRef(env *adt.Environment, r adt.Resolver, ref *refData) (x ast.Expr, ok bool) {
+	e := p.exporting
+	if e == nil || env == nil || getParent(ref.dst) == e {
+		return nil, false
+	}
+	w, _ := p.x.ctx.Resolve(adt.MakeConjunct(env, r, adt.CloseInfo{}), r)
+	var path []adt.Feature
+	for ; w != e.node(); w = w.Parent {
+		if w == nil {
+			return nil, false
+		}
+		path = append(path, w.Label)
+	}
+	if pathLen, _ := relPathLength(r); len(path) >= pathLen {
+		return nil, true
+	}
+	path = append(path, p.selfLabel(e))
+	slices.Reverse(path)
+	return p.pathExpr(path, true), true
 }
 
 // basePath returns the path which refers to the root dependency d.
@@ -497,6 +530,10 @@ func (p *pivotter) refExpr(env *adt.Environment, r adt.Resolver) ast.Expr {
 	ref, ok := p.refMap[r]
 	if !ok || p.isLocal(env, r) {
 		return nil
+	}
+
+	if x, ok := p.instanceSelfRef(env, r, ref); ok {
+		return x
 	}
 
 	dst := ref.dst

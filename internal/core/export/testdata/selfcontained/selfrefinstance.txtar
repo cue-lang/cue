@@ -24,3 +24,91 @@ out: {
 	plain2:  _m.s
 	plain2b: _m.s
 }
+-- out/self-v3/default --
+def1:    S.#x
+def1b:   S.#x
+def2:    S_1.#x
+def2b:   S_1.#x
+plain1:  S_2
+plain1b: S_2
+plain2:  S_3
+plain2b: S_3
+
+//cue:path: _j.s
+let S = {
+	#x: {
+		a: Y & {"j"}
+		n: c: #x.a
+	}
+}
+
+//cue:path: y
+let Y = string
+
+//cue:path: _k.s
+let S_1 = {
+	#x: {
+		a: Y & {"k"}
+		n: c: #x.a
+	}
+}
+
+//cue:path: _l.s
+let S_2 = {
+	a: Y & {"l"}
+	b: "\(a)!"
+	c: "\(Y & {"l"})!"
+}
+
+//cue:path: _m.s
+let S_3 = {
+	_x: {
+		a: Y & {"m"}
+		b: "\(a)!"
+		c: _x.b
+	}
+}._x
+-- out/self-v3-noshare/default --
+def1:    S.#x
+def1b:   S.#x
+def2:    S_1.#x
+def2b:   S_1.#x
+plain1:  S_2
+plain1b: S_2
+plain2:  S_3
+plain2b: S_3
+
+//cue:path: _j.s
+let S = {
+	#x: {
+		a: Y & {"j"}
+		n: c: #x.a
+	}
+}
+
+//cue:path: y
+let Y = string
+
+//cue:path: _k.s
+let S_1 = {
+	#x: {
+		a: Y & {"k"}
+		n: c: #x.a
+	}
+}
+
+//cue:path: _l.s
+let S_2 = {
+	a: Y & {"l"}
+	b: "\(a)!"
+	c: "\(Y & {"l"})!"
+}
+
+//cue:path: _m.s
+let S_3 = {
+	_x: {
+		a: Y & {"m"}
+		b: "\(a)!"
+		c: _x.b
+	}
+}._x

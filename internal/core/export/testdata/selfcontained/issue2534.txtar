@@ -58,10 +58,7 @@ let NORMALJOB = {
 }
 
 //cue:path: #Workflow.#configuration
-let CONFIGURATION_1 = {#x: [...CONFIGURATION.#x]}
-
-//cue:path: #configuration
-let CONFIGURATION = {#x: [...#x]}
+let CONFIGURATION_1 = {#x: [...#x]}
 
 //cue:path: #reusableWorkflowCallJob
 let REUSABLEWORKFLOWCALLJOB = {#x: {}}
@@ -89,10 +86,7 @@ let NORMALJOB = {
 }
 
 //cue:path: #Workflow.#configuration
-let CONFIGURATION_1 = {#x: [...CONFIGURATION.#x]}
-
-//cue:path: #configuration
-let CONFIGURATION = {#x: [...#x]}
+let CONFIGURATION_1 = {#x: [...#x]}
 
 //cue:path: #reusableWorkflowCallJob
 let REUSABLEWORKFLOWCALLJOB = {#x: {}}

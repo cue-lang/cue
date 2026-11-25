@@ -479,12 +479,52 @@ func handleFile(b *buildPlan, f *ast.File) (err error) {
 		return err
 	}
 
+	version, err := b.importTarget(cueFile)
+	if err != nil {
+		return err
+	}
 	if flagRecursive.Bool(b.cmd) {
-		h := hoister{fields: map[string]bool{}, version: b.encConfig.TargetLanguageVersion}
+		h := hoister{fields: map[string]bool{}, version: version}
 		h.hoist(f)
 	}
 
 	return writeFile(b, f, cueFile)
+}
+
+// importTarget returns the language version for CUE written to out: that
+// of its module, or else --language-version. Standard output keeps the
+// load's target, as does a symlink, or a directory whose symlinks lead to a
+// module of another version: writing follows them, unlike finding a module.
+func (p *buildPlan) importTarget(out string) (string, error) {
+	if out == "-" {
+		return p.encConfig.TargetLanguageVersion, nil
+	}
+	if fi, err := os.Lstat(out); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return p.encConfig.TargetLanguageVersion, nil
+	}
+	dir := filepath.Dir(out)
+	declared, err := p.importVersions.enclosing(dir)
+	if err != nil {
+		return "", err
+	}
+	real, ok := p.importDirs[dir]
+	if !ok {
+		real, _ = filepath.EvalSymlinks(dir) // "" if dir does not exist yet
+		if p.importDirs == nil {
+			p.importDirs = make(map[string]string)
+		}
+		p.importDirs[dir] = real
+	}
+	if real != "" && real != dir {
+		physical, err := p.importVersions.enclosing(real)
+		if err != nil {
+			return "", err
+		}
+		if physical != declared {
+			return p.encConfig.TargetLanguageVersion, nil
+		}
+	}
+	return cmp.Or(declared, p.cfg.loadCfg.LanguageVersion), nil
 }
 
 func writeFile(p *buildPlan, f *ast.File, cueFile string) error {

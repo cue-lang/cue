@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/rogpeppe/go-internal/diff"
 	"github.com/spf13/cobra"
@@ -247,17 +248,27 @@ func checkVersionAttr(path string, syntax *ast.File) error {
 }
 
 // moduleFileVersion returns the language version declared by modFile and
-// whether that file exists. A parse error is reported unless the file only
-// lacks a language version.
+// whether that file exists. It reports a read error other than a missing
+// file, and a parse error unless the file only lacks a language version.
 func moduleFileVersion(modFile string) (declared string, ok bool, _ error) {
 	data, err := os.ReadFile(modFile)
 	if err != nil {
-		return "", false, nil
+		// A missing file is no error, also below a legacy cue.mod file.
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			err = nil
+		} else if pe, ok := err.(*fs.PathError); ok {
+			pe.Path = relativeFilename(pe.Path)
+		}
+		return "", false, err
 	}
 	mf, err := modfile.ParseNonStrict(data, modFile)
 	if err != nil {
 		if errors.Is(err, modfile.ErrNoLanguageVersion) {
-			err = nil
+			return "", true, nil
+		}
+		if len(errors.Positions(err)) == 0 {
+			// Name the file, which may not be that of the load.
+			err = fmt.Errorf("%s: %w", relativeFilename(modFile), err)
 		}
 		return "", true, err
 	}

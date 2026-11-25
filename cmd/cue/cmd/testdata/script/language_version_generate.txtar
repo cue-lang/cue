@@ -46,8 +46,8 @@ exec cue get crd --language-version v0.17.0 --group example.com ../outside.yaml
 grep 'weight\?: \(>=1 & <=1 \| >=2 & <=2\) & int' v1/foo.cue
 cd ..
 
-# cue import targets the version of the load, not of the module its output
-# lands in, so it writes unary == bounds into oldmod.
+# cue import targets the module its output lands in, from outside any
+# module or from another.
 exec cue import jsonschema: oldmod/enum.json
 cmp oldmod/enum.cue expect/import-enum-v0.14.0
 rm oldmod/enum.cue
@@ -84,18 +84,21 @@ exec cue import jsonschema: brokenmod/enum.json json: data.json
 exists data.cue
 ! exists brokenmod/enum.cue
 
-# cue import writes into a module whose module file fails to parse, or
-# declares a version which is too new, even in a dry run.
-exec cue import --dry-run jsonschema: brokenmod/enum.json
-stderr '^importing into brokenmod[/\\]enum.cue'
-exec cue import jsonschema: brokenmod/enum.json
-grep 'weight\?: ==1 \| ==2' brokenmod/enum.cue
-exec cue import jsonschema: toonew/enum.json
-grep 'weight\?: ==1 \| ==2' toonew/enum.cue
+# cue import refuses to write into a module whose module file fails to
+# parse, or declares a version which is too new, and names that file, even
+# in a dry run.
+! exec cue import --dry-run jsonschema: brokenmod/enum.json
+stderr 'brokenmod/cue.mod/module.cue'
+! exec cue import jsonschema: brokenmod/enum.json
+stderr 'brokenmod/cue.mod/module.cue'
+! exists brokenmod/enum.cue
+! exec cue import jsonschema: toonew/enum.json
+stderr '^toonew/cue.mod/module.cue: language version "v9.0.0" declared in module.cue is too new'
+! exists toonew/enum.cue
 
-# Each output of one command, and the file chosen with -o, takes the version
-# of the load rather than that of its own module. Output in no module takes
-# --language-version, not the version of the working directory.
+# Each output of one command takes the version of its own module, and so does
+# the file chosen with -o. Output in no module takes --language-version, not
+# the version of the working directory.
 exec cue import jsonschema: oldmod/enum.json jsonschema: newmod/enum.json
 cmp oldmod/enum.cue expect/import-enum-v0.14.0
 grep 'weight\?: ==1 \| ==2' newmod/enum.cue
@@ -296,7 +299,7 @@ module: "legacy.test"
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
 
 null | bool | number | string | [...] | {
-	weight?: ==1 | ==2
+	weight?: >=1 & <=1 | >=2 & <=2
 	...
 }
 -- expect/crd-v0.14.0 --

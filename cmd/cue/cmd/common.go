@@ -107,6 +107,11 @@ type buildPlan struct {
 	outFile *build.File
 
 	encConfig *encoding.Config
+
+	// importVersions caches the language versions of output modules, and
+	// importDirs the output directories with their symlinks evaluated.
+	importVersions moduleVersions
+	importDirs     map[string]string
 }
 
 // instances iterates either over a list of instances, or a list of
@@ -412,9 +417,22 @@ type decoderInfo struct {
 
 func (d *decoderInfo) dec(b *buildPlan) *encoding.Decoder {
 	if d.d == nil {
-		d.d = encoding.NewDecoder(b.cmd.ctx, d.file, b.encConfig)
+		d.d = encoding.NewDecoder(b.cmd.ctx, d.file, b.decoderConfig(d.file))
 	}
 	return d.d
+}
+
+// decoderConfig returns the encoding configuration for f. When importing,
+// it targets the version of f's output, if known: only writing the output
+// needs it, so [handleFile] reports why it is not.
+func (p *buildPlan) decoderConfig(f *build.File) *encoding.Config {
+	c := *p.encConfig
+	if p.importing {
+		if version, err := p.importTarget(cmp.Or(flagOutFile.String(p.cmd), newName(f.Filename, 0))); err == nil {
+			c.TargetLanguageVersion = version
+		}
+	}
+	return &c
 }
 
 // getDecoders takes the orphaned files of the given instance and splits them in
@@ -464,11 +482,11 @@ func (p *buildPlan) getDecoders(b *build.Instance) (schemas, values []*decoderIn
 		}
 
 		// We add the module root to the path if there is a module defined.
-		c := *p.encConfig
+		c := p.decoderConfig(f)
 		if b.Module != "" {
 			c.ProtoPath = append(c.ProtoPath, b.Root)
 		}
-		d := encoding.NewDecoder(p.cmd.ctx, f, &c)
+		d := encoding.NewDecoder(p.cmd.ctx, f, c)
 
 		fi, err := filetypes.FromFile(f, p.cfg.mode)
 		if err != nil {
@@ -546,9 +564,8 @@ func parseArgs(cmd *Command, args []string, cfg *config) (p *buildPlan, err erro
 		return nil, errors.Newf(token.NoPos, "invalid args")
 	}
 
-	// Any CUE we generate from another encoding lands in this module, so it
-	// must be valid at the language version the module declares. Outside a
-	// module, it targets the version chosen with --language-version.
+	// CUE generated from another encoding targets the version of the load;
+	// cue import refines it per output with [buildPlan.importTarget].
 	p.encConfig.TargetLanguageVersion = cfg.loadCfg.LanguageVersion
 	for _, b := range builds {
 		if version := b.TargetLanguageVersion(); version != "" {

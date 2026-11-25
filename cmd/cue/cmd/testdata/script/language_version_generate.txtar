@@ -46,6 +46,73 @@ exec cue get crd --language-version v0.17.0 --group example.com ../outside.yaml
 grep 'weight\?: \(>=1 & <=1 \| >=2 & <=2\) & int' v1/foo.cue
 cd ..
 
+# cue import targets the version of the load, not of the module its output
+# lands in, so it writes unary == bounds into oldmod.
+exec cue import jsonschema: oldmod/enum.json
+cmp oldmod/enum.cue expect/import-enum-v0.14.0
+rm oldmod/enum.cue
+cd mod
+exec cue import jsonschema: ../oldmod/enum.json
+cmp ../oldmod/enum.cue ../expect/import-enum-v0.14.0
+cd ..
+
+# Output below cue.mod lands in the enclosing module as well.
+cd oldmod
+exec cue import jsonschema: cue.mod/usr/example.com/x/enum.json
+grep 'weight\?: >=1 & <=1 \| >=2 & <=2' cue.mod/usr/example.com/x/enum.cue
+
+# Output through a symlink, to a file or a directory, that leads back from
+# outside any module into oldmod keeps the version of the load.
+[symlink] symlink ../link.cue -> oldmod/linked.cue
+[symlink] exec cue import -o ../link.cue jsonschema: enum.json
+[symlink] grep 'weight\?: >=1 & <=1 \| >=2 & <=2' linked.cue
+[symlink] mkdir sub
+[symlink] symlink ../linkdir -> oldmod/sub
+[symlink] exec cue import -o ../linkdir/enum.cue jsonschema: enum.json
+[symlink] grep 'weight\?: >=1 & <=1 \| >=2 & <=2' sub/enum.cue
+cd ..
+
+# A legacy cue.mod file declares no version, so the flag applies.
+exec cue import --language-version v0.14.0 jsonschema: legacy/enum.json
+grep 'weight\?: >=1 & <=1 \| >=2 & <=2' legacy/enum.cue
+
+# Only a module which an output is written into matters: not that of an
+# existing output without --force, nor that of a schema imported with data.
+exec cue import jsonschema: brokenmod/existing.json
+stderr 'Skipping file ".*brokenmod/existing.cue": already exists'
+exec cue import jsonschema: brokenmod/enum.json json: data.json
+exists data.cue
+! exists brokenmod/enum.cue
+
+# cue import writes into a module whose module file fails to parse, or
+# declares a version which is too new, even in a dry run.
+exec cue import --dry-run jsonschema: brokenmod/enum.json
+stderr '^importing into brokenmod[/\\]enum.cue'
+exec cue import jsonschema: brokenmod/enum.json
+grep 'weight\?: ==1 \| ==2' brokenmod/enum.cue
+exec cue import jsonschema: toonew/enum.json
+grep 'weight\?: ==1 \| ==2' toonew/enum.cue
+
+# Each output of one command, and the file chosen with -o, takes the version
+# of the load rather than that of its own module. Output in no module takes
+# --language-version, not the version of the working directory.
+exec cue import jsonschema: oldmod/enum.json jsonschema: newmod/enum.json
+cmp oldmod/enum.cue expect/import-enum-v0.14.0
+grep 'weight\?: ==1 \| ==2' newmod/enum.cue
+rm oldmod/enum.cue newmod/enum.cue
+exec cue import -o oldmod/out.cue jsonschema: newmod/enum.json
+cmp oldmod/out.cue expect/import-enum-v0.14.0
+rm oldmod/out.cue
+cd newmod
+exec cue import --language-version v0.14.0 jsonschema: ../loose/enum.json
+grep 'weight\?: >=1 & <=1 \| >=2 & <=2' ../loose/enum.cue
+cd ..
+
+# --recursive hoists data strings into a module declaring an old version.
+exec cue import -R json: oldmod/data.json
+cmp oldmod/data.cue expect/import-recursive
+exec cue vet oldmod/data.cue
+
 # cue fmt parses packages at the chosen version. --files rejects a chosen
 # version before changing any file.
 ! exec cue fmt alias.cue
@@ -167,6 +234,71 @@ spec:
           weight:
             type: integer
             enum: [1, 2]
+-- oldmod/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- oldmod/cue.mod/usr/example.com/x/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- newmod/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- loose/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- oldmod/data.json --
+{"config": "{\"a\": 1}"}
+-- expect/import-recursive --
+import "encoding/json"
+
+config: json.Marshal(_cue_config)
+let _cue_config = {a: 1}
+-- brokenmod/cue.mod/module.cue --
+this is not CUE
+-- brokenmod/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- brokenmod/existing.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- brokenmod/existing.cue --
+existing: true
+-- data.json --
+{"weight": 1}
+-- toonew/cue.mod/module.cue --
+module: "toonew.test"
+language: version: "v9.0.0"
+-- toonew/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- legacy/cue.mod --
+module: "legacy.test"
+-- legacy/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- expect/import-enum-v0.14.0 --
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+
+null | bool | number | string | [...] | {
+	weight?: ==1 | ==2
+	...
+}
 -- expect/crd-v0.14.0 --
 package v1
 

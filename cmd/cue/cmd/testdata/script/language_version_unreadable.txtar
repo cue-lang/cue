@@ -1,0 +1,27 @@
+# cue import writes at the version of the load into a module whose module
+# file it cannot read: v0.14.0 has no unary ==. A module file which is a
+# directory fails to read everywhere.
+mkdir dirmod/cue.mod/module.cue
+exec cue import jsonschema: dirmod/enum.json
+grep 'weight\?: ==1 \| ==2' dirmod/enum.cue
+
+[windows] skip 'file permissions cannot deny reads on Windows'
+[root] skip 'root typically ignores file permissions'
+
+chmod 000 oldmod/cue.mod/module.cue
+exec cue import jsonschema: oldmod/enum.json
+grep 'weight\?: ==1 \| ==2' oldmod/enum.cue
+
+-- oldmod/cue.mod/module.cue --
+module: "oldmod.test"
+language: version: "v0.14.0"
+-- oldmod/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}
+-- dirmod/enum.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {"weight": {"enum": [1, 2]}}
+}

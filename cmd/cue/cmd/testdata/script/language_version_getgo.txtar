@@ -24,6 +24,43 @@ cp v.cue.in v.cue
 stderr 'the @version attribute cannot be used in a file of the module whose cue.mod/module.cue declares language version v0.17.0'
 ! exists decls/p_go_gen.cue
 
+# A module file which fails to parse does not stop generation.
+rm v.cue
+cp broken.cue.in cue.mod/module.cue
+exec cue get go --local --language-version v0.17.0 ./decls
+exists decls/p_go_gen.cue
+
+# A module file declaring no language version falls back to the flag.
+cp legacy.cue.in cue.mod/module.cue
+exec cue get go --local --language-version v0.17.0 ./decls
+grep '^\t#Base$' decls/p_go_gen.cue
+rm decls/p_go_gen.cue
+
+# From within cue.mod, the enclosing module's version is ignored.
+cp module.cue.in cue.mod/module.cue
+cd cue.mod
+exec cue get go --local mod.test/decls
+grep '#Base\.\.\.' ../decls/p_go_gen.cue
+rm ../decls/p_go_gen.cue
+mkdir gen
+cd gen
+exec cue get go --local mod.test/decls
+grep '#Base\.\.\.' ../../decls/p_go_gen.cue
+rm ../../decls/p_go_gen.cue
+
+# Also when a CUE package loads from there.
+cp ../../gen.cue.in x.cue
+exec cue get go --local mod.test/decls
+grep '#Base\.\.\.' ../../decls/p_go_gen.cue
+
+-- gen.cue.in --
+package gen
+
+x: 1
+-- legacy.cue.in --
+module: "mod.test"
+-- broken.cue.in --
+this is not CUE
 -- v.cue.in --
 @version(v0.16.0)
 

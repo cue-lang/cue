@@ -15,6 +15,7 @@
 package cmd
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"maps"
@@ -94,6 +95,12 @@ func runCRD(cmd *Command, args []string) error {
 		// to import CRD data from a CUE package.
 		return fmt.Errorf("input must be individual files not packages")
 	}
+	// The output lands in the working directory, wherever the input lies.
+	declared, err := new(moduleVersions).enclosing(".")
+	if err != nil {
+		return err
+	}
+	langVersion = cmp.Or(declared, langVersion)
 	groups := make(map[string]bool)
 	autoGroup := group == ""
 	for _, f := range inst.OrphanedFiles {

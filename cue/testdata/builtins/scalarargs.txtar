@@ -1,0 +1,118 @@
+// Builtins taking concrete scalars held by fields. Their values and errors,
+// including positions, must not depend on whether they see the field or its
+// scalar.
+-- in.cue --
+import (
+	"encoding/base64"
+	"math"
+	"net"
+	"strings"
+)
+
+literal:   net.IPCIDR & "10.0.0.0/8" @test(eq, "10.0.0.0/8")
+_ref:      "10.0.0.0/8"
+reference: net.IPCIDR & _ref @test(eq, "10.0.0.0/8")
+
+invalidLiteral:   net.IPCIDR & "10.0.0.0" @test(err, contains="does not satisfy net.IPCIDR", pos=[0:19, 0:32])
+_invalidRef:      "10.0.0.0"
+invalidReference: net.IPCIDR & _invalidRef @test(err, contains="does not satisfy net.IPCIDR", pos=[-1:19, 0:19])
+
+// The field conflicts with a value other than the one the validator checks.
+conflict: net.IPCIDR
+conflict: "10.0.0.0/8"
+conflict: "10.0.0.0/16" @test(err, contains="conflicting values", pos=[-1:11, 0:11])
+
+// The validator sees the value only through a reference resolved later.
+later:  net.IP @test(eq, "::1")
+later:  _later
+_later: "::1"
+
+inList: [...net.IPv4] & ["10.0.0.1", "::1"] @test(err, contains="does not satisfy net.IPv4", pos=[0:13, 0:38])
+
+withDefault: net.IP & (*"10.0.0.1" | "bad") @test(eq, "10.0.0.1")
+
+fromComprehension: {
+	for x in ["10.0.0.1", "bad"] {
+		(x): net.IP & x
+	}
+} @test(err, contains="does not satisfy net.IP", pos=[1:24, 2:8])
+
+embedded: {
+	net.IP
+	"::1"
+} @test(eq, "::1")
+
+_s:      "abc"
+upper:   strings.ToUpper(_s) @test(eq, "ABC")
+_b:      'abc'
+encoded: base64.Encode(null, _b) @test(eq, "YWJj")
+
+_n:       1
+upperInt: strings.ToUpper(_n) @test(err, contains="cannot use 1 (type int) as string", pos=[-1:11, 0:11])
+
+_three:    3
+multOK:    math.MultipleOf(3) & _three @test(eq, 3)
+multBad:   math.MultipleOf(2) & _three @test(err, contains="does not satisfy", pos=[0:12, -2:12, 0:28])
+multLit:   math.MultipleOf(2) & 5 @test(err, contains="does not satisfy", pos=[0:12, 0:28, 0:33])
+minRunes:  strings.MinRunes(5) & _s @test(err, contains="does not satisfy", pos=[0:12, -12:10, 0:29])
+_float:    1.5
+multFloat: math.MultipleOf(2) & _float @test(err, contains="does not satisfy", pos=[0:12, -1:12, 0:28])
+
+#E: {b: int}
+
+// A scalar which also holds a field. A mistake in the field is reported
+// whether or not a validator checks the scalar.
+arcsNoValidator: {"1.2.3.4", #a: #E & {c: 1}}                       @test(err, at=#a.c, code=eval, contains="field not allowed")
+arcsValueArg:    net.IP & {"1.2.3.4", #a: #E & {c: 1}}              @test(eq, {"1.2.3.4", #a: {b: int, c: 1}}, incorrect) @test(err:todo, at=#a.c, code=eval, contains="field not allowed")
+arcsStringArg:   strings.MinRunes(2) & {"1.2.3.4", #a: #E & {c: 1}} @test(eq, {"1.2.3.4", #a: {b: int, c: 1}}, incorrect) @test(err:todo, at=#a.c, code=eval, contains="field not allowed")
+-- out/errors.txt --
+[eval] invalidLiteral: invalid value "10.0.0.0" (does not satisfy net.IPCIDR): netip.ParsePrefix("10.0.0.0"): no '/':
+    ./in.cue:12:19
+    ./in.cue:12:32
+[eval] invalidReference: invalid value "10.0.0.0" (does not satisfy net.IPCIDR): netip.ParsePrefix("10.0.0.0"): no '/':
+    ./in.cue:13:19
+    ./in.cue:14:19
+[eval] conflict: conflicting values "10.0.0.0/16" and "10.0.0.0/8":
+    ./in.cue:18:11
+    ./in.cue:19:11
+[eval] inList.1: invalid value "::1" (does not satisfy net.IPv4):
+    ./in.cue:26:13
+    ./in.cue:26:38
+[eval] fromComprehension.bad: invalid value "bad" (does not satisfy net.IP): ParseAddr("bad"): unable to parse IP:
+    ./in.cue:31:24
+    ./in.cue:32:8
+[eval] upperInt: cannot use 1 (type int) as string in argument 1 to strings.ToUpper:
+    ./in.cue:46:11
+    ./in.cue:47:11
+[eval] multBad: invalid value 3 (does not satisfy math.MultipleOf(2)):
+    ./in.cue:51:12
+    ./in.cue:49:12
+    ./in.cue:51:28
+[eval] multLit: invalid value 5 (does not satisfy math.MultipleOf(2)):
+    ./in.cue:52:12
+    ./in.cue:52:28
+    ./in.cue:52:33
+[eval] minRunes: invalid value "abc" (does not satisfy strings.MinRunes(5)):
+    ./in.cue:53:12
+    ./in.cue:41:10
+    ./in.cue:53:29
+[eval] multFloat: invalid value 1.5 (does not satisfy math.MultipleOf(2)):
+    ./in.cue:55:12
+    ./in.cue:54:12
+    ./in.cue:55:28
+[eval] arcsNoValidator.#a.c: field not allowed:
+    ./in.cue:61:40
+-- out/eval/stats --
+Leaks:  3
+Freed:  47
+Reused: 12
+Allocs: 38
+Retain: 0
+
+Unifications: 48
+Conjuncts:    105
+Disjuncts:    2
+
+GenerationMismatch: 20
+
+NumCloseIDs: 25

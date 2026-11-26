@@ -1,0 +1,136 @@
+// Builtins taking concrete scalars held by fields. Their values and errors,
+// including positions, must not depend on whether they see the field or its
+// scalar.
+-- in.cue --
+import (
+	"encoding/base64"
+	"math"
+	"net"
+	"strings"
+)
+
+literal:   net.IPCIDR & "10.0.0.0/8"
+_ref:      "10.0.0.0/8"
+reference: net.IPCIDR & _ref
+
+invalidLiteral:   net.IPCIDR & "10.0.0.0"
+_invalidRef:      "10.0.0.0"
+invalidReference: net.IPCIDR & _invalidRef
+
+// The field conflicts with a value other than the one the validator checks.
+conflict: net.IPCIDR
+conflict: "10.0.0.0/8"
+conflict: "10.0.0.0/16"
+
+// The validator sees the value only through a reference resolved later.
+later:  net.IP
+later:  _later
+_later: "::1"
+
+inList: [...net.IPv4] & ["10.0.0.1", "::1"]
+
+withDefault: net.IP & (*"10.0.0.1" | "bad")
+
+fromComprehension: {
+	for x in ["10.0.0.1", "bad"] {
+		(x): net.IP & x
+	}
+}
+
+embedded: {
+	net.IP
+	"::1"
+}
+
+_s:      "abc"
+upper:   strings.ToUpper(_s)
+_b:      'abc'
+encoded: base64.Encode(null, _b)
+
+_n:       1
+upperInt: strings.ToUpper(_n)
+
+_three:    3
+multOK:    math.MultipleOf(3) & _three
+multBad:   math.MultipleOf(2) & _three
+multLit:   math.MultipleOf(2) & 5
+minRunes:  strings.MinRunes(5) & _s
+_float:    1.5
+multFloat: math.MultipleOf(2) & _float
+
+#E: {b: int}
+
+// A scalar which also holds a field. A mistake in the field is reported
+// whether or not a validator checks the scalar.
+arcsNoValidator: {"1.2.3.4", #a: #E & {c: 1}}
+arcsValueArg:    net.IP & {"1.2.3.4", #a: #E & {c: 1}}
+arcsStringArg:   strings.MinRunes(2) & {"1.2.3.4", #a: #E & {c: 1}}
+-- out/compile --
+--- in.cue
+{
+  literal: (〈import;net〉.IPCIDR & "10.0.0.0/8")
+  _ref: "10.0.0.0/8"
+  reference: (〈import;net〉.IPCIDR & 〈0;_ref〉)
+  invalidLiteral: (〈import;net〉.IPCIDR & "10.0.0.0")
+  _invalidRef: "10.0.0.0"
+  invalidReference: (〈import;net〉.IPCIDR & 〈0;_invalidRef〉)
+  conflict: 〈import;net〉.IPCIDR
+  conflict: "10.0.0.0/8"
+  conflict: "10.0.0.0/16"
+  later: 〈import;net〉.IP
+  later: 〈0;_later〉
+  _later: "::1"
+  inList: ([
+    ...〈import;net〉.IPv4,
+  ] & [
+    "10.0.0.1",
+    "::1",
+  ])
+  withDefault: (〈import;net〉.IP & (*"10.0.0.1"|"bad"))
+  fromComprehension: {
+    for _, x in [
+      "10.0.0.1",
+      "bad",
+    ] {
+      〈1;x〉: (〈import;net〉.IP & 〈1;x〉)
+    }
+  }
+  embedded: {
+    〈import;net〉.IP
+    "::1"
+  }
+  _s: "abc"
+  upper: 〈import;strings〉.ToUpper(〈0;_s〉)
+  _b: 'abc'
+  encoded: 〈import;"encoding/base64"〉.Encode(null, 〈0;_b〉)
+  _n: 1
+  upperInt: 〈import;strings〉.ToUpper(〈0;_n〉)
+  _three: 3
+  multOK: (〈import;math〉.MultipleOf(3) & 〈0;_three〉)
+  multBad: (〈import;math〉.MultipleOf(2) & 〈0;_three〉)
+  multLit: (〈import;math〉.MultipleOf(2) & 5)
+  minRunes: (〈import;strings〉.MinRunes(5) & 〈0;_s〉)
+  _float: 1.5
+  multFloat: (〈import;math〉.MultipleOf(2) & 〈0;_float〉)
+  #E: {
+    b: int
+  }
+  arcsNoValidator: {
+    "1.2.3.4"
+    #a: (〈1;#E〉 & {
+      c: 1
+    })
+  }
+  arcsValueArg: (〈import;net〉.IP & {
+    "1.2.3.4"
+    #a: (〈1;#E〉 & {
+      c: 1
+    })
+  })
+  arcsStringArg: (〈import;strings〉.MinRunes(2) & {
+    "1.2.3.4"
+    #a: (〈1;#E〉 & {
+      c: 1
+    })
+  })
+}

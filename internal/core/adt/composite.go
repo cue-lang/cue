@@ -1202,6 +1202,31 @@ func (v *Vertex) evaluatedCopy(c *OpContext) *Vertex {
 	return w
 }
 
+// ScalarCopy returns a finalized copy of v if it holds a concrete scalar, and
+// nil otherwise. It is meant for a v still being evaluated, which another
+// context would have to finalize; a final v can be used as is.
+//
+// The copy keeps the path and conjuncts of v. Its fields are those of v, not
+// copies, so v still reports their errors and any it turns into itself.
+func (v *Vertex) ScalarCopy() *Vertex {
+	d := v.DerefValue()
+	if x, _ := d.BaseValue.(Value); !IsConcreteScalar(x) {
+		return nil
+	}
+	w := *d
+	w.state = nil
+	w.status = finalized
+	w.arcMap = nil // an arc index is never shared between vertices
+	w.Arcs = slices.Clip(d.Arcs)
+
+	// The same as those of d, unless v shares d.
+	w.Parent = v.Parent
+	w.Label = v.Label
+	w.ArcType = v.ArcType
+	w.Conjuncts = slices.Clip(v.Conjuncts)
+	return &w
+}
+
 func (v *Vertex) Unify(c *OpContext, flags Flags) {
 	// Saving and restoring the error context prevents v from panicking in
 	// case the caller did not handle existing errors in the context.

@@ -63,8 +63,8 @@ multFloat: math.MultipleOf(2) & _float @test(err, contains="does not satisfy", p
 // A scalar which also holds a field. A mistake in the field is reported
 // whether or not a validator checks the scalar.
 arcsNoValidator: {"1.2.3.4", #a: #E & {c: 1}}                       @test(err, at=#a.c, code=eval, contains="field not allowed")
-arcsValueArg:    net.IP & {"1.2.3.4", #a: #E & {c: 1}}              @test(eq, {"1.2.3.4", #a: {b: int, c: 1}}, incorrect) @test(err:todo, at=#a.c, code=eval, contains="field not allowed")
-arcsStringArg:   strings.MinRunes(2) & {"1.2.3.4", #a: #E & {c: 1}} @test(eq, {"1.2.3.4", #a: {b: int, c: 1}}, incorrect) @test(err:todo, at=#a.c, code=eval, contains="field not allowed")
+arcsValueArg:    net.IP & {"1.2.3.4", #a: #E & {c: 1}}              @test(err, at=#a.c, code=eval, contains="field not allowed")
+arcsStringArg:   strings.MinRunes(2) & {"1.2.3.4", #a: #E & {c: 1}} @test(err, at=#a.c, code=eval, contains="field not allowed")
 -- out/errors.txt --
 [eval] invalidLiteral: invalid value "10.0.0.0" (does not satisfy net.IPCIDR): netip.ParsePrefix("10.0.0.0"): no '/':
     ./in.cue:12:19
@@ -102,6 +102,10 @@ arcsStringArg:   strings.MinRunes(2) & {"1.2.3.4", #a: #E & {c: 1}} @test(eq, {"
     ./in.cue:55:28
 [eval] arcsNoValidator.#a.c: field not allowed:
     ./in.cue:61:40
+[eval] arcsValueArg.#a.c: field not allowed:
+    ./in.cue:62:49
+[eval] arcsStringArg.#a.c: field not allowed:
+    ./in.cue:63:62
 -- out/eval/stats --
 Leaks:  3
 Freed:  47
@@ -112,7 +116,5 @@ Retain: 0
 Unifications: 48
 Conjuncts:    105
 Disjuncts:    2
-
-GenerationMismatch: 20
 
 NumCloseIDs: 25

@@ -15,9 +15,11 @@
 package pkg
 
 import (
+	"bytes"
 	"io"
 	"math"
 	"math/big"
+	"strings"
 
 	"github.com/cockroachdb/apd/v3"
 
@@ -50,11 +52,32 @@ func (c *CallCtxt) Schema(i int) Schema {
 	return value.Make(c.ctx, v)
 }
 
+// scalarOf returns the concrete scalar of x if x is a vertex holding one,
+// with or without fields, and x otherwise. Unlike a vertex still being
+// evaluated, the scalar needs no finalizing from a new OpContext.
+func scalarOf(x adt.Value) adt.Value {
+	if w, ok := x.(*adt.Vertex); ok {
+		w = w.DerefValue()
+		if y, _ := w.BaseValue.(adt.Value); adt.IsConcreteScalar(y) {
+			return y
+		}
+	}
+	return x
+}
+
 // Value returns a finalized cue.Value for the ith argument. It uses the
 // non-unwrapped argument so that closedness recorded by a close() wrapper
 // remains observable.
 func (c *CallCtxt) Value(i int) cue.Value {
-	v := value.Make(c.ctx, c.BuiltinCallContext.RawValue(i))
+	arg := c.BuiltinCallContext.RawValue(i)
+	if w, ok := arg.(*adt.Vertex); ok && !w.IsFinal() {
+		// TODO(perf): this is a stopgap for scalars. The root cause is that
+		// Encode finalizes w with a new OpContext; see [value.Make].
+		if s := w.ScalarCopy(); s != nil {
+			arg = s
+		}
+	}
+	v := value.Make(c.ctx, arg)
 	if c.builtin.NonConcrete {
 		// In case NonConcrete is false, the concreteness is already checked
 		// at call time. We may want to use finalize semantics in both cases,
@@ -123,7 +146,7 @@ func (c *CallCtxt) Int64(i int) int64 {
 
 func (c *CallCtxt) intValue(i int, minVal, maxVal int64, typ string) int64 {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := c.ctx.EvaluateKeepState(arg).(*adt.Num); num != nil && num.K == adt.IntKind {
+	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil && num.K == adt.IntKind {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		if n, ok := num.Int64(); ok && n >= minVal && n <= maxVal {
 			return n
@@ -166,7 +189,7 @@ func (c *CallCtxt) Uint64(i int) uint64 {
 
 func (c *CallCtxt) uintValue(i int, maxVal uint64, typ string) uint64 {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := c.ctx.EvaluateKeepState(arg).(*adt.Num); num != nil && num.K == adt.IntKind {
+	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil && num.K == adt.IntKind {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		if n, ok := num.Uint64(); ok && n <= maxVal {
 			return n
@@ -199,7 +222,7 @@ func (c *CallCtxt) Decimal(i int) *apd.Decimal {
 // integer apart from a float that happens to be integral.
 func (c *CallCtxt) Num(i int) *adt.Num {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := c.ctx.EvaluateKeepState(arg).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return num
 	}
@@ -214,7 +237,7 @@ func (c *CallCtxt) Num(i int) *adt.Num {
 
 func (c *CallCtxt) Float64(i int) float64 {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := c.ctx.EvaluateKeepState(arg).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		if f, err := num.X.Float64(); err == nil {
 			return f
@@ -231,7 +254,7 @@ func (c *CallCtxt) Float64(i int) float64 {
 
 func (c *CallCtxt) BigInt(i int) *big.Int {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := c.ctx.EvaluateKeepState(arg).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return num.BigInt(nil)
 	}
@@ -248,6 +271,9 @@ var ten = big.NewInt(10)
 
 func (c *CallCtxt) BigFloat(i int) *big.Float {
 	arg := c.BuiltinCallContext.Value(i)
+	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
+		arg = num
+	}
 	x := value.Make(c.ctx, arg)
 	var mant big.Int
 	exp, err := x.MantExp(&mant)
@@ -267,7 +293,7 @@ func (c *CallCtxt) BigFloat(i int) *big.Float {
 
 func (c *CallCtxt) String(i int) string {
 	arg := c.BuiltinCallContext.Value(i)
-	if str, _ := c.ctx.EvaluateKeepState(arg).(*adt.String); str != nil {
+	if str, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.String); str != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return str.Str
 	}
@@ -282,7 +308,7 @@ func (c *CallCtxt) String(i int) string {
 
 func (c *CallCtxt) Bytes(i int) []byte {
 	arg := c.BuiltinCallContext.Value(i)
-	if bs, _ := c.ctx.EvaluateKeepState(arg).(*adt.Bytes); bs != nil {
+	if bs, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Bytes); bs != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return bs.B
 	}
@@ -297,8 +323,13 @@ func (c *CallCtxt) Bytes(i int) []byte {
 
 func (c *CallCtxt) Reader(i int) io.Reader {
 	arg := c.BuiltinCallContext.Value(i)
+	switch x := scalarOf(c.ctx.EvaluateKeepState(arg)).(type) {
+	case *adt.String:
+		return strings.NewReader(x.Str)
+	case *adt.Bytes:
+		return bytes.NewReader(x.B)
+	}
 	x := value.Make(c.ctx, arg)
-	// TODO: optimize for string and bytes cases
 	r, err := x.Reader()
 	if err != nil {
 		c.invalidArgType(arg, i, "bytes|string", err)
@@ -309,7 +340,7 @@ func (c *CallCtxt) Reader(i int) io.Reader {
 
 func (c *CallCtxt) Bool(i int) bool {
 	arg := c.BuiltinCallContext.Value(i)
-	if b, _ := c.ctx.EvaluateKeepState(arg).(*adt.Bool); b != nil {
+	if b, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Bool); b != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return b.B
 	}

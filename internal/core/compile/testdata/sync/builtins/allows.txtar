@@ -230,10 +230,8 @@ openedByOperator: {
 }
 -- shortcircuit.cue --
 // The && spelling of the escape hatch, which is how the composition reads
-// in practice. It needs the shortcircuit experiment beside predicates: with
-// predicates alone both operands are evaluated, so the exists probe raises
-// the closedness error the guard exists to avoid.
-@experiment(predicates,shortcircuit)
+// in practice.
+@experiment(predicates)
 
 import "reflect"
 

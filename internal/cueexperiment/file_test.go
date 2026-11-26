@@ -52,10 +52,10 @@ func TestIsStable(t *testing.T) {
 			want:       false,
 		},
 		{
-			name:       "shortcircuit still in preview at v0.19.0",
+			name:       "shortcircuit accepted at v0.19.0",
 			experiment: "shortcircuit",
 			version:    "v0.19.0",
-			want:       false,
+			want:       true,
 		},
 		{
 			name:       "experiment accepted",
@@ -105,8 +105,8 @@ func TestShortcircuitUpgradeSelection(t *testing.T) {
 		name, from, to string
 		want           bool
 	}{
-		{"pre-stable target", "v0.17.0", "v0.18.0", false},
-		{"stable target", "v0.18.0", "v0.19.0", false},
+		{"pre-stable target", "v0.17.0", "v0.18.0", true},
+		{"stable target", "v0.18.0", "v0.19.0", true},
 		{"already stable source", "v0.19.0", "v0.19.0", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -86,12 +86,13 @@ type File struct {
 	// ShortCircuit enables short-circuit evaluation for the logical operators
 	// && and ||. When the result is fully determined by the left operand alone
 	// (false && ... or true || ...), the right operand is not evaluated and any
-	// error or incomplete value it carries is suppressed.
+	// error or incomplete value it carries is suppressed. It is stable as of
+	// v0.19.0, so a file at that language version or later needs no attribute.
 	//
 	// This matches the behavior documented in the CUE spec ("The right operand
 	// is evaluated conditionally") and is consistent with all mainstream
 	// languages.
-	ShortCircuit bool `experiment:"preview:v0.17.0"`
+	ShortCircuit bool `experiment:"preview:v0.17.0,stable:v0.19.0"`
 
 	// Functions enables experimental function signatures and native CUE
 	// function bodies.

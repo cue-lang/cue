@@ -5,7 +5,7 @@ cmp in.cue expect/with-attribute
 cmp cue.mod/module.cue expect/module-v018
 
 exec cue mod upgrade v0.19.0
-cmp in.cue expect/with-attribute
+cmp in.cue expect/without-attribute
 cmp cue.mod/module.cue expect/module-v019
 
 -- cue.mod/module.cue --

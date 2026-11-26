@@ -1,4 +1,3 @@
-# At v0.19, record eager behavior and the expected accepted result.
 -- cue.mod/module.cue --
 module: "test.com"
 language: version: "v0.19.0"
@@ -7,78 +6,55 @@ incompleteInt: int
 incompleteBool: bool
 left: bool
 
-andFalseBottom: false && _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:26], incorrect) @test(eq:todo, false)
-orTrueBottom: true || _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:23], incorrect) @test(eq:todo, true)
-andFalseIncomplete: false && incompleteInt > 1 @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, >], pos=[0:30, -6:16], incorrect) @test(eq:todo, false)
-andFalseIncompleteInt: false && incompleteInt @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, &&], pos=[0:24, -7:16], incorrect) @test(eq:todo, false)
-andFalseIncompleteValue: false && incompleteBool @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[bool, &&], pos=[0:26, -7:17], incorrect) @test(eq:todo, false)
-orTrueIncompleteValue: true || incompleteBool @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[bool, ||], pos=[0:24, -8:17], incorrect) @test(eq:todo, true)
+andFalseBottom: false && _|_ @test(eq, false)
+orTrueBottom: true || _|_ @test(eq, true)
+andFalseIncomplete: false && incompleteInt > 1 @test(eq, false)
+andFalseIncompleteInt: false && incompleteInt @test(eq, false)
+andFalseIncompleteValue: false && incompleteBool @test(eq, false)
+orTrueIncompleteValue: true || incompleteBool @test(eq, true)
 andFalseTrue: false && true @test(eq, false)
 andTrueTrue: true && true @test(eq, true)
 andTrueFalse: true && false @test(eq, false)
 orTrueTrue: true || true @test(eq, true)
 orFalseFalse: false || false @test(eq, false)
 orFalseTrue: false || true @test(eq, true)
-defaultDisjunction: *(false && _|_) | 1 @test(eq, 1, incorrect) @test(eq:todo, *false | 1)
+defaultDisjunction: *(false && _|_) | 1 @test(eq, *false | 1)
 plainDisjunction: {
 	v: (false && _|_) | 1
-	@test(eq, {v: 1}, incorrect)
-	@test(eq:todo, {v: false | 1})
+	@test(eq, {v: false | 1})
 }
-arithmetic: (*(false && _|_) | 1) + 1 @test(eq, 2, incorrect) @test(err:todo, code=eval, contains="invalid operands %s and %s to '%s' (type %s and %s)", args=[false, 1, +, bool, int], pos=[])
-inequality: (false && _|_) != _|_ @test(eq, false, incorrect) @test(eq:todo, true)
-guardBottom: [if false && _|_ {1}] @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:27], incorrect) @test(eq:todo, [])
-guardIncomplete: [if false && incompleteInt > 1 {1}] @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, >], pos=[0:31, -25:16], incorrect) @test(eq:todo, [])
+arithmetic: (*(false && _|_) | 1) + 1 @test(err, code=eval, contains="invalid operands %s and %s to '%s' (type %s and %s)", args=[false, 1, +, bool, int], pos=[0:13, 0:16, 0:37])
+inequality: (false && _|_) != _|_ @test(eq, true)
+guardBottom: [if false && _|_ {1}] @test(eq, [])
+guardIncomplete: [if false && incompleteInt > 1 {1}] @test(eq, [])
 guardFallback: {
 	v: [if false && _|_ {1}] | [2]
-	@test(eq, {v: [2]}, incorrect)
-	@test(eq:todo, {v: [] | [2]})
+	@test(eq, {v: [] | [2]})
 }
 
 andTrueBottom: true && _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:24])
 orFalseBottom: false || _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:25])
 incompleteLeft: left && _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:25])
 
-cycleResult: false && cycleValue @test(err, code=cycle, contains="cycle with field: %v", args=[cycleValue], pos=[0:23], incorrect) @test(eq:todo, false)
+cycleResult: false && cycleValue @test(eq, false)
 cycleValue: cycleResult
 -- attr.cue --
 @experiment(shortcircuit)
 redundantAttribute: false && _|_ @test(eq, false)
 -- predicates.cue --
 @experiment(predicates)
-validSuppressedError: isValid(false && _|_) @test(eq, false, incorrect) @test(eq:todo, true)
+validSuppressedError: isValid(false && _|_) @test(eq, true)
 -- out/errors.txt --
+[eval] arithmetic: invalid operands false and 1 to '+' (type bool and int):
+    ./in.cue:22:13
+    ./in.cue:22:16
+    ./in.cue:22:37
 [user] explicit error (_|_ literal) in source:
-    ./in.cue:5:26
+    ./in.cue:31:24
 [user] explicit error (_|_ literal) in source:
-    ./in.cue:6:23
-[incomplete] andFalseIncomplete: non-concrete value int in operand to >:
-    ./in.cue:7:30
-    ./in.cue:1:16
-[incomplete] andFalseIncompleteInt: non-concrete value int in operand to &&:
-    ./in.cue:8:24
-    ./in.cue:1:16
-[incomplete] andFalseIncompleteValue: non-concrete value bool in operand to &&:
-    ./in.cue:9:26
-    ./in.cue:2:17
-[incomplete] orTrueIncompleteValue: non-concrete value bool in operand to ||:
-    ./in.cue:10:24
-    ./in.cue:2:17
+    ./in.cue:32:25
 [user] explicit error (_|_ literal) in source:
-    ./in.cue:25:27
-[incomplete] guardIncomplete: non-concrete value int in operand to >:
-    ./in.cue:26:31
-    ./in.cue:1:16
-[user] explicit error (_|_ literal) in source:
-    ./in.cue:33:24
-[user] explicit error (_|_ literal) in source:
-    ./in.cue:34:25
-[user] explicit error (_|_ literal) in source:
-    ./in.cue:35:25
-[cycle] cycleResult: cycle with field: cycleValue:
-    ./in.cue:37:23
-[cycle] cycleResult: cycle with field: cycleValue:
-    ./in.cue:37:23
+    ./in.cue:33:25
 -- out/eval/stats --
 Leaks:  0
 Freed:  41

@@ -1,8 +1,9 @@
-# Before acceptance, cue fix keeps the preview experiment in an attribute.
+# cue fix removes a redundant stable experiment from a mixed attribute.
 exec cue fix mixed.cue
-cmp mixed.cue expect/mixed-before
-exec cue fix --exp=shortcircuit plain.cue
-cmp plain.cue expect/plain-after
+cmp mixed.cue expect/mixed-after
+! exec cue fix --exp=shortcircuit plain.cue
+stderr 'already stable as of language version v0.19.0'
+cmp plain.cue expect/plain-before
 
 -- cue.mod/module.cue --
 module: "mod.test"
@@ -16,12 +17,12 @@ mixed: 1
 package p
 
 plain: 2
--- expect/mixed-before --
-@experiment(predicates,shortcircuit)
+-- expect/mixed-after --
+@experiment(predicates)
 package p
 
 mixed: 1
--- expect/plain-after --
+-- expect/plain-before --
 package p
 
 plain: 2

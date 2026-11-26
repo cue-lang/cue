@@ -83,7 +83,7 @@ Available per-file experiments:
     Documentation: https://cue.dev/docs/reference/experiments/try/
     Proposal:      https://cuelang.org/issue/4019
 
-  shortcircuit (preview: v0.17.0)
+  shortcircuit (preview: v0.17.0, stable: v0.19.0)
     Enables short-circuit evaluation for && and ||. When the left operand
     determines the result (false && ... or true || ...), the right operand
     is not evaluated, so its errors and incomplete values are suppressed.

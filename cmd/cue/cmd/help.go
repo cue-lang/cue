@@ -14,7 +14,6 @@
 
 package cmd
 
-//go:generate go run gen_experiments_help.go
 //go:generate go run gen_environment_help.go
 
 import (

@@ -61,35 +61,26 @@ type File struct {
 	// StructCmp enables comparison of structs. This also defines the ==
 	// operator to be defined on all values. For instance, comparing 1 and
 	// "foo" will return false, whereas previously it would return an error.
-	//
-	// Proposal: https://cuelang.org/issue/2583
 	StructCmp bool `experiment:"preview:v0.14.0,stable:v0.15.0"`
 
 	// ExplicitOpen enables the postfix ... operator to explicitly open
 	// closed structs, allowing additional fields to be added. It is stable as
 	// of v0.18.0, so a file at that language version or later embeds strictly
 	// and may use the postfix ... operator; cue fix migrates older files.
-	//
-	// Proposal: https://cuelang.org/issue/4032
-	// Note: Requires cue fix when upgrading
 	ExplicitOpen bool `experiment:"preview:v0.15.0,stable:v0.18.0"`
 
 	// AliasV2 enables the use of 'self' identifier to refer to the
 	// enclosing struct and enables the postfix alias syntax (~X and ~(K,V)).
 	// The file where this experiment is enabled disallows the use of old prefix
 	// alias syntax (X=). It is stable as of v0.18.0, so a file at that
-	// language version or later must use the postfix syntax.
-	//
-	// Proposal: https://cuelang.org/issue/4014
-	// Note: Requires cue fix when upgrading
+	// language version or later must use the postfix syntax; cue fix
+	// migrates older files.
 	AliasV2 bool `experiment:"preview:v0.15.0,stable:v0.18.0"`
 
 	// Try enables the try clause and optional reference markers (?).
 	// The try clause allows conditional field inclusion based on whether
 	// optional references resolve. The ? marker on references (a?, a.b?, a[i]?)
 	// is only valid within a try context.
-	//
-	// Proposal: https://cuelang.org/issue/4019
 	Try bool `experiment:"preview:v0.16.0"`
 
 	// ShortCircuit enables short-circuit evaluation for the logical operators
@@ -104,8 +95,6 @@ type File struct {
 
 	// Functions enables experimental function signatures and native CUE
 	// function bodies.
-	//
-	// Proposal: https://cuelang.org/issue/4484
 	Functions bool `experiment:"preview:v0.18.0"`
 
 	// OpenLists makes list literals open by default outside definitions,
@@ -114,16 +103,12 @@ type File struct {
 	// It also enables closed literals, #[...] and #{...}, which close a list
 	// or struct at its own level; #[1, 2] means what [1, 2] means without
 	// the experiment. An index on a definition named # is written (#)[i].
-	//
-	// Proposal: https://cuelang.org/issue/1999
 	OpenLists bool `experiment:"preview:v0.18.0"`
 
 	// Predicates enables the predeclared predicate builtins: exists, isValid,
 	// isConcrete, and the cardinality validators existsN and countN. They
 	// inspect field presence, validity, and concreteness, replacing the
 	// historical `!= _|_` pattern.
-	//
-	// Proposal: https://cuelang.org/discussion/4386
 	Predicates bool `experiment:"preview:v0.19.0"`
 }
 

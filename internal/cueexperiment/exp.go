@@ -34,8 +34,7 @@ type Config struct {
 	// and it simplifies using the same experiment flags across a range of CUE versions.
 	// Sort from oldest to newest based on when they were completed as `stable` or `withdrawn`.
 
-	// Modules enables support for the modules and package management proposal
-	// as described in https://cuelang.org/discussion/2939.
+	// Modules enables support for the modules and package management proposal.
 	Modules bool `experiment:"preview:v0.8.0,default:v0.9.0,stable:v0.11.0"`
 
 	// YAMLV3Decoder swaps the old internal/third_party/yaml decoder with the new
@@ -47,12 +46,10 @@ type Config struct {
 	// to ensure consistency with 32-bit platforms.
 	DecodeInt64 bool `experiment:"preview:v0.11.0,default:v0.12.0,stable:v0.13.0"`
 
-	// Embed enables support for embedded data files as described in
-	// https://cuelang.org/discussion/3264.
+	// Embed enables support for embedded data files.
 	Embed bool `experiment:"preview:v0.10.0,default:v0.12.0,stable:v0.14.0"`
 
 	// TopoSort enables topological sorting of struct fields.
-	// Provide feedback via https://cuelang.org/issue/3558.
 	TopoSort bool `experiment:"preview:v0.11.0,default:v0.12.0,stable:v0.14.0"`
 
 	// EvalV3 enables the new CUE evaluator, addressing performance issues
@@ -61,8 +58,6 @@ type Config struct {
 
 	// KeepValidators prevents validators from simplifying into concrete values,
 	// even if their concrete value could be derived, such as '>=1 & <=1' to '1'.
-	//
-	// Proposal: https://cuelang.org/discussion/3775.
 	KeepValidators bool `experiment:"preview:v0.14.0,default:v0.14.0,stable:v0.15.0"`
 
 	// CmdReferencePkg requires referencing an imported tool package to declare tasks.

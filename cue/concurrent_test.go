@@ -2233,6 +2233,27 @@ language: version: "v0.16.0"
 		qt.Assert(t, qt.Equals(again, inst))
 	})
 
+	t.Run("ReferencePath", func(t *testing.T) {
+		// A reference to an imported package resolves to an evaluated
+		// instance of its root.
+		ctx := cuecontext.New()
+		v := ctx.BuildInstance(load())
+		shared := sharedRoot(v)
+		root, path := v.LookupPath(pathA).ReferencePath()
+		qt.Assert(t, qt.Equals(path.String(), "S"))
+		qt.Assert(t, qt.Equals(root.BuildInstance().ImportPath, "example.com/test/s"))
+		qt.Assert(t, qt.Equals(fmt.Sprint(root.LookupPath(path)), "{n: 1}"))
+		// Callers may compare roots.
+		again, _ := v.LookupPath(pathA).ReferencePath()
+		qt.Assert(t, qt.Equals(again, root))
+
+		qt.Check(t, qt.IsTrue(shared.IsUnprocessed()))
+		evaluated := weak.Make(value.Vertex(root))
+		root, again = cue.Value{}, cue.Value{}
+		qt.Check(t, qt.Equals(reachableAfterGC(evaluated), true)) // The runtime keeps the evaluated instance.
+		runtime.KeepAlive(ctx)
+	})
+
 	t.Run("Retention", func(t *testing.T) {
 		for _, tc := range []struct {
 			name string

@@ -20,16 +20,20 @@ import (
 	"math"
 	"math/big"
 	"reflect"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"weak"
 
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
@@ -3214,6 +3218,345 @@ func TestUnifyMissingValues(t *testing.T) {
 	data, err = v.MarshalJSON()
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.Equals(string(data), `{"x":1,"y":2}`))
+}
+
+// TestUnifyBuiltInstance tests unifying a built instance with other values.
+func TestUnifyBuiltInstance(t *testing.T) {
+	type testCase struct {
+		lang string // language version of the instance's module, if any
+		inst string
+		vals []string
+		want string // JSON; unused if err is true
+		err  bool
+	}
+	testCases := []testCase{{
+		inst: `a: int, b: string`,
+		vals: []string{`a: 1`, `b: "foo"`, `c: true`},
+		want: `{"a":1,"b":"foo","c":true}`,
+	}, {
+		inst: `a: int`,
+		vals: []string{`a: 1`, `a: 2`},
+		err:  true,
+	}, {
+		inst: `a: 1, a: 2`,
+		vals: []string{`b: 1`},
+		err:  true,
+	}, {
+		inst: `a: int, b: a + 1`,
+		vals: []string{`a: 1`},
+		want: `{"a":1,"b":2}`,
+	}, {
+		inst: `x: {for k, v in y {(k): v + 1}}, y: [string]: int`,
+		vals: []string{`y: a: 1`, `y: b: 2`},
+		want: `{"x":{"a":2,"b":3},"y":{"a":1,"b":2}}`,
+	}, {
+		inst: `#D, #D: d: f: int`,
+		vals: []string{`d: f: 1`, `d: f: <10`},
+		want: `{"d":{"f":1}}`,
+	}, {
+		inst: `#D, #D: d: f: int`,
+		vals: []string{`d: f: 1`, `d: e: 1`},
+		err:  true,
+	}, {
+		inst: `close({a: int})`,
+		vals: []string{`a: 1`, `b: 2`},
+		err:  true,
+	}, {
+		inst: `a: 1, b: 2`,
+		vals: []string{`close({a: int})`},
+		err:  true,
+	}, {
+		inst: `a: *1 | int, b: [...int]`,
+		vals: []string{`b: [2]`},
+		want: `{"a":1,"b":[2]}`,
+	}, {
+		// Before v0.18.0, embedding a closed struct closes the root only
+		// through the closedness the instance's evaluation records.
+		lang: "v0.17.0",
+		inst: `close({a: int})`,
+		vals: []string{`a: 1`},
+		want: `{"a":1}`,
+	}, {
+		lang: "v0.17.0",
+		inst: `close({a: int})`,
+		vals: []string{`c: 1`},
+		err:  true,
+	}, {
+		lang: "v0.17.0",
+		inst: `#D, #D: close({a: int})`,
+		vals: []string{`c: 1`},
+		err:  true,
+	}, {
+		lang: "v0.17.0",
+		inst: `close({}), b: 1`,
+		vals: []string{`c: 1`},
+		err:  true,
+	}}
+
+	cuetdtest.Run(t, testCases, func(t *cuetdtest.T, tc *testCase) {
+		ctx := t.M.CueContext()
+		var inst *build.Instance
+		if tc.lang == "" {
+			inst = newInstance(t, tc.inst)
+		} else {
+			fsys := fstest.MapFS{
+				"cue.mod/module.cue": {Data: fmt.Appendf(nil, "module: \"mod.test\"\nlanguage: version: %q\n", tc.lang)},
+				"in.cue":             {Data: []byte("package p\n" + tc.inst)},
+			}
+			inst = cueload.Instances([]string{"."}, &cueload.Config{FS: fsys})[0]
+			if inst.Err != nil {
+				t.Fatal(inst.Err)
+			}
+		}
+		base := ctx.BuildInstance(inst)
+		vals := []cue.Value{base}
+		for _, src := range tc.vals {
+			vals = append(vals, ctx.CompileString(src))
+		}
+		reversed := slices.Clone(vals)
+		slices.Reverse(reversed)
+		empty := ctx.CompileString(`{}`)
+		// Unifying the instance again, in either order, gives the same
+		// result, as does unifying the result once more.
+		for i, v := range []cue.Value{cue.Unify(vals...), cue.Unify(vals...), cue.Unify(reversed...)} {
+			for j, v := range []cue.Value{v, cue.Unify(v, empty), cue.Unify(empty, v)} {
+				err := v.Validate()
+				if (err != nil) != tc.err {
+					t.Errorf("result %d, unified again %d: Validate error %v, want error %v", i, j, err, tc.err)
+				}
+				err = v.Validate(cue.Concrete(true))
+				if (err != nil) != tc.err {
+					t.Errorf("result %d, unified again %d: concrete Validate error %v, want error %v", i, j, err, tc.err)
+				}
+				if err != nil || i == 2 {
+					// Reordering the conjuncts reorders the fields.
+					continue
+				}
+				b, err := v.MarshalJSON()
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Equal(string(b), tc.want)
+			}
+		}
+	})
+
+	// Unifying a result with the instance again adds nothing new, so each
+	// step of a chain costs about the same, however long the chain.
+	t.Run("Chain", func(t *testing.T) {
+		ctx := cuecontext.New()
+		base := ctx.BuildInstance(newInstance(t, `#A | #B, #A: {a: int, c: int}, #B: {b: int, c: int}`))
+		step := func(n int) float64 {
+			r := cue.Unify(base, ctx.CompileString(`{}`))
+			for range n {
+				r = cue.Unify(r, base)
+			}
+			return testing.AllocsPerRun(5, func() { cue.Unify(r, base) })
+		}
+		first, last := step(1), step(16)
+		qt.Assert(t, qt.IsTrue(last < 2*first), qt.Commentf("allocations per step: %v after 1 step, %v after 16", first, last))
+	})
+
+	// A built instance unifies like the same source compiled, down to the
+	// syntax and error positions of the results and of unifying them again.
+	t.Run("LikeCompiled", func(t *testing.T) {
+		tests := []struct{ src, other string }{
+			{`a: 1, a: 2`, `b: 1`},
+			{`x: {y: 1, y: 2}`, `z: 1`},
+			{`1 & 2`, `{}`},
+			{`a: int, b: a + 1`, `a: 1`},
+			{`#D: a: 1, #D: a: 2, b: 1`, `c: 1`},
+			{`int`, `int`},
+			{`int`, `"s"`},
+			{`#D, #D: int`, `int`},
+			{`[1, 2]`, `[1, 2]`},
+			{`matchN(1, [{a: int}, {b: int}])`, `a: 1`},
+			{`matchN(1, [{a: int}, {b: int}])`, `1`},
+			{`matchN(1, [{a: int}, {b: int}])`, `a: 1, b: 2`},
+			{`#A | #B, #A: {kind: "a", a: int}, #B: {kind: "b", b: int}`, `{}`},
+			{`#A | #B, #A: {kind: "a", a: int}, #B: {kind: "b", b: int}`, `kind: "a", b: 1`},
+			{`#D, #D: a: int`, `a: 1`},
+			{`#D, #D: a: int`, `b: 1`},
+			{`a: int`, `a: "s"`},
+		}
+		show := func(v cue.Value) string {
+			b, err := format.Node(v.Syntax(cue.Definitions(true), cue.Optional(true)))
+			qt.Assert(t, qt.IsNil(err))
+			return fmt.Sprintf("%s\nerr: %s", b, errors.Details(v.Validate(), nil))
+		}
+		ctx := cuecontext.New()
+		probes := []cue.Value{ctx.CompileString(`zz: 1`), ctx.CompileString(`a: zz: 1`)}
+		for _, test := range tests {
+			t.Run(test.src+" & "+test.other, func(t *testing.T) {
+				built := ctx.BuildInstance(newInstance(t, test.src))
+				compiled := ctx.CompileString(test.src, cue.Filename("in.cue"))
+				other := ctx.CompileString(test.other)
+				for _, op := range []struct {
+					name string
+					f    func(v cue.Value) cue.Value
+				}{
+					{"Unify(v, other)", func(v cue.Value) cue.Value { return cue.Unify(v, other) }},
+					{"Unify(other, v)", func(v cue.Value) cue.Value { return cue.Unify(other, v) }},
+					{"UnifyAccept", func(v cue.Value) cue.Value { return v.UnifyAccept(other, ctx.CompileString(`_`)) }},
+				} {
+					got, want := op.f(built), op.f(compiled)
+					qt.Check(t, qt.Equals(show(got), show(want)), qt.Commentf("%s", op.name))
+					qt.Check(t, qt.Equals(show(cue.Unify(got, built)), show(cue.Unify(want, compiled))), qt.Commentf("Unify(%s, v)", op.name))
+					for _, p := range probes {
+						qt.Check(t, qt.Equals(show(cue.Unify(got, p)), show(cue.Unify(want, p))), qt.Commentf("Unify(%s, %v)", op.name, p))
+						qt.Check(t, qt.Equals(show(cue.Unify(p, got)), show(cue.Unify(p, want))), qt.Commentf("Unify(%v, %s)", p, op.name))
+					}
+				}
+			})
+		}
+	})
+}
+
+// TestBuildInstanceRetention tests whether the evaluated value of a built
+// instance stays reachable once the caller drops it.
+func TestBuildInstanceRetention(t *testing.T) {
+	ctx := cuecontext.New()
+	inst := newInstance(t, `a: int, b: a + 1`)
+
+	// buildKeep builds inst and returns a weak pointer to its evaluated root
+	// and what keep keeps of it. No other reference to the root outlives
+	// its frame, even without optimizations.
+	buildKeep := func(keep func(cue.Value) cue.Value) (weak.Pointer[adt.Vertex], cue.Value) {
+		base := ctx.BuildInstance(inst)
+		return weak.Make(value.Vertex(base)), keep(base)
+	}
+
+	tests := []struct {
+		name string
+		// keep returns what the caller keeps of the built instance.
+		keep      func(cue.Value) cue.Value
+		reachable bool
+	}{{
+		name:      "Dropped",
+		keep:      func(cue.Value) cue.Value { return cue.Value{} },
+		reachable: true, // The runtime keeps the evaluated instance.
+	}, {
+		name: "Unified",
+		keep: func(v cue.Value) cue.Value {
+			return cue.Unify(v, ctx.CompileString(`a: 1`))
+		},
+		reachable: true, // The runtime and the result keep the evaluated instance.
+	}, {
+		name: "UnifiedTwice",
+		keep: func(v cue.Value) cue.Value {
+			return cue.Unify(ctx.CompileString(`a: 1`), v, v)
+		},
+		reachable: true, // The runtime and the result keep the evaluated instance.
+	}, {
+		name: "UnifiedAccept",
+		keep: func(v cue.Value) cue.Value {
+			return v.UnifyAccept(ctx.CompileString(`a: 1`), ctx.CompileString(`a: _, b: _`))
+		},
+		reachable: true, // The runtime and the result keep the evaluated instance.
+	}, {
+		name: "Filled",
+		keep: func(v cue.Value) cue.Value {
+			return ctx.CompileString(`c: 1`).FillPath(cue.ParsePath("x"), v)
+		},
+		reachable: true, // The runtime keeps the evaluated instance.
+	}}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			evaluated, kept := buildKeep(test.keep)
+			qt.Assert(t, qt.Equals(reachableAfterGC(evaluated), test.reachable),
+				qt.Commentf("whether the evaluated instance is reachable"))
+			// Both the Context, whose runtime caches the instance, and
+			// what the caller keeps may hold the evaluated instance.
+			runtime.KeepAlive(ctx)
+			runtime.KeepAlive(kept)
+		})
+	}
+
+	// A builtin unified with the instance checks whether unifying keeps it
+	// alive while it evaluates the unification.
+	unifyTests := []struct {
+		name      string
+		unify     func(base, probe cue.Value) cue.Value
+		reachable bool
+	}{{
+		name:      "Unify",
+		unify:     func(base, probe cue.Value) cue.Value { return cue.Unify(base, probe) },
+		reachable: true, // The runtime and the unification keep the evaluated instance.
+	}, {
+		name:      "UnifyLast",
+		unify:     func(base, probe cue.Value) cue.Value { return cue.Unify(probe, base) },
+		reachable: true, // The runtime and the unification keep the evaluated instance.
+	}, {
+		name: "UnifyAccept",
+		unify: func(base, probe cue.Value) cue.Value {
+			return base.UnifyAccept(probe, ctx.CompileString(`a: _, b: _`))
+		},
+		reachable: true, // The runtime and the unification keep the evaluated instance.
+	}, {
+		name: "UnifyAcceptArg",
+		unify: func(base, probe cue.Value) cue.Value {
+			return probe.UnifyAccept(base, ctx.CompileString(`a: _, b: _`))
+		},
+		reachable: true, // The runtime and the unification keep the evaluated instance.
+	}}
+	for _, test := range unifyTests {
+		t.Run("During"+test.name, func(t *testing.T) {
+			var evaluated weak.Pointer[adt.Vertex]
+			calls, reachable := 0, false
+			probe := &adt.Vertex{}
+			probe.AddConjunct(adt.MakeRootConjunct(nil, &adt.CallExpr{Fun: &adt.Builtin{
+				Name:   "probe",
+				Result: adt.TopKind,
+				Func: func(adt.BuiltinCallContext) adt.Expr {
+					// Encode evaluates the probe as well, before the build.
+					if evaluated != (weak.Pointer[adt.Vertex]{}) {
+						calls++
+						reachable = reachableAfterGC(evaluated)
+					}
+					return &adt.Top{}
+				},
+			}}))
+			probeValue := ctx.Encode(probe)
+			var base cue.Value
+			evaluated, base = buildKeep(func(v cue.Value) cue.Value { return v })
+			kept := test.unify(base, probeValue)
+			qt.Assert(t, qt.IsNil(kept.Err()))
+			qt.Assert(t, qt.Not(qt.Equals(calls, 0)), qt.Commentf("the unification did not evaluate the probe"))
+			qt.Assert(t, qt.Equals(reachable, test.reachable),
+				qt.Commentf("whether the evaluated instance is reachable during the unification"))
+		})
+	}
+
+	data, err := cue.Unify(ctx.BuildInstance(inst), ctx.CompileString(`a: 2`)).MarshalJSON()
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(string(data), `{"a":2,"b":3}`))
+
+	// A value derived from the instance keeps what was added to it.
+	filled := ctx.BuildInstance(inst).FillPath(cue.ParsePath("a"), 3)
+	data, err = filled.Unify(ctx.CompileString(`c: 1`)).MarshalJSON()
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(string(data), `{"a":3,"b":4,"c":1}`))
+}
+
+// newInstance returns an instance whose only file, in.cue, holds src.
+func newInstance(t testing.TB, src string) *build.Instance {
+	t.Helper()
+	inst := build.NewContext().NewInstance("", nil)
+	//lint:ignore SA1019 AddFile is due to be renamed, not removed
+	qt.Assert(t, qt.IsNil(inst.AddFile("in.cue", src)))
+	return inst
+}
+
+// reachableAfterGC reports whether the target of p is still reachable after
+// a few collections, in case a cleanup or finalizer has to release it first.
+func reachableAfterGC[T any](p weak.Pointer[T]) bool {
+	for range 3 {
+		runtime.GC()
+		if p.Value() == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func TestUnifyAccept(t *testing.T) {

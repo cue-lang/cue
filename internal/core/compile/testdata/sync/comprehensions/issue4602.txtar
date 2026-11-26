@@ -1,0 +1,1226 @@
+# Tests comparing a struct built only by a comprehension, read from an inline
+# unification before it is finalized. A comprehension whose body adds no value
+# of its own, such as one with only dynamic, optional or pattern fields, cannot
+# make the struct a scalar, but the operand is only known to be a struct, rather
+# than _, once the comprehension has run.
+# Its fields are another matter: they are not known until the comprehension
+# has run, so reading them before that is incomplete.
+# https://cuelang.org/issue/4602
+-- in.cue --
+dynamic: {
+	#M:     {b: {...}, c: {for K, V in b {(K): V}}}
+	eq:     (#M & {b: {a: 1}}).c == {a: 1}
+	neq:    (#M & {b: {a: 1}}).c != {a: 2}
+	length: len((#M & {b: {a: 1}}).c) == 1
+
+	// The same struct, read directly rather than from a definition.
+	literal: ({b: {a: 1}, c: {for K, V in b {(K): V}}}).c == {a: 1}
+
+	// The same struct, in a field declared after its readers.
+	rooted: {
+		eq:     x.c == {a: 1}
+		length: len(x.c)
+		x: {b: {a: 1}, c: {for K, V in b {(K): V}}}
+	}
+}
+
+optional: {
+	#M: {b: {...}, c: {for K, V in b {(K)?: V}}}
+	eq: (#M & {b: {a: 1}}).c == {}
+}
+
+pattern: {
+	#M: {b: {...}, c: {for K, V in b {[string]: V}}}
+	eq: (#M & {b: {a: 1}}).c == {}
+}
+
+hidden: {
+	#M: {b: {...}, c: {for K, V in b {let y = V, _h: y}}}
+	eq: (#M & {b: {a: 1}}).c == {}
+}
+
+// A regular field with a static label already makes the struct one.
+static: {
+	#M: {b: {...}, c: {for K, V in b {a: V}}}
+	eq: (#M & {b: {a: 1}}).c == {a: 1}
+}
+
+// A comprehension embedding a value may make the node a scalar, so the
+// comparison waits for it.
+embedded: {
+	#M:     {b: _, c: {if true {b}}}
+	scalar: (#M & {b: 3}).c == 3
+	struct: (#M & {b: {a: 1}}).c == {a: 1}
+}
+
+// An error in the comprehension is reported when the operand is compared.
+errors: {
+	#M:         {b: _, c: {for K, V in b {(K): V}}}
+	incomplete: (#M & {}).c == {}
+	wrongKind:  (#M & {b: 1}).c == {}
+}
+-- fields.cue --
+import "encoding/json"
+
+// Reading the fields of such a struct runs its comprehension.
+fields: {
+	#M:       {b: _, c: {for K, V in b {(K): V}}}
+	ranged:   {for K, V in (#M & {b: {a: 1}}).c {(K): V}}
+	marshal:  json.Marshal((#M & {b: {a: 1}}).c)
+	rangeErr: {for K, V in (#M & {b: 1}).c {(K): V}}
+	lenErr:   len((#M & {b: 1}).c)
+
+	#H:           {b: _, c: {for K, V in b {_h: V}}}
+	hiddenLen:    len((#H & {b: {a: 1}}).c)
+	hiddenEq:     (#H & {b: {a: 1}}).c == {}
+	hiddenRanged: {for K, V in (#H & {b: {a: 1}}).c {(K): V}}
+}
+
+// A comprehension with an empty body adds neither a value nor a field, but
+// it may still fail.
+emptyBody: {
+	#M:         {b: _, c: {if b {}}}
+	eq:         (#M & {b: true}).c == {}
+	incomplete: (#M & {}).c == {}
+	wrongKind:  (#M & {b: 1}).c == {}
+	length:     len((#M & {b: true}).c)
+	lengthErr:  len((#M & {b: 1}).c)
+
+	// A for clause does not run it, so the fields are not known.
+	ranged:    {for K, V in (#M & {b: true}).c {(K): V}}
+	rangedErr: {for K, V in (#M & {b: 1}).c {(K): V}}
+
+	// Beside a static field, neither a for clause nor len runs it, and its
+	// error is lost.
+	#S:              {b: _, c: {a: 1, if b {}}}
+	staticEqErr:     (#S & {b: 1}).c == {a: 1}
+	staticLengthErr: len((#S & {b: 1}).c)
+	staticRangedErr: {for K, V in (#S & {b: 1}).c {(K): V}}
+}
+
+// The fields of a struct are not known while its comprehension runs, so a
+// cycle through its length or its fields is incomplete, rather than reading
+// the struct as an empty one.
+cycles: {
+	ownLength: {
+		k: "x"
+		e: {if len(e) == 0 {(k): 1}}
+	}
+	ownMarshal: {
+		k: "x"
+		e: {if json.Marshal(e) == "{}" {(k): 1}}
+	}
+	ownFields: {
+		k: "x"
+		e: {if [for kk, _ in e {kk}] == [] {(k): 1}}
+	}
+	ownRange: e: {for k, v in e {"\(k)2": v}}
+	ownEq: {
+		k: "x"
+		e: {if e == {} {(k): 1}}
+	}
+	length: {
+		a:   {for kk, v in src {(kk): v}}
+		src: {if n == 0 {p: 1}}
+		n:   len(a)
+	}
+	// The struct may be read through a value sharing it.
+	lengthViaLet: {
+		a:   {for kk, v in src {(kk): v}}
+		src: {if n == 0 {p: 1}}
+		let A = a
+		n: len(A)
+	}
+	lengthViaList: {
+		a:   {for kk, v in src {(kk): v}}
+		src: {if n == 0 {p: 1}}
+		n:   len([a][0])
+	}
+	eq: {
+		a:   {for k, v in src {(k): v}}
+		src: {if a == {} {x: 1}}
+	}
+	// A static field makes the struct one before its comprehension has run,
+	// so a guard which only needs to know that can be decided.
+	neqStatic: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a != 1 {x: 1}}
+	}
+	// The guard holds whether or not the iteration adds anything.
+	neqStaticEmpty: {
+		a:   {z: 1, for k, v in src {}}
+		src: {if a != 1 {x: 1}}
+	}
+	mutual: {
+		a: {for k, v in b if k != "y" {"a\(k)": v}}
+		b: {x: 1, for k, v in a if k != "ax" {"b\(k)": v}}
+	}
+
+	// The same cycles give another result with the fields in another order,
+	// where the struct read first has a field with a static label.
+	lengthSrcFirst: {
+		src: {if n == 0 {p: 1}}
+		a:   {for kk, v in src {(kk): v}}
+		n:   len(a)
+	}
+	eqSrcFirst: {
+		src: {if a == {} {x: 1}}
+		a:   {for k, v in src {(k): v}}
+	}
+	mutualStaticFirst: {
+		b: {x: 1, for k, v in a if k != "ax" {"b\(k)": v}}
+		a: {for k, v in b if k != "y" {"a\(k)": v}}
+	}
+	neqStaticSrcFirst: {
+		src: {if a != 1 {x: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+	}
+	neqStaticEmptySrcFirst: {
+		src: {if a != 1 {x: 1}}
+		a:   {z: 1, for k, v in src {}}
+	}
+	// The guard may read another struct after the one it compares by kind, or
+	// be followed by another guard doing the same.
+	neqStaticAnd: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a != 1 && len(b) == 2 {x: 1}}
+		b:   {c: 1, for k, v in {d: 1} {(k): v}}
+	}
+	neqStaticAndSrcFirst: {
+		src: {if a != 1 && len(b) == 2 {x: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+		b:   {c: 1, for k, v in {d: 1} {(k): v}}
+	}
+	neqStaticElse: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a != 1 {x: 1}, if !(a != 1) {w: 1}}
+	}
+	neqStaticElseSrcFirst: {
+		src: {if a != 1 {x: 1}, if !(a != 1) {w: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+	}
+	// A comparison to another struct depends on the fields which the iteration
+	// adds, also when it follows one decided by kind.
+	eqStatic: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a == {z: 1} {x: 1}}
+	}
+	eqStaticSrcFirst: {
+		src: {if a == {z: 1} {x: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+	}
+	neqStaticThenEq: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a != 1 && a == {z: 1} {x: 1}}
+	}
+	neqStaticThenEqSrcFirst: {
+		src: {if a != 1 && a == {z: 1} {x: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+	}
+	// The guard may go on to read a field of the struct it compared by kind,
+	// which runs the iteration again.
+	neqStaticField: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a != 1 && a.z == 1 {x: 1}, if !(a != 1) {w: 1}}
+	}
+	neqStaticFieldSrcFirst: {
+		src: {if a != 1 && a.z == 1 {x: 1}, if !(a != 1) {w: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+	}
+	// Reading another struct after that leaves the iteration waiting for the
+	// guard while that struct is finalized.
+	neqStaticFieldAnd: {
+		a:   {z: 1, for k, v in src {(k): v}}
+		src: {if a != 1 && a.z == 1 && len(b) == 2 {x: 1}}
+		b:   {c: 1, for k, v in {d: 1} {(k): v}}
+	}
+	neqStaticFieldAndSrcFirst: {
+		src: {if a != 1 && a.z == 1 && len(b) == 2 {x: 1}}
+		a:   {z: 1, for k, v in src {(k): v}}
+		b:   {c: 1, for k, v in {d: 1} {(k): v}}
+	}
+	// A guard checking for a field which the iteration adds.
+	fieldSrcFirst: {
+		src: {if a.p == _|_ {p: 1}}
+		a:   {for k, v in src {(k): v}}
+	}
+	fieldSrcLast: {
+		a:   {for k, v in src {(k): v}}
+		src: {if a.p == _|_ {p: 1}}
+	}
+	// The field which the iteration adds may hold an error below it, which
+	// the guard still sees as one.
+	fieldSubErrSrcFirst: {
+		src: {if a.p == _|_ {p: 1}}
+		a:   {for k, v in src {(k): {x: v & 2}}}
+	}
+	fieldSubErrSrcLast: {
+		a:   {for k, v in src {(k): {x: v & 2}}}
+		src: {if a.p == _|_ {p: 1}}
+	}
+	// A guard which makes an optional field regular is not waited for.
+	optional: {
+		src: {q: 1, p?: int, if n == 1 {p: 1}}
+		a:   {for kk, v in src {(kk): v}}
+		n:   len(a)
+	}
+	optionalSrcLast: {
+		a:   {for kk, v in src {(kk): v}}
+		src: {q: 1, p?: int, if n == 1 {p: 1}}
+		n:   len(a)
+	}
+	fieldOptionalSrcFirst: {
+		src: {q: 1, p?: int, if a.p == _|_ {p: 1}}
+		a:   {for k, v in src {(k): v}}
+	}
+	fieldOptionalSrcLast: {
+		a:   {for k, v in src {(k): v}}
+		src: {q: 1, p?: int, if a.p == _|_ {p: 1}}
+	}
+}
+
+// A comparison between values of different kinds still reports what the
+// comprehensions of a struct add to it, with the struct declared after the
+// comparison: an error, a value which is not concrete, or a field which a
+// definition does not allow.
+kindCompare: {
+	conflict: {
+		b: a != 1
+		a: {z: 1, for k, v in {y: 1} {(k): v & 2}}
+	}
+	nonConcrete: {
+		b: a != 1
+		a: {z: 1, for k, v in {y: int} {(k): v}}
+	}
+	source: {
+		b: a != 1
+		a: {z: 1, for k, v in s {(k): v}}
+		s: _
+	}
+	closed: {
+		#D: z: int
+		b:  a != 1
+		a:  #D & {z: 1, for k, v in {y: 2} {(k): v}}
+	}
+}
+
+// A node with a scalar or list value is read as that value without running its
+// other comprehensions, which here range over a struct that depends on the
+// reader.
+scalar: {
+	literal: {
+		n:   len(a)
+		a:   {5, for k, v in src {}}
+		src: {y: 2, if n == 6 {x: 1}}
+	}
+	// The scalar may only be known once a reference is resolved.
+	viaRef: {
+		five: 5
+		n:    len(a)
+		a:    {five, for k, v in src {}}
+		src:  {y: 2, if n == 6 {x: 1}}
+	}
+	list: {
+		n:   len(a)
+		a:   {[1, 2], for k, v in src if k == "never" {}}
+		src: {y: 2, if n == 6 {x: 1}}
+	}
+}
+-- out/compile --
+--- fields.cue
+{
+  fields: {
+    #M: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          〈1;K〉: 〈1;V〉
+        }
+      }
+    }
+    ranged: {
+      for K, V in (〈1;#M〉 & {
+        b: {
+          a: 1
+        }
+      }).c {
+        〈1;K〉: 〈1;V〉
+      }
+    }
+    marshal: 〈import;"encoding/json"〉.Marshal((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c)
+    rangeErr: {
+      for K, V in (〈1;#M〉 & {
+        b: 1
+      }).c {
+        〈1;K〉: 〈1;V〉
+      }
+    }
+    lenErr: len((〈0;#M〉 & {
+      b: 1
+    }).c)
+    #H: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          _h: 〈1;V〉
+        }
+      }
+    }
+    hiddenLen: len((〈0;#H〉 & {
+      b: {
+        a: 1
+      }
+    }).c)
+    hiddenEq: ((〈0;#H〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {})
+    hiddenRanged: {
+      for K, V in (〈1;#H〉 & {
+        b: {
+          a: 1
+        }
+      }).c {
+        〈1;K〉: 〈1;V〉
+      }
+    }
+  }
+  emptyBody: {
+    #M: {
+      b: _
+      c: {
+        if 〈1;b〉 {}
+      }
+    }
+    eq: ((〈0;#M〉 & {
+      b: true
+    }).c == {})
+    incomplete: ((〈0;#M〉 & {}).c == {})
+    wrongKind: ((〈0;#M〉 & {
+      b: 1
+    }).c == {})
+    length: len((〈0;#M〉 & {
+      b: true
+    }).c)
+    lengthErr: len((〈0;#M〉 & {
+      b: 1
+    }).c)
+    ranged: {
+      for K, V in (〈1;#M〉 & {
+        b: true
+      }).c {
+        〈1;K〉: 〈1;V〉
+      }
+    }
+    rangedErr: {
+      for K, V in (〈1;#M〉 & {
+        b: 1
+      }).c {
+        〈1;K〉: 〈1;V〉
+      }
+    }
+    #S: {
+      b: _
+      c: {
+        a: 1
+        if 〈1;b〉 {}
+      }
+    }
+    staticEqErr: ((〈0;#S〉 & {
+      b: 1
+    }).c == {
+      a: 1
+    })
+    staticLengthErr: len((〈0;#S〉 & {
+      b: 1
+    }).c)
+    staticRangedErr: {
+      for K, V in (〈1;#S〉 & {
+        b: 1
+      }).c {
+        〈1;K〉: 〈1;V〉
+      }
+    }
+  }
+  cycles: {
+    ownLength: {
+      k: "x"
+      e: {
+        if (len(〈1;e〉) == 0) {
+          〈2;k〉: 1
+        }
+      }
+    }
+    ownMarshal: {
+      k: "x"
+      e: {
+        if (〈import;"encoding/json"〉.Marshal(〈1;e〉) == "{}") {
+          〈2;k〉: 1
+        }
+      }
+    }
+    ownFields: {
+      k: "x"
+      e: {
+        if ([
+          for kk, _ in 〈2;e〉 {
+            〈1;kk〉
+          },
+        ] == []) {
+          〈2;k〉: 1
+        }
+      }
+    }
+    ownRange: {
+      e: {
+        for k, v in 〈1;e〉 {
+          "\(〈1;k〉)2": 〈1;v〉
+        }
+      }
+    }
+    ownEq: {
+      k: "x"
+      e: {
+        if (〈1;e〉 == {}) {
+          〈2;k〉: 1
+        }
+      }
+    }
+    length: {
+      a: {
+        for kk, v in 〈1;src〉 {
+          〈1;kk〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;n〉 == 0) {
+          p: 1
+        }
+      }
+      n: len(〈0;a〉)
+    }
+    lengthViaLet: {
+      a: {
+        for kk, v in 〈1;src〉 {
+          〈1;kk〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;n〉 == 0) {
+          p: 1
+        }
+      }
+      let A#1 = 〈0;a〉
+      n: len(〈0;let A#1〉)
+    }
+    lengthViaList: {
+      a: {
+        for kk, v in 〈1;src〉 {
+          〈1;kk〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;n〉 == 0) {
+          p: 1
+        }
+      }
+      n: len([
+        〈1;a〉,
+      ][0])
+    }
+    eq: {
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;a〉 == {}) {
+          x: 1
+        }
+      }
+    }
+    neqStatic: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;a〉 != 1) {
+          x: 1
+        }
+      }
+    }
+    neqStaticEmpty: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {}
+      }
+      src: {
+        if (〈1;a〉 != 1) {
+          x: 1
+        }
+      }
+    }
+    mutual: {
+      a: {
+        for k, v in 〈1;b〉 if (〈0;k〉 != "y") {
+          "a\(〈1;k〉)": 〈1;v〉
+        }
+      }
+      b: {
+        x: 1
+        for k, v in 〈1;a〉 if (〈0;k〉 != "ax") {
+          "b\(〈1;k〉)": 〈1;v〉
+        }
+      }
+    }
+    lengthSrcFirst: {
+      src: {
+        if (〈1;n〉 == 0) {
+          p: 1
+        }
+      }
+      a: {
+        for kk, v in 〈1;src〉 {
+          〈1;kk〉: 〈1;v〉
+        }
+      }
+      n: len(〈0;a〉)
+    }
+    eqSrcFirst: {
+      src: {
+        if (〈1;a〉 == {}) {
+          x: 1
+        }
+      }
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    mutualStaticFirst: {
+      b: {
+        x: 1
+        for k, v in 〈1;a〉 if (〈0;k〉 != "ax") {
+          "b\(〈1;k〉)": 〈1;v〉
+        }
+      }
+      a: {
+        for k, v in 〈1;b〉 if (〈0;k〉 != "y") {
+          "a\(〈1;k〉)": 〈1;v〉
+        }
+      }
+    }
+    neqStaticSrcFirst: {
+      src: {
+        if (〈1;a〉 != 1) {
+          x: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticEmptySrcFirst: {
+      src: {
+        if (〈1;a〉 != 1) {
+          x: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {}
+      }
+    }
+    neqStaticAnd: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if ((〈1;a〉 != 1) && (len(〈1;b〉) == 2)) {
+          x: 1
+        }
+      }
+      b: {
+        c: 1
+        for k, v in {
+          d: 1
+        } {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticAndSrcFirst: {
+      src: {
+        if ((〈1;a〉 != 1) && (len(〈1;b〉) == 2)) {
+          x: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      b: {
+        c: 1
+        for k, v in {
+          d: 1
+        } {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticElse: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;a〉 != 1) {
+          x: 1
+        }
+        if !(〈1;a〉 != 1) {
+          w: 1
+        }
+      }
+    }
+    neqStaticElseSrcFirst: {
+      src: {
+        if (〈1;a〉 != 1) {
+          x: 1
+        }
+        if !(〈1;a〉 != 1) {
+          w: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    eqStatic: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;a〉 == {
+          z: 1
+        }) {
+          x: 1
+        }
+      }
+    }
+    eqStaticSrcFirst: {
+      src: {
+        if (〈1;a〉 == {
+          z: 1
+        }) {
+          x: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticThenEq: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if ((〈1;a〉 != 1) && (〈1;a〉 == {
+          z: 1
+        })) {
+          x: 1
+        }
+      }
+    }
+    neqStaticThenEqSrcFirst: {
+      src: {
+        if ((〈1;a〉 != 1) && (〈1;a〉 == {
+          z: 1
+        })) {
+          x: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticField: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if ((〈1;a〉 != 1) && (〈1;a〉.z == 1)) {
+          x: 1
+        }
+        if !(〈1;a〉 != 1) {
+          w: 1
+        }
+      }
+    }
+    neqStaticFieldSrcFirst: {
+      src: {
+        if ((〈1;a〉 != 1) && (〈1;a〉.z == 1)) {
+          x: 1
+        }
+        if !(〈1;a〉 != 1) {
+          w: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticFieldAnd: {
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (((〈1;a〉 != 1) && (〈1;a〉.z == 1)) && (len(〈1;b〉) == 2)) {
+          x: 1
+        }
+      }
+      b: {
+        c: 1
+        for k, v in {
+          d: 1
+        } {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    neqStaticFieldAndSrcFirst: {
+      src: {
+        if (((〈1;a〉 != 1) && (〈1;a〉.z == 1)) && (len(〈1;b〉) == 2)) {
+          x: 1
+        }
+      }
+      a: {
+        z: 1
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      b: {
+        c: 1
+        for k, v in {
+          d: 1
+        } {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    fieldSrcFirst: {
+      src: {
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    fieldSrcLast: {
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+    }
+    fieldSubErrSrcFirst: {
+      src: {
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: {
+            x: (〈2;v〉 & 2)
+          }
+        }
+      }
+    }
+    fieldSubErrSrcLast: {
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: {
+            x: (〈2;v〉 & 2)
+          }
+        }
+      }
+      src: {
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+    }
+    optional: {
+      src: {
+        q: 1
+        p?: int
+        if (〈1;n〉 == 1) {
+          p: 1
+        }
+      }
+      a: {
+        for kk, v in 〈1;src〉 {
+          〈1;kk〉: 〈1;v〉
+        }
+      }
+      n: len(〈0;a〉)
+    }
+    optionalSrcLast: {
+      a: {
+        for kk, v in 〈1;src〉 {
+          〈1;kk〉: 〈1;v〉
+        }
+      }
+      src: {
+        q: 1
+        p?: int
+        if (〈1;n〉 == 1) {
+          p: 1
+        }
+      }
+      n: len(〈0;a〉)
+    }
+    fieldOptionalSrcFirst: {
+      src: {
+        q: 1
+        p?: int
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    fieldOptionalSrcLast: {
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        q: 1
+        p?: int
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+    }
+  }
+  kindCompare: {
+    conflict: {
+      b: (〈0;a〉 != 1)
+      a: {
+        z: 1
+        for k, v in {
+          y: 1
+        } {
+          〈1;k〉: (〈1;v〉 & 2)
+        }
+      }
+    }
+    nonConcrete: {
+      b: (〈0;a〉 != 1)
+      a: {
+        z: 1
+        for k, v in {
+          y: int
+        } {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    source: {
+      b: (〈0;a〉 != 1)
+      a: {
+        z: 1
+        for k, v in 〈1;s〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      s: _
+    }
+    closed: {
+      #D: {
+        z: int
+      }
+      b: (〈0;a〉 != 1)
+      a: (〈0;#D〉 & {
+        z: 1
+        for k, v in {
+          y: 2
+        } {
+          〈1;k〉: 〈1;v〉
+        }
+      })
+    }
+  }
+  scalar: {
+    literal: {
+      n: len(〈0;a〉)
+      a: {
+        5
+        for k, v in 〈1;src〉 {}
+      }
+      src: {
+        y: 2
+        if (〈1;n〉 == 6) {
+          x: 1
+        }
+      }
+    }
+    viaRef: {
+      five: 5
+      n: len(〈0;a〉)
+      a: {
+        〈1;five〉
+        for k, v in 〈1;src〉 {}
+      }
+      src: {
+        y: 2
+        if (〈1;n〉 == 6) {
+          x: 1
+        }
+      }
+    }
+    list: {
+      n: len(〈0;a〉)
+      a: {
+        [
+          1,
+          2,
+        ]
+        for k, v in 〈1;src〉 if (〈0;k〉 == "never") {}
+      }
+      src: {
+        y: 2
+        if (〈1;n〉 == 6) {
+          x: 1
+        }
+      }
+    }
+  }
+}
+--- in.cue
+{
+  dynamic: {
+    #M: {
+      b: {
+        ...
+      }
+      c: {
+        for K, V in 〈1;b〉 {
+          〈1;K〉: 〈1;V〉
+        }
+      }
+    }
+    eq: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {
+      a: 1
+    })
+    neq: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c != {
+      a: 2
+    })
+    length: (len((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    literal: ({
+      b: {
+        a: 1
+      }
+      c: {
+        for K, V in 〈1;b〉 {
+          〈1;K〉: 〈1;V〉
+        }
+      }
+    }.c == {
+      a: 1
+    })
+    rooted: {
+      eq: (〈0;x〉.c == {
+        a: 1
+      })
+      length: len(〈0;x〉.c)
+      x: {
+        b: {
+          a: 1
+        }
+        c: {
+          for K, V in 〈1;b〉 {
+            〈1;K〉: 〈1;V〉
+          }
+        }
+      }
+    }
+  }
+  optional: {
+    #M: {
+      b: {
+        ...
+      }
+      c: {
+        for K, V in 〈1;b〉 {
+          〈1;K〉?: 〈1;V〉
+        }
+      }
+    }
+    eq: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {})
+  }
+  pattern: {
+    #M: {
+      b: {
+        ...
+      }
+      c: {
+        for K, V in 〈1;b〉 {
+          [string]: 〈1;V〉
+        }
+      }
+    }
+    eq: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {})
+  }
+  hidden: {
+    #M: {
+      b: {
+        ...
+      }
+      c: {
+        for K, V in 〈1;b〉 {
+          let y#2multi = 〈1;V〉
+          _h: 〈0;let y#2〉
+        }
+      }
+    }
+    eq: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {})
+  }
+  static: {
+    #M: {
+      b: {
+        ...
+      }
+      c: {
+        for K, V in 〈1;b〉 {
+          a: 〈1;V〉
+        }
+      }
+    }
+    eq: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {
+      a: 1
+    })
+  }
+  embedded: {
+    #M: {
+      b: _
+      c: {
+        if true {
+          〈2;b〉
+        }
+      }
+    }
+    scalar: ((〈0;#M〉 & {
+      b: 3
+    }).c == 3)
+    struct: ((〈0;#M〉 & {
+      b: {
+        a: 1
+      }
+    }).c == {
+      a: 1
+    })
+  }
+  errors: {
+    #M: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          〈1;K〉: 〈1;V〉
+        }
+      }
+    }
+    incomplete: ((〈0;#M〉 & {}).c == {})
+    wrongKind: ((〈0;#M〉 & {
+      b: 1
+    }).c == {})
+  }
+}

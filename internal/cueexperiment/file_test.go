@@ -46,6 +46,18 @@ func TestIsStable(t *testing.T) {
 			want:       false,
 		},
 		{
+			name:       "shortcircuit remains in preview at v0.18.0",
+			experiment: "shortcircuit",
+			version:    "v0.18.0",
+			want:       false,
+		},
+		{
+			name:       "shortcircuit still in preview at v0.19.0",
+			experiment: "shortcircuit",
+			version:    "v0.19.0",
+			want:       false,
+		},
+		{
 			name:       "experiment accepted",
 			experiment: "accepted_",
 			version:    "v0.16.0",
@@ -83,6 +95,24 @@ func TestIsStable(t *testing.T) {
 			got := IsStable(tt.experiment, tt.version)
 			if got != tt.want {
 				t.Errorf("IsStable(%q, %q) = %v, want %v", tt.experiment, tt.version, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestShortcircuitUpgradeSelection(t *testing.T) {
+	for _, tt := range []struct {
+		name, from, to string
+		want           bool
+	}{
+		{"pre-stable target", "v0.17.0", "v0.18.0", false},
+		{"stable target", "v0.18.0", "v0.19.0", false},
+		{"already stable source", "v0.19.0", "v0.19.0", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := slices.Contains(GetUpgradable(tt.from, tt.to), "shortcircuit")
+			if got != tt.want {
+				t.Errorf("GetUpgradable(%q, %q) contains shortcircuit = %v, want %v", tt.from, tt.to, got, tt.want)
 			}
 		})
 	}

@@ -1,0 +1,27 @@
+# Before acceptance, cue fix keeps the preview experiment in an attribute.
+exec cue fix mixed.cue
+cmp mixed.cue expect/mixed-before
+exec cue fix --exp=shortcircuit plain.cue
+cmp plain.cue expect/plain-after
+
+-- cue.mod/module.cue --
+module: "mod.test"
+language: version: "v0.19.0"
+-- mixed.cue --
+@experiment(predicates,shortcircuit)
+package p
+
+mixed: 1
+-- plain.cue --
+package p
+
+plain: 2
+-- expect/mixed-before --
+@experiment(predicates,shortcircuit)
+package p
+
+mixed: 1
+-- expect/plain-after --
+package p
+
+plain: 2

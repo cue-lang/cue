@@ -79,6 +79,16 @@ func validateExperimentVersionOrdering(fieldName string, versions map[string]str
 	if preview == "" {
 		return fmt.Errorf("missing required preview version")
 	}
+	for _, stage := range []struct{ name, version string }{
+		{"preview", preview},
+		{"default", defaultVer},
+		{"stable", stable},
+		{"withdrawn", withdrawn},
+	} {
+		if stage.version != "" && !semver.IsValid(stage.version) {
+			return fmt.Errorf("invalid %s version %q", stage.name, stage.version)
+		}
+	}
 
 	// Helper function to compare versions with proper error handling
 	compareVersions := func(v1, v2, v1Name, v2Name string) error {

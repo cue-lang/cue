@@ -1,0 +1,89 @@
+# Language v0.18 keeps the original eager logical-operator behavior.
+-- cue.mod/module.cue --
+module: "test.com"
+language: version: "v0.18.0"
+-- in.cue --
+incompleteInt: int
+incompleteBool: bool
+left: bool
+
+andFalseBottom: false && _|_
+orTrueBottom: true || _|_
+andFalseIncomplete: false && incompleteInt > 1
+andFalseIncompleteInt: false && incompleteInt
+andFalseIncompleteValue: false && incompleteBool
+orTrueIncompleteValue: true || incompleteBool
+andFalseTrue: false && true
+andTrueTrue: true && true
+andTrueFalse: true && false
+orTrueTrue: true || true
+orFalseFalse: false || false
+orFalseTrue: false || true
+defaultDisjunction: *(false && _|_) | 1
+plainDisjunction: {
+	v: (false && _|_) | 1
+}
+arithmetic: (*(false && _|_) | 1) + 1
+inequality: (false && _|_) != _|_
+guardBottom: [if false && _|_ {1}]
+guardIncomplete: [if false && incompleteInt > 1 {1}]
+guardFallback: {
+	v: [if false && _|_ {1}] | [2]
+}
+
+// The right operand is still needed in these cases.
+andTrueBottom: true && _|_
+orFalseBottom: false || _|_
+incompleteLeft: left && _|_
+
+cycleResult: false && cycleValue
+cycleValue: cycleResult
+-- out/compile --
+--- in.cue
+{
+  incompleteInt: int
+  incompleteBool: bool
+  left: bool
+  andFalseBottom: (false && _|_(explicit error (_|_ literal) in source))
+  orTrueBottom: (true || _|_(explicit error (_|_ literal) in source))
+  andFalseIncomplete: (false && (〈0;incompleteInt〉 > 1))
+  andFalseIncompleteInt: (false && 〈0;incompleteInt〉)
+  andFalseIncompleteValue: (false && 〈0;incompleteBool〉)
+  orTrueIncompleteValue: (true || 〈0;incompleteBool〉)
+  andFalseTrue: (false && true)
+  andTrueTrue: (true && true)
+  andTrueFalse: (true && false)
+  orTrueTrue: (true || true)
+  orFalseFalse: (false || false)
+  orFalseTrue: (false || true)
+  defaultDisjunction: (*(false && _|_(explicit error (_|_ literal) in source))|1)
+  plainDisjunction: {
+    v: ((false && _|_(explicit error (_|_ literal) in source))|1)
+  }
+  arithmetic: ((*(false && _|_(explicit error (_|_ literal) in source))|1) + 1)
+  inequality: ((false && _|_(explicit error (_|_ literal) in source)) != _|_(explicit error (_|_ literal) in source))
+  guardBottom: [
+    if (false && _|_(explicit error (_|_ literal) in source)) {
+      1
+    },
+  ]
+  guardIncomplete: [
+    if (false && (〈1;incompleteInt〉 > 1)) {
+      1
+    },
+  ]
+  guardFallback: {
+    v: ([
+      if (false && _|_(explicit error (_|_ literal) in source)) {
+        1
+      },
+    ]|[
+      2,
+    ])
+  }
+  andTrueBottom: (true && _|_(explicit error (_|_ literal) in source))
+  orFalseBottom: (false || _|_(explicit error (_|_ literal) in source))
+  incompleteLeft: (〈0;left〉 && _|_(explicit error (_|_ literal) in source))
+  cycleResult: (false && 〈0;cycleValue〉)
+  cycleValue: 〈0;cycleResult〉
+}

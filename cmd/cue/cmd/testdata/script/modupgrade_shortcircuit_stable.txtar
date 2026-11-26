@@ -1,0 +1,33 @@
+# A pre-stable upgrade keeps the attribute. At v0.19, the attribute is
+# redundant and cue mod upgrade removes it without rewriting expressions.
+exec cue mod upgrade v0.18.0
+cmp in.cue expect/with-attribute
+cmp cue.mod/module.cue expect/module-v018
+
+exec cue mod upgrade v0.19.0
+cmp in.cue expect/with-attribute
+cmp cue.mod/module.cue expect/module-v019
+
+-- cue.mod/module.cue --
+module: "mod.test"
+language: version: "v0.17.0"
+-- in.cue --
+@experiment(shortcircuit)
+package p
+
+result: false && _|_
+-- expect/with-attribute --
+@experiment(shortcircuit)
+package p
+
+result: false && _|_
+-- expect/without-attribute --
+package p
+
+result: false && _|_
+-- expect/module-v018 --
+module: "mod.test"
+language: version: "v0.18.0"
+-- expect/module-v019 --
+module: "mod.test"
+language: version: "v0.19.0"

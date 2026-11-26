@@ -1,0 +1,84 @@
+# Language v0.18 keeps the original eager logical-operator behavior.
+-- cue.mod/module.cue --
+module: "test.com"
+language: version: "v0.18.0"
+-- in.cue --
+incompleteInt: int
+incompleteBool: bool
+left: bool
+
+andFalseBottom: false && _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:26])
+orTrueBottom: true || _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:23])
+andFalseIncomplete: false && incompleteInt > 1 @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, >], pos=[0:30, -6:16])
+andFalseIncompleteInt: false && incompleteInt @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, &&], pos=[0:24, -7:16])
+andFalseIncompleteValue: false && incompleteBool @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[bool, &&], pos=[0:26, -7:17])
+orTrueIncompleteValue: true || incompleteBool @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[bool, ||], pos=[0:24, -8:17])
+andFalseTrue: false && true @test(eq, false)
+andTrueTrue: true && true @test(eq, true)
+andTrueFalse: true && false @test(eq, false)
+orTrueTrue: true || true @test(eq, true)
+orFalseFalse: false || false @test(eq, false)
+orFalseTrue: false || true @test(eq, true)
+defaultDisjunction: *(false && _|_) | 1 @test(eq, 1)
+plainDisjunction: {
+	v: (false && _|_) | 1
+	@test(eq, {v: 1})
+}
+arithmetic: (*(false && _|_) | 1) + 1 @test(eq, 2)
+inequality: (false && _|_) != _|_ @test(eq, false)
+guardBottom: [if false && _|_ {1}] @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:27])
+guardIncomplete: [if false && incompleteInt > 1 {1}] @test(err, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, >], pos=[0:31, -24:16])
+guardFallback: {
+	v: [if false && _|_ {1}] | [2]
+	@test(eq, {v: [2]})
+}
+
+// The right operand is still needed in these cases.
+andTrueBottom: true && _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:24])
+orFalseBottom: false || _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:25])
+incompleteLeft: left && _|_ @test(err, code=user, contains="explicit error (_|_ literal) in source", pos=[0:25])
+
+cycleResult: false && cycleValue @test(err, code=cycle, contains="cycle with field: %v", args=[cycleValue], pos=[0:23])
+cycleValue: cycleResult
+-- out/errors.txt --
+[user] explicit error (_|_ literal) in source:
+    ./in.cue:5:26
+[user] explicit error (_|_ literal) in source:
+    ./in.cue:6:23
+[incomplete] andFalseIncomplete: non-concrete value int in operand to >:
+    ./in.cue:7:30
+    ./in.cue:1:16
+[incomplete] andFalseIncompleteInt: non-concrete value int in operand to &&:
+    ./in.cue:8:24
+    ./in.cue:1:16
+[incomplete] andFalseIncompleteValue: non-concrete value bool in operand to &&:
+    ./in.cue:9:26
+    ./in.cue:2:17
+[incomplete] orTrueIncompleteValue: non-concrete value bool in operand to ||:
+    ./in.cue:10:24
+    ./in.cue:2:17
+[user] explicit error (_|_ literal) in source:
+    ./in.cue:24:27
+[incomplete] guardIncomplete: non-concrete value int in operand to >:
+    ./in.cue:25:31
+    ./in.cue:1:16
+[user] explicit error (_|_ literal) in source:
+    ./in.cue:32:24
+[user] explicit error (_|_ literal) in source:
+    ./in.cue:33:25
+[user] explicit error (_|_ literal) in source:
+    ./in.cue:34:25
+[cycle] cycleResult: cycle with field: cycleValue:
+    ./in.cue:36:23
+[cycle] cycleResult: cycle with field: cycleValue:
+    ./in.cue:36:23
+-- out/eval/stats --
+Leaks:  0
+Freed:  39
+Reused: 8
+Allocs: 31
+Retain: 0
+
+Unifications: 31
+Conjuncts:    39
+Disjuncts:    8

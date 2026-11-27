@@ -29,7 +29,8 @@ import (
 	"cuelang.org/go/internal/cuedebug"
 )
 
-type PackageFunc func(ctx adt.Runtime) (*adt.Vertex, errors.Error)
+// A PackageFunc builds a builtin package in the given runtime.
+type PackageFunc func(r adt.Runtime) *adt.Vertex
 
 func RegisterBuiltin(inst *build.Instance, f PackageFunc) {
 	stdBuiltins.registerBuiltin(inst, f)
@@ -37,20 +38,20 @@ func RegisterBuiltin(inst *build.Instance, f PackageFunc) {
 
 var stdBuiltins = &builtins{
 	importPaths: make(map[string]*build.Instance),
-	instances:   make(map[*build.Instance]func(*Runtime) (*adt.Vertex, error)),
+	instances:   make(map[*build.Instance]PackageFunc),
 	shortNames:  make(map[string]*build.Instance),
-	built:       make(map[builtinKey]func() (*adt.Vertex, error)),
+	built:       make(map[builtinKey]func() *adt.Vertex),
 }
 
 // builtins defines a set of builtin packages (usually the CUE standard library).
 type builtins struct {
 	importPaths map[string]*build.Instance
-	instances   map[*build.Instance]func(*Runtime) (*adt.Vertex, error)
+	instances   map[*build.Instance]PackageFunc
 	shortNames  map[string]*build.Instance
 
 	// built holds the packages built so far, which runtimes share.
 	builtMu sync.Mutex
-	built   map[builtinKey]func() (*adt.Vertex, error)
+	built   map[builtinKey]func() *adt.Vertex
 }
 
 // builtinKey identifies a build of a builtin package. Labels are
@@ -64,16 +65,16 @@ type builtinKey struct {
 
 // build returns the package which key identifies, building it on first use
 // in a runtime of its own, so that it keeps no caller's runtime alive.
-func (b *builtins) build(key builtinKey) (*adt.Vertex, error) {
+func (b *builtins) build(key builtinKey) *adt.Vertex {
 	return b.once(key)()
 }
 
-func (b *builtins) once(key builtinKey) func() (*adt.Vertex, error) {
+func (b *builtins) once(key builtinKey) func() *adt.Vertex {
 	b.builtMu.Lock()
 	defer b.builtMu.Unlock()
 	f, ok := b.built[key]
 	if !ok {
-		f = sync.OnceValues(func() (*adt.Vertex, error) {
+		f = sync.OnceValue(func() *adt.Vertex {
 			return b.instances[key.inst](NewWithSettings(key.version, key.flags))
 		})
 		b.built[key] = f
@@ -83,9 +84,7 @@ func (b *builtins) once(key builtinKey) func() (*adt.Vertex, error) {
 
 func (b *builtins) registerBuiltin(inst *build.Instance, f PackageFunc) {
 	b.importPaths[inst.ImportPath] = inst
-	b.instances[inst] = func(r *Runtime) (*adt.Vertex, error) {
-		return f(r)
-	}
+	b.instances[inst] = f
 	base := path.Base(inst.ImportPath)
 	if _, ok := b.shortNames[base]; ok {
 		b.shortNames[base] = nil // Don't allow ambiguous base paths.
@@ -285,12 +284,7 @@ func (r *Runtime) LoadBuiltin(importPath string) *adt.Vertex {
 	if v := r.LoadInstance(inst); v != nil {
 		return v
 	}
-	v, err := x.builtins.build(builtinKey{inst, r.version, r.flags})
-	if err != nil {
-		// TODO why not just cache the error, or even just have the
-		// builtin builder return *adt.Bottom?
-		return adt.ToVertex(&adt.Bottom{Err: errors.Promote(err, "builtin")})
-	}
+	v := x.builtins.build(builtinKey{inst, r.version, r.flags})
 	// Goroutines racing to get here record the same vertex.
 	r.AddInst(v, inst)
 	return v

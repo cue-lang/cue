@@ -407,23 +407,28 @@ func (inst *Instance) resolveIdentifiers() errors.Error {
 }
 
 func (inst *Instance) resolveFile(f *ast.File) errors.Error {
-	unresolved := map[string][]*ast.Ident{}
-	for _, u := range f.Unresolved {
-		unresolved[u.Name] = append(unresolved[u.Name], u)
-	}
-	fields := map[string]ast.Node{}
-	for _, d := range f.Decls {
-		if f, ok := d.(*ast.Field); ok && f.Value != nil {
-			if ident, ok := f.Label.(*ast.Ident); ok {
-				fields[ident.Name] = d
-			}
-		}
-	}
 	var errs errors.Error
 
 	specs := []*ast.ImportSpec{}
 
+	// Built on the first import, as most files have none.
+	var unresolved map[string][]*ast.Ident
+	var fields map[string]ast.Node
 	for spec := range f.ImportSpecs() {
+		if fields == nil {
+			unresolved = map[string][]*ast.Ident{}
+			for _, u := range f.Unresolved {
+				unresolved[u.Name] = append(unresolved[u.Name], u)
+			}
+			fields = map[string]ast.Node{}
+			for _, d := range f.Decls {
+				if f, ok := d.(*ast.Field); ok && f.Value != nil {
+					if ident, ok := f.Label.(*ast.Ident); ok {
+						fields[ident.Name] = d
+					}
+				}
+			}
+		}
 		id, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			continue // quietly ignore the error

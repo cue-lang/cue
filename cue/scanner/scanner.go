@@ -204,8 +204,9 @@ func isDigit(ch rune) bool {
 	return '0' <= ch && ch <= '9' || ch >= utf8.RuneSelf && unicode.IsDigit(ch)
 }
 
-func (s *Scanner) scanFieldIdentifier() string {
-	offs := s.offset
+// scanFieldIdentifier scans the rest of an identifier starting at offs,
+// which may precede the current offset.
+func (s *Scanner) scanFieldIdentifier(offs int) string {
 	if s.ch == '#' {
 		s.next()
 		// TODO: remove this block to allow #<num>
@@ -819,7 +820,7 @@ scanAgain:
 		insertEOL = true
 		tok, lit = s.scanNumber(false)
 	case isLetter(ch), ch == '$', ch == '#':
-		lit = s.scanFieldIdentifier()
+		lit = s.scanFieldIdentifier(offset)
 		if len(lit) > 1 {
 			// keywords are longer than one letter - avoid lookup otherwise
 			tok = token.Lookup(lit)
@@ -851,7 +852,7 @@ scanAgain:
 				lit = "_|_"
 			} else {
 				tok = token.IDENT
-				lit = "_" + s.scanFieldIdentifier()
+				lit = s.scanFieldIdentifier(offset)
 				if lit == "__" && s.ch == '#' {
 					s.next() // consume '#'
 					lit += "#" + s.scanIdentifier()

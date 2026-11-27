@@ -1,0 +1,46 @@
+# SliceRunes indexes by rune rather than by byte, and rejects indices
+# outside of the string or in the wrong order.
+-- in.cue --
+import "strings"
+
+ascii:      strings.SliceRunes("Hello", 1, 3)
+multiByte:  strings.SliceRunes("añ✓😀b", 1, 4)
+toEnd:      strings.SliceRunes("añ✓😀b", 2, 5)
+emptyStart: strings.SliceRunes("añ✓", 0, 0)
+emptyEnd:   strings.SliceRunes("añ✓", 3, 3)
+emptyIn:    strings.SliceRunes("añ✓", 1, 1)
+empty:      strings.SliceRunes("", 0, 0)
+whole:      strings.SliceRunes("añ✓", 0, 3)
+
+endBeyond:   strings.SliceRunes("añ✓", 1, 4)
+startBeyond: strings.SliceRunes("añ✓", 4, 4)
+negative:    strings.SliceRunes("añ✓", -1, 2)
+reversed:    strings.SliceRunes("añ✓", 2, 1)
+emptyBeyond: strings.SliceRunes("", 0, 1)
+-- out/strings-v3 --
+Errors:
+endBeyond: error in call to strings.SliceRunes: index out of range:
+    ./in.cue:12:14
+startBeyond: error in call to strings.SliceRunes: index out of range:
+    ./in.cue:13:14
+negative: error in call to strings.SliceRunes: index out of range:
+    ./in.cue:14:14
+reversed: error in call to strings.SliceRunes: index out of range:
+    ./in.cue:15:14
+emptyBeyond: error in call to strings.SliceRunes: index out of range:
+    ./in.cue:16:14
+
+Result:
+ascii:       "el"
+multiByte:   "ñ✓😀"
+toEnd:       "✓😀b"
+emptyStart:  ""
+emptyEnd:    ""
+emptyIn:     ""
+empty:       ""
+whole:       "añ✓"
+endBeyond:   _|_ // endBeyond: error in call to strings.SliceRunes: index out of range
+startBeyond: _|_ // startBeyond: error in call to strings.SliceRunes: index out of range
+negative:    _|_ // negative: error in call to strings.SliceRunes: index out of range
+reversed:    _|_ // reversed: error in call to strings.SliceRunes: index out of range
+emptyBeyond: _|_ // emptyBeyond: error in call to strings.SliceRunes: index out of range

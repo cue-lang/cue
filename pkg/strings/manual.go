@@ -132,8 +132,36 @@ func ToCamel(s string) string {
 // SliceRunes returns a string of the underlying string data from the start index
 // up to but not including the end index.
 func SliceRunes(s string, start, end int) (string, error) {
+	if start < 0 || start > end {
+		return "", fmt.Errorf("index out of range")
+	}
+	// Find the byte offsets of the start and end runes, so that valid UTF-8
+	// is sliced without allocating.
+	bs, n := len(s), 0
+	for i, r := range s {
+		if n == start {
+			bs = i
+		}
+		if n == end {
+			return s[bs:i], nil
+		}
+		if r == utf8.RuneError {
+			// Invalid UTF-8 or a literal U+FFFD.
+			return sliceRunesSlow(s, start, end)
+		}
+		n++
+	}
+	if end > n {
+		return "", fmt.Errorf("index out of range")
+	}
+	return s[bs:], nil
+}
+
+// sliceRunesSlow is [SliceRunes] via a rune conversion,
+// which replaces each invalid byte with U+FFFD.
+func sliceRunesSlow(s string, start, end int) (string, error) {
 	runes := []rune(s)
-	if start < 0 || start > end || end > len(runes) {
+	if end > len(runes) {
 		return "", fmt.Errorf("index out of range")
 	}
 	return string(runes[start:end]), nil

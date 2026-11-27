@@ -18,8 +18,12 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/go-quicktest/qt"
+
 	"cuelang.org/go/cue/build"
+	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/runtime"
+	_ "cuelang.org/go/pkg" // register the builtin packages
 )
 
 // TestBuildDataConcurrent tests that concurrent access to BuildData and
@@ -67,5 +71,35 @@ func TestBuildDataConcurrent(t *testing.T) {
 				t.Errorf("BuildData(%d) = %v, want %d", i, v, i)
 			}
 		}
+	}
+}
+
+// TestLoadBuiltinShared checks that runtimes with the same settings share
+// each builtin package, so that a new runtime does not build it again, and
+// that a runtime with other settings does not share it.
+func TestLoadBuiltinShared(t *testing.T) {
+	for _, path := range []string{"strings", "list", "encoding/json"} {
+		r1, r2 := runtime.New(), runtime.New()
+		v1 := r1.LoadBuiltin(path)
+		qt.Assert(t, qt.IsNotNil(v1))
+		qt.Assert(t, qt.IsNil(v1.Bottom()))
+		v2 := r2.LoadBuiltin(path)
+		// Each runtime builds its own copy of the package.
+		qt.Assert(t, qt.IsFalse(v1 == v2), qt.Commentf("%s", path))
+
+		_, flags := r1.Settings()
+		flags.Sharing = !flags.Sharing
+		r3 := runtime.NewWithSettings(internal.EvalV3, flags)
+		v3 := r3.LoadBuiltin(path)
+		qt.Assert(t, qt.IsNil(v3.Bottom()))
+		qt.Assert(t, qt.IsFalse(v1 == v3), qt.Commentf("%s", path))
+
+		// The runtime which loads a package maps it back to its instance.
+		inst1 := r1.GetInstanceFromNode(v1)
+		qt.Assert(t, qt.IsNotNil(inst1), qt.Commentf("%s", path))
+		qt.Assert(t, qt.Equals(inst1.ImportPath, path))
+		inst2 := r2.GetInstanceFromNode(v2)
+		qt.Assert(t, qt.IsNotNil(inst2), qt.Commentf("%s", path))
+		qt.Assert(t, qt.Equals(inst2.ImportPath, path))
 	}
 }

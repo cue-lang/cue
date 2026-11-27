@@ -318,7 +318,16 @@ outer:
 // comparable and concrete value.
 // For non-concrete values, you can use [MatchN] with >0.
 func Contains(a []cue.Value, v cue.Value) bool {
-	return slices.ContainsFunc(a, v.Equals)
+	// Like [cue.Value.Equals], but sharing one context for all elements.
+	x := value.Vertex(v)
+	if x == nil {
+		return false
+	}
+	ctx := value.OpContext(v)
+	return slices.ContainsFunc(a, func(elem cue.Value) bool {
+		y := value.Vertex(elem)
+		return y != nil && adt.Equal(ctx, x, y, 0)
+	})
 }
 
 // MatchN is a validator that checks that the number of elements in the given

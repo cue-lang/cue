@@ -70,6 +70,7 @@ reverse: {
     fail2: x: "bad"
 }
 
+flattenNDefaults: list.FlattenN([*[1, [2]] | [3], [[4] | *[5, [6]]]], 1)
 -- out/list --
 Errors:
 repeat.t8.v: error in call to list.Repeat: negative count:
@@ -210,3 +211,4 @@ reverse: {
 		v: _|_ // reverse.fail2.v: cannot use "bad" (type string) as list in argument 1 to list.Reverse
 	}
 }
+flattenNDefaults: [1, [2], [5, [6]]]

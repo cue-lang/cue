@@ -104,29 +104,27 @@ func Drop(x []cue.Value, n int) ([]cue.Value, error) {
 //
 //	[1, [2, 3], [], 4]
 func FlattenN(xs cue.Value, depth int) ([]cue.Value, error) {
-	var flattenN func(cue.Value, int) ([]cue.Value, error)
-	flattenN = func(xs cue.Value, depth int) ([]cue.Value, error) {
-		var res []cue.Value
-		iter, err := xs.List()
-		if err != nil {
-			return nil, err
-		}
-		for iter.Next() {
-			val, _ := iter.Value().Default()
-			if val.Kind() == cue.ListKind && depth != 0 {
-				d := depth - 1
-				values, err := flattenN(val, d)
-				if err != nil {
-					return nil, err
-				}
-				res = append(res, values...)
-			} else {
-				res = append(res, val)
-			}
-		}
-		return res, nil
+	return flattenN(nil, xs, depth)
+}
+
+// flattenN appends the elements of xs to res, flattened as [FlattenN] does.
+func flattenN(res []cue.Value, xs cue.Value, depth int) ([]cue.Value, error) {
+	iter, err := xs.List()
+	if err != nil {
+		return nil, err
 	}
-	return flattenN(xs, depth)
+	for iter.Next() {
+		val, _ := iter.Value().Default()
+		if depth != 0 && val.Kind() == cue.ListKind {
+			res, err = flattenN(res, val, depth-1)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			res = append(res, val)
+		}
+	}
+	return res, nil
 }
 
 // Repeat returns a new list consisting of count copies of list x.

@@ -19,7 +19,7 @@ reported: {
 		let p = {}
 		out: p
 	}
-} @test(err, code=incomplete, contains="incomplete bool") @test(eq:todo, {
+} @test(eq, {
 	kv: {}
 	job: {enabled: true, vars: {}}
 	out: {}
@@ -40,7 +40,7 @@ reportedExpr: {
 		let p = {}
 		out: p
 	}
-} @test(err, code=incomplete, contains="non-concrete value _ in operand to &&") @test(eq:todo, {
+} @test(eq, {
 	kv: {}
 	job: {enabled: true, vars: {}}
 	out: {}
@@ -76,8 +76,8 @@ merged: {
 		_values: (#Merge & {in: values, env: "development"}).out
 		policies: {
 			if X._values.auth.deploy != _|_ {}
-		} @test(err, code=cycle, contains="changed after evaluation")
-	} @test(eq:todo, {
+		}
+	} @test(eq, {
 		_values: {auth: {}}
 		policies: {auto: {}}
 		paths: ["/p/"]
@@ -117,8 +117,8 @@ mergedAbsent: {
 		_values: (#Merge & {in: values, env: "development"}).out
 		policies: {
 			if X._values.auth.deploy == _|_ {auto: seen: true}
-		} @test(err, code=cycle, contains="changed after evaluation")
-	} @test(eq:todo, {
+		}
+	} @test(eq, {
 		_values: {auth: {}}
 		policies: {auto: {seen: true}}
 		paths: ["/p/"]
@@ -168,22 +168,10 @@ changes: {
 	} @test(err, code=cycle)
 }
 -- out/errors.txt --
-[incomplete] reported: incomplete bool: _
-[incomplete] reportedExpr: non-concrete value _ in operand to &&:
-    ./in.cue:33:5
-    ./in.cue:27:12
 [incomplete] merged.#Merge.out: invalid non-ground value string (must be concrete string):
     ./in.cue:47:8
-[cycle] merged.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
-    ./in.cue:72:7
-[cycle] merged.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
-    ./in.cue:72:7
 [incomplete] mergedAbsent.#Merge.out: invalid non-ground value string (must be concrete string):
     ./in.cue:88:8
-[cycle] mergedAbsent.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
-    ./in.cue:113:7
-[cycle] mergedAbsent.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
-    ./in.cue:113:7
 [cycle] enclosing.eq.a.b: circular dependency in evaluation of conditionals: a changed after evaluation:
     ./in.cue:130:16
 [cycle] enclosing.neq.a.b: circular dependency in evaluation of conditionals: a changed after evaluation:
@@ -208,14 +196,14 @@ changes: {
     ./in.cue:158:9
     ./in.cue:157:3
 -- out/eval/stats --
-Leaks:  24
-Freed:  133
-Reused: 110
+Leaks:  20
+Freed:  208
+Reused: 181
 Allocs: 47
 Retain: 0
 
-Unifications: 121
-Conjuncts:    193
-Disjuncts:    14
+Unifications: 164
+Conjuncts:    289
+Disjuncts:    38
 
-NumCloseIDs: 30
+NumCloseIDs: 41

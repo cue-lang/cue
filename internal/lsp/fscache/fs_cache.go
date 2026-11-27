@@ -69,7 +69,14 @@ type cueFileParser struct {
 	content   []byte
 	buildFile *build.File
 
-	mu     sync.Mutex
+	mu sync.Mutex
+	// Package loading parses a file partially and evaluation in full,
+	// often alternately, so cache one parse of each.
+	full, partial parseResult
+}
+
+// parseResult is a parse of a file's content with config.
+type parseResult struct {
 	config parser.Config
 	ast    *ast.File
 	err    error
@@ -77,9 +84,8 @@ type cueFileParser struct {
 
 // ReadCUE implements [FileHandle]
 //
-// ReadCUE parses the content with [parser.ParseComments]. When the
-// content contains syntax errors, the parser usually still produces a
-// partial AST, which is returned along with the error.
+// When the content contains syntax errors, the parser usually still
+// produces a partial AST, which is returned along with the error.
 //
 // Any non-nil AST returned will have an [ast.Package] decl in the
 // root of the AST. If no package decl is present in the parsed AST,
@@ -97,13 +103,16 @@ func (p *cueFileParser) ReadCUE(config parser.Config) (syntax *ast.File, bf *bui
 		return nil, nil, nil
 	}
 
-	if p.config.IsValid() && p.config == config {
-		return p.ast, bf, p.err
+	// Other encodings ignore config, so one parse serves any.
+	isCUE := bf.Encoding == build.CUE
+	slot := &p.full
+	if isCUE && config.Mode&(parser.PackageClauseOnly|parser.ImportsOnly) != 0 {
+		slot = &p.partial
 	}
-
-	p.config = config
-	p.ast = nil
-	p.err = nil
+	if slot.config.IsValid() && (!isCUE || slot.config == config) {
+		return slot.ast, bf, slot.err
+	}
+	*slot = parseResult{config: config}
 
 	filename := bf.Filename
 	content := p.content
@@ -173,8 +182,8 @@ func (p *cueFileParser) ReadCUE(config parser.Config) (syntax *ast.File, bf *bui
 		syntax.Pos().File().SetContent(content)
 	}
 
-	p.ast = syntax
-	p.err = err
+	slot.ast = syntax
+	slot.err = err
 
 	return syntax, bf, err
 }

@@ -275,6 +275,7 @@ func TestConvertToCueFS(t *testing.T) {
 
 // TestReadCUENonCUE tests that the parse of a JSON or YAML file is
 // cached just like a CUE file's: repeated reads return the same AST.
+// Its parse does not depend on the config, so one serves every config.
 func TestReadCUENonCUE(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "a.json"), `{"x": true}`)
@@ -295,6 +296,10 @@ func TestReadCUENonCUE(t *testing.T) {
 		ast2, _, err := fh.ReadCUE(parser.NewConfig())
 		qt.Assert(t, qt.IsNil(err))
 		qt.Assert(t, qt.Equals(ast1, ast2), qt.Commentf("%s: repeated reads must return the same AST", name))
+
+		ast3, _, err := fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
+		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.Equals(ast1, ast3), qt.Commentf("%s: reads with another config must return the same AST", name))
 	}
 }
 
@@ -335,6 +340,30 @@ x: strings.ToUpper("hi")
 	fullAgain, _, err := fh.ReadCUE(parser.NewConfig(parser.ParseComments))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.Equals(fullAgain, full))
+
+	// Alternating between the two parses keeps hitting the cache.
+	importsOnlyAgain, _, err := fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(importsOnlyAgain, importsOnly))
+	fullAgain, _, err = fh.ReadCUE(parser.NewConfig(parser.ParseComments))
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(fullAgain, full))
+
+	// A full parse with another config still replaces the cached one.
+	plain, _, err := fh.ReadCUE(parser.NewConfig())
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Not(qt.Equals(plain, full)))
+	importsOnlyAgain, _, err = fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(importsOnlyAgain, importsOnly))
+
+	// Any other partial parse replaces the imports-only one, not the full one.
+	clauseOnly, _, err := fh.ReadCUE(parser.NewConfig(parser.PackageClauseOnly))
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(len(clauseOnly.Decls), 1))
+	plainAgain, _, err := fh.ReadCUE(parser.NewConfig())
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(plainAgain, plain))
 }
 
 // TestReadCUENoDecls tests that a CUE file with no declarations

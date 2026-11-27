@@ -1192,6 +1192,9 @@ func (c *converter) aliasExpr(ident string, expr ast.Expr) doc {
 // basicLit converts a BasicLit to a Doc.
 func (c *converter) basicLit(x *ast.BasicLit) doc {
 	value := normaliseNumericLit(x.Kind, x.Value)
+	if strings.IndexByte(value, '\n') < 0 {
+		return stringLit(value)
+	}
 
 	// A multi-line string/bytes literal carries its body indentation
 	// in the literal text itself (the whitespace before the closing
@@ -1204,7 +1207,7 @@ func (c *converter) basicLit(x *ast.BasicLit) doc {
 	// always re-indent the body to the actual render depth. This is
 	// idempotent for correctly-indented source: re-indenting to the
 	// level it already sits at is a no-op.
-	if x.Kind == token.STRING && strings.IndexByte(value, '\n') >= 0 {
+	if x.Kind == token.STRING {
 		if d := reindentMultilineString(value); d != nil {
 			return d
 		}

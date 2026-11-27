@@ -140,14 +140,14 @@ func encodeScalar(b *ast.BasicLit) (n *yaml.Node, err error) {
 
 	switch b.Kind {
 	case token.INT:
-		var x big.Int
-		if err := setNum(n, b.Value, &x); err != nil {
+		_, ok := new(big.Int).SetString(b.Value, 0)
+		if err := setNum(n, b.Value, ok); err != nil {
 			return nil, err
 		}
 
 	case token.FLOAT:
-		var x big.Float
-		if err := setNum(n, b.Value, &x); err != nil {
+		_, _, perr := new(big.Float).Parse(b.Value, 0)
+		if err := setNum(n, b.Value, perr == nil); err != nil {
 			return nil, err
 		}
 
@@ -186,8 +186,10 @@ func encodeScalar(b *ast.BasicLit) (n *yaml.Node, err error) {
 	return n, nil
 }
 
-func setNum(n *yaml.Node, s string, x interface{}) error {
-	if yaml.Unmarshal([]byte(s), x) == nil {
+// setNum sets n to the number literal s, kept as written if Go's math/big
+// parses it, as decoding s with yaml.Unmarshal would, and normalized otherwise.
+func setNum(n *yaml.Node, s string, parsed bool) error {
+	if parsed {
 		n.Value = s
 		return nil
 	}

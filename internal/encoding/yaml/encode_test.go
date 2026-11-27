@@ -93,6 +93,44 @@ nil: null
 non: false
 `,
 	}, {
+		// Numbers are kept as written where Go's math/big parses them,
+		// and normalized otherwise.
+		name: "numberForms",
+		in: `
+		a: 1_000
+		b: 0o17
+		c: 0XFF
+		d: 0b1_01
+		e: 0x1_F
+		f: 1e10
+		g: 1.5E3
+		h: 1_000.5
+		i: 2e-3
+		j: .5e3
+		k: 1.
+		l: 1Ki
+		m: 1.5M
+		n: 1_0Ki
+		o: 123456789012345678901234567890
+		`,
+		out: `
+a: 1_000
+b: 0o17
+c: 0XFF
+d: 0b1_01
+e: 0x1_F
+"f": 1e10
+g: 1.5E3
+h: 1_000.5
+i: 2e-3
+j: .5e3
+k: 1.
+l: 1024
+m: 1500000
+"n": 10240
+o: 123456789012345678901234567890
+`,
+	}, {
 		// Scalars inside single-line flow collections need quoting for
 		// characters which are special in flow context, such as commas,
 		// braces, and colons. Scalars beginning with the "?" indicator

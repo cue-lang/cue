@@ -70,9 +70,8 @@ func (p *Package) MustCompile(ctx *adt.OpContext, importPath string) *adt.Vertex
 		obj.AddConjunct(adt.MakeRootConjunct(nil, st))
 	}
 	for _, bref := range p.Native {
-		// Make a copy of each Builtin object; otherwise concurrent use by separate
-		// contexts will lead to data races when setting [Builtin.Pkg] below.
-		// TODO(perf): avoid copying the builtins, e.g. by using a sync.Once.
+		// Set [Builtin.Pkg] on a copy, so that MustCompile is safe for
+		// concurrent use.
 		b := *bref
 
 		b.Pkg = pkgLabel

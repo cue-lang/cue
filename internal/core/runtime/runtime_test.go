@@ -84,8 +84,7 @@ func TestLoadBuiltinShared(t *testing.T) {
 		qt.Assert(t, qt.IsNotNil(v1))
 		qt.Assert(t, qt.IsNil(v1.Bottom()))
 		v2 := r2.LoadBuiltin(path)
-		// Each runtime builds its own copy of the package.
-		qt.Assert(t, qt.IsFalse(v1 == v2), qt.Commentf("%s", path))
+		qt.Assert(t, qt.IsTrue(v1 == v2), qt.Commentf("%s", path))
 
 		_, flags := r1.Settings()
 		flags.Sharing = !flags.Sharing

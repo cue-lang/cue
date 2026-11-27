@@ -24,7 +24,9 @@ import (
 
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
+	"cuelang.org/go/internal/cuedebug"
 )
 
 type PackageFunc func(ctx adt.Runtime) (*adt.Vertex, errors.Error)
@@ -37,6 +39,7 @@ var stdBuiltins = &builtins{
 	importPaths: make(map[string]*build.Instance),
 	instances:   make(map[*build.Instance]func(*Runtime) (*adt.Vertex, error)),
 	shortNames:  make(map[string]*build.Instance),
+	built:       make(map[builtinKey]func() (*adt.Vertex, error)),
 }
 
 // builtins defines a set of builtin packages (usually the CUE standard library).
@@ -44,6 +47,38 @@ type builtins struct {
 	importPaths map[string]*build.Instance
 	instances   map[*build.Instance]func(*Runtime) (*adt.Vertex, error)
 	shortNames  map[string]*build.Instance
+
+	// built holds the packages built so far, which runtimes share.
+	builtMu sync.Mutex
+	built   map[builtinKey]func() (*adt.Vertex, error)
+}
+
+// builtinKey identifies a build of a builtin package. Labels are
+// process-wide, so a package depends only on the settings of the runtime
+// which builds it.
+type builtinKey struct {
+	inst    *build.Instance
+	version internal.EvaluatorVersion
+	flags   cuedebug.Config
+}
+
+// build returns the package which key identifies, building it on first use
+// in a runtime of its own, so that it keeps no caller's runtime alive.
+func (b *builtins) build(key builtinKey) (*adt.Vertex, error) {
+	return b.once(key)()
+}
+
+func (b *builtins) once(key builtinKey) func() (*adt.Vertex, error) {
+	b.builtMu.Lock()
+	defer b.builtMu.Unlock()
+	f, ok := b.built[key]
+	if !ok {
+		f = sync.OnceValues(func() (*adt.Vertex, error) {
+			return b.instances[key.inst](NewWithSettings(key.version, key.flags))
+		})
+		b.built[key] = f
+	}
+	return f
 }
 
 func (b *builtins) registerBuiltin(inst *build.Instance, f PackageFunc) {
@@ -250,21 +285,14 @@ func (r *Runtime) LoadBuiltin(importPath string) *adt.Vertex {
 	if v := r.LoadInstance(inst); v != nil {
 		return v
 	}
-	x.lock.Lock()
-	defer x.lock.Unlock()
-
-	if v := x.importsByBuild[inst]; v != nil {
-		// Another goroutine got there first.
-		return v
-	}
-	v, err := x.builtins.instances[inst](r)
+	v, err := x.builtins.build(builtinKey{inst, r.version, r.flags})
 	if err != nil {
 		// TODO why not just cache the error, or even just have the
 		// builtin builder return *adt.Bottom?
 		return adt.ToVertex(&adt.Bottom{Err: errors.Promote(err, "builtin")})
 	}
-	x.importsByBuild[inst] = v
-	x.imports[v] = inst
+	// Goroutines racing to get here record the same vertex.
+	r.AddInst(v, inst)
 	return v
 }
 

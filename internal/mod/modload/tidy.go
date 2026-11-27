@@ -31,6 +31,22 @@ type Registry interface {
 	modpkgload.FullRegistry
 }
 
+// versionsCachingRegistry caches the versions of each module for one tidy
+// run, as each missing package queries every prefix of its import path.
+// Failures are cached too, as they fail the run anyway.
+type versionsCachingRegistry struct {
+	Registry
+	versions par.ErrCache[string, []string]
+}
+
+func (r *versionsCachingRegistry) ModuleVersions(ctx context.Context, mpath string) ([]string, error) {
+	return r.versions.Do(mpath, func() ([]string, error) {
+		versions, err := r.Registry.ModuleVersions(ctx, mpath)
+		// Clip, as callers share the slice.
+		return slices.Clip(versions), err
+	})
+}
+
 type loader struct {
 	mainModule    module.Version
 	mainModuleLoc module.SourceLoc
@@ -99,6 +115,8 @@ func Tidy(ctx context.Context, fsys fs.FS, modRoot string, reg Registry, opts *T
 }
 
 func tidy(ctx context.Context, fsys fs.FS, modRoot string, reg Registry, opts *TidyOptions, checkTidy bool) (*TidyResult, error) {
+	reg = &versionsCachingRegistry{Registry: reg}
+
 	// A nil opts selects the published view alone: cue.mod/local-module.cue
 	// is ignored entirely, exactly as if module replaces did not exist.
 	ignoreLocal := opts == nil

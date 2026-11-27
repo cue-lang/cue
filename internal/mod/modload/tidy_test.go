@@ -1,10 +1,12 @@
 package modload
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"cuelabs.dev/go/oci/ociregistry/ociclient"
@@ -43,7 +45,11 @@ func TestTidy(t *testing.T) {
 
 			var out strings.Builder
 			var tidyFile []byte
-			res, err := Tidy(t.Context(), tfs, ".", reg, nil)
+			creg := &countingRegistry{Registry: reg, counts: make(map[string]int)}
+			res, err := Tidy(t.Context(), tfs, ".", creg, nil)
+			for mpath, n := range creg.counts {
+				qt.Check(t, qt.Equals(n, 1), qt.Commentf("number of queries for the versions of %s", mpath))
+			}
 			if err != nil {
 				fmt.Fprintf(&out, "error: %v\n", err)
 			} else {
@@ -69,6 +75,23 @@ func TestTidy(t *testing.T) {
 			}
 		})
 	}
+}
+
+// countingRegistry counts the queries for the versions of each module.
+type countingRegistry struct {
+	Registry
+
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func (r *countingRegistry) ModuleVersions(ctx context.Context, mpath string) ([]string, error) {
+	func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.counts[mpath]++
+	}()
+	return r.Registry.ModuleVersions(ctx, mpath)
 }
 
 func stringFromFile(fsys fs.FS, file string) string {

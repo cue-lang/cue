@@ -107,7 +107,6 @@ func (x *exporter) mergeValues(label adt.Feature, src *adt.Vertex, a []conjunct,
 
 	e := conjuncts{
 		exporter: x,
-		values:   &adt.Vertex{},
 		fields:   map[adt.Feature]field{},
 		attrs:    []*ast.Attribute{},
 	}
@@ -173,7 +172,7 @@ func (x *exporter) mergeValues(label adt.Feature, src *adt.Vertex, a []conjunct,
 	}
 
 	// Unify values only for one level.
-	if e.values.HasConjuncts() {
+	if e.values != nil {
 		e.values.Finalize(e.ctx)
 		e.embed = append(e.embed, e.value(e.values, e.values.Conjuncts...))
 	}
@@ -304,6 +303,7 @@ func (e *conjuncts) wrapCloseIfNecessary(s *ast.StructLit, v *adt.Vertex) ast.Ex
 type conjuncts struct {
 	*exporter
 	// Values is used to collect non-struct values.
+	// It is nil until the first one is added.
 	values      *adt.Vertex
 	embed       []ast.Expr
 	conjuncts   []ast.Expr
@@ -335,6 +335,9 @@ func (c *conjuncts) addValueConjunct(src *adt.Vertex, env *adt.Environment, x ad
 	case ok && src != nil && isTop(b) && !isTop(src.BaseValue):
 		// drop top
 	default:
+		if c.values == nil {
+			c.values = &adt.Vertex{}
+		}
 		c.values.AddConjunct(adt.MakeRootConjunct(env, x))
 	}
 }

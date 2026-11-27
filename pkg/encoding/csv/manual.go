@@ -31,23 +31,28 @@ func Encode(x cue.Value) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The writer does not retain a row, so its slice can be reused.
+	var a []string
 	for iter.Next() {
 		row, err := iter.Value().List()
 		if err != nil {
 			return "", err
 		}
-		a := []string{}
+		a = a[:0]
 		for row.Next() {
 			col := row.Value()
-			if str, err := col.String(); err == nil {
-				a = append(a, str)
-			} else {
-				b, err := col.MarshalJSON()
-				if err != nil {
-					return "", err
+			// Only call String when it can succeed, as its error is costly.
+			if col.IncompleteKind()&cue.StringKind != 0 {
+				if str, err := col.String(); err == nil {
+					a = append(a, str)
+					continue
 				}
-				a = append(a, string(b))
 			}
+			b, err := col.MarshalJSON()
+			if err != nil {
+				return "", err
+			}
+			a = append(a, string(b))
 		}
 		_ = w.Write(a)
 	}

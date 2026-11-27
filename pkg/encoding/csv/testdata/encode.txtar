@@ -1,0 +1,25 @@
+# Encode writes strings as they are and any other cell as JSON,
+# resolving defaults first.
+-- in.cue --
+import "encoding/csv"
+
+mixed: csv.Encode([
+	["a", 1, 2.5, true, null],
+	["b,c", "d\"e", 'f', {g: 1}, [1, "h"]],
+	[],
+	[*"i" | 1, *2 | "j", *[3] | "k", string | *"l"],
+])
+nonConcrete: csv.Encode([["a", string]])
+nonConcreteNum: csv.Encode([[int]])
+-- out/csv-v3 --
+import "encoding/csv"
+
+mixed: #"""
+	a,1,2.5,true,null
+	"b,c","d""e","""Zg==""","{""g"":1}","[1,""h""]"
+
+	i,2,[3],l
+
+	"""#
+nonConcrete:    csv.Encode([["a", string]])
+nonConcreteNum: csv.Encode([[int]])

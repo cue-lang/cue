@@ -353,13 +353,11 @@ func (v *Vertex) reportFieldError(c *OpContext, pos token.Pos, f Feature, intMsg
 		code = EvalError
 	}
 
-	label := f.SelectorString(c.Runtime)
-
 	var err *ValueError
 	if f.IsInt() {
 		err = c.NewPosf(pos, intMsg, f.Index(), iterutil.Count(v.Elems()))
 	} else {
-		err = c.NewPosf(pos, stringMsg, label)
+		err = c.NewPosf(pos, stringMsg, f.SelectorString(c.Runtime))
 	}
 	addVertexPositions(err, v)
 	b := &Bottom{

@@ -102,6 +102,14 @@ func TestExtract(t *testing.T) {
 		in:   `{"a": "11111111112222222222333333333344444444445555555555"}`,
 		out:  `{a: "11111111112222222222333333333344444444445555555555"}`,
 	}, {
+		name: "long printable ASCII strings",
+		in:   `["<a href='x'>#1 & {more}</a>", "~!@$%^*()_+-=[]|;:,./?"]`,
+		out:  `["<a href='x'>#1 & {more}</a>", "~!@$%^*()_+-=[]|;:,./?"]`,
+	}, {
+		name: "long strings needing requoting",
+		in:   `["quote: \"x\" here", "\u0041\u0042\u0043 plain text", "raw DEL ` + "\x7f" + ` here", "raw NBSP ` + "\u00a0" + ` here", "raw é is printable"]`,
+		out:  `[#"quote: "x" here"#, "ABC plain text", "raw DEL \u007f here", "raw NBSP \u00a0 here", "raw é is printable"]`,
+	}, {
 		name: "invalid JSON",
 		in:   `[3_]`,
 		out:  "invalid JSON: invalid character '_' after array element",

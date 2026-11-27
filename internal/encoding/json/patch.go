@@ -114,10 +114,7 @@ func PatchExpr(n ast.Node, patchPos func(n ast.Node)) {
 			descent = false
 
 		case *ast.BasicLit:
-			// Requoting only helps strings long enough to become
-			// multiline or containing escapes.
-			if x.Kind == token.STRING &&
-				(len(x.Value) > 10 || strings.ContainsRune(x.Value, '\\')) {
+			if x.Kind == token.STRING && requoteHelps(x.Value) {
 				s, err := literal.Unquote(x.Value)
 				if err != nil {
 					break // should not happen: implies invalid JSON
@@ -134,6 +131,26 @@ func PatchExpr(n ast.Node, patchPos func(n ast.Node)) {
 	}
 
 	ast.Walk(n, beforeFn, afterFn)
+}
+
+// requoteHelps reports whether requoting the string literal lit can change it.
+func requoteHelps(lit string) bool {
+	switch {
+	case strings.ContainsRune(lit, '\\'):
+		return true
+	case len(lit) <= 10:
+		return false
+	case lit[0] != '"':
+		return true // not a JSON string
+	}
+	// A double-quoted literal without escapes holds no quote or newline,
+	// so if it is all printable ASCII it would be requoted as itself.
+	for i := range len(lit) {
+		if c := lit[i]; c < 0x20 || c > 0x7e {
+			return true
+		}
+	}
+	return false
 }
 
 func hasSpaces(n ast.Node) bool {

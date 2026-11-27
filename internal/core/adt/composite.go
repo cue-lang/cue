@@ -1392,17 +1392,9 @@ func (v *Vertex) IsClosedList() bool {
 // A vertex that shares another through a reference to a definition is
 // closed by it, whatever the shared vertex records.
 func (v *Vertex) IsOpened() bool {
-	if enclosingDef(v) != nil {
-		return false
-	}
-	switch x := v.sharedMark(); {
-	case x.ClosedShared:
-		return false
-	case x.OpenedShared:
-		return true
-	default:
-		return x.Opened
-	}
+	// Check the flags before walking up the parents, which is costlier.
+	x := v.sharedMark()
+	return !x.ClosedShared && (x.OpenedShared || x.Opened) && enclosingDef(v) == nil
 }
 
 // TODO: return error instead of boolean? (or at least have version that does.)

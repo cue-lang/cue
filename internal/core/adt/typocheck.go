@@ -1292,6 +1292,7 @@ func (n *nodeContext) filterTop(a reqSets, parentConjuncts []conjunctInfo) reqSe
 			for _, c := range n.conjunctInfo {
 				if n.containsDefID(id, c.id) {
 					hasAny = true
+					break
 				}
 			}
 			if !hasAny {

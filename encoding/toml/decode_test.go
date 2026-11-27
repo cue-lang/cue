@@ -407,12 +407,14 @@ line two.\
 			struct1 = {sibling = "leaf"}
 			struct2 = {sibling = "leaf"}
 			arrays = [{sibling = "leaf"}, {sibling = "leaf"}]
+			nested = [[{sibling = "leaf"}], [{sibling = "leaf"}]]
 			`,
 		wantCUE: `
 			repeat: {repeat: {repeat: "leaf"}}
 			struct1: {sibling: "leaf"}
 			struct2: {sibling: "leaf"}
 			arrays: [{sibling: "leaf"}, {sibling: "leaf"}]
+			nested: [[{sibling: "leaf"}], [{sibling: "leaf"}]]
 			`,
 	}, {
 		name: "TablesEmpty",

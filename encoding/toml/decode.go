@@ -484,7 +484,8 @@ func (d *Decoder) label(tkey tomlKey, relPos token.RelPos) ast.Label {
 }
 
 // decodeExpr decodes a single TOML value expression, found on the right side
-// of a `key = value` line.
+// of a `key = value` line or as an array element.
+// Only arrays and inline tables use rkey, which is empty for other array elements.
 func (d *Decoder) decodeExpr(rkey rootedKey, tnode *toml.Node) (ast.Expr, error) {
 	// TODO(mvdan): we currently assume that TOML basic literals (string, int, float)
 	// are also valid CUE literals; we should double check this, perhaps via fuzzing.
@@ -503,8 +504,12 @@ func (d *Decoder) decodeExpr(rkey rootedKey, tnode *toml.Node) (ast.Expr, error)
 		list := &ast.ListLit{}
 		elems := tnode.Children()
 		for elems.Next() {
-			key := rkey + "." + strconv.Itoa(len(list.Elts))
-			elem, err := d.decodeExpr(key, elems.Node())
+			telem := elems.Node()
+			var key rootedKey
+			if telem.Kind == toml.Array || telem.Kind == toml.InlineTable {
+				key = rkey + "." + strconv.Itoa(len(list.Elts))
+			}
+			elem, err := d.decodeExpr(key, telem)
 			if err != nil {
 				return nil, err
 			}

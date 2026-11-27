@@ -171,7 +171,6 @@ func (graph *Graph) Sort(index adt.StringIndexer) []adt.Feature {
 		}
 		sccCurrent.visited = true
 		sccVisitedCount++
-		debug("scc current: %p %v\n", sccCurrent, sccCurrent)
 
 		nodesSorted = append(nodesSorted, sccCurrent.Nodes...)
 
@@ -192,8 +191,4 @@ func (graph *Graph) Sort(index adt.StringIndexer) []adt.Feature {
 	}
 
 	return nodesSorted.Features()
-}
-
-func debug(formatting string, args ...any) {
-	//	fmt.Printf(formatting, args...)
 }

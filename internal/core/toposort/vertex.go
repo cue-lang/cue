@@ -138,7 +138,6 @@ package toposort
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -160,12 +159,6 @@ type structMeta struct {
 	// Should this struct be considered to be part of an explicit
 	// unification (e.g. x & y)?
 	isExplicit bool
-}
-
-func (sMeta *structMeta) String() string {
-	sl := sMeta.structInfo.StructLit
-	return fmt.Sprintf("{%p sl:%p %v (explicit? %v)}",
-		sMeta, sl, sMeta.pos, sMeta.isExplicit)
 }
 
 func (sm *structMeta) hasDynamic(dynFieldsMap map[*adt.DynamicField][]adt.Feature) bool {
@@ -280,8 +273,6 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 		builder.EnsureNode(arc.Label)
 		for c := range arc.LeafConjuncts() {
 			field := c.Field()
-			debug("self arc conjunct field %p :: %T, expr %p :: %T (%v)\n",
-				field, field, c.Expr(), c.Expr(), c.Expr().Source())
 			sMetas, found := nodeToStructMetas[field]
 			if !found {
 				continue
@@ -300,12 +291,8 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 			if refs == nil {
 				continue
 			}
-			debug(" ref %p :: %T (%v)\n",
-				refs.Ref, refs.Ref, refs.Ref.Source().Pos())
 			for refs.Next != nil {
 				refs = refs.Next
-				debug(" ref %p :: %T (%v)\n",
-					refs.Ref, refs.Ref, refs.Ref.Source().Pos())
 			}
 			maps.Insert(structMetaMap(refs.Ref), maps.All(sMetas))
 			if pos := refs.Ref.Source().Pos(); pos.IsValid() {
@@ -320,8 +307,6 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 	// find explicit unifications, and mark structMetas accordingly.
 	var worklist []adt.Expr
 	for c := range v.LeafConjuncts() {
-		debug("self conjunct field %p :: %T, expr %p :: %T\n",
-			c.Field(), c.Field(), c.Expr(), c.Expr())
 		worklist = append(worklist, c.Expr())
 	}
 	for _, si := range structInfos {
@@ -343,7 +328,6 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 		for _, expr := range []adt.Expr{binExpr.X, binExpr.Y} {
 			for sMeta := range nodeToStructMetas[expr] {
 				sMeta.isExplicit = true
-				debug(" now explicit: %v\n", sMeta)
 			}
 			markEmbedded(expr, nodeToStructMetas, dynFieldsMap)
 		}
@@ -471,8 +455,6 @@ func compareRefs(a, b structMeta) int {
 }
 
 func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
-	debug("\n*** V (%s %v %p) ***\n", v.Label.SelectorString(ctx), v.Label, v)
-
 	builder := NewGraphBuilder(!ctx.Config.SortFields)
 	dynFieldsMap := dynamicFieldsFeatures(v)
 	roots := analyseStructs(v, builder, dynFieldsMap)
@@ -492,7 +474,6 @@ func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
 	// Ties left are roots no position tells apart, such as values compiled
 	// separately and unified through the API; keep them in conjunct order.
 	slices.SortStableFunc(roots, vf.compareStructMeta)
-	debug("roots: %v\n", roots)
 
 	var batches structMetaBatches
 	var batch structMetaBatch
@@ -533,7 +514,6 @@ func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
 		i = runEnd
 	}
 	batches.appendBatch(batch)
-	debug("batches: %v\n", batches)
 
 	// The frontier is the set of features which must precede whichever
 	// feature is added next. Its order does not reach the result, as
@@ -549,7 +529,6 @@ func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
 		}
 		for _, root := range batch {
 			root.isExplicit = explicit
-			debug("starting root. Explicit unification? %v\n", explicit)
 			if last := vf.addEdges(previous, root); last != adt.InvalidLabel {
 				next = append(next, last)
 			} else {
@@ -563,7 +542,6 @@ func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
 		previousBatch = batch
 	}
 
-	debug("edges: %v\n", builder.edgesSet)
 	return builder.Build().Sort(ctx)
 }
 
@@ -572,29 +550,15 @@ func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
 // It returns the last field, or [adt.InvalidLabel] when the struct
 // contributes no fields and previous stays in place.
 func (vf *vertexFeatures) addEdges(previous []adt.Feature, sMeta *structMeta) adt.Feature {
-	debug("--- S %p (sl: %p) (explicit? %v) ---\n",
-		sMeta, sMeta.structInfo.StructLit, sMeta.isExplicit)
-	debug(" previous: %v\n", previous)
 	last := adt.InvalidLabel
 
 	filename := sMeta.pos.Filename()
-	debug(" filename: %s (%v)\n", filename, sMeta.pos)
 
-	for i, decl := range sMeta.structInfo.Decls {
-		debug(" %p / %d: d (%p :: %T)\n", sMeta, i, decl, decl)
-		if bin, ok := decl.(*adt.BinaryExpr); ok {
-			debug("  binary expr: %p :: %T %v %p :: %T\n",
-				bin.X, bin.X, bin.Op, bin.Y, bin.Y)
-		}
-
+	for _, decl := range sMeta.structInfo.Decls {
 		currentLabel := adt.InvalidLabel
 		switch decl := decl.(type) {
 		case *adt.Field:
 			currentLabel = decl.Label
-			debug(" value %p :: %T (%v)\n", decl.Value, decl.Value, decl.Value)
-			if src := decl.Value.Source(); src != nil {
-				debug(" field value source: %v\n", src.Pos())
-			}
 		case *adt.DynamicField:
 			// This struct contains a dynamic field. If that dynamic
 			// field was successfully evaluated into a field, then insert
@@ -605,21 +569,14 @@ func (vf *vertexFeatures) addEdges(previous []adt.Feature, sMeta *structMeta) ad
 			}
 		}
 		if currentLabel != adt.InvalidLabel {
-			debug("  label %v\n", currentLabel)
-
 			node, exists := vf.builder.nodesByFeature[currentLabel]
 			if exists && node.structMeta == sMeta {
 				// same field within the same structLit
-				debug("    skipping 1\n")
-
 			} else if exists && !sMeta.isExplicit && sMeta.pos.IsValid() &&
 				node.structMeta != nil &&
 				node.structMeta.pos.Filename() == filename {
 				// same field within the same file during implicit unification
-				debug("    skipping 2\n")
-
 			} else {
-				debug("    %v %v\n", node, exists)
 				node = vf.builder.EnsureNode(currentLabel)
 				node.structMeta = sMeta
 				from := previous

@@ -61,11 +61,10 @@ rm gone
 # A hidden file is ignored, so one which cannot be read does not fail
 # loading the package in its directory, nor one in a directory below it.
 symlink hidden/.hidden.cue -> missing.cue
-# Both packages wrongly fail to load.
-! exec cue eval ./hidden
-stderr '^stat .*\.hidden\.cue: no such file or directory$'
-! exec cue eval ./hidden/sub
-stderr '^stat .*\.hidden\.cue: no such file or directory$'
+exec cue eval ./hidden
+stdout '^self: "hidden"$'
+exec cue eval ./hidden/sub
+stdout '^self: "hidden"$'
 
 -- want-export.txt --
 {

@@ -288,9 +288,20 @@ func (fp *fileProcessor) add(root string, file *build.File, mode importMode) boo
 		file.ExcludeReason = fp.err
 		p.InvalidFiles = append(p.InvalidFiles, file)
 	}
-	if err := setFileSource(fp.c, file); err != nil {
-		badFile(errors.Promote(err, ""))
+	// hidden holds whether the file is excluded by its '.' or '_' prefix.
+	hidden := (mode&allowExcludedFiles) == 0 &&
+		(strings.HasPrefix(base, ".") || strings.HasPrefix(base, "_"))
+	// A file outside of the package directory is dropped without a trace
+	// when it is not CUE or it is hidden; do so before reading it.
+	if !sameDir && (file.Encoding != build.CUE || hidden) {
 		return false
+	}
+	// A hidden CUE file is only recorded as ignored below, so it is not read.
+	if !(hidden && file.Encoding == build.CUE && file.Interpretation == "") {
+		if err := setFileSource(fp.c, file); err != nil {
+			badFile(errors.Promote(err, ""))
+			return false
+		}
 	}
 	// Set FilenameLoc before transforming the filename for display purposes.
 	// This preserves the FS path for later FS operations.
@@ -309,30 +320,17 @@ func (fp *fileProcessor) add(root string, file *build.File, mode importMode) boo
 
 	if file.Encoding != build.CUE {
 		// Not a CUE file.
-		if sameDir {
+		p.OrphanedFiles = append(p.OrphanedFiles, file)
+		return false
+	}
+	if hidden {
+		file.ExcludeReason = errors.Newf(token.NoPos, "filename starts with a '%s'", base[:1])
+		if file.Interpretation == "" {
+			p.IgnoredFiles = append(p.IgnoredFiles, file)
+		} else {
 			p.OrphanedFiles = append(p.OrphanedFiles, file)
 		}
 		return false
-	}
-	if (mode & allowExcludedFiles) == 0 {
-		var badPrefix string
-		for _, prefix := range []string{".", "_"} {
-			if strings.HasPrefix(base, prefix) {
-				badPrefix = prefix
-			}
-		}
-		if badPrefix != "" {
-			if !sameDir {
-				return false
-			}
-			file.ExcludeReason = errors.Newf(token.NoPos, "filename starts with a '%s'", badPrefix)
-			if file.Interpretation == "" {
-				p.IgnoredFiles = append(p.IgnoredFiles, file)
-			} else {
-				p.OrphanedFiles = append(p.OrphanedFiles, file)
-			}
-			return false
-		}
 	}
 	// Note: when path is "-" (stdin), it will already have
 	// been read and file.Source set to the resulting data

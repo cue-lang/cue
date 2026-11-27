@@ -986,9 +986,6 @@ type frame struct {
 	// to the ones in the output.
 	fieldAlias map[*ast.Field]*ast.Field
 
-	// field to new field
-	mapped map[adt.Node]ast.Node
-
 	// spliced reports whether the declarations of this frame are spliced into
 	// the struct of the enclosing frame, rather than embedded in it.
 	spliced bool
@@ -1028,7 +1025,6 @@ func (e *exporter) pushFrame(src *adt.Vertex, conjuncts []adt.Conjunct) (s *ast.
 	f := &frame{
 		node:       src,
 		scope:      s,
-		mapped:     map[adt.Node]ast.Node{},
 		fields:     map[adt.Feature]entry{},
 		docSources: conjuncts,
 	}

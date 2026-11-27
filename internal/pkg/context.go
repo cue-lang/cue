@@ -387,6 +387,7 @@ func (c *CallCtxt) NumList(i int) (a []*adt.Num) {
 	if v == nil {
 		return nil
 	}
+	a = make([]*adt.Num, 0, len(v.Arcs))
 
 	j := 0
 	for w := range v.Elems() {
@@ -426,6 +427,7 @@ func (c *CallCtxt) StringList(i int) (a []string) {
 	if v == nil {
 		return nil
 	}
+	a = make([]string, 0, len(v.Arcs))
 
 	j := 0
 	for w := range v.Elems() {

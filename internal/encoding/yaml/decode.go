@@ -752,6 +752,12 @@ func (d *decoder) label(yn *yaml.Node) (ast.Label, error) {
 	var value string
 	switch yn.Kind {
 	case yaml.ScalarNode:
+		if tag := scalarTag(yn); tag == strTag || tag == timestampTag {
+			// The key is a string as is; avoid quoting it as a literal.
+			label := ast.NewStringLabel(yn.Value)
+			ast.SetPos(label, pos)
+			return label, nil
+		}
 		expr, err = d.scalar(yn)
 		value = yn.Value
 	case yaml.AliasNode:
@@ -829,7 +835,8 @@ func isBigInt(s string) bool {
 	return s != "" && strings.Trim(s, digits) == ""
 }
 
-func (d *decoder) scalar(yn *yaml.Node) (ast.Expr, error) {
+// scalarTag returns the tag which the scalar yn is decoded as.
+func scalarTag(yn *yaml.Node) string {
 	tag := yn.ShortTag()
 	tagged := yn.Style&yaml.TaggedStyle != 0
 	// A zero style means an untagged plain scalar.
@@ -844,6 +851,12 @@ func (d *decoder) scalar(yn *yaml.Node) (ast.Expr, error) {
 		// it as a string.
 		tag = strTag
 	}
+	return tag
+}
+
+func (d *decoder) scalar(yn *yaml.Node) (ast.Expr, error) {
+	tag := scalarTag(yn)
+	tagged := yn.Style&yaml.TaggedStyle != 0
 	pos := d.pos(d.yamlOffset(yn))
 	switch tag {
 	// TODO: use parse literal or parse expression instead.

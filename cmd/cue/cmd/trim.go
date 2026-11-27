@@ -22,6 +22,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/load"
 	"cuelang.org/go/internal/diff"
@@ -181,12 +182,21 @@ func runTrim(cmd *Command, args []string) error {
 		return nil
 	}
 
+	// Instances in subdirectories share the files of their parent
+	// directories; write each of them in place only once.
+	done := map[*ast.File]bool{}
 	for _, inst := range binst {
 		// load.Instances populates Files in lockstep with BuildFiles, so the
 		// two slices are index-parallel: Files[fi] holds the parsed AST for
 		// BuildFiles[fi], and BuildFiles[fi].Source holds its raw bytes.
 		for fi, f := range inst.Files {
 			filename := f.Filename
+			if dst == "" && filename != "-" {
+				if done[f] {
+					continue
+				}
+				done[f] = true
+			}
 
 			opts := []format.Option{}
 			if flagSimplify.Bool(cmd) {

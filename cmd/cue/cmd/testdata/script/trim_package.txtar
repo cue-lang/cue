@@ -3,6 +3,12 @@ exec cue mod init
 exec cue trim -o - ./...
 cmp stdout expect-stdout
 
+# Trimming in place writes the parent file shared by all instances.
+cd inplace
+exec cue trim ./...
+cmp a.cue a.cue.trimmed
+cmp b/b.cue b/b.cue.trimmed
+
 -- a.cue --
 package p
 
@@ -35,3 +41,24 @@ x: z: int
 package p
 
 x: z: 6
+-- inplace/cue.mod/module.cue --
+module: "test.example/inplace"
+language: version: "v0.12.0"
+-- inplace/a.cue --
+package p
+
+s: [string]: {a: 1}
+s: foo: {a: 1, b: 2}
+-- inplace/b/b.cue --
+package p
+
+s: bar: {a: 1, c: 3}
+-- inplace/a.cue.trimmed --
+package p
+
+s: [string]: {a: 1}
+s: foo:      {b: 2}
+-- inplace/b/b.cue.trimmed --
+package p
+
+s: bar: {c: 3}

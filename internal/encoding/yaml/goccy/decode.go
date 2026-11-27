@@ -1152,7 +1152,11 @@ func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit, m
 	// appear, so track the own keys and drop any merged key that
 	// collides with one.
 	merging := mergeValues
-	if !merging {
+	if !merging && slices.ContainsFunc(values, func(mv *yast.MappingValueNode) bool {
+		_, ok := mv.Key.(*yast.MergeKeyNode)
+		return ok
+	}) {
+		// The own keys are only needed when there is a merge key.
 		ownKeys = make(map[string]bool)
 	}
 outer:
@@ -1194,14 +1198,19 @@ outer:
 		if err != nil {
 			return err
 		}
-		key := yamlbase.LabelStr(label)
-		if merging && ownKeys[key] {
-			// This key is defined directly by the mapping being merged
-			// into, whose own value wins; drop the merged value.
-			continue outer
-		}
-		if !merging {
-			ownKeys[key] = true
+		// The key's string is only needed to resolve merge keys,
+		// in which case ownKeys is set.
+		var key string
+		if ownKeys != nil {
+			key = yamlbase.LabelStr(label)
+			if merging && ownKeys[key] {
+				// This key is defined directly by the mapping being merged
+				// into, whose own value wins; drop the merged value.
+				continue outer
+			}
+			if !merging {
+				ownKeys[key] = true
+			}
 		}
 		// A comment on the key's own line, such as `a: # comment` with a
 		// nested value below, becomes a line comment on the field.
@@ -1604,7 +1613,9 @@ var rxYamlFloat = sync.OnceValue(func() *regexp.Regexp {
 // YAML's: for example, `1Gi` is a valid CUE literal but a string in
 // YAML.
 func numberKind(s string) token.Token {
-	if s == "" || s[0] == '_' {
+	// Both regular expressions require a sign, a dot, or a digit first;
+	// avoid running them on most strings.
+	if s == "" || strings.IndexByte("+-.0123456789", s[0]) < 0 {
 		return token.ILLEGAL
 	}
 	// Strip underscores, which YAML 1.1 allows as separators within

@@ -2284,6 +2284,53 @@ z: bad.x
 	})
 }
 
+// TestConcurrentBuiltinPackages tests that separate contexts can evaluate,
+// iterate over and export the values of the same builtin packages
+// concurrently, including the values which those packages declare in CUE.
+func TestConcurrentBuiltinPackages(t *testing.T) {
+	const src = `
+		import (
+			"list"
+			"strings"
+			"tool/exec"
+			"tool/http"
+		)
+
+		run: exec.Run & {cmd: ["echo", strings.ToUpper("x")]}
+		get: http.Get & {url: "http://localhost"}
+		sorted: list.Sort([3, 1, 2], list.Ascending)
+
+		// Values of the packages themselves.
+		pkgRun: exec.Run
+		pkgDo:  http.Do
+		pkgCmp: list.Ascending
+		pkgFn:  strings.Join
+	`
+	var walk func(v cue.Value)
+	walk = func(v cue.Value) {
+		iter, err := v.Fields(cue.All())
+		if err != nil {
+			return // not a struct
+		}
+		for iter.Next() {
+			walk(iter.Value())
+		}
+	}
+	runConcurrent(t, func() {
+		v := cuecontext.New().CompileString(src)
+		if err := v.Validate(); err != nil {
+			t.Error(err)
+			return
+		}
+		walk(v)
+		_ = v.Syntax(cue.All(), cue.Docs(true))
+		_ = v.Syntax(cue.Final())
+		if _, err := v.LookupPath(cue.ParsePath("sorted")).MarshalJSON(); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
 // runConcurrent launches concurrentWorkers goroutines that each call fn concurrentIterations times.
 func runConcurrent(t *testing.T, fn func()) {
 	t.Helper()

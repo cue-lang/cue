@@ -52,6 +52,7 @@ type Cache struct {
 	downloadZipCache par.ErrCache[module.Version, string]
 	modFileCache     par.ErrCache[module.Version, *modfile.File]
 	fetchCache       par.ErrCache[module.Version, module.SourceLoc]
+	moduleCache      par.ErrCache[module.Version, *modregistry.Module]
 }
 
 // ModFile returns the parsed module file for the given module version,
@@ -245,9 +246,7 @@ func (c *Cache) downloadZip1(ctx context.Context, mod module.Version, zipfile st
 		}
 	}()
 
-	// TODO cache the result of GetModule so we don't have to do
-	// an extra round trip when we've already fetched the module file.
-	m, err := c.reg.GetModule(ctx, mod)
+	m, err := c.getModule(ctx, mod)
 	if err != nil {
 		return err
 	}
@@ -291,7 +290,7 @@ func (c *Cache) fetchModFileData(ctx context.Context, mod module.Version) ([]byt
 }
 
 func (c *Cache) downloadModFile1(ctx context.Context, mod module.Version, modfile string) ([]byte, error) {
-	m, err := c.reg.GetModule(ctx, mod)
+	m, err := c.getModule(ctx, mod)
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +302,14 @@ func (c *Cache) downloadModFile1(ctx context.Context, mod module.Version, modfil
 		return nil, err
 	}
 	return data, nil
+}
+
+// getModule is like c.reg.GetModule, but fetches each module's manifest
+// once for the life of c, whether it succeeds or fails.
+func (c *Cache) getModule(ctx context.Context, mv module.Version) (*modregistry.Module, error) {
+	return c.moduleCache.DoContext(ctx, mv, func() (*modregistry.Module, error) {
+		return c.reg.GetModule(ctx, mv)
+	})
 }
 
 func (c *Cache) dirToLocation(fpath string) module.SourceLoc {

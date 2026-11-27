@@ -395,7 +395,7 @@ func Main() int {
 	exitCode := 0
 	if err := cmd.Run(ctx); err != nil {
 		if err != ErrPrintedError {
-			errors.Print(os.Stderr, err, &errors.Config{
+			printErrors(os.Stderr, err, &errors.Config{
 				Cwd:     rootWorkingDir(),
 				ToSlash: testing.Testing(),
 			})
@@ -494,11 +494,19 @@ func printError(cmd *Command, err error) {
 	format := func(w io.Writer, format string, args ...interface{}) {
 		p.Fprintf(w, format, args...)
 	}
-	errors.Print(cmd.Stderr(), err, &errors.Config{
+	printErrors(cmd.Stderr(), err, &errors.Config{
 		Format:  format,
 		Cwd:     rootWorkingDir(),
 		ToSlash: testing.Testing(),
 	})
+}
+
+// printErrors is like [errors.Print], but writes all of its output at once,
+// and nothing when there is none, so as to not reset [Command.hasErr].
+func printErrors(w io.Writer, err error, cfg *errors.Config) {
+	if s := errors.Details(err, cfg); s != "" {
+		io.WriteString(w, s)
+	}
 }
 
 func (c *Command) Run(ctx context.Context) (err error) {

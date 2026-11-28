@@ -17,9 +17,11 @@ package copyright
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -70,9 +72,12 @@ var quoted = map[string]string{
 var (
 	// noticeLine matches a copyright notice in a line comment, and
 	// captures the holder with whatever follows the word.
-	noticeLine = regexp.MustCompile(`(?m)^[ \t]*(?://|#)[ \t]*(?:Copyright\b|SPDX-FileCopyrightText:)(.*)$`)
-	tagLine    = regexp.MustCompile(`(?m)^[ \t]*(?://|#)[ \t]*` + licenseTag + `[ \t]*(.*?)[ \t]*$`)
+	noticeLine = regexp.MustCompile(`^[ \t]*(?://|#)[ \t]*(?:Copyright\b|SPDX-FileCopyrightText:)(.*)$`)
+	tagLine    = regexp.MustCompile(`^[ \t]*(?://|#)[ \t]*` + licenseTag + `[ \t]*(.*?)[ \t]*$`)
 )
+
+// noticeWord is in every match of [noticeLine].
+const noticeWord = "Copyright"
 
 // headSize is how much of a file is read for its license line, which
 // is how much the tools that classify the repository's files read.
@@ -101,9 +106,27 @@ func (m marked) goDerived() bool {
 	return m.golang && slices.Contains(m.licenses(), bsd)
 }
 
+// matchLines returns the submatches of re on each line of data holding
+// word, which every match of re must contain, so that re only runs on
+// those lines.
+func matchLines(re *regexp.Regexp, data []byte, word string) [][][]byte {
+	var matches [][][]byte
+	for {
+		i := bytes.Index(data, []byte(word))
+		if i < 0 {
+			return matches
+		}
+		line := data[bytes.LastIndexByte(data[:i], '\n')+1:]
+		line, data, _ = bytes.Cut(line, []byte("\n"))
+		if match := re.FindSubmatch(line); match != nil {
+			matches = append(matches, match)
+		}
+	}
+}
+
 func readMarking(data []byte) marked {
 	var m marked
-	for _, match := range noticeLine.FindAllSubmatch(data, -1) {
+	for _, match := range matchLines(noticeLine, data, noticeWord) {
 		switch holder := string(match[1]); {
 		case strings.Contains(holder, "CUE Authors"):
 			m.cue = true
@@ -114,11 +137,40 @@ func readMarking(data []byte) marked {
 		}
 	}
 	head := data[:min(len(data), headSize)]
-	if match := tagLine.FindSubmatch(head); match != nil {
+	if matches := matchLines(tagLine, head, licenseTag); len(matches) > 0 {
 		m.tagged = true
-		m.license = string(match[1])
+		m.license = string(matches[0][1])
 	}
 	return m
+}
+
+// trackedFiles returns the files git tracks, as only those are
+// published. It skips the test outside a git checkout, such as in a
+// module zip.
+func trackedFiles(t *testing.T) []string {
+	info, err := os.Stat(".git")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("not a git checkout, so which files are tracked is unknown")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	// go test caches the result by the files this process opens, not
+	// git's, so stat the index for a change in tracked files to rerun the
+	// test. A linked worktree's index is outside the module, where go
+	// test records nothing.
+	if info.IsDir() {
+		if _, err := os.Stat(".git/index"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := exec.Command("git", "ls-files", "-z", "--deduplicate").Output()
+	if err != nil {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
+			err = fmt.Errorf("%v: %s", err, bytes.TrimSpace(exitErr.Stderr))
+		}
+		t.Fatalf("git ls-files: %v", err)
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
 }
 
 // TestThirdPartyFilesMarked checks how the module's public source
@@ -140,15 +192,16 @@ func TestThirdPartyFilesMarked(t *testing.T) {
 	if mod, err := os.ReadFile(filepath.Join(root, "go.mod")); err != nil || !bytes.HasPrefix(mod, []byte("module cuelang.org/go\n")) {
 		t.Fatalf("%s is not the root of the module: %v", root, err)
 	}
+	t.Chdir(root)
 	read := func(rel string) []byte {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		data, err := os.ReadFile(rel)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return data
 	}
 
-	goLicense, err := os.ReadFile(filepath.Join(root, "LICENSES", bsd+".txt"))
+	goLicense, err := os.ReadFile("LICENSES/" + bsd + ".txt")
 	if err != nil {
 		t.Errorf("the text of %s, which the files derived from Go are under: %v", bsd, err)
 	} else if sum := fmt.Sprintf("%x", sha256.Sum256(goLicense)); sum != goLicenseSum {
@@ -161,40 +214,47 @@ func TestThirdPartyFilesMarked(t *testing.T) {
 	fail := func(rel, format string, args ...any) {
 		failures = append(failures, rel+": "+fmt.Sprintf(format, args...))
 	}
-	err = filepath.WalkDir(root, func(file string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	files := trackedFiles(t)
+	skip := make(map[string]bool) // skipDirs and the nested modules
+	for _, dir := range skipDirs {
+		skip[dir] = true
+	}
+	for _, rel := range files {
+		if path.Base(rel) == "go.mod" && rel != "go.mod" {
+			skip[path.Dir(rel)] = true
 		}
-		rel, err := filepath.Rel(root, file)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if rel == "." {
-				return nil
+	}
+	skipped := func(dir string) bool {
+		for ; dir != "."; dir = path.Dir(dir) {
+			if name := path.Base(dir); strings.HasPrefix(name, ".") || name == "vendor" || skip[dir] {
+				return true
 			}
-			if strings.HasPrefix(d.Name(), ".") || d.Name() == "vendor" || slices.Contains(skipDirs, rel) {
-				return filepath.SkipDir
-			}
-			if _, err := os.Stat(filepath.Join(file, "go.mod")); err == nil {
-				return filepath.SkipDir
-			}
-			return nil
 		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
+		return false
+	}
+	for _, rel := range files {
 		dir := path.Dir(rel)
-		if d.Name() == "LICENSE" {
+		if skipped(dir) {
+			continue
+		}
+		info, err := os.Lstat(rel)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // deleted, but still in the index
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		if path.Base(rel) == "LICENSE" {
 			// The root's is the license of the module.
 			if dir != "." {
 				licensed[dir] = true
 			}
-			return nil
+			continue
 		}
 		if _, ok := quoted[rel]; ok {
-			return nil
+			continue
 		}
 		m := readMarking(read(rel))
 		ids := m.licenses()
@@ -207,17 +267,13 @@ func TestThirdPartyFilesMarked(t *testing.T) {
 			fail(rel, "has another copyright holder's notice, but no license line in its first %d bytes", headSize)
 		}
 		for _, id := range ids {
-			if _, err := os.Stat(filepath.Join(root, "LICENSES", id+".txt")); err != nil {
+			if _, err := os.Stat("LICENSES/" + id + ".txt"); err != nil {
 				fail(rel, "names license %s, whose text is not under LICENSES", id)
 			}
 		}
 		if m.goDerived() {
 			goDirs[dir] = true
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	for dir := range goDirs {
 		switch {

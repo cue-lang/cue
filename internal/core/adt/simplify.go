@@ -303,8 +303,10 @@ func SimplifyValidator(ctx *OpContext, v, w Conjunct) (c Conjunct, ok bool) {
 				// The arguments of a self-less validator are unevaluated
 				// expressions held in Src, so Args says nothing about them.
 				// The same call in the same environment is the only safe
-				// duplicate.
-				if sameBuiltin(x.Builtin, y.Builtin) && x.Src == y.Src && v.Env == w.Env {
+				// duplicate: the conjunct's environment is the one validation
+				// evaluates Src in, and the validator's own is the one it is
+				// exported in.
+				if sameBuiltin(x.Builtin, y.Builtin) && x.Src == y.Src && v.Env == w.Env && x.Env == y.Env {
 					return v, true
 				}
 				return c, false

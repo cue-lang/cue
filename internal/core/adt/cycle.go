@@ -925,14 +925,14 @@ func (n *nodeContext) decDepth() {
 // When a node is encountered with a depth set to a non-zero value this
 // indicates a cycle. The cycle is an evaluation cycle when the node's depth
 // is equal to the current depth and a structural cycle otherwise.
-func (n *nodeContext) markDepth() (saved int) {
+func (n *nodeContext) markDepth() (saved int32) {
 	saved = n.evalDepth
 	n.evalDepth = n.ctx.evalDepth
 	return saved
 }
 
 // See markDepth.
-func (n *nodeContext) unmarkDepth(saved int) {
+func (n *nodeContext) unmarkDepth(saved int32) {
 	n.evalDepth = saved
 }
 

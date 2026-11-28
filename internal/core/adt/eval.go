@@ -366,14 +366,14 @@ type nodeContextState struct {
 
 	// isCompleting > 0 indicates whether a call to completeNodeTasks is in
 	// progress.
-	isCompleting int
+	isCompleting int32
 
 	// evalDept is a number that is assigned when evaluating arcs and is set to
 	// detect structural cycles. This value may be temporarily altered when a
 	// node descends into evaluating a value that may be an error (pattern
 	// constraints, optional fields, etc.). A non-zero value always indicates
 	// that there are cyclic references, though.
-	evalDepth int
+	evalDepth int32
 
 	// isInitialized indicates whether conjuncts have been inserted in the node.
 	// Use node.isInitialized() to more generally check whether conjuncts have
@@ -430,7 +430,11 @@ type nodeContextState struct {
 	// scopeDepth is the number of ancestors of the node, set by getReqSets;
 	// see [reqSet.removedAt]. It differs from depth, which starts over at a
 	// parent whose state is gone when the node is initialized.
-	scopeDepth      int32
+	scopeDepth int32
+	// maxListLen belongs with the list fields below. List indices are bounded
+	// by [MaxIndex], so it fits in an int32.
+	maxListLen int32
+
 	defaultMode     defaultMode    // cumulative default mode
 	origDefaultMode defaultMode    // default mode of the original disjunct
 	priority        layer.Priority // Priority corresponding to defaultMode
@@ -499,8 +503,7 @@ type nodeContextState struct {
 	scalarID posInfo
 
 	// List fields
-	maxListLen int
-	maxNode    Expr
+	maxNode Expr
 
 	lowerBound *BoundValue // > or >=
 	upperBound *BoundValue // < or <=

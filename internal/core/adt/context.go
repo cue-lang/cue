@@ -309,7 +309,7 @@ type OpContext struct {
 
 	// evalDepth indicates the current depth of evaluation. It is used to
 	// detect structural cycles and their severity.s
-	evalDepth int
+	evalDepth int32
 
 	// holdID is a unique identifier for the current "hole", a choice of
 	// disjunct to be made when processing disjunctions.

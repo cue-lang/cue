@@ -424,7 +424,7 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 	isClosed := closedByBottom || (l.Src != nil && l.Src.Hash.IsValid()) ||
 		(ellipsis == nil && !n.openListsEnabled(l))
 
-	switch max := n.maxListLen; {
+	switch max := int(n.maxListLen); {
 	case int(index) < max:
 		if isClosed {
 			n.invalidListLength(int(index), max, l, n.maxNode)
@@ -440,13 +440,13 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 			n.invalidListLength(max, int(index), n.maxNode, l)
 			return nil
 		}
-		n.maxListLen = int(index)
+		n.maxListLen = int32(index)
 		n.maxNode = l
 		n.listIsClosed = isClosed
 
 	case isClosed && !n.listIsClosed,
 		(isClosed == n.listIsClosed) && !hasComprehension:
-		n.maxListLen = int(index)
+		n.maxListLen = int32(index)
 		n.maxNode = l
 		n.listIsClosed = isClosed
 	}
@@ -469,7 +469,7 @@ func processListVertex(c *OpContext, t *task, mode runMode) *Bottom {
 	isClosed := m != nil && !m.IsOpen
 
 	// TODO: Share with code above.
-	switch max := n.maxListLen; {
+	switch max := int(n.maxListLen); {
 	case len(elems) < max:
 		if isClosed {
 			n.invalidListLength(len(elems), max, l, n.maxNode)
@@ -482,7 +482,7 @@ func processListVertex(c *OpContext, t *task, mode runMode) *Bottom {
 			return nil
 		}
 		n.listIsClosed = isClosed
-		n.maxListLen = len(elems)
+		n.maxListLen = int32(len(elems))
 		n.maxNode = l
 
 	case isClosed:

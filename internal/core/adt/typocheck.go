@@ -914,7 +914,7 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 	// Build sortedReplaceIDs once per nodeContext by traversing the parent chain.
 	if !n.computedFlatReplaceIDs {
 		for p := n; p != nil; p = p.node.Parent.state {
-			if p.opID != n.opID {
+			if p.ctx != c {
 				break
 			}
 			n.flatReplaceIDs = append(n.flatReplaceIDs, p.replaceIDs...)
@@ -974,7 +974,7 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 func (n *nodeContext) ancestorDefIDCache() map[uint64]bool {
 	for p := n; len(p.replaceIDs) == 0; {
 		parent := p.node.Parent
-		if parent == nil || parent.state == nil || parent.state.opID != n.opID {
+		if parent == nil || parent.state == nil || parent.state.ctx != n.ctx {
 			break
 		}
 		p = parent.state
@@ -1155,7 +1155,7 @@ func getReqSets(n *nodeContext) reqSets {
 	var parentReqs reqSets
 	var parentConjuncts []conjunctInfo
 	// Only use the parent's close info from the same OpContext to avoid stale defIDs.
-	if p := v.Parent; p != nil && p.state != nil && p.state.opID == n.opID {
+	if p := v.Parent; p != nil && p.state != nil && p.state.ctx == n.ctx {
 		if !n.dropParentRequirements {
 			parentReqs = getReqSets(p.state)
 		}
@@ -1417,7 +1417,7 @@ func (n *nodeContext) underOpened() bool {
 		if v.Label.IsDef() {
 			return false
 		}
-		if s := v.state; s != nil && s.opID == n.opID && s.opened {
+		if s := v.state; s != nil && s.ctx == n.ctx && s.opened {
 			opened = true
 		}
 	}
@@ -1449,7 +1449,7 @@ func (n *nodeContext) peekOpenByEllipsis() bool {
 		cache      map[uint64]bool
 	}
 	var states []saved
-	for p := n; p.opID == n.opID; {
+	for p := n; p.ctx == c; {
 		states = append(states, saved{p, p.computedCloseInfo, p.computedFlatReplaceIDs, p.scopeDepth, p.containsDefIDCache})
 		p.containsDefIDCache = nil
 		parent := p.node.Parent

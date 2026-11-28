@@ -251,6 +251,9 @@ const numCompletionStates = 10
 
 // A scheduler represents the set of outstanding tasks for a node.
 type scheduler struct {
+	// ctx is the OpContext which created the nodeContext and never changes,
+	// as each OpContext recycles its own. Comparing it tells apart a
+	// nodeContext of another OpContext, such as a stale one.
 	ctx  *OpContext
 	node *nodeContext
 

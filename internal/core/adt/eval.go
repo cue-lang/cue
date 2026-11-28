@@ -243,10 +243,6 @@ func isCyclePlaceholder(v BaseValue) bool {
 type nodeContext struct {
 	nextFree *nodeContext
 
-	// opID is assigned the opID of the OpContext upon creation.
-	// This allows checking that we are not using stale nodeContexts.
-	opID uint64
-
 	// refCount keeps track of the number points in the code where this
 	// nodeContext is used for processing. A nodeContext that is being
 	// processed may not be freed yet.
@@ -585,7 +581,6 @@ func (c *OpContext) newNodeContext(node *Vertex) *nodeContext {
 		}
 	}
 
-	n.opID = c.opID
 	n.scheduler.node = n
 	n.underlying = node
 	if p := node.Parent; p != nil && p.state != nil {

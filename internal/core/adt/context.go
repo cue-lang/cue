@@ -1915,7 +1915,7 @@ func (c *OpContext) typeErrorAs(v Value, k Kind, as interface{}) {
 // propagate the cyclic marking onto fresh inline vertices at all.
 func (c *OpContext) hasUnresolvedAncestorCycle(v Value) bool {
 	x, ok := v.(*Vertex)
-	return ok && x.state != nil && x.state.ctx.opID == c.opID &&
+	return ok && x.state != nil && x.state.ctx == c &&
 		x.state.hasOnlyCyclicConjuncts()
 }
 

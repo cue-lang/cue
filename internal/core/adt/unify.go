@@ -171,7 +171,7 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 		return false
 	}
 
-	if n := v.state; n != nil && n.ctx.opID != c.opID {
+	if n := v.state; n != nil && n.ctx != c {
 		// TODO: we could clear the closedness information.
 		// v.state = nil
 		// v.status = finalized

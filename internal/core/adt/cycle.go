@@ -393,10 +393,6 @@ type CycleInfo struct {
 	// body. [nodeContext.scheduleConjunct] restores the stored (caller)
 	// chain for marked conjuncts.
 	IsFuncArg bool
-
-	// TODO(perf): pack this in with CloseInfo. Make an uint32 pointing into
-	// a buffer maintained in OpContext, using a mark-release mechanism.
-	Refs *RefNode
 }
 
 // IsCyclic indicates whether this conjunct, or any of its ancestors,
@@ -752,9 +748,9 @@ func (c *OpContext) InStructuralCycle() bool {
 // the given CloseInfo. Note that it only merges the cycle information in its
 // entirety, if present, to avoid getting unrelated data.
 func (c *OpContext) combineCycleInfo(ci CloseInfo) CloseInfo {
-	cc := c.ci.CycleInfo
-	if cc.IsCyclic() {
-		ci.CycleInfo = cc
+	if c.ci.IsCyclic() {
+		ci.CycleInfo = c.ci.CycleInfo
+		ci.Refs = c.ci.Refs
 	}
 	return ci
 }
@@ -906,9 +902,7 @@ func (n *nodeContext) reportCycleError() {
 // TODO:
 func makeAnonymousConjunct(env *Environment, x Expr, refs *RefNode) Conjunct {
 	return Conjunct{
-		env, x, CloseInfo{CycleInfo: CycleInfo{
-			Refs: refs,
-		}},
+		env, x, CloseInfo{Refs: refs},
 	}
 }
 

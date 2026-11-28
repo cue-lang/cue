@@ -38,10 +38,10 @@ func TestSizeof(t *testing.T) {
 	}{
 		{nodeContext{}, 896}, // allocated one at a time
 		{Vertex{}, 176},      // allocated one at a time
-		{task{}, 128},        // allocated in chunks
+		{task{}, 120},        // allocated in chunks
 		{Environment{}, 24},  // allocated one at a time
-		{Conjunct{}, 72},     // held in slices
-		{CloseInfo{}, 48},    // embedded in conjuncts and tasks
+		{Conjunct{}, 64},     // held in slices
+		{CloseInfo{}, 40},    // embedded in conjuncts and tasks
 	}
 	for _, test := range tests {
 		typ := reflect.TypeOf(test.val)

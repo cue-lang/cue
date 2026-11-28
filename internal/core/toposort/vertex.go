@@ -277,7 +277,7 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 			if !found {
 				continue
 			}
-			refs := c.CloseInfo.CycleInfo.Refs
+			refs := c.CloseInfo.Refs
 			for sMeta := range sMetas {
 				sMeta.refs = refs
 			}

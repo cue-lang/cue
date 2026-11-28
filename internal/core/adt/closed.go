@@ -248,6 +248,14 @@ type CloseInfo struct {
 	ConjunctOpened bool
 
 	CycleInfo
+
+	// Refs is the chain of references followed to reach this conjunct.
+	// It belongs with [CycleInfo], but sits outside of it so that
+	// CycleInfo's small fields pack with the bools above.
+	//
+	// TODO(perf): replace with a uint32 index into a buffer maintained in
+	// OpContext, using a mark-release mechanism.
+	Refs *RefNode
 }
 
 func (c CloseInfo) Location(ctx *OpContext) token.Pos {

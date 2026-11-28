@@ -55,7 +55,7 @@ func (n *nodeContext) scheduleConjunct(c Conjunct, id CloseInfo) {
 	// an in place evaluated node, otherwise we must take that of id.
 
 	// TODO(evalv3): Why do we no longer need to do this?
-	// id.CycleInfo = c.CloseInfo.CycleInfo
+	// id.CycleInfo, id.Refs = c.CloseInfo.CycleInfo, c.CloseInfo.Refs
 
 	env := c.Env
 

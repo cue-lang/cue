@@ -18,6 +18,7 @@ import (
 	"math/bits"
 	"slices"
 	"sort"
+	"unsafe"
 )
 
 // The CUE scheduler schedules tasks for evaluation.
@@ -157,9 +158,9 @@ func (p *taskContext) popTask() {
 	p.stack = p.stack[:len(p.stack)-1]
 }
 
-// taskChunkSize is the number of tasks allocated at once when the pool is empty.
-// sizeof(task) is 128 bytes, so 32 tasks is exactly 4KiB per chunk.
-const taskChunkSize = 32
+// taskChunkSize is the number of tasks allocated at once when the pool is empty:
+// as many as fit in 4KiB, which is a size class, so that no space is wasted.
+const taskChunkSize = 4096 / int(unsafe.Sizeof(task{}))
 
 func (p *taskContext) newTask() *task {
 	if n := len(p.taskPool); n > 0 {

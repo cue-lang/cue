@@ -769,7 +769,7 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 			}
 		}
 		n.node.Arcs = slices.DeleteFunc(slices.Clone(n.node.Arcs), notPresent)
-		n.node.arcMap = nil // its positions are now stale
+		n.arcIndex = nil // its positions are now stale
 	}
 
 	failed := false

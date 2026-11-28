@@ -281,6 +281,15 @@ type nodeContext struct {
 	// inlined node is only partially processed to obtain a result.
 	toFree []*Vertex
 
+	// arcIndex indexes node.Arcs by label, mapping a label to its position.
+	// It is a cache, maintained only for nodes with enough arcs for the
+	// linear scan in [nodeContext.lookupArc] to matter, and is rebuilt
+	// whenever it differs in length from node.Arcs. Code which removes,
+	// reorders or replaces arcs must set it to nil.
+	//
+	// It is not copied for cloning: a disjunct builds its own.
+	arcIndex map[Feature]int32
+
 	// Below are slices that need to be managed when cloning and reclaiming
 	// nodeContexts for reuse. We want to ensure that, instead of setting
 	// slices to nil, we truncate the existing buffers so that they do not
@@ -615,6 +624,7 @@ func (c *OpContext) freeNodeContext(n *nodeContext) {
 	n.node = nil
 	n.refCount = 0
 	n.containsDefIDCache = nil
+	n.arcIndex = nil
 	n.disjunct = nil
 	n.scheduler.clear()
 }
@@ -641,12 +651,10 @@ func (n *nodeContext) reportConflict(v1, v2 Node, k1, k2 Kind, ids ...posInfo) {
 	// the error is set as the BaseValue. This matches the behavior in [OpContext.NewPosf].
 	if v, ok := v1.(*Vertex); ok {
 		vcopy := *v
-		vcopy.arcMap = nil
 		v1 = &vcopy
 	}
 	if v, ok := v2.(*Vertex); ok {
 		vcopy := *v
-		vcopy.arcMap = nil
 		v2 = &vcopy
 	}
 	err.v1 = v1

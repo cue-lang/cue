@@ -149,12 +149,12 @@ package adt
 // - the data structures could probably be collapsed with Conjunct. and the
 //   Vertex inserted into the Conjuncts could be a special ConjunctGroup.
 
-// arcMapThreshold is the number of arcs from which a Vertex indexes its arcs
+// arcIndexThreshold is the number of arcs from which a node indexes its arcs
 // by label rather than scanning them. Below it the scan is cheaper than the
 // map, and the vast majority of vertices stay well below it.
-const arcMapThreshold = 16
+const arcIndexThreshold = 16
 
-// lookupArc returns the arc of v labeled f, or nil if there is none.
+// lookupArc returns the arc of n.node labeled f, or nil if there is none.
 //
 // A vertex with many arcs indexes them by label: without an index, building
 // one arc at a time scans every arc already present, making the construction
@@ -165,13 +165,14 @@ const arcMapThreshold = 16
 // rebuilt otherwise. Labels are unique within a vertex, so as long as arcs
 // were only appended since it was built, agreeing in length means agreeing
 // entry for entry. That does not hold once arcs are removed, reordered or
-// replaced, so any code doing so must set arcMap to nil.
+// replaced, so any code doing so must set [nodeContext.arcIndex] to nil.
 //
 // TODO(perf): unify the scan and the map into a single representation by
 // keeping Arcs sorted by Feature and binary searching, removing the side
 // index and its rebuilds.
-func (v *Vertex) lookupArc(f Feature) *Vertex {
-	if len(v.Arcs) < arcMapThreshold {
+func (n *nodeContext) lookupArc(f Feature) *Vertex {
+	v := n.node
+	if len(v.Arcs) < arcIndexThreshold {
 		for _, a := range v.Arcs {
 			if a.Label == f {
 				return a
@@ -179,14 +180,14 @@ func (v *Vertex) lookupArc(f Feature) *Vertex {
 		}
 		return nil
 	}
-	if len(v.arcMap) != len(v.Arcs) {
+	if len(n.arcIndex) != len(v.Arcs) {
 		m := make(map[Feature]int32, 2*len(v.Arcs))
 		for i, a := range v.Arcs {
 			m[a.Label] = int32(i)
 		}
-		v.arcMap = m
+		n.arcIndex = m
 	}
-	if i, ok := v.arcMap[f]; ok {
+	if i, ok := n.arcIndex[f]; ok {
 		return v.Arcs[i]
 	}
 	return nil
@@ -195,7 +196,7 @@ func (v *Vertex) lookupArc(f Feature) *Vertex {
 func (n *nodeContext) getArc(f Feature, mode ArcType) (arc *Vertex, isNew bool) {
 	// TODO(disjunct,perf): CopyOnRead
 	v := n.node
-	if a := v.lookupArc(f); a != nil {
+	if a := n.lookupArc(f); a != nil {
 		if f.IsLet() {
 			// See insertArc for why a further instance of the
 			// same let declaration adds no conjunct to the arc.
@@ -242,10 +243,10 @@ func (n *nodeContext) getArc(f Feature, mode ArcType) (arc *Vertex, isNew bool) 
 		arc.ArcType = ArcNotPresent
 	}
 	v.Arcs = append(v.Arcs, arc)
-	if v.arcMap != nil {
+	if n.arcIndex != nil {
 		// Extend rather than invalidate the index: rebuilding it on every
 		// append would restore the quadratic behavior it exists to avoid.
-		v.arcMap[f] = int32(len(v.Arcs) - 1)
+		n.arcIndex[f] = int32(len(v.Arcs) - 1)
 	}
 	return arc, true
 }

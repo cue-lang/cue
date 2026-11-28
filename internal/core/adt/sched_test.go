@@ -57,7 +57,7 @@ func (st *schedTest) node(inTry bool) *nodeContext {
 func (st *schedTest) task(owner *nodeContext, f func()) *task {
 	x := st.ctx.newTask()
 	x.node = owner
-	x.run = &runner{completes: valueKnown, f: func(*OpContext, *task, runMode) { f() }}
+	x.run = &runner{completes: valueKnown, f: func(*OpContext, *task, runMode) *Bottom { f(); return nil }}
 	owner.insertTask(x)
 	return x
 }

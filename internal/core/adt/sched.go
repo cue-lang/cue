@@ -979,7 +979,9 @@ type runner struct {
 	// The mode argument indicates whether the scheduler
 	// of this field is finalizing. It is passed as a component of the required
 	// state to various evaluation methods.
-	f func(ctx *OpContext, t *task, mode runMode)
+	//
+	// f returns any error it did not record in ctx, which fails the task.
+	f func(ctx *OpContext, t *task, mode runMode) *Bottom
 
 	// completes indicates which states this tasks contributes to.
 	completes condition
@@ -1020,8 +1022,6 @@ type task struct {
 	// blockID identifies the wait the two fields above describe, see [taskBlock].
 	blockID uint64
 	// blockStack     []*task // TODO: use; for error reporting.
-
-	err *Bottom
 
 	// The node from which this conjunct originates.
 	node *nodeContext
@@ -1140,13 +1140,9 @@ func runTask(t *task, mode runMode) {
 		case *scheduler:
 			// Task must be WAITING.
 			if t.state == taskRUNNING {
-				if t.err != nil {
-					t.state = taskFAILED
-				} else {
-					// TODO: something else? Do we know the dependency?
-					// Either way, this code seems to never be reached.
-					t.state = taskSUCCESS
-				}
+				// TODO: something else? Do we know the dependency?
+				// Either way, this code seems to never be reached.
+				t.state = taskSUCCESS
 			}
 		default:
 			panic(r)
@@ -1168,10 +1164,8 @@ func runTask(t *task, mode runMode) {
 	}
 
 	t.state = taskRUNNING
-	// A task may have recorded an error on a previous try. Clear it.
-	t.err = nil
 
-	t.run.f(ctx, t, mode)
+	err := t.run.f(ctx, t, mode)
 
 	// Take the context error now, so that a retry does not leave it behind.
 	errs := ctx.Err()
@@ -1191,15 +1185,15 @@ func runTask(t *task, mode runMode) {
 
 		// TODO: always reporting errors in the current task would avoid us
 		// having to collect and assign errors here.
-		t.err = CombineErrors(nil, t.err, errs)
-		if t.err == nil {
+		err = CombineErrors(nil, err, errs)
+		if err == nil {
 			t.state = taskSUCCESS
 		} else {
 			t.state = taskFAILED
 		}
 		// TODO: do not add both context and task errors. Do something more
 		// principled.
-		t.node.addBottom(t.err)
+		t.node.addBottom(err)
 		t.node.decrementCounts(t.completes)
 		t.completes = 0 // safety
 	}

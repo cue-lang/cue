@@ -381,7 +381,6 @@ func (ctx *overlayContext) cloneTask(t *task, dst, src *scheduler) *task {
 	d.completes = t.completes
 	d.blockCondition = t.blockCondition
 	d.blockedOn = t.blockedOn // will be rewritten later
-	d.err = t.err
 	d.env = t.env
 	d.x = t.x
 	d.id = id

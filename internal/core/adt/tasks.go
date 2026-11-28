@@ -90,9 +90,9 @@ func init() {
 	}
 }
 
-// This file contains task runners (func(ctx *OpContext, t *task, mode runMode)).
+// This file contains task runners; see [runner] for their signature.
 
-func processExpr(ctx *OpContext, t *task, mode runMode) {
+func processExpr(ctx *OpContext, t *task, mode runMode) *Bottom {
 	x := t.x.(Expr)
 
 	state := Flags{
@@ -102,13 +102,14 @@ func processExpr(ctx *OpContext, t *task, mode runMode) {
 	v, ci := ctx.evalStateCI(x, state)
 	if ci.CycleType == IsCyclic && t.node.node.IsPatternConstraint {
 		// This is an optional cycle that we will ignore.
-		return
+		return nil
 	}
 	ci = t.updateCI(ci)
 	t.node.insertValueConjunct(t.env, v, ci)
+	return nil
 }
 
-func processResolver(ctx *OpContext, t *task, mode runMode) {
+func processResolver(ctx *OpContext, t *task, mode runMode) *Bottom {
 	r := t.x.(Resolver)
 
 	// TODO(perf): if we are resolving a value where we know a scalar value can
@@ -136,7 +137,7 @@ func processResolver(ctx *OpContext, t *task, mode runMode) {
 			// silently dropping this conjunct.
 			t.retry = true
 		}
-		return
+		return nil
 	}
 	ci := ctx.ci
 	// A reference naming a definition, or resolving to one, closes the node,
@@ -177,25 +178,26 @@ func processResolver(ctx *OpContext, t *task, mode runMode) {
 		// Either we have a structure cycle or we are unifying with another
 		// conjunct. In either case, we are no longer structure sharing here.
 		t.node.unshare()
-		return
+		return nil
 	}
 
 	if t.defunct {
-		return
+		return nil
 	}
 
 	// TODO: consider moving this to within if arc.nonRooted below.
 	if b, ok := arc.DerefDisjunct().BaseValue.(*Bottom); ok && b.Code == StructuralCycleError {
 		// TODO: ensure better positioning information.
 		ctx.AddBottom(b)
-		return
+		return nil
 	}
 
 	c := MakeConjunct(t.env, t.x, ci)
 	t.node.scheduleVertexConjuncts(c, arc, ci)
+	return nil
 }
 
-func processDynamic(ctx *OpContext, t *task, mode runMode) {
+func processDynamic(ctx *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
 
 	field := t.x.(*DynamicField)
@@ -205,7 +207,7 @@ func processDynamic(ctx *OpContext, t *task, mode runMode) {
 		mode:      mode,
 	})
 	if v == nil {
-		return
+		return nil
 	}
 
 	// A key that resolves to a vertex that is still being evaluated has no
@@ -222,7 +224,7 @@ func processDynamic(ctx *OpContext, t *task, mode runMode) {
 			Err: ctx.NewPosf(Pos(field.Key),
 				"key value of dynamic field not yet known"),
 		})
-		return
+		return nil
 	}
 
 	// Like Interpolation.evaluate, report a key which failed to evaluate as a
@@ -237,7 +239,7 @@ func processDynamic(ctx *OpContext, t *task, mode runMode) {
 			Node: n.node,
 			Err:  errors.Wrapf(err.Err, Pos(field.Key), "invalid dynamic field key"),
 		})
-		return
+		return nil
 	}
 
 	if v.Concreteness() != Concrete {
@@ -247,18 +249,18 @@ func processDynamic(ctx *OpContext, t *task, mode runMode) {
 			Err: ctx.NewPosf(Pos(field.Key),
 				"key value of dynamic field must be concrete, found %v", v),
 		})
-		return
+		return nil
 	}
 
 	f := ctx.Label(field.Key, v)
 	if f == InvalidLabel {
 		// ctx.Label has reported an error; do not insert an arc for it.
-		return
+		return nil
 	}
 	// TODO: remove this restriction.
 	if f.IsInt() {
 		n.addErr(ctx.NewPosf(Pos(field.Key), "integer fields not supported"))
-		return
+		return nil
 	}
 
 	// Do not update the CloseInfo, as we are passing the field value
@@ -280,9 +282,10 @@ func processDynamic(ctx *OpContext, t *task, mode runMode) {
 
 	c := MakeConjunct(env, field, ci)
 	n.insertArc(f, field.ArcType, c, ci, true)
+	return nil
 }
 
-func processPatternConstraint(ctx *OpContext, t *task, mode runMode) {
+func processPatternConstraint(ctx *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
 
 	field := t.x.(*BulkOptionalField)
@@ -294,7 +297,7 @@ func processPatternConstraint(ctx *OpContext, t *task, mode runMode) {
 		mode:      yield,
 	})
 	if v == nil {
-		return
+		return nil
 	}
 
 	// Do not update the CloseInfo, as we are passing the constraint value
@@ -302,9 +305,10 @@ func processPatternConstraint(ctx *OpContext, t *task, mode runMode) {
 	ci := t.id
 
 	n.insertPattern(v, MakeConjunct(t.env, t.x, ci))
+	return nil
 }
 
-func processComprehension(ctx *OpContext, t *task, mode runMode) {
+func processComprehension(ctx *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
 
 	c := t.x.(*Comprehension)
@@ -315,17 +319,15 @@ func processComprehension(ctx *OpContext, t *task, mode runMode) {
 		id:   t.id,
 	}
 
-	err := n.processComprehension(y)
-	t.err = CombineErrors(nil, t.err, err)
+	return n.processComprehension(y)
 }
 
-func processDisjunctions(c *OpContext, t *task, mode runMode) {
+func processDisjunctions(c *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
-	err := n.processDisjunctions()
-	t.err = CombineErrors(nil, t.err, err)
+	return n.processDisjunctions()
 }
 
-func processListLit(c *OpContext, t *task, mode runMode) {
+func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
 
 	l := t.x.(*ListLit)
@@ -361,7 +363,7 @@ func processListLit(c *OpContext, t *task, mode runMode) {
 			hasComprehension = true
 			if err != nil {
 				n.addBottom(err)
-				return
+				return nil
 			}
 			// If comprehension yielded zero values and has an else clause,
 			// insert the else clause's struct contents as list elements.
@@ -379,7 +381,7 @@ func processListLit(c *OpContext, t *task, mode runMode) {
 			// t.id.cc.isTotal = true
 			if j != len(l.Elems)-1 {
 				n.addErr(c.Newf("ellipsis must be last element in list"))
-				return
+				return nil
 			}
 
 			// A trailing ..._|_ closes the literal: it limits the length of
@@ -426,7 +428,7 @@ func processListLit(c *OpContext, t *task, mode runMode) {
 	case int(index) < max:
 		if isClosed {
 			n.invalidListLength(int(index), max, l, n.maxNode)
-			return
+			return nil
 		}
 
 	case int(index) > max:
@@ -436,7 +438,7 @@ func processListLit(c *OpContext, t *task, mode runMode) {
 		// so the reported lengths are accurate.
 		if n.listIsClosed {
 			n.invalidListLength(max, int(index), n.maxNode, l)
-			return
+			return nil
 		}
 		n.maxListLen = int(index)
 		n.maxNode = l
@@ -450,9 +452,10 @@ func processListLit(c *OpContext, t *task, mode runMode) {
 	}
 
 	n.updateListType(l, id, isClosed, ellipsis)
+	return nil
 }
 
-func processListVertex(c *OpContext, t *task, mode runMode) {
+func processListVertex(c *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
 
 	l := t.x.(*Vertex)
@@ -470,13 +473,13 @@ func processListVertex(c *OpContext, t *task, mode runMode) {
 	case len(elems) < max:
 		if isClosed {
 			n.invalidListLength(len(elems), max, l, n.maxNode)
-			return
+			return nil
 		}
 
 	case len(elems) > max:
 		if n.listIsClosed {
 			n.invalidListLength(max, len(elems), n.maxNode, l)
-			return
+			return nil
 		}
 		n.listIsClosed = isClosed
 		n.maxListLen = len(elems)
@@ -505,6 +508,7 @@ func processListVertex(c *OpContext, t *task, mode runMode) {
 			m.NoEllipsis = false
 		}
 	}
+	return nil
 }
 
 // openListsEnabled reports whether the OpenLists experiment applies to the
@@ -551,7 +555,7 @@ func (n *nodeContext) updateListType(list Expr, id CloseInfo, isClosed bool, ell
 
 // processDeferred completes the internal node a task of this node read, see
 // [handleDeferred], and takes over its error.
-func processDeferred(ctx *OpContext, t *task, mode runMode) {
+func processDeferred(ctx *OpContext, t *task, mode runMode) *Bottom {
 	n := t.node
 	// An erroneous node, such as a disjunct whose own value conflicts, gains
 	// nothing from the error. The deferred node is not cloned per disjunct
@@ -560,7 +564,7 @@ func processDeferred(ctx *OpContext, t *task, mode runMode) {
 	// disjuncts too. The cycle placeholder set while this node evaluates is
 	// not an error.
 	if n.errs != nil || n.node.IsErr() && !isCyclePlaceholder(n.node.BaseValue) {
-		return
+		return nil
 	}
 	v := t.x.(*Vertex)
 	// A vertex whose state was dropped before it was finalized, as by the
@@ -572,4 +576,5 @@ func processDeferred(ctx *OpContext, t *task, mode runMode) {
 	if b := v.Bottom(); b != nil {
 		ctx.AddBottom(b)
 	}
+	return nil
 }

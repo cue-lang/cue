@@ -990,13 +990,16 @@ type runner struct {
 }
 
 type task struct {
-	state taskState
+	// The fields up to and including blockCondition fit in one word;
+	// mind their order when changing them.
 
-	completes condition // cycles may alter the completion mask. TODO: is this still true?
+	state taskState
 
 	// defunct indicates that this task is no longer relevant. This is the case
 	// when it has not yet been run before it is copied into a disjunction.
 	defunct bool
+
+	completes condition // cycles may alter the completion mask. TODO: is this still true?
 
 	// inserting indicates that this comprehension task is inserting the
 	// conjuncts its clauses yielded; see hasInsertingComp in process.
@@ -1009,11 +1012,11 @@ type task struct {
 	// the scheduler, which conditions it is blocking on, and the stack of
 	// tasks executed leading to the block.
 
+	blockCondition condition
 	// blockedOn cannot be needed in a clone for a disjunct, because as long
 	// as the disjunct is unresolved, its value cannot contribute to another
 	// scheduler.
-	blockedOn      *scheduler
-	blockCondition condition
+	blockedOn *scheduler
 	// blockID identifies the wait the two fields above describe, see [taskBlock].
 	blockID uint64
 	// blockStack     []*task // TODO: use; for error reporting.

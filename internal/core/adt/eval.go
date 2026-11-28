@@ -305,10 +305,9 @@ type nodeContext struct {
 	cyclicConjuncts []cyclicConjunct
 
 	// These fields are used to track type checking.
-	reqDefIDs          []refInfo
-	replaceIDs         []replaceID
-	flatReplaceIDs     []replaceID // including all parents, and sorted by 'to' in descending order
-	minFlatReplaceIDTo defID       // minimum 'to' value in flatReplaceIDs, 0 if empty
+	reqDefIDs      []refInfo
+	replaceIDs     []replaceID
+	flatReplaceIDs []replaceID // including all parents, and sorted by 'to' in descending order
 	// See [nodeContext.ancestorDefIDCache].
 	containsDefIDCache map[uint64]bool
 	conjunctInfo       []conjunctInfo
@@ -353,9 +352,29 @@ type nodeContext struct {
 	// valid. This means that we need to follow a different approach for freeing
 	// disjunctions.
 	isDisjunct bool
+
+	// minFlatReplaceIDTo is the minimum 'to' value in flatReplaceIDs, 0 if empty.
+	// It is listed here to pack with the fields above.
+	minFlatReplaceIDTo defID
 }
 
 type nodeContextState struct {
+	// tryBody, when non-nil, marks this node as a try clause body currently
+	// being finalized, which [scheduler.inTryBody] also relies on.
+	// See [TryClause.yield].
+	tryBody *tryBody
+
+	// isCompleting > 0 indicates whether a call to completeNodeTasks is in
+	// progress.
+	isCompleting int
+
+	// evalDept is a number that is assigned when evaluating arcs and is set to
+	// detect structural cycles. This value may be temporarily altered when a
+	// node descends into evaluating a value that may be an error (pattern
+	// constraints, optional fields, etc.). A non-zero value always indicates
+	// that there are cyclic references, though.
+	evalDepth int
+
 	// isInitialized indicates whether conjuncts have been inserted in the node.
 	// Use node.isInitialized() to more generally check whether conjuncts have
 	// been processed.
@@ -375,22 +394,6 @@ type nodeContextState struct {
 	// where the nested disjunction should _not_ be considered as final, as
 	// there is still a disjunction at a higher level to be processed.
 	runMode runMode
-
-	// tryBody, when non-nil, marks this node as a try clause body currently
-	// being finalized, which [scheduler.inTryBody] also relies on.
-	// See [TryClause.yield].
-	tryBody *tryBody
-
-	// isCompleting > 0 indicates whether a call to completeNodeTasks is in
-	// progress.
-	isCompleting int
-
-	// evalDept is a number that is assigned when evaluating arcs and is set to
-	// detect structural cycles. This value may be temporarily altered when a
-	// node descends into evaluating a value that may be an error (pattern
-	// constraints, optional fields, etc.). A non-zero value always indicates
-	// that there are cyclic references, though.
-	evalDepth int
 
 	// State info
 
@@ -415,8 +418,13 @@ type nodeContextState struct {
 	isShared         bool       // set if we are currently structure sharing
 	noSharing        bool       // set if structure sharing is not allowed
 	shareCycleType   CyclicType // keeps track of the cycle type of shared nodes
-	origBaseValue    BaseValue  // the BaseValue that structure sharing replaces
 	shareDecremented bool       // the counters of n.shared have been decremented
+
+	// hasFieldValue records that the node has a value of its own: a scalar,
+	// list, type, bound, or a struct literal that makes it a struct. A
+	// reference to the node from within its own conjuncts is a reference
+	// cycle until it has one; see [OpContext.evalStateCI].
+	hasFieldValue bool
 
 	depth int32
 	// scopeDepth is the number of ancestors of the node, set by getReqSets;
@@ -428,11 +436,13 @@ type nodeContextState struct {
 	priority        layer.Priority // Priority corresponding to defaultMode
 	origPriority    layer.Priority // Priority of the original disjunct
 
-	// hasFieldValue records that the node has a value of its own: a scalar,
-	// list, type, bound, or a struct literal that makes it a struct. A
-	// reference to the node from within its own conjuncts is a reference
-	// cycle until it has one; see [OpContext.evalStateCI].
-	hasFieldValue bool
+	// The small fields of the value and list info below, kept with the ones
+	// above to avoid padding.
+	kind         Kind
+	aStruct      bool // TODO: eventually replace with kind & StructKind
+	listIsClosed bool
+
+	origBaseValue BaseValue // the BaseValue that structure sharing replaces
 
 	// defaultAttemptInCycle indicates that a value relies on the default value
 	// and that it will be an error to remove the default value from the
@@ -481,7 +491,6 @@ type nodeContextState struct {
 
 	// Value info
 
-	kind     Kind
 	kindExpr Expr    // expr that adjust last value (for error reporting)
 	kindID   posInfo // for error tracing
 
@@ -489,12 +498,9 @@ type nodeContextState struct {
 	scalar   Value // TODO: use Value in node.
 	scalarID posInfo
 
-	aStruct bool // TODO: eventually replace with kind & StructKind
-
 	// List fields
-	listIsClosed bool
-	maxListLen   int
-	maxNode      Expr
+	maxListLen int
+	maxNode    Expr
 
 	lowerBound *BoundValue // > or >=
 	upperBound *BoundValue // < or <=

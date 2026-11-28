@@ -30,6 +30,8 @@ type Node struct {
 	Feature    adt.Feature
 	Outgoing   Nodes
 	structMeta *structMeta
+	// arc is the arc with this feature in the vertex being sorted, if any.
+	arc *adt.Vertex
 	// temporary state for calculating the Strongly Connected
 	// Components of a graph.
 	sccNodeState sccNodeState
@@ -136,7 +138,7 @@ func (index *indexComparison) compareComponentsByNodes(a, b *StronglyConnectedCo
 	return slices.CompareFunc(a.Nodes, b.Nodes, index.compareNodeByName)
 }
 
-// Sort the features of the graph into a single slice.
+// Sort the nodes of the graph into a single slice.
 //
 // As far as possible, a topological sort is used. We first calculate
 // the strongly-connected-components (SCCs) of the graph. If the graph
@@ -151,10 +153,10 @@ func (index *indexComparison) compareComponentsByNodes(a, b *StronglyConnectedCo
 // expensive and complex analysis of cycles: the maximum possible
 // number of cycles rises with the factorial of the number of nodes in
 // a component.
-func (graph *Graph) Sort(index adt.StringIndexer) []adt.Feature {
+func (graph *Graph) Sort(index adt.StringIndexer) Nodes {
 	if len(graph.nodes) <= 1 {
 		// The order of a single node is trivial, even with an edge to itself.
-		return graph.nodes.Features()
+		return graph.nodes
 	}
 	indexCmp := &indexComparison{index}
 
@@ -199,5 +201,5 @@ func (graph *Graph) Sort(index adt.StringIndexer) []adt.Feature {
 		}
 	}
 
-	return nodesSorted.Features()
+	return nodesSorted
 }

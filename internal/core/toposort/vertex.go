@@ -297,7 +297,7 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 	// been reached via resolution, then unwind those resolutions to
 	// uncover the position of the earliest reference.
 	for _, arc := range v.Arcs {
-		builder.EnsureNode(arc.Label)
+		builder.EnsureNode(arc.Label).arc = arc
 		for c := range arc.LeafConjuncts() {
 			field := c.Field()
 			sMetas, found := nodeToStructMetas[field]
@@ -489,7 +489,10 @@ func compareRefs(a, b structMeta) int {
 	return cmp.Or(c, cmp.Compare(aLen, bLen))
 }
 
-func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
+// VertexArcs returns the arcs of v in the order in which to show them.
+// The fields of v's structs which have no arc, such as those of a value
+// converted to data, are left out.
+func VertexArcs(ctx *adt.OpContext, v *adt.Vertex) []*adt.Vertex {
 	builder := NewGraphBuilder(!ctx.Config.SortFields)
 	dynFieldsMap := dynamicFieldsFeatures(v)
 	roots := analyseStructs(v, builder, dynFieldsMap)
@@ -577,7 +580,14 @@ func VertexFeatures(ctx *adt.OpContext, v *adt.Vertex) []adt.Feature {
 		previousBatch = batch
 	}
 
-	return builder.Build().Sort(ctx)
+	nodes := builder.Build().Sort(ctx)
+	arcs := make([]*adt.Vertex, 0, len(v.Arcs))
+	for _, node := range nodes {
+		if node.arc != nil {
+			arcs = append(arcs, node.arc)
+		}
+	}
+	return arcs
 }
 
 // addEdges adds an edge from every member of previous to the first

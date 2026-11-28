@@ -658,7 +658,8 @@ func (e *exporter) structComposite(v *adt.Vertex, attrs []*ast.Attribute) ast.Ex
 	}
 
 	p := e.cfg
-	for _, label := range VertexFeatures(e.ctx, v) {
+	for _, arc := range VertexArcs(e.ctx, v) {
+		label := arc.Label
 		show := false
 		switch label.Typ() {
 		case adt.StringLabel:
@@ -679,11 +680,6 @@ func (e *exporter) structComposite(v *adt.Vertex, attrs []*ast.Attribute) ast.Ex
 		f := &ast.Field{Label: e.stringLabel(label)}
 
 		e.addField(label, f)
-
-		arc := v.LookupRaw(label)
-		if arc == nil {
-			continue
-		}
 
 		if arc.ArcType == adt.ArcOptional && !p.ShowOptional {
 			continue

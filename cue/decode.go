@@ -86,8 +86,8 @@ func (d *decoder) structMap(v Value) map[string]any {
 	}
 	d.errs = errs
 	if fieldErrs != nil {
-		for _, f := range export.VertexFeatures(iter.ctx, iter.obj) {
-			d.addErr(fieldErrs[f])
+		for _, arc := range export.VertexArcs(iter.ctx, iter.obj) {
+			d.addErr(fieldErrs[arc.Label])
 		}
 	}
 	return m

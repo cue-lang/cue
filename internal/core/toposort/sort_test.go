@@ -125,5 +125,5 @@ list.Repeat([{x: 5}], 1000)
 	run, v := value.ToInternal(val)
 	// If toposort does not correctly handle feature names,
 	// specifically IntLabels, then this will panic:
-	toposort.VertexFeatures(adt.NewContext(run, v), v)
+	toposort.VertexArcs(adt.NewContext(run, v), v)
 }

@@ -1418,11 +1418,8 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 	} else {
 		// features are topologically sorted.
 		// TODO(sort): make sort order part of the evaluator and eliminate this.
-		for _, f := range export.VertexFeatures(ctx, obj) {
-			if skip(f) {
-				continue
-			}
-			if arc := obj.LookupRaw(f); arc != nil {
+		for _, arc := range export.VertexArcs(ctx, obj) {
+			if !skip(arc.Label) {
 				arcs = append(arcs, arc)
 			}
 		}

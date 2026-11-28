@@ -90,7 +90,7 @@ func TestSort(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			testAllPermutations(t, index, tc.inputs,
 				func(t *testing.T, perm [][]adt.Feature, graph *toposort.Graph) {
-					sortedNames := featuresNames(index, graph.Sort(index))
+					sortedNames := featuresNames(index, graph.Sort(index).Features())
 					if !slices.Equal(sortedNames, tc.expected) {
 						t.Fatalf(`
 For permutation: %v
@@ -128,7 +128,7 @@ func TestSortFullyConnected(t *testing.T) {
 	index := runtime.New()
 	features := makeFeatures(index, inputs)
 	graph := buildGraphFromPermutation(features)
-	sortedNames := featuresNames(index, graph.Sort(index))
+	sortedNames := featuresNames(index, graph.Sort(index).Features())
 	if !slices.Equal(sortedNames, names) {
 		t.Fatalf(`
        Expected: %v
@@ -168,7 +168,7 @@ func TestSortRandom(t *testing.T) {
 			var expected []string
 			testAllPermutations(t, index, inputs,
 				func(t *testing.T, perm [][]adt.Feature, graph *toposort.Graph) {
-					sortedNames := featuresNames(index, graph.Sort(index))
+					sortedNames := featuresNames(index, graph.Sort(index).Features())
 					if expected == nil {
 						expected = sortedNames
 						t.Log("First result:", expected)

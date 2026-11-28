@@ -22,11 +22,10 @@ import (
 // TODO: topological sort should go arguably in a more fundamental place as it
 // may be needed to sort inputs for comprehensions.
 
-// VertexFeatures returns the feature list of v. The list may include more
-// features than for which there are arcs and also includes features for
-// optional fields. It assumes the Structs fields are initialized and evaluated.
-func VertexFeatures(c *adt.OpContext, v *adt.Vertex) []adt.Feature {
-	return toposort.VertexFeatures(c, v)
+// VertexArcs returns the arcs of v in the order in which to show them,
+// as [toposort.VertexArcs] does.
+func VertexArcs(c *adt.OpContext, v *adt.Vertex) []*adt.Vertex {
+	return toposort.VertexArcs(c, v)
 }
 
 func extractFeatures(in []adt.StructInfo) (a [][]adt.Feature) {

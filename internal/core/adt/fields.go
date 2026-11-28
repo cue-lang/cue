@@ -160,11 +160,12 @@ const arcMapThreshold = 16
 // one arc at a time scans every arc already present, making the construction
 // of a vertex with n arcs quadratic. A large list is exactly that shape.
 //
-// The index is a cache, not an invariant. Arcs are appended and removed
-// outside this path, and a Vertex is sometimes copied wholesale, so the index
-// is used only when it accounts for exactly the arcs present and is rebuilt
-// otherwise. Labels are unique within a vertex, so agreeing in length means
-// agreeing entry for entry.
+// The index is a cache, not an invariant. Arcs are also appended outside this
+// path, so the index is used only when it is as long as the arcs and is
+// rebuilt otherwise. Labels are unique within a vertex, so as long as arcs
+// were only appended since it was built, agreeing in length means agreeing
+// entry for entry. That does not hold once arcs are removed, reordered or
+// replaced, so any code doing so must set arcMap to nil.
 //
 // TODO(perf): unify the scan and the map into a single representation by
 // keeping Arcs sorted by Feature and binary searching, removing the side

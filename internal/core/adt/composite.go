@@ -313,7 +313,8 @@ type Vertex struct {
 	// arcMap indexes Arcs by label, mapping a label to its position in Arcs.
 	// It is a cache, maintained only for vertices with enough arcs for the
 	// linear scan in [Vertex.lookupArc] to matter, and is rebuilt whenever it
-	// does not account for exactly the arcs present. See lookupArc.
+	// differs in length from Arcs. Code which removes, reorders or replaces
+	// arcs must set it to nil. See lookupArc.
 	arcMap map[Feature]int32
 
 	// PatternConstraints are additional constraints that match more nodes.

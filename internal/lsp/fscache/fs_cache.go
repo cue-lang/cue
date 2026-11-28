@@ -71,7 +71,8 @@ type cueFileParser struct {
 
 	mu sync.Mutex
 	// Package loading parses a file partially and evaluation in full,
-	// often alternately, so cache one parse of each.
+	// often alternately, so cache one parse of each. A partial parse
+	// is only needed when there is no clean full one.
 	full, partial parseResult
 }
 
@@ -107,6 +108,10 @@ func (p *cueFileParser) ReadCUE(config parser.Config) (syntax *ast.File, bf *bui
 	isCUE := bf.Encoding == build.CUE
 	slot := &p.full
 	if isCUE && config.Mode&(parser.PackageClauseOnly|parser.ImportsOnly) != 0 {
+		// A clean full parse has the same package clause and imports.
+		if p.full.config.IsValid() && p.full.err == nil {
+			return p.full.ast, bf, nil
+		}
 		slot = &p.partial
 	}
 	if slot.config.IsValid() && (!isCUE || slot.config == config) {

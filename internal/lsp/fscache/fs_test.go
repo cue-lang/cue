@@ -306,7 +306,8 @@ func TestReadCUENonCUE(t *testing.T) {
 // TestReadCUEConfigChange tests that the cached AST is keyed by the
 // parser config: reading with a different config re-parses, so an
 // imports-only AST is never returned to a caller requesting a full
-// parse, and vice versa.
+// parse. A clean full parse serves a partial request, as it has the
+// same package clause and imports.
 func TestReadCUEConfigChange(t *testing.T) {
 	const content = `package foo
 
@@ -341,29 +342,62 @@ x: strings.ToUpper("hi")
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.Equals(fullAgain, full))
 
-	// Alternating between the two parses keeps hitting the cache.
-	importsOnlyAgain, _, err := fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
-	qt.Assert(t, qt.IsNil(err))
-	qt.Assert(t, qt.Equals(importsOnlyAgain, importsOnly))
-	fullAgain, _, err = fh.ReadCUE(parser.NewConfig(parser.ParseComments))
-	qt.Assert(t, qt.IsNil(err))
-	qt.Assert(t, qt.Equals(fullAgain, full))
+	// A clean full parse serves any partial request.
+	for _, mode := range []parser.Mode{parser.ImportsOnly, parser.PackageClauseOnly} {
+		partial, _, err := fh.ReadCUE(parser.NewConfig(mode))
+		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.Equals(partial, full))
+	}
 
 	// A full parse with another config still replaces the cached one.
 	plain, _, err := fh.ReadCUE(parser.NewConfig())
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.Not(qt.Equals(plain, full)))
-	importsOnlyAgain, _, err = fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
+	plainAgain, _, err := fh.ReadCUE(parser.NewConfig())
 	qt.Assert(t, qt.IsNil(err))
-	qt.Assert(t, qt.Equals(importsOnlyAgain, importsOnly))
+	qt.Assert(t, qt.Equals(plainAgain, plain))
+}
+
+// TestReadCUEConfigChangeSyntaxError tests that a full parse with a
+// syntax error after the imports does not serve a partial request, and
+// that alternating between the two parses keeps hitting the cache.
+func TestReadCUEConfigChangeSyntaxError(t *testing.T) {
+	const content = `package foo
+
+import "strings"
+
+x: strings.ToUpper("hi"
+`
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.cue"), content)
+	forceMFTUpdateOnWindows(t, dir)
+
+	fs := fscache.NewCUECachedFS()
+	fh, err := fs.ReadFile(protocol.URIFromPath(filepath.Join(dir, "a.cue")))
+	qt.Assert(t, qt.IsNil(err))
+
+	importsOnly, _, err := fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(len(importsOnly.Decls), 2))
+	full, _, err := fh.ReadCUE(parser.NewConfig(parser.ParseComments))
+	qt.Assert(t, qt.IsNotNil(err))
+
+	for range 2 {
+		importsOnlyAgain, _, err := fh.ReadCUE(parser.NewConfig(parser.ImportsOnly))
+		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.Equals(importsOnlyAgain, importsOnly))
+		fullAgain, _, err := fh.ReadCUE(parser.NewConfig(parser.ParseComments))
+		qt.Assert(t, qt.IsNotNil(err))
+		qt.Assert(t, qt.Equals(fullAgain, full))
+	}
 
 	// Any other partial parse replaces the imports-only one, not the full one.
 	clauseOnly, _, err := fh.ReadCUE(parser.NewConfig(parser.PackageClauseOnly))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.Equals(len(clauseOnly.Decls), 1))
-	plainAgain, _, err := fh.ReadCUE(parser.NewConfig())
-	qt.Assert(t, qt.IsNil(err))
-	qt.Assert(t, qt.Equals(plainAgain, plain))
+	fullAgain, _, err := fh.ReadCUE(parser.NewConfig(parser.ParseComments))
+	qt.Assert(t, qt.IsNotNil(err))
+	qt.Assert(t, qt.Equals(fullAgain, full))
 }
 
 // TestReadCUENoDecls tests that a CUE file with no declarations

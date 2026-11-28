@@ -84,6 +84,9 @@ import (
 // An Environment links the parent scopes for identifier lookup to a composite
 // node. Each conjunct that make up node in the tree can be associated with
 // a different environment (although some conjuncts may share an Environment).
+//
+// An Environment must not be modified once in use, as it may be shared;
+// make a copy instead.
 type Environment struct {
 	Up *Environment
 
@@ -106,6 +109,9 @@ type Environment struct {
 	// DynamicLabel so the two uint32 fields share an 8-byte slot.
 	CompID uint32
 }
+
+// emptyEnv is the environment of all conjuncts created without one.
+var emptyEnv = &Environment{}
 
 // Equal reports whether e and f refer to the same node.
 func (e *Environment) Equal(ctx *OpContext, f *Environment) bool {
@@ -1693,10 +1699,15 @@ func MakeRootConjunct(env *Environment, x Node) Conjunct {
 	return MakeConjunct(env, x, CloseInfo{})
 }
 
+// MakeConjunct creates a conjunct from the given environment, node, and
+// closedness information. It panics if x cannot be used as an expression.
+//
+// A nil env gives an empty environment, which binds nothing: x must then
+// resolve nothing in its environment, as holds for a finalized [Vertex] or
+// a concrete value.
 func MakeConjunct(env *Environment, x Node, id CloseInfo) Conjunct {
 	if env == nil {
-		// TODO: better is to pass one.
-		env = &Environment{}
+		env = emptyEnv
 	}
 	switch x.(type) {
 	case Elem, interface{ expr() Expr }:

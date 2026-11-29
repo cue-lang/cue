@@ -39,7 +39,7 @@ type parser struct {
 	scanner scanner.Scanner
 
 	expAttrs    []*ast.Attribute   // @experiment file attributes
-	experiments cueexperiment.File // none until setExperiments succeeds
+	experiments cueexperiment.File // none until setExperiments succeeds; the scanner may point to it
 
 	// versionAttr is the file's @version attribute, if it has one in the
 	// right place, and fileVersion the language version it declares.
@@ -1647,10 +1647,13 @@ func (p *parser) setExperiments(version string) bool {
 // ParseFuncs compatibility mode and error recovery can force function tokens
 // on without changing the experiment state recorded on the parsed file.
 func (p *parser) scannerExperiments(forceFunctions bool) *cueexperiment.File {
-	experiments := p.experiments
-	if forceFunctions || p.cfg.Mode&ParseFuncs != 0 {
-		experiments.Functions = true
+	if !forceFunctions && p.cfg.Mode&ParseFuncs == 0 {
+		// p.experiments only changes in [parser.setExperiments],
+		// which then sets the scanner's experiments again.
+		return &p.experiments
 	}
+	experiments := p.experiments
+	experiments.Functions = true
 	return &experiments
 }
 

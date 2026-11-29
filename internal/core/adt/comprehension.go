@@ -105,18 +105,31 @@ type compState struct {
 // tagged with the firing's CompID, whose scope binds label to x.
 func (s *compState) bind(label Feature, x Expr) *Environment {
 	c := s.ctx
-	n := &Vertex{
+	// Group allocations with the same lifetime, as in [ForClause.yield].
+	alloc := &struct {
+		n, arc Vertex
+		arcs   [1]*Vertex
+		conjs  [1]Conjunct
+		env    Environment
+	}{}
+	alloc.conjs[0] = Conjunct{c.Env(0), x, c.ci}
+	alloc.arc = Vertex{
+		Label:     label,
+		IsDynamic: true,
 		anonymous: true,
-		Arcs: []*Vertex{{
-			Label:     label,
-			IsDynamic: true,
-			anonymous: true,
-			Conjuncts: []Conjunct{{c.Env(0), x, c.ci}},
-		}},
+		Conjuncts: alloc.conjs[:],
 	}
-	e := c.spawn(n)
-	e.CompID = s.compID
-	return e
+	alloc.arcs[0] = &alloc.arc
+	alloc.n = Vertex{
+		anonymous: true,
+		Arcs:      alloc.arcs[:],
+	}
+	alloc.env = Environment{
+		Up:     c.e,
+		Vertex: &alloc.n,
+		CompID: s.compID,
+	}
+	return &alloc.env
 }
 
 // yield evaluates a Comprehension within the given Environment and calls

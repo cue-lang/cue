@@ -391,17 +391,6 @@ func (c *OpContext) pos() token.Pos {
 	return c.src.Pos()
 }
 
-func (c *OpContext) spawn(node *Vertex) *Environment {
-	return spawn(c.e, node)
-}
-
-func spawn(env *Environment, node *Vertex) *Environment {
-	return &Environment{
-		Up:     env,
-		Vertex: node,
-	}
-}
-
 func (c *OpContext) Env(upCount int32) *Environment {
 	return c.e.up(c, upCount)
 }

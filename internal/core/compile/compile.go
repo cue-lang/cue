@@ -83,9 +83,9 @@ func Instance(cfg *Config, r adt.Runtime, inst *build.Instance) (*adt.Vertex, er
 // unique identifier for a package in a module, for instance as obtained from
 // build.Instance.ID.
 func Expr(cfg *Config, r adt.Runtime, pkgPath string, x ast.Expr) (adt.Conjunct, errors.Error) {
-	c := newCompiler(cfg, &build.Instance{
-		ImportPath: pkgPath,
-	}, r)
+	// An expression has no instance, and so no imports to look up.
+	c := newCompiler(cfg, nil, r)
+	c.Config.pkgPath = cmp.Or(pkgPath, "_") // as [build.Instance.ID]
 
 	v := c.compileExpr(x)
 
@@ -103,16 +103,17 @@ func newCompiler(cfg *Config, inst *build.Instance, r adt.Runtime) *compiler {
 	if cfg != nil {
 		c.Config = *cfg
 	}
-	c.Config.pkgPath = inst.ID()
+	if inst != nil {
+		c.Config.pkgPath = inst.ID()
+	}
 	return c
 }
 
 type compiler struct {
 	Config
 
-	// inst holds the build instance within which the current
-	// expression is being compiler. This is used to resolve
-	// imports to instances
+	// inst holds the build instance being compiled, used to resolve
+	// imports to instances. It is nil when compiling a lone expression.
 	inst *build.Instance
 
 	upCountOffset int32 // 1 for files; 0 for expressions
@@ -453,7 +454,10 @@ func (c *compiler) resolve(n *ast.Ident) adt.Expr {
 	if imp, ok := n.Node.(*ast.ImportSpec); ok {
 		importPath := c.label(imp.Path)
 		importPathStr := importPath.StringValue(c.index)
-		inst := c.inst.LookupImport(importPathStr)
+		var inst *build.Instance
+		if c.inst != nil {
+			inst = c.inst.LookupImport(importPathStr)
+		}
 		if inst == nil && !isStdlibPackage(importPathStr) {
 			// It's an external package, which should be mentioned in [build.Instance.Imports].
 			c.errf(n, "import %q not found", importPathStr)

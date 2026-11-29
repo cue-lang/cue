@@ -99,23 +99,33 @@ func ResolveExpr(e ast.Expr, errFn ErrFunc) {
 }
 
 // resolve resolves all identifiers in n, returning those it could not resolve.
-func resolve(n ast.Node, errFn ErrFunc) (unresolved []*ast.Ident) {
-	s := newRootScope(scope{
-		errFn:      errFn,
-		identFn:    resolveIdent,
-		unresolved: &unresolved,
+func resolve(n ast.Node, errFn ErrFunc) []*ast.Ident {
+	r := newRootScope(scope{
+		errFn:   errFn,
+		identFn: resolveIdent,
 	})
-	ast.Walk(n, s.Before, nil)
-	return unresolved
+	r.scope.unresolved = &r.unresolved
+	ast.Walk(n, r.scope.Before, nil)
+	return r.unresolved
 }
 
-// newRootScope returns the outermost scope of a resolution from s, adding the
-// state its children share.
-func newRootScope(s scope) *scope {
-	s.index = make(map[string]entry)
-	scopes := append(make([]*scope, 0, 8), &s)
-	s.scopes = &scopes
-	return &s
+// rootScope holds a root scope and the state its children share,
+// so that they take a single allocation.
+type rootScope struct {
+	scope      scope
+	unresolved []*ast.Ident
+	scopes     []*scope
+	scopesBuf  [8]*scope
+}
+
+// newRootScope returns the root of a resolution from s, holding its
+// outermost scope and the state its children share.
+func newRootScope(s scope) *rootScope {
+	r := &rootScope{scope: s}
+	r.scope.index = make(map[string]entry)
+	r.scopes = append(r.scopesBuf[:0], &r.scope)
+	r.scope.scopes = &r.scopes
+	return r
 }
 
 // A scope maintains the set of named language entities declared

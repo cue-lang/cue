@@ -126,24 +126,24 @@ func sanitize(f *ast.File, names map[string]bool) error {
 	}
 
 	// Gather all names, and the declarations to rename.
-	s := newRootScope(scope{
+	s := &newRootScope(scope{
 		errFn:      z.errf,
 		nameFn:     z.addName,
 		identFn:    z.markUsed,
 		conflictFn: z.renameAlias,
-	})
+	}).scope
 	ast.Walk(f, s.Before, nil)
 	if z.errs != nil {
 		return z.errs
 	}
 
 	// Add imports and unshadow.
-	s = newRootScope(scope{
+	s = &newRootScope(scope{
 		errFn:      z.errf,
 		nameFn:     z.newName,
 		identFn:    z.handleIdent,
 		conflictFn: z.renameAlias,
-	})
+	}).scope
 	z.fileScope = s
 	// Put the referenced imports in scope from the start, so that a let
 	// clause or alias of the same name is renamed wherever it is declared.

@@ -357,7 +357,26 @@ func (n *nodeContext) scheduleStruct(env *Environment,
 	// an Environment linked to the current node. Together with the De Bruijn
 	// indices, this determines to which Vertex a reference resolves.
 
-	childEnv := &Environment{
+	var childEnv *Environment
+	if cap(n.node.Structs) == 0 {
+		// AddStruct below adds the first StructInfo of the node;
+		// allocate its backing array together with childEnv.
+		//
+		// TODO(perf): record each struct in a list of nodes which hold
+		// their Environment, which needs no slice and shrinks Vertex.
+		// A literal scheduled many times in one Vertex, as by a
+		// comprehension, must then not make the structs slower to read
+		// nor keep the Environment of each time alive.
+		alloc := &struct {
+			env     Environment
+			structs [1]StructInfo
+		}{}
+		childEnv = &alloc.env
+		n.node.Structs = alloc.structs[:0]
+	} else {
+		childEnv = &Environment{}
+	}
+	*childEnv = Environment{
 		Up:     env,
 		Vertex: n.node,
 	}

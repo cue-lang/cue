@@ -731,8 +731,12 @@ func (c *compiler) addDecls(st *adt.StructLit, a []ast.Decl) {
 	for _, d := range a {
 		c.addLetDecl(d)
 	}
-	for _, d := range a {
+	for i, d := range a {
 		if x := c.decl(d); x != nil {
+			if st.Decls == nil {
+				// The remaining declarations bound the final length.
+				st.Decls = make([]adt.Decl, 0, len(a)-i)
+			}
 			st.Decls = append(st.Decls, x)
 		}
 	}
@@ -1341,12 +1345,20 @@ func (c *compiler) expr(expr ast.Expr) adt.Expr {
 		c.pushScope(nil, 1, n)
 		v := &adt.ListLit{Src: n}
 		elts, ellipsis := listEllipsis(n)
-		for _, d := range elts {
+		for i, d := range elts {
 			elem := c.elem(d)
 
 			switch x := elem.(type) {
 			case nil:
 			case adt.Elem:
+				if v.Elems == nil {
+					// The remaining elements and any ellipsis bound the final length.
+					size := len(elts) - i
+					if ellipsis != nil {
+						size++
+					}
+					v.Elems = make([]adt.Elem, 0, size)
+				}
 				v.Elems = append(v.Elems, x)
 			default:
 				c.errf(d, "type %T not allowed in ListLit", d)
@@ -1449,6 +1461,9 @@ func (c *compiler) expr(expr ast.Expr) adt.Expr {
 		call.Fun = c.expr(n.Fun)
 		c.callee = nil
 		seenLabel := false
+		if len(n.Args) > 0 {
+			call.Args = make([]adt.Expr, 0, len(n.Args))
+		}
 		for i, a := range n.Args {
 			call.Args = append(call.Args, c.expr(a))
 			if n.ArgLabels != nil {

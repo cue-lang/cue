@@ -388,22 +388,26 @@ func (p Path) String() string {
 		return "_|_"
 	}
 
-	b := &strings.Builder{}
+	if len(p.path) == 1 && p.path[0].Type() != IndexLabel {
+		return p.path[0].sel.String()
+	}
+	var buf [64]byte
+	b := buf[:0]
 	for i, sel := range p.path {
 		switch {
 		case sel.Type() == IndexLabel:
 			// TODO: use '.' in all cases, once supported.
-			b.WriteByte('[')
-			b.WriteString(sel.sel.String())
-			b.WriteByte(']')
+			b = append(b, '[')
+			b = append(b, sel.sel.String()...)
+			b = append(b, ']')
 			continue
 		case i > 0:
-			b.WriteByte('.')
+			b = append(b, '.')
 		}
 
-		b.WriteString(sel.sel.String())
+		b = append(b, sel.sel.String()...)
 	}
-	return b.String()
+	return string(b)
 }
 
 // Optional returns the optional form of a Path. For instance,

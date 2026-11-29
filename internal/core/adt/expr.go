@@ -3238,8 +3238,9 @@ func (x *Builtin) applyResultTypes(c *OpContext, v Value) Value {
 	if _, ok := v.(*Bottom); ok {
 		return v
 	}
-	a := make([]Conjunct, 0, len(x.Types)+1)
-	a = append(a, MakeConjunct(nil, v, c.ci))
+	// Most results are only constrained by kind, so allocate the conjuncts
+	// once a result constraint needs them.
+	var a []Conjunct
 	for _, t := range x.Types {
 		if t.Fn.Ret == nil {
 			continue
@@ -3250,9 +3251,13 @@ func (x *Builtin) applyResultTypes(c *OpContext, v Value) Value {
 		if k, ok := kindOnlyConstraint(t.Fn.Ret); ok && x.Result&^k == 0 {
 			continue
 		}
+		if a == nil {
+			a = make([]Conjunct, 1, len(x.Types)+1)
+			a[0] = MakeConjunct(nil, v, c.ci)
+		}
 		a = append(a, MakeConjunct(t.Env, t.Fn.Ret, c.ci))
 	}
-	if len(a) == 1 {
+	if a == nil {
 		return v
 	}
 	w := c.newInlineVertex(nil, nil, a...)

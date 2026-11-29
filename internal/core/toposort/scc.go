@@ -39,7 +39,16 @@ type StronglyConnectedComponent struct {
 // The components returned are topologically sorted (forwards), and
 // form a DAG (this is the "condensation graph").
 func (graph *Graph) StronglyConnectedComponents() []*StronglyConnectedComponent {
-	scc := &sccFinderState{}
+	// There are at most as many components as nodes, and each node is in
+	// exactly one component, so these never grow past their capacity, and
+	// pointers into them stay valid.
+	n := len(graph.nodes)
+	scc := &sccFinderState{
+		components:     make([]*StronglyConnectedComponent, 0, n),
+		componentsSlab: make([]StronglyConnectedComponent, 0, n),
+		nodesSlab:      make(Nodes, 0, n),
+		stack:          make(Nodes, 0, n),
+	}
 	for _, node := range graph.nodes {
 		if !node.sccNodeState.visited {
 			scc.findSCC(node)
@@ -62,9 +71,11 @@ func (graph *Graph) StronglyConnectedComponents() []*StronglyConnectedComponent 
 }
 
 type sccFinderState struct {
-	components []*StronglyConnectedComponent
-	stack      Nodes
-	counter    uint
+	components     []*StronglyConnectedComponent
+	componentsSlab []StronglyConnectedComponent
+	nodesSlab      Nodes
+	stack          Nodes
+	counter        uint
 }
 
 // This is Tarjan's algorithm from 1972.
@@ -102,21 +113,24 @@ func (scc *sccFinderState) findSCC(cur *Node) {
 	// is the head node of a strongly connected component that's shaped
 	// by the node and all nodes on the stack.
 	if curScc.lowLink == curScc.index {
-		component := &StronglyConnectedComponent{visited: true}
+		scc.componentsSlab = append(scc.componentsSlab, StronglyConnectedComponent{visited: true})
+		component := &scc.componentsSlab[len(scc.componentsSlab)-1]
 
-		var componentNodes Nodes
-
+		start := len(scc.nodesSlab)
 		for i := len(scc.stack) - 1; i >= 0; i-- {
 			nodeN := scc.stack[i]
 			nodeNScc := &nodeN.sccNodeState
 			nodeNScc.onStack = false
 			nodeNScc.component = component
-			componentNodes = append(componentNodes, nodeN)
+			scc.nodesSlab = append(scc.nodesSlab, nodeN)
 			if nodeNScc == curScc {
 				scc.stack = scc.stack[:i]
 				break
 			}
 		}
+
+		// Clip the capacity, as the next component's nodes follow in the same slab.
+		componentNodes := scc.nodesSlab[start:len(scc.nodesSlab):len(scc.nodesSlab)]
 
 		var outgoingComponents []*StronglyConnectedComponent
 		for _, node := range componentNodes {

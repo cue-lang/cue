@@ -152,6 +152,10 @@ func (index *indexComparison) compareComponentsByNodes(a, b *StronglyConnectedCo
 // number of cycles rises with the factorial of the number of nodes in
 // a component.
 func (graph *Graph) Sort(index adt.StringIndexer) []adt.Feature {
+	if len(graph.nodes) <= 1 {
+		// The order of a single node is trivial, even with an edge to itself.
+		return graph.nodes.Features()
+	}
 	indexCmp := &indexComparison{index}
 
 	nodesSorted := make(Nodes, 0, len(graph.nodes))

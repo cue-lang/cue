@@ -55,7 +55,10 @@ func Generate(ctx *cue.Context, writeFile WriteFunc, insts ...*build.Instance) e
 
 	goPkgNamesDoneByDir := make(map[string]string)
 
-	g := generator{generatedTypes: make(map[qualifiedPath]*generatedDef)}
+	g := generator{
+		generatedTypes: make(map[qualifiedPath]*generatedDef),
+		importRoots:    make(map[*build.Instance]cue.Value),
+	}
 
 	// ensure we don't modify the parameter slice
 	insts = slices.Clip(insts)
@@ -240,6 +243,11 @@ type generator struct {
 	// pkgRoot is the root value of the CUE package, necessary to tell if a referenced value
 	// belongs to the current package or not.
 	pkgRoot cue.Value
+
+	// importRoots holds the root of each imported package which
+	// [cue.Value.ReferencePath] reported, so that the package is evaluated
+	// once for all references to it and for generating it.
+	importRoots map[*build.Instance]cue.Value
 
 	// importAliases maps package names to a given alias. In the case that there are multiple aliases present for
 	// same package then we will use the first alias encountered. When the same alias is used for multiple packages
@@ -772,6 +780,7 @@ func (g *generator) emitTypeReference(val cue.Value) (bool, typeFacts, error) {
 	// Otherwise, we need to ensure that the referenced local definition is generated.
 	// Either way, return the facts about the referenced type.
 	if root != g.pkgRoot {
+		g.importRoots[inst] = root
 		g.importCuePkgAsGoPkg[inst.ImportPath] = unqualifiedPath
 		// TODO: populate the facts here, which will require generating imported packages first.
 	} else {

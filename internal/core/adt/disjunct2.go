@@ -16,7 +16,6 @@ package adt
 
 import (
 	"math"
-	"slices"
 
 	"cuelang.org/go/internal/core/layer"
 )
@@ -313,11 +312,12 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 	// TODO(perf): check scalar errors so far to avoid unnecessary work.
 
 	// TODO: during processing disjunctions, new disjunctions may be added.
-	// We copy the slice to prevent the original slice from being overwritten.
+	// Take the slice rather than truncate it, so that those are appended to a
+	// new slice instead of overwriting the ones processed here.
 	// TODO(perf): use some pre-existing buffer or use a persising position
 	// so that disjunctions can be processed incrementally.
-	a := slices.Clone(n.disjunctions)
-	n.disjunctions = n.disjunctions[:0]
+	a := n.disjunctions
+	n.disjunctions = nil
 
 	if !initArcs(n.ctx, n.node) {
 		return n.getError()

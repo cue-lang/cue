@@ -641,10 +641,6 @@ type StructInfo struct {
 	// Embed   *StructInfo
 	// Context *RefInfo // the location from which this struct originates.
 
-	// initialized records whether this StructInfo was scheduled in the
-	// containing Vertex.
-	initialized bool
-
 	// fromDef records whether the struct was only ever added from within
 	// a definition, as tracked by [CloseInfo.FromDef].
 	fromDef bool
@@ -1653,16 +1649,14 @@ func (v *Vertex) AddStruct(s *StructLit, compID uint32, fromDef bool) {
 	for i, t := range v.Structs {
 		if t.StructLit == s {
 			v.Structs[i].Repeats++
-			v.Structs[i].initialized = true
 			v.Structs[i].fromDef = t.fromDef && fromDef
 			return
 		}
 	}
 	info := StructInfo{
-		StructLit:   s,
-		CompID:      compID,
-		initialized: true,
-		fromDef:     fromDef,
+		StructLit: s,
+		CompID:    compID,
+		fromDef:   fromDef,
 	}
 	v.Structs = append(v.Structs, info)
 }

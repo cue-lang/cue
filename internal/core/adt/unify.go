@@ -851,15 +851,6 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 	// ArcPending will resolve.
 	n.finalizeSharing()
 
-	// Strip struct literals that were not initialized and are not part
-	// of the output.
-	//
-	// TODO(perf): we could keep track if any such structs exist and only
-	// do this removal if there is a change of shrinking the list.
-	n.node.Structs = slices.DeleteFunc(n.node.Structs, func(s StructInfo) bool {
-		return !s.initialized
-	})
-
 	// TODO: This seems to be necessary, but enables structural cycles.
 	// Evaluator whether we still need this.
 	//

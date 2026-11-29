@@ -170,6 +170,9 @@ func toString(k Kind, m map[Kind]string) string {
 	if (k & NumberKind) == NumberKind {
 		k = (k &^ NumberKind) | _numberKind
 	}
+	if s, ok := m[k]; ok {
+		return s // a single kind needs no building
+	}
 	var buf strings.Builder
 	multiple := k.Count() > 1
 	if multiple {

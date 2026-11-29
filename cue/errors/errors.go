@@ -308,8 +308,19 @@ func Append(a, b Error) Error {
 	case list:
 		return appendToList(x, b)
 	}
-	// Preserve order of errors.
-	return appendToList(list{a}, b)
+	// Preserve order of errors, with room for b so that appending it
+	// does not grow the list again.
+	n := 1
+	switch b := b.(type) {
+	case nil:
+	case list:
+		n += len(b)
+	default:
+		n++
+	}
+	l := make(list, 1, n)
+	l[0] = a
+	return appendToList(l, b)
 }
 
 // Errors reports the individual errors associated with an error, which is

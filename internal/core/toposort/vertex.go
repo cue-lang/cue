@@ -334,36 +334,42 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 
 	// Explore our own conjuncts, and the decls from our StructList, to
 	// find explicit unifications, and mark structMetas accordingly.
-	var worklist []adt.Expr
+	// Only & expressions are of interest, so the worklist holds nothing else.
+	var worklist []*adt.BinaryExpr
 	for c := range v.LeafConjuncts() {
-		worklist = append(worklist, c.Expr())
+		worklist = appendAndExpr(worklist, c.Expr())
 	}
 	for _, si := range structInfos {
 		for _, decl := range si.StructLit.Decls {
 			if expr, ok := decl.(adt.Expr); ok {
-				worklist = append(worklist, expr)
+				worklist = appendAndExpr(worklist, expr)
 			}
 		}
 	}
 
 	for len(worklist) != 0 {
-		expr := worklist[0]
+		binExpr := worklist[0]
 		worklist = worklist[1:]
 
-		binExpr, ok := expr.(*adt.BinaryExpr)
-		if !ok || binExpr.Op != adt.AndOp {
-			continue
-		}
 		for _, expr := range []adt.Expr{binExpr.X, binExpr.Y} {
 			for sMeta := range nodeToStructMetas[expr].all {
 				sMeta.isExplicit = true
 			}
 			markEmbedded(expr, nodeToStructMetas, dynFieldsMap)
 		}
-		worklist = append(worklist, binExpr.X, binExpr.Y)
+		worklist = appendAndExpr(worklist, binExpr.X)
+		worklist = appendAndExpr(worklist, binExpr.Y)
 	}
 
 	return structMetas
+}
+
+// appendAndExpr appends expr to list if it is an & expression.
+func appendAndExpr(list []*adt.BinaryExpr, expr adt.Expr) []*adt.BinaryExpr {
+	if binExpr, ok := expr.(*adt.BinaryExpr); ok && binExpr.Op == adt.AndOp {
+		list = append(list, binExpr)
+	}
+	return list
 }
 
 // markEmbedded marks as explicit the struct literals without fields which

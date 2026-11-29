@@ -66,4 +66,4 @@ func (o plan9Info) sameWord(a, b string) bool {
 	return a == b
 }
 
-func (o plan9Info) postClean(out *lazybuf) {}
+func (o plan9Info) postClean(out lazybuf) lazybuf { return out }

@@ -68,4 +68,4 @@ func (o unixInfo) sameWord(a, b string) bool {
 	return a == b
 }
 
-func (o unixInfo) postClean(out *lazybuf) {}
+func (o unixInfo) postClean(out lazybuf) lazybuf { return out }

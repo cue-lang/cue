@@ -173,7 +173,9 @@ func clean(path string, os os) string {
 		out.append('.')
 	}
 
-	os.postClean(&out) // avoid creating absolute paths on Windows
+	// Pass out by value, as a pointer passed to an interface method would
+	// make it escape.
+	out = os.postClean(out) // avoid creating absolute paths on Windows
 	return fromSlash(out.string(), os)
 }
 

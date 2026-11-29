@@ -189,7 +189,12 @@ func toUpper(c byte) byte {
 
 // postClean adjusts the results of Clean to avoid turning a relative path
 // into an absolute or rooted one.
-func (os windowsInfo) postClean(out *lazybuf) {
+func (os windowsInfo) postClean(out lazybuf) lazybuf {
+	windowsPostClean(&out)
+	return out
+}
+
+func windowsPostClean(out *lazybuf) {
 	if out.volLen != 0 || out.buf == nil {
 		return
 	}

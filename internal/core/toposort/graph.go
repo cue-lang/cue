@@ -104,9 +104,13 @@ func (builder *GraphBuilder) EnsureNode(feature adt.Feature) *Node {
 }
 
 func (builder *GraphBuilder) Build() *Graph {
+	// Small enough to inline, so that the Graph need not escape.
+	return &Graph{nodes: builder.nodes()}
+}
+
+func (builder *GraphBuilder) nodes() Nodes {
 	nodes := make(Nodes, 0, len(builder.nodesByFeature))
-	nodes = slices.AppendSeq(nodes, maps.Values(builder.nodesByFeature))
-	return &Graph{nodes: nodes}
+	return slices.AppendSeq(nodes, maps.Values(builder.nodesByFeature))
 }
 
 type indexComparison struct{ adt.StringIndexer }
@@ -123,7 +127,8 @@ func (index *indexComparison) compareNodeByName(a, b *Node) int {
 	case bIsInt:
 		return 1
 	default:
-		return cmp.Compare(aFeature.RawString(index), bFeature.RawString(index))
+		// Pass the wrapped indexer rather than index, so that index does not escape.
+		return cmp.Compare(aFeature.RawString(index.StringIndexer), bFeature.RawString(index.StringIndexer))
 	}
 }
 

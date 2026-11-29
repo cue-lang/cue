@@ -42,13 +42,8 @@ import (
 // could get by with only copying arcs to that are modified in the copy.
 
 func newOverlayContext(ctx *OpContext) *overlayContext {
-	// Note that this map cannot be reused across overlayContexts: cloneRoot
-	// stores it on the cloned nodeContext, where it seeds the vertexMap of
-	// any later disjunct that uses the clone as its basis. See cloneRoot.
-	return &overlayContext{
-		ctx:       ctx,
-		vertexMap: make(map[*Vertex]*Vertex),
-	}
+	// [overlayContext.cloneRoot] creates the vertexMap.
+	return &overlayContext{ctx: ctx}
 }
 
 // An overlayContext keeps track of copied vertices, closeContexts, and tasks.
@@ -149,10 +144,14 @@ func (m vertexMap) deref(v *Vertex) *Vertex {
 // cloneRoot clones the Vertex in which disjunctions are defined to allow
 // inserting selected disjuncts into a new Vertex.
 func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
-	// ctx.vertexMap is still empty, and cloning is much cheaper than
-	// inserting each entry into it.
+	// The map must be new to each overlayContext, as it is stored on the
+	// clone below, where it seeds the vertexMap of any later disjunct that
+	// uses the clone as its basis. Cloning is much cheaper than inserting
+	// each entry into a new map.
 	if len(root.vertexMap) > 0 {
 		ctx.vertexMap = maps.Clone(root.vertexMap)
+	} else {
+		ctx.vertexMap = make(vertexMap)
 	}
 
 	// Clone all vertices that need to be cloned to support the overlay.

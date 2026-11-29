@@ -349,11 +349,18 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 
 		switch x := elem.(type) {
 		case *Comprehension:
-			indexBefore := index
+			// The closure captures its own copy of index, which escapes,
+			// so that lists without comprehensions do not allocate one.
+			//
+			// TODO(perf): looping over the environments which yield returns
+			// for a nil callback would need no closure at all, but would
+			// insert the elements once the comprehension is done, and its
+			// later iterations may refer to the elements of earlier ones.
+			next := index
 			_, err := c.yield(nil, t.env, x, Flags{status: partial, mode: mode}, func(e *Environment) {
-				label, err := MakeLabel(x.Source(), index, IntLabel)
+				label, err := MakeLabel(x.Source(), next, IntLabel)
 				n.addErr(err)
-				index++
+				next++
 				// id.setOptional(t.node)
 				c := MakeConjunct(e, x.Value, id)
 				n.insertArc(label, ArcMember, c, id, true)
@@ -365,13 +372,14 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 			}
 			// If comprehension yielded zero values and has an else clause,
 			// insert the else clause's struct contents as list elements.
-			if index == indexBefore && x.Fallback != nil {
-				label, err := MakeLabel(x.Source(), index, IntLabel)
+			if next == index && x.Fallback != nil {
+				label, err := MakeLabel(x.Source(), next, IntLabel)
 				n.addErr(err)
-				index++
+				next++
 				conj := MakeConjunct(t.env, x.Fallback, id)
 				n.insertArc(label, ArcMember, conj, id, true)
 			}
+			index = next
 
 		case *Ellipsis:
 			// TODO(openlist): this will work once we have the same closedness

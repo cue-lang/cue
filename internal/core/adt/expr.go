@@ -66,6 +66,22 @@ func (o *StructLit) hasEmbed() bool {
 	return false
 }
 
+// numFields reports how many of o's declarations are fields or let fields,
+// each of which needs an arc in a Vertex that o is unified into.
+//
+// TODO(perf): precompile the number of fields. Each StructLit built outside
+// the compiler would need it as well.
+func (o *StructLit) numFields() int {
+	n := 0
+	for _, d := range o.Decls {
+		switch d.(type) {
+		case *Field, *LetField:
+			n++
+		}
+	}
+	return n
+}
+
 func (x *StructLit) Source() ast.Node { return x.Src }
 
 func (x *StructLit) evaluate(c *OpContext, state Flags) Value {

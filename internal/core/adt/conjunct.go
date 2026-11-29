@@ -391,7 +391,13 @@ func (n *nodeContext) scheduleStruct(env *Environment,
 
 	// Struct literals with static elements are common;
 	// grow the capacity ahead of time to make space for their arcs.
-	n.node.Arcs = slices.Grow(n.node.Arcs, len(s.Decls))
+	// Each field needs an arc, be it a new one or one which an earlier
+	// struct literal added, so room for as many arcs as fields is enough.
+	if cap(n.node.Arcs) < len(s.Decls) {
+		if num := s.numFields(); cap(n.node.Arcs) < num {
+			n.node.Arcs = slices.Grow(n.node.Arcs, num-len(n.node.Arcs))
+		}
+	}
 
 	// First add fixed fields and schedule expressions.
 	for _, d := range s.Decls {

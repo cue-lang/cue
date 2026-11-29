@@ -347,8 +347,13 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 
 	// Initially we compute the cross product of a disjunction with the
 	// nodeContext as it is processed so far.
-	cross := []*nodeContext{n}
-	results := []*nodeContext{} // TODO: use n.disjuncts as buffer.
+	//
+	// Nearly all cross products have at most a few results, so start cross
+	// and results off in buffers on the stack. Neither slice is retained, as
+	// the final result is copied to n.disjuncts.
+	var bufs [2][crossProductBufSize]*nodeContext
+	cross := append(bufs[0][:0], n)
+	results := bufs[1][:0]
 
 	// Slow path for processing all disjunctions. Do not use `range` in case
 	// evaluation adds more disjunctions.
@@ -468,15 +473,24 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 	return nil
 }
 
+// crossProductBufSize is the number of disjuncts which the slices used to
+// compute a cross product can hold before they allocate. Fewer than 2% of the
+// cross products in cue/testdata collect more disjuncts than this.
+const crossProductBufSize = 4
+
 // crossProduct computes the cross product of the disjuncts of a disjunction
 // with an existing set of results.
 func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, mode runMode) []*nodeContext {
 	// TODO: do we still need this? removing it does not break any tests.
 	defer n.unmarkDepth(n.markDepth())
 
-	// TODO(perf): use a pre-allocated buffer in n.ctx. Note that the actual
-	// buffer may grow and has a max size of len(cross) * len(dn.disjuncts).
-	tmp := make([]*nodeContext, 0, len(cross))
+	// tmp is not retained, so start it off in a buffer on the stack,
+	// unless cross already holds more disjuncts than fit in one.
+	var buf [crossProductBufSize]*nodeContext
+	tmp := buf[:0]
+	if len(cross) > len(buf) {
+		tmp = make([]*nodeContext, 0, len(cross))
+	}
 
 	leftDropsDefault := true
 	rightDropsDefault := true

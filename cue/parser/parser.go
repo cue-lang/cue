@@ -2774,7 +2774,11 @@ func (p *parser) parseFile() *ast.File {
 		if expOK && p.cfg.Mode&ImportsOnly == 0 {
 			// rest of package decls
 			// TODO: loop and allow multiple expressions.
-			decls = append(decls, p.parseFieldList()...)
+			if list := p.parseFieldList(); decls == nil {
+				decls = list // with no preamble, use the list as is
+			} else {
+				decls = append(decls, list...)
+			}
 			p.expect(token.EOF)
 		}
 	}

@@ -80,7 +80,22 @@ func NewConfig(opts ...Option) Config {
 // returns the resulting configuration.
 func (cfg Config) Apply(opts ...Option) Config {
 	for _, opt := range opts {
-		opt.apply(&cfg)
+		// Calling each known implementation directly, in its own case,
+		// keeps cfg on the stack; any other option applies to a copy,
+		// so that only the copy escapes.
+		switch opt := opt.(type) {
+		case Mode:
+			opt.apply(&cfg)
+		case Config:
+			opt.apply(&cfg)
+		case versionOption:
+			opt.apply(&cfg)
+		case noopOption:
+		default:
+			c := cfg
+			opt.apply(&c)
+			cfg = c
+		}
 	}
 	return cfg
 }
@@ -91,12 +106,17 @@ func (cfg Config) IsValid() bool {
 	return cfg.valid
 }
 
-// optionFunc implements [Option] for a function.
-type optionFunc func(cfg *Config)
+// versionOption implements [Option] for [Version].
+type versionOption string
 
-func (f optionFunc) apply(cfg *Config) {
-	f(cfg)
+func (v versionOption) apply(cfg *Config) {
+	cfg.Version = string(v)
 }
+
+// noopOption implements [Option] with no effect.
+type noopOption struct{}
+
+func (noopOption) apply(*Config) {}
 
 // A Mode value is a set of flags (or 0).
 // It controls the amount of source code parsed and other optional
@@ -157,16 +177,14 @@ func Version(v string) Option {
 	if !semver.IsValid(v) {
 		panic(fmt.Errorf("invalid language version %q", v))
 	}
-	return optionFunc(func(c *Config) {
-		c.Version = v
-	})
+	return versionOption(v)
 }
 
 // FileOffset specifies the File position info to use.
 //
 // Deprecated: this has no effect.
 func FileOffset(pos int) Option {
-	return optionFunc(func(*Config) {})
+	return noopOption{}
 }
 
 // ParseFile parses the source code of a single CUE source file and returns

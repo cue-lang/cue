@@ -70,7 +70,7 @@ func (x *StructLit) Source() ast.Node { return x.Src }
 
 func (x *StructLit) evaluate(c *OpContext, state Flags) Value {
 	e := c.Env(0)
-	v := c.newInlineVertex(e.DerefVertex(c), nil, Conjunct{e, x, c.ci})
+	v := c.newInlineVertex1(e.DerefVertex(c), nil, Conjunct{e, x, c.ci})
 	// evaluate may not finalize a field, as the resulting value may be
 	// used in a context where more conjuncts are added. It may also lead
 	// to disjuncts being in a partially expanded state, leading to
@@ -224,7 +224,7 @@ func (x *ListLit) Source() ast.Node {
 func (x *ListLit) evaluate(c *OpContext, state Flags) Value {
 	e := c.Env(0)
 	// Pass conditions but at least set fieldSetKnown.
-	v := c.newInlineVertex(e.DerefVertex(c), nil, Conjunct{e, x, c.ci})
+	v := c.newInlineVertex1(e.DerefVertex(c), nil, Conjunct{e, x, c.ci})
 	v.CompleteArcsShallow(c)
 
 	// TODO(evalv3): evaluating more aggressively yields some improvements, but
@@ -1286,7 +1286,7 @@ func (x *SliceExpr) evaluate(c *OpContext, state Flags) Value {
 			}
 			lit.Elems = append(lit.Elems, a)
 		}
-		n := c.newInlineVertex(v.Parent, nil, Conjunct{x: lit})
+		n := c.newInlineVertex1(v.Parent, nil, Conjunct{x: lit})
 		n.Finalize(c)
 		return n
 
@@ -1465,7 +1465,7 @@ func (x *BinaryExpr) Source() ast.Node {
 func (x *BinaryExpr) evaluate(c *OpContext, state Flags) Value {
 	env := c.Env(0)
 	if x.Op == AndOp {
-		v := c.newInlineVertex(nil, nil, makeAnonymousConjunct(env, x, c.ci.Refs))
+		v := c.newInlineVertex1(nil, nil, makeAnonymousConjunct(env, x, c.ci.Refs))
 
 		// Do not fully evaluate the Vertex: if it is embedded within a
 		// struct with arcs that are referenced from within this expression,
@@ -2454,7 +2454,7 @@ func (x *FuncValue) call(c *OpContext, call *CallExpr, state Flags) Value {
 		a.Parent = activation
 	}
 	bodyEnv := &Environment{Up: x.Env, Vertex: activation}
-	result := c.newInlineVertex(anchor, nil, MakeConjunct(bodyEnv, ref, c.ci))
+	result := c.newInlineVertex1(anchor, nil, MakeConjunct(bodyEnv, ref, c.ci))
 	result.Finalize(c)
 	if b := result.Bottom(); b != nil && !b.IsIncomplete() {
 		return c.atCallSite(b, site, activation, result)
@@ -2743,7 +2743,7 @@ func wrappedDefault(v Value) Value {
 // As for a conjunction, the vertex is not finalized here; see
 // [BinaryExpr.evaluate].
 func (c *OpContext) openedArg(x *OpenExpr) *Vertex {
-	v := c.newInlineVertex(nil, nil, makeAnonymousConjunct(c.Env(0), x, c.ci.Refs))
+	v := c.newInlineVertex1(nil, nil, makeAnonymousConjunct(c.Env(0), x, c.ci.Refs))
 	v.CompleteArcsShallow(c)
 	return v
 }
@@ -3558,7 +3558,7 @@ func (x *Builtin) call(call BuiltinCallContext) Expr {
 		if _, ok := v.(*BasicType); !ok {
 			env := c.Env(0)
 			expr := &BinaryExpr{Op: AndOp, X: v, Y: a}
-			n := c.newInlineVertex(nil, nil, Conjunct{env, expr, c.ci})
+			n := c.newInlineVertex1(nil, nil, Conjunct{env, expr, c.ci})
 			n.Finalize(c)
 			if n.IsErr() {
 				err := c.NewPosf(Pos(a),
@@ -3783,7 +3783,7 @@ func (x *DisjunctionExpr) Source() ast.Node {
 
 func (x *DisjunctionExpr) evaluate(c *OpContext, state Flags) Value {
 	e := c.Env(0)
-	v := c.newInlineVertex(nil, nil, Conjunct{e, x, c.ci})
+	v := c.newInlineVertex1(nil, nil, Conjunct{e, x, c.ci})
 	v.Finalize(c) // TODO: also partial okay?
 	// TODO: if the disjunction result originated from a literal value, we may
 	// consider the result closed to create more permanent errors.
@@ -4190,7 +4190,7 @@ func (x *TryClause) yield(s *compState) {
 		tb.target = c.vertex
 	}
 
-	v := c.newInlineVertex(env.DerefVertex(c), nil, Conjunct{env, expr, c.ci})
+	v := c.newInlineVertex1(env.DerefVertex(c), nil, Conjunct{env, expr, c.ci})
 
 	// Mark this body so a failed ?-marked reference is attributed to this try
 	// rather than an enclosing or interleaving one (see markSkipTry), and so

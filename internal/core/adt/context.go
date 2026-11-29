@@ -2275,7 +2275,7 @@ func (f Formatter) String() string { return f.R.FormatNode(f.X) }
 func (c *OpContext) NewList(values ...Value) *Vertex {
 	// TODO: consider making this a literal list instead.
 	list := &ListLit{}
-	v := c.newInlineVertex(nil, nil, Conjunct{Env: nil, x: list})
+	v := c.newInlineVertex1(nil, nil, Conjunct{Env: nil, x: list})
 
 	for _, x := range values {
 		list.Elems = append(list.Elems, x)

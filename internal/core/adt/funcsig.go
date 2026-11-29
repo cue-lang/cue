@@ -1372,7 +1372,7 @@ func (c *OpContext) evalConstraint(env *Environment, x Expr) (Value, bool) {
 	defer func() { c.errs = savedErrs }()
 	s := c.PushState(env, x.Source())
 	defer c.PopState(s)
-	v := c.newInlineVertex(nil, nil, MakeConjunct(env, x, c.ci))
+	v := c.newInlineVertex1(nil, nil, MakeConjunct(env, x, c.ci))
 	v.Finalize(c)
 	if v.Bottom() != nil || c.errs != nil {
 		return nil, false

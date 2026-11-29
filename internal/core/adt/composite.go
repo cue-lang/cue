@@ -403,7 +403,21 @@ func (ctx *OpContext) newInlineVertex(parent *Vertex, v BaseValue, a ...Conjunct
 	// TODO: parent is an unused parameter here. Setting [Vertex.Parent] to it
 	// improves paths in a bunch of errors, fixing regressions compared to evalv2.
 	// However, it also breaks a few tests. Perhaps try with evalv4.
-	n := &Vertex{
+	return ctx.initInlineVertex(&Vertex{}, v, a)
+}
+
+// newInlineVertex1 is like [OpContext.newInlineVertex] with a single
+// conjunct, which it allocates together with the vertex.
+func (ctx *OpContext) newInlineVertex1(parent *Vertex, v BaseValue, c Conjunct) *Vertex {
+	alloc := &struct {
+		v Vertex
+		c [1]Conjunct
+	}{c: [1]Conjunct{c}}
+	return ctx.initInlineVertex(&alloc.v, v, alloc.c[:])
+}
+
+func (ctx *OpContext) initInlineVertex(n *Vertex, v BaseValue, a []Conjunct) *Vertex {
+	*n = Vertex{
 		BaseValue: v,
 		IsDynamic: true,
 		ArcType:   ArcMember,

@@ -1276,17 +1276,18 @@ func (n *nodeContext) swapBaseValue(value BaseValue) (saved BaseValue) {
 }
 
 // ToVertex wraps v in a new Vertex, if necessary.
+//
+// The new Vertex is finalized and has no conjuncts, so it is data as per
+// [Vertex.IsData]: unifying it or reading it back uses its value directly.
 func ToVertex(v Value) *Vertex {
 	switch x := v.(type) {
 	case *Vertex:
 		return x
 	default:
-		n := &Vertex{
+		return &Vertex{
 			status:    finalized,
 			BaseValue: x,
 		}
-		n.AddConjunct(MakeRootConjunct(nil, v))
-		return n
 	}
 }
 

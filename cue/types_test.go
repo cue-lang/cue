@@ -15,6 +15,7 @@
 package cue_test
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"math"
@@ -3563,6 +3564,20 @@ func TestUnifyAccept(t *testing.T) {
 	type testCase struct {
 		value string
 		want  string
+		// again is the result of unifying the result with #u, if any, and
+		// then #u with the result, both accepting #accept as well.
+		again string
+		// conjuncts is how many values the first of those unifies.
+		conjuncts int
+		// operand is the path of the first operand, if not #v.
+		operand string
+		// raw is the raw syntax of the first of those, for a result which
+		// is an error.
+		raw string
+		// open is the result of unifying a copy of the result as data with
+		// #u, accepting #accept, and then the result as it is with the
+		// field more, if any.
+		open string
 	}
 	testCases := []testCase{{
 		value: `#v: 4, #w: 4, #accept: int`,
@@ -3603,6 +3618,74 @@ func TestUnifyAccept(t *testing.T) {
 		#accept: {...}
 		`,
 		want: `{b: 1}`,
+	}, {
+		// A result stays open to what it was unified with.
+		value: `#v: close({a: int}), #w: {b: 1}, #u: {c: 1}, #accept: {...}, data: {b: 1}`,
+		want: `{
+	a: int
+	b: 1
+}`,
+		// TODO: the result is closed again by the values it was made from.
+		again: `_|_ // #v.a: field not allowed (and 1 more errors)
+_|_ // #u.a: field not allowed (and 1 more errors)`,
+		conjuncts: 2,
+	}, {
+		value: `#v: {a: int, s: x: int}, #w: {b: 1, s: y: 1}, #u: {c: 1, s: z: 1}, #accept: {...}, data: {b: 1}`,
+		want: `{
+	a: int
+	s: {
+		x: int
+		y: 1
+	}
+	b: 1
+}`,
+		// TODO: the result is closed again by the values it was made from.
+		again: `_|_ // #v.a: field not allowed (and 1 more errors)
+_|_ // #u.a: field not allowed (and 1 more errors)`,
+		conjuncts: 2,
+	}, {
+		// A regular field holding a definition, which only its conjuncts
+		// close.
+		value:   `#V: {a: int}, v: #V, #w: {b: 1}, #u: {c: 1}, #accept: {...}, data: {a: 1}`,
+		operand: "v",
+		want: `{
+	a: int
+	b: 1
+}`,
+		// TODO: the result is closed again by the values it was made from.
+		again: `_|_ // v.b: field not allowed (and 1 more errors)
+_|_ // #u.b: field not allowed (and 1 more errors)`,
+		conjuncts: 2,
+	}, {
+		// A definition within the operands, which closes a field of theirs.
+		// TODO: add data to check that an operand unified as it is closes
+		// the field again, which depends on the order of the conjuncts.
+		value:   `#S: {x: int}, v: {s: #S}, #w: {s: y: 1}, #u: {s: z: 1}, #accept: {...}, more: {s: t: 1}`,
+		operand: "v",
+		want: `{
+	s: {
+		x: int
+		y: 1
+	}
+}`,
+		// TODO: the result is closed again by the values it was made from.
+		again: `_|_ // v.s.y: field not allowed (and 1 more errors)
+_|_ // #u.s.y: field not allowed (and 1 more errors)`,
+		conjuncts: 2,
+		open: `_|_ // v.s.y: field not allowed
+_|_ // v.s.y: field not allowed (and 2 more errors)`,
+	}, {
+		// A result which is an error stays a conjunct of what it is unified
+		// into, whose syntax shows the error.
+		value: `#v: {[string]: int}, #w: {c: "x"}, #u: {q: 1}, #accept: {...}`,
+		want:  `_|_ // #v.c: conflicting values "x" and int (mismatched types string and int)`,
+		again: `_|_ // #v.c: conflicting values "x" and int (mismatched types string and int)
+_|_ // #u.c: conflicting values "x" and int (mismatched types string and int)`,
+		conjuncts: 2,
+		raw: `{
+	_|_ // #v.c: conflicting values "x" and int (mismatched types string and int)
+	q: 1
+}`,
 	}}
 
 	matrix := cuetdtest.FullMatrix
@@ -3616,14 +3699,50 @@ func TestUnifyAccept(t *testing.T) {
 			if err := v.Err(); err != nil {
 				t.Fatal(err)
 			}
-			x := v.LookupPath(cue.ParsePath("#v"))
+			x := v.LookupPath(cue.ParsePath(cmp.Or(tc.operand, "#v")))
 			y := v.LookupPath(cue.ParsePath("#w"))
 			a := v.LookupPath(cue.ParsePath("#accept"))
 			z := x.UnifyAccept(y, a)
-			if err := z.Err(); err != nil {
+			if err := z.Err(); err != nil && tc.raw == "" {
 				t.Fatal(err)
 			}
 			t.Equal(fmt.Sprint(z), tc.want)
+
+			u := v.LookupPath(cue.ParsePath("#u"))
+			if !u.Exists() {
+				return
+			}
+			again := z.UnifyAccept(u, a)
+			t.Equal(fmt.Sprintf("%v\n%v", again, u.UnifyAccept(z, a)), tc.again)
+			_, args := again.Expr()
+			t.Equal(len(args), tc.conjuncts)
+			if tc.raw != "" {
+				b, err := format.Node(again.Syntax(cue.Raw()))
+				qt.Assert(t, qt.IsNil(err))
+				t.Equal(string(b), tc.raw)
+			}
+
+			if more := v.LookupPath(cue.ParsePath("more")); more.Exists() {
+				t.Equal(fmt.Sprintf("%v\n%v", z.Eval().UnifyAccept(u, a), cue.Unify(z, more)), tc.open)
+			}
+
+			// Unifying the result with either operand as it is closes it
+			// again, in any order and beside the open data.
+			d := v.LookupPath(cue.ParsePath("data"))
+			if !d.Exists() {
+				return
+			}
+			for i, closed := range []cue.Value{
+				cue.Unify(z, x),
+				cue.Unify(x, z),
+				cue.Unify(z, y),
+				cue.Unify(d, z, x),
+				cue.Unify(z, d, x),
+			} {
+				if closed.Err() == nil {
+					t.Errorf("%d: got %v, want an error", i, closed)
+				}
+			}
 		})
 	})
 }

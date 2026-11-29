@@ -414,7 +414,15 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 
 	// Keep hasMethods in sync with the type switch above and the interfaces
 	// below.
-	if v, ok := typeAssert[interface{ Core() runtime.Value }](val); ok {
+	//
+	// Assert through the address of an addressable value, such as a list
+	// element, so that a value like cue.Value is not boxed as a copy.
+	// A pointer already has the method, and its address would not.
+	coreVal := val
+	if val.CanAddr() && val.Kind() != reflect.Pointer {
+		coreVal = val.Addr()
+	}
+	if v, ok := typeAssert[interface{ Core() runtime.Value }](coreVal); ok {
 		// TODO: the zero cue.Value holds no vertex, and nil panics later on.
 		// See https://cuelang.org/issue/3175.
 		t := v.Core()

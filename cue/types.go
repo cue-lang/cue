@@ -643,7 +643,6 @@ func newErrValue(v Value, b *adt.Bottom) Value {
 		node.Parent = v.v.Parent
 	}
 	node.ForceDone()
-	node.AddConjunct(adt.MakeRootConjunct(nil, b))
 	return makeChildValue(v.parent(), node)
 }
 

@@ -96,7 +96,7 @@ func NodeString(i adt.StringIndexer, n adt.Node, config *Config) string {
 type printer struct {
 	dst             []byte
 	index           adt.StringIndexer
-	indent          string
+	indent          []byte
 	cfg             *Config
 	compact         bool // copied from config.Compact
 	compactBuiltins bool // copied from config.CompactBuiltins
@@ -171,7 +171,16 @@ func (f errorFormatter) String() string {
 
 func (w *printer) string(s string) {
 	if !w.compact && len(w.indent) > 0 {
-		s = strings.Replace(s, "\n", "\n"+w.indent, -1)
+		// Indent each line after the first.
+		for {
+			i := strings.IndexByte(s, '\n')
+			if i < 0 {
+				break
+			}
+			w.dst = append(w.dst, s[:i+1]...)
+			w.dst = append(w.dst, w.indent...)
+			s = s[i+1:]
+		}
 	}
 	w.dst = append(w.dst, s...)
 }
@@ -403,27 +412,26 @@ func (w *printer) node(n adt.Node) {
 			kind = x.BaseValue.Kind()
 		}
 
-		kindStr := kind.String()
-
+		w.dst = append(w.dst, '(')
 		// TODO: replace with showing full closedness data.
 		if x.IsClosedList() || x.IsClosedStruct() {
 			if kind == adt.ListKind || kind == adt.StructKind {
-				kindStr = "#" + kindStr
+				w.dst = append(w.dst, '#')
 			}
 		}
+		w.dst = append(w.dst, kind.String()...)
+		w.dst = append(w.dst, "){"...)
 
-		w.dst = fmt.Appendf(w.dst, "(%s){", kindStr)
-
-		saved := w.indent
-		w.indent += "  "
-		defer func() { w.indent = saved }()
+		saved := len(w.indent)
+		w.indent = append(w.indent, "  "...)
+		defer func() { w.indent = w.indent[:saved] }()
 
 		switch v := x.BaseValue.(type) {
 		case nil:
 		case *adt.Bottom:
 			// TODO: reuse bottom.
-			saved := w.indent
-			w.indent += "// "
+			saved := len(w.indent)
+			w.indent = append(w.indent, "// "...)
 			w.string("\n")
 			w.dst = fmt.Appendf(w.dst, "[%v]", v.Code)
 			if !v.ChildError || len(x.Arcs) == 0 {
@@ -447,7 +455,7 @@ func (w *printer) node(n adt.Node) {
 					goto endVertex
 				}
 			}
-			w.indent = saved
+			w.indent = w.indent[:saved]
 
 		case *adt.StructMarker, *adt.ListMarker:
 			// if len(x.Arcs) == 0 {
@@ -493,7 +501,7 @@ func (w *printer) node(n adt.Node) {
 		}
 
 		if x.BaseValue == nil || (w.cfg.ShowConjuncts && len(x.Conjuncts) > 0) {
-			w.indent += "// "
+			w.indent = append(w.indent, "// "...)
 			w.string("// ")
 			if x.BaseValue != nil {
 				w.string("Conjuncts: ")
@@ -518,7 +526,7 @@ func (w *printer) node(n adt.Node) {
 
 	endVertex:
 
-		w.indent = saved
+		w.indent = w.indent[:saved]
 		w.string("\n")
 		w.string("}")
 
@@ -534,7 +542,7 @@ func (w *printer) node(n adt.Node) {
 			break
 		}
 		w.string("{")
-		w.indent += "  "
+		w.indent = append(w.indent, "  "...)
 		for _, d := range x.Decls {
 			w.string("\n")
 			w.node(d)
@@ -548,7 +556,7 @@ func (w *printer) node(n adt.Node) {
 			break
 		}
 		w.string("[")
-		w.indent += "  "
+		w.indent = append(w.indent, "  "...)
 		for _, d := range x.Elems {
 			w.string("\n")
 			w.node(d)

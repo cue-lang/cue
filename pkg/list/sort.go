@@ -73,10 +73,17 @@ func (s *valueSorter) lessNew(i, j int) bool {
 	// them, such as a comprehension. Resolving the arcs first and inserting
 	// the inputs into x and y would evaluate such a comprehension, and with it
 	// x and y, too early.
-	n.Arcs = []*adt.Vertex{
-		{Label: s.x, Parent: n, Conjuncts: s.a[i].Core().V.Conjuncts},
-		{Label: s.y, Parent: n, Conjuncts: s.a[j].Core().V.Conjuncts},
+	//
+	// Allocate the two arcs and the slice holding them at once, with room
+	// for the arcs which the comparator adds, such as less.
+	alloc := &struct {
+		x, y adt.Vertex
+		arcs [4]*adt.Vertex
+	}{
+		x: adt.Vertex{Label: s.x, Parent: n, Conjuncts: s.a[i].Core().V.Conjuncts},
+		y: adt.Vertex{Label: s.y, Parent: n, Conjuncts: s.a[j].Core().V.Conjuncts},
 	}
+	n.Arcs = append(alloc.arcs[:0], &alloc.x, &alloc.y)
 
 	// Resolve the direct arcs like makeValueSorter does, as they may come
 	// from embeddings or unifications.
@@ -84,12 +91,23 @@ func (s *valueSorter) lessNew(i, j int) bool {
 
 	less := n.Lookup(s.less)
 
-	// TODO(perf): if we can determine that the comparator values for
-	// x and y are idempotent (no arcs and a basevalue being top or
-	// a struct or list marker), then we do not need to reevaluate the input.
-	// In that case, the arcs x and y could take the BaseValue and Arcs of
-	// the inputs instead of their conjuncts. This may improve performance
-	// significantly.
+	// TODO(perf): each comparison evaluates both inputs again from their
+	// conjuncts, in node contexts which are never reclaimed, as n is not
+	// finalized. Ways to avoid that, and what stands in the way of each:
+	//
+	//   - Where the comparator does not constrain x and y, give each arc
+	//     its evaluated input as a single conjunct, which the evaluator
+	//     shares, rather than the input's BaseValue and Arcs. An input can
+	//     look final while it is still being evaluated, such as with a
+	//     cycle through the sorted list, and must then keep its conjuncts.
+	//     Errors would also report the path of the input rather than of
+	//     x or y, and scalar inputs or a comparator which does constrain
+	//     x and y cost more this way.
+	//   - Compare concrete scalars directly for the comparators which this
+	//     package declares, such as Ascending.
+	//   - Release the node contexts once less is read. Finalizing n does
+	//     that, but evaluates fields which less does not need, which gives
+	//     wrong results for cyclic inputs.
 
 	// Err finalizes less, and BoolValue then records an error for a value
 	// which is not a concrete bool. Keep the error as a [cue.Value] error so

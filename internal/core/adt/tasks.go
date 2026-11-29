@@ -313,13 +313,7 @@ func processComprehension(ctx *OpContext, t *task, mode runMode) *Bottom {
 
 	c := t.x.(*Comprehension)
 
-	y := &envYield{
-		comp: c,
-		env:  t.env,
-		id:   t.id,
-	}
-
-	return n.processComprehension(y)
+	return n.processComprehension(c, t.env, t.id)
 }
 
 func processDisjunctions(c *OpContext, t *task, mode runMode) *Bottom {
@@ -356,7 +350,7 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 		switch x := elem.(type) {
 		case *Comprehension:
 			indexBefore := index
-			err := c.yield(nil, t.env, x, Flags{status: partial, mode: mode}, func(e *Environment) {
+			_, err := c.yield(nil, t.env, x, Flags{status: partial, mode: mode}, func(e *Environment) {
 				label, err := MakeLabel(x.Source(), index, IntLabel)
 				n.addErr(err)
 				index++

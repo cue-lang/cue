@@ -70,24 +70,6 @@ package adt
 // initialized, which is only done when at least one result is added.
 //
 
-// envYield defines a comprehension for a specific field within a comprehension
-// value.
-type envYield struct {
-	comp *Comprehension // The comprehension being evaluated.
-	env  *Environment   // The adjusted Environment.
-	id   CloseInfo      // CloseInfo for the field.
-
-	// envs accumulates the yielded environments for this firing. Reset at
-	// the start of every [nodeContext.processComprehension] call.
-	envs []*Environment
-}
-
-// addEnv is used as a [YieldFunc] so that we don't need to allocate a closure
-// per comprehension firing to capture envs.
-func (d *envYield) addEnv(env *Environment) {
-	d.envs = append(d.envs, env)
-}
-
 // insertComprehension registers a comprehension with a node, possibly pushing
 // down its evaluation to the node's children. It will only evaluate one level
 // of fields at a time.
@@ -112,6 +94,11 @@ type compState struct {
 	i      int
 	f      YieldFunc
 	state  vertexStatus
+
+	// envs collects the results of this firing if f is nil, backed by
+	// envBuf for the common case of a single result.
+	envs   []*Environment
+	envBuf [1]*Environment
 }
 
 // bind creates a fresh Environment for the next clause in this firing,
@@ -133,14 +120,14 @@ func (s *compState) bind(label Feature, x Expr) *Environment {
 }
 
 // yield evaluates a Comprehension within the given Environment and calls
-// f for each result.
+// f for each result. If f is nil, it returns the results instead.
 func (c *OpContext) yield(
 	node *Vertex, // errors are associated with this node
 	env *Environment, // env for field for which this yield is called
 	comp *Comprehension,
 	state Flags,
 	f YieldFunc, // called for every result
-) *Bottom {
+) ([]*Environment, *Bottom) {
 	// Allocate a fresh CompID for this firing. Yielders set it on every
 	// fresh Environment they construct so toposort can group sibling body
 	// decls inserted per yield (see [Environment.CompID]).
@@ -152,6 +139,7 @@ func (c *OpContext) yield(
 		f:      f,
 		state:  state.status,
 	}
+	s.envs = s.envBuf[:0]
 	y := comp.Clauses[0]
 
 	saved := c.PushState(env, y.Source())
@@ -163,13 +151,17 @@ func (c *OpContext) yield(
 	y.yield(s)
 	s.i--
 
-	return c.PopState(saved)
+	return s.envs, c.PopState(saved)
 }
 
 func (s *compState) yield(env *Environment) (ok bool) {
 	c := s.ctx
 	if s.i >= len(s.comp.Clauses) {
-		s.f(env)
+		if s.f != nil {
+			s.f(env)
+		} else {
+			s.envs = append(s.envs, env)
+		}
 		return true
 	}
 	dst := s.comp.Clauses[s.i]
@@ -189,16 +181,14 @@ func (s *compState) yield(env *Environment) (ok bool) {
 // processComprehension processes a single Comprehension conjunct.
 // It returns an incomplete error if there was one. Fatal errors are
 // processed as a "successfully" completed computation.
-func (n *nodeContext) processComprehension(d *envYield) *Bottom {
+func (n *nodeContext) processComprehension(comp *Comprehension, env *Environment, id CloseInfo) *Bottom {
 	ctx := n.ctx
 
-	// Compute environments via d.addEnv (a method bound to d, so no closure
-	// is allocated for each call).
-	d.envs = d.envs[:0]
-	if err := ctx.yield(n.node, d.env, d.comp, Flags{
+	envs, err := ctx.yield(n.node, env, comp, Flags{
 		condition: allKnown,
 		mode:      ignore,
-	}, d.addEnv); err != nil {
+	}, nil)
+	if err != nil {
 		if err.IsIncomplete() {
 			return err
 		}
@@ -208,7 +198,6 @@ func (n *nodeContext) processComprehension(d *envYield) *Bottom {
 		return nil
 	}
 
-	id := d.id
 	// TODO: should we treat comprehension values as optional?
 	// It seems so, but it causes some hangs.
 	// id.setOptional(nil)
@@ -219,13 +208,13 @@ func (n *nodeContext) processComprehension(d *envYield) *Bottom {
 	t.inserting = true
 	defer func() { t.inserting = false }()
 
-	if len(d.envs) == 0 && d.comp.Fallback != nil {
-		n.scheduleConjunct(Conjunct{d.env, d.comp.Fallback, id}, id)
+	if len(envs) == 0 && comp.Fallback != nil {
+		n.scheduleConjunct(Conjunct{env, comp.Fallback, id}, id)
 		return nil
 	}
 
-	for _, env := range d.envs {
-		n.scheduleConjunct(Conjunct{env, d.comp.Value, id}, id)
+	for _, e := range envs {
+		n.scheduleConjunct(Conjunct{e, comp.Value, id}, id)
 	}
 
 	return nil

@@ -138,7 +138,6 @@ package toposort
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 
 	"cuelang.org/go/cue/stats"
@@ -184,6 +183,43 @@ func (sm *structMeta) hasFields(dynFieldsMap map[*adt.DynamicField][]adt.Feature
 		}
 	}
 	return sm.hasDynamic(dynFieldsMap)
+}
+
+// structMetaSet is a set of structMetas, which only allocates a map
+// once it holds more than one, as most nodes belong to a single struct.
+type structMetaSet struct {
+	first *structMeta
+	rest  map[*structMeta]bool // never holds first
+}
+
+// all iterates over the set; use it as a range-over-func iterator.
+func (set structMetaSet) all(yield func(*structMeta) bool) {
+	if set.first == nil || !yield(set.first) {
+		return
+	}
+	for sMeta := range set.rest {
+		if !yield(sMeta) {
+			return
+		}
+	}
+}
+
+type structMetaSets map[adt.Node]structMetaSet
+
+func (sets structMetaSets) add(node adt.Node, sMeta *structMeta) {
+	set := sets[node]
+	switch {
+	case set.first == nil:
+		set.first = sMeta
+	case set.first == sMeta:
+		return
+	default:
+		if set.rest == nil {
+			set.rest = make(map[*structMeta]bool)
+		}
+		set.rest[sMeta] = true
+	}
+	sets[node] = set
 }
 
 // We need to order a Vertex's StructInfos. To do that, we want a
@@ -234,16 +270,7 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 	structInfos := v.Structs
 	// Note that it's important that nodeToStructMetas avoids duplicate entries,
 	// which cause significant slowness for some large configs.
-	nodeToStructMetas := make(map[adt.Node]map[*structMeta]bool)
-	// structMetaMap is heplful as we can't insert into a map unless we make it.
-	structMetaMap := func(node adt.Node) map[*structMeta]bool {
-		if m := nodeToStructMetas[node]; m != nil {
-			return m
-		}
-		m := make(map[*structMeta]bool)
-		nodeToStructMetas[node] = m
-		return m
-	}
+	nodeToStructMetas := make(structMetaSets)
 
 	structMetas := make([]structMeta, len(structInfos))
 
@@ -260,9 +287,9 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 		sMeta.pos = adt.Pos(sl)
 		sMeta.declPos = sMeta.pos
 
-		structMetaMap(sl)[sMeta] = true
+		nodeToStructMetas.add(sl, sMeta)
 		for _, decl := range sl.Decls {
-			structMetaMap(decl)[sMeta] = true
+			nodeToStructMetas.add(decl, sMeta)
 		}
 	}
 
@@ -278,12 +305,12 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 				continue
 			}
 			refs := c.CloseInfo.Refs
-			for sMeta := range sMetas {
+			for sMeta := range sMetas.all {
 				sMeta.refs = refs
 			}
 			if src := field.Source(); src != nil {
 				pos := src.Pos()
-				for sMeta := range sMetas {
+				for sMeta := range sMetas.all {
 					sMeta.pos = pos
 					sMeta.declPos = pos
 				}
@@ -294,9 +321,11 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 			for refs.Next != nil {
 				refs = refs.Next
 			}
-			maps.Insert(structMetaMap(refs.Ref), maps.All(sMetas))
+			for sMeta := range sMetas.all {
+				nodeToStructMetas.add(refs.Ref, sMeta)
+			}
 			if pos := refs.Ref.Source().Pos(); pos.IsValid() {
-				for sMeta := range nodeToStructMetas[refs.Ref] {
+				for sMeta := range nodeToStructMetas[refs.Ref].all {
 					sMeta.pos = pos
 				}
 			}
@@ -326,7 +355,7 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 			continue
 		}
 		for _, expr := range []adt.Expr{binExpr.X, binExpr.Y} {
-			for sMeta := range nodeToStructMetas[expr] {
+			for sMeta := range nodeToStructMetas[expr].all {
 				sMeta.isExplicit = true
 			}
 			markEmbedded(expr, nodeToStructMetas, dynFieldsMap)
@@ -340,12 +369,12 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 // markEmbedded marks as explicit the struct literals without fields which
 // expr, an operand of &, embeds, so that they stay. It skips the values of
 // fields, which belong to other vertices, and nested operands of &.
-func markEmbedded(expr adt.Expr, metas map[adt.Node]map[*structMeta]bool, dynFieldsMap map[*adt.DynamicField][]adt.Feature) {
+func markEmbedded(expr adt.Expr, metas structMetaSets, dynFieldsMap map[*adt.DynamicField][]adt.Feature) {
 	v := walk.Visitor{Before: func(n adt.Node) bool {
 		switch x := n.(type) {
 		case *adt.StructLit:
-			for sMeta := range metas[x] {
-				// The map also holds the struct which x is a declaration of.
+			for sMeta := range metas[x].all {
+				// The set also holds the struct which x is a declaration of.
 				if sMeta.structInfo.StructLit == x && !sMeta.hasFields(dynFieldsMap) {
 					sMeta.isExplicit = true
 				}

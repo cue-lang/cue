@@ -431,6 +431,7 @@ func (n *nodeContext) addResolver(p Node, v *Vertex, id CloseInfo, closes Closin
 	}
 
 	dstID := defID(0)
+	direct := false
 	if i := n.reqIndex(v); i >= 0 {
 		x := &n.reqDefIDs[i]
 		dstID = x.id
@@ -447,9 +448,13 @@ func (n *nodeContext) addResolver(p Node, v *Vertex, id CloseInfo, closes Closin
 			x.embed = id.enclosingEmbed
 			x.conjunctOpened = id.ConjunctOpened
 		}
+		// An entry added within an embedding is satisfied by any field
+		// declared outside of it, unlike a later reference which closes the
+		// node directly and so needs an entry of its own.
+		direct = !ignore && x.embed != 0 && id.enclosingEmbed == 0
 	}
 
-	if dstID == 0 || id.enclosingEmbed != 0 {
+	if dstID == 0 || id.enclosingEmbed != 0 || direct {
 		next := n.ctx.getNextDefID(p)
 		if dstID != 0 {
 			// If we need to activate an enclosing embed group, and the added

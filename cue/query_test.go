@@ -17,6 +17,7 @@ package cue_test
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -28,7 +29,19 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
+// wideFields returns the source of enough fields for a lookup among them to
+// use an index.
+func wideFields() string {
+	var sb strings.Builder
+	for i := range 70 {
+		fmt.Fprintf(&sb, "f%d: %d, ", i, i)
+	}
+	return sb.String()
+}
+
 func TestLookupPath(t *testing.T) {
+	wide := "x: {" + wideFields() + "#d: 1, _h: 2, o?: 3}"
+
 	testCases := []struct {
 		in   string
 		path cue.Path
@@ -213,6 +226,41 @@ func TestLookupPath(t *testing.T) {
 		path:   cue.ParsePath("x.a"),
 		err:    `x: field not found: a`,
 		exists: false,
+	}, {
+		in:     wide,
+		path:   cue.ParsePath("x.f69"),
+		out:    `69`,
+		exists: true,
+	}, {
+		in:     wide,
+		path:   cue.ParsePath("x.#d"),
+		out:    `1`,
+		exists: true,
+	}, {
+		in:     wide,
+		path:   cue.ParsePath("x.f70"),
+		err:    `x: field not found: f70`,
+		exists: false,
+	}, {
+		in:     wide,
+		path:   cue.ParsePath("x.o"),
+		err:    `x: field not found: o`,
+		exists: false,
+	}, {
+		in:     wide,
+		path:   cue.MakePath(cue.Str("x"), cue.Str("f69").Optional()),
+		out:    `69`,
+		exists: true,
+	}, {
+		in:     wide,
+		path:   cue.MakePath(cue.Str("x"), cue.Hid("_h", "_")),
+		out:    `2`,
+		exists: true,
+	}, {
+		in:     wide,
+		path:   cue.MakePath(cue.Str("x"), cue.Hid("_h", "example.com/other")),
+		err:    `x: field not found: _h in package "example.com/other"; hidden fields are scoped by package, and this value has _h in package "_"`,
+		exists: false,
 	}}
 	for _, tc := range testCases {
 		cuetdtest.FullMatrix.Run(t, tc.path.String(), func(t *testing.T, m *cuetdtest.M) {
@@ -311,6 +359,14 @@ func TestLookupPathConstraintSelector(t *testing.T) {
 		// It does not conjure a field which was never declared.
 		in:     `y: 1`,
 		sel:    cue.Str("x").Required(),
+		exists: false,
+	}, {
+		in:     wideFields() + `x?: int`,
+		sel:    cue.Str("x").Optional(),
+		exists: true,
+	}, {
+		in:     wideFields() + `x?: int`,
+		sel:    cue.Str("y").Optional(),
 		exists: false,
 	}}
 	ctx := cuecontext.New()

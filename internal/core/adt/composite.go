@@ -351,6 +351,43 @@ type Vertex struct {
 	// Structs is a slice of struct literals that contributed to this value.
 	// This information is used to compute the topological sort of arcs.
 	Structs []StructInfo
+
+	arcIndex *finalArcIndex
+}
+
+// finalArcIndex maps the labels of a finalized struct's arcs to their
+// positions. It never changes, so concurrent readers may share it.
+//
+// A copy of the vertex has the same index and arcs, and may then be given
+// other arcs, which the index does not describe. Nothing may change the
+// indexed arcs in place.
+type finalArcIndex struct {
+	// arcs is the address of the first arc indexed. With the number of
+	// arcs, len(pos), it tells whether a vertex still has the arcs indexed.
+	arcs **Vertex
+
+	// first and last are the first and last arcs indexed, to notice a bug
+	// which changed the arcs in place, such as by filtering them or by
+	// appending to fewer of them.
+	first, last *Vertex
+
+	pos map[Feature]int32
+}
+
+// appliesTo reports whether x indexes arcs, the arcs of a vertex with x as
+// its index. It does not for a vertex with no index, nor for a copy of an
+// indexed vertex which got other arcs since. It panics if arcs are the ones
+// indexed, but were changed in place.
+func (x *finalArcIndex) appliesTo(arcs []*Vertex) bool {
+	if x == nil || len(arcs) == 0 || x.arcs != &arcs[0] || len(x.pos) != len(arcs) {
+		return false
+	}
+	if arcs[0] != x.first || arcs[len(arcs)-1] != x.last {
+		// A bug: the arcs changed in place without the index being
+		// cleared, as a copy of the vertex which shares them could do.
+		panic(staleArcIndex)
+	}
+	return true
 }
 
 // deref is like [Vertex.derefSharedDisjunct], but returns the original
@@ -878,6 +915,7 @@ func (v *Vertex) toDataAllRec(ctx *OpContext, processed map[*Vertex]*Vertex) *Ve
 
 	w.BaseValue = toDataAllBaseValue(ctx, w.BaseValue, processed)
 	w.Arcs = arcs
+	w.arcIndex = nil
 	w.isData = true
 
 	// Converting to dat drops constraints and non-regular fields. This means
@@ -1595,6 +1633,7 @@ func (v *Vertex) Lookup(f Feature) *Vertex {
 }
 
 // LookupRaw returns the Arc with label f if it exists or nil otherwise.
+// It only reads v, which may thus be shared between goroutines.
 //
 // TODO: with the introduction of structure sharing, it is not always correct
 // to indirect the arc. At the very least, this discards potential useful
@@ -1605,13 +1644,35 @@ func (v *Vertex) LookupRaw(f Feature) *Vertex {
 	return v.lookupRaw(nil, f)
 }
 
-// lookupRaw is like [Vertex.LookupRaw], for a lookup made while evaluating
-// with c.
-//
-// TODO(perf): use c to look the arc up in the index which the state of v
-// keeps.
+// lookupRaw is like [Vertex.LookupRaw], but also uses and updates the index
+// which the state of v keeps, if c made that state.
 func (v *Vertex) lookupRaw(c *OpContext, f Feature) *Vertex {
-	for _, a := range v.Arcs {
+	arcs := v.Arcs
+	if len(arcs) >= arcIndexThreshold {
+		if f.IsInt() {
+			// List elements are at the positions of their indices.
+			if i := f.Index(); i < len(arcs) && arcs[i].Label == f {
+				return arcs[i]
+			}
+		}
+		var index map[Feature]int32
+		if x := v.arcIndex; x.appliesTo(arcs) {
+			index = x.pos
+		} else if n := v.state; c != nil && v.status != finalized && n != nil && n.node == v && n.ctx == c {
+			// Only the context which made the state uses its index, so that
+			// a lookup by another, such as from another goroutine, writes
+			// nothing; evaluating v writes to it either way. A copy of v may
+			// share its state, but not its arcs.
+			index = n.syncArcIndex(len(arcs))
+		}
+		if index != nil {
+			if i, ok := index[f]; ok {
+				return checkArc(arcs[i], f)
+			}
+			return nil
+		}
+	}
+	for _, a := range arcs {
 		if a.Label == f {
 			return a
 		}

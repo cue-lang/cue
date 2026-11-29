@@ -282,6 +282,7 @@ func (ctx *overlayContext) cloneVertex(x *Vertex) *Vertex {
 	x.overlay = v
 
 	v.Conjuncts = slices.Clip(v.Conjuncts)
+	v.arcIndex = nil // v gets its own arcs below
 
 	// A list marker is updated in place as conjuncts are added; see
 	// [nodeContext.updateListType]. A clone needs its own, or a disjunct

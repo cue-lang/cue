@@ -115,3 +115,42 @@ func TestMergeCloseInfo(t *testing.T) {
 		})
 	}
 }
+
+// TestLookupRawState tests which lookups may use the index kept by the state
+// of a vertex with many arcs which is not finalized. No value reaches the
+// other cases without evaluating such a vertex from two contexts at once.
+func TestLookupRawState(t *testing.T) {
+	owner, other := &OpContext{}, &OpContext{}
+	v := &Vertex{}
+	for i := range 2 * arcIndexThreshold {
+		f := MakeIntLabel(StringLabel, int64(i))
+		v.Arcs = append(v.Arcs, &Vertex{Parent: v, Label: f})
+	}
+	n := &nodeContext{node: v}
+	n.ctx = owner
+	v.state = n
+	last := v.Arcs[len(v.Arcs)-1]
+
+	// Another context only reads v.
+	if got := v.lookupRaw(other, last.Label); got != last {
+		t.Errorf("lookup by another context: got %p, want %p", got, last)
+	}
+	if n.arcIndex != nil {
+		t.Errorf("lookup by another context built the index of the state")
+	}
+
+	// A copy of v shares its state, whose index is of the arcs of v.
+	w := *v
+	w.Arcs = v.Arcs[:len(v.Arcs)-1]
+	if got := w.lookupRaw(owner, last.Label); got != nil {
+		t.Errorf("lookup in a copy found an arc which it does not have")
+	}
+
+	// The context which made the state builds and uses its index.
+	if got := v.lookupRaw(owner, last.Label); got != last {
+		t.Errorf("lookup by the owning context: got %p, want %p", got, last)
+	}
+	if len(n.arcIndex) != len(v.Arcs) {
+		t.Errorf("lookup by the owning context did not build the index")
+	}
+}

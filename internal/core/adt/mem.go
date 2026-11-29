@@ -250,7 +250,8 @@ func (v *Vertex) clearArcs(c *OpContext) {
 		c.reclaimRecursive(arc)
 	}
 	v.Arcs = v.Arcs[:0]
+	v.arcIndex = nil
 	if v.state != nil {
-		v.state.arcIndex = nil
+		v.state.arcIndex, v.state.arcIndexLast = nil, nil
 	}
 }

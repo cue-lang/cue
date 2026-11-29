@@ -36,9 +36,9 @@ func TestSizeof(t *testing.T) {
 		val  any
 		size uintptr
 	}{
-		{nodeContext{}, 880}, // allocated one at a time
+		{nodeContext{}, 888}, // allocated one at a time
 		{OpContext{}, 888},   // one per API call; the most its size class fits
-		{Vertex{}, 168},      // allocated one at a time
+		{Vertex{}, 176},      // allocated one at a time; at its size class
 		{task{}, 104},        // allocated in chunks
 		{Environment{}, 24},  // allocated one at a time
 		{Conjunct{}, 64},     // held in slices

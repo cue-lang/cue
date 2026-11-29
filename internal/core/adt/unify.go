@@ -531,6 +531,22 @@ func (v *Vertex) unifyState(c *OpContext, n *nodeContext, flags Flags, foreign b
 
 	v.status = finalized
 	v.finalizedBy = c.finalizeID
+	if len(v.Arcs) >= arcIndexThreshold && n.node == v && !v.IsList() && !v.arcIndex.appliesTo(v.Arcs) {
+		// Hand the index over; n rebuilds one if it adds arcs after all.
+		// The index of n is of the arcs of n.node, which a copy of v
+		// sharing n may not have.
+		//
+		// TODO(perf): index vertices finalized by other means, such as
+		// Go values converted by internal/core/convert and copies made
+		// by ToDataAll, and lists whose arcs are not all elements.
+		v.arcIndex = &finalArcIndex{
+			arcs:  &v.Arcs[0],
+			first: v.Arcs[0],
+			last:  v.Arcs[len(v.Arcs)-1],
+			pos:   n.syncArcIndex(len(v.Arcs)),
+		}
+		n.arcIndex, n.arcIndexLast = nil, nil
+	}
 
 	// Validators see the final value, so none finalizes it and reports its
 	// errors as a failure of its own.
@@ -796,7 +812,9 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 			}
 		}
 		n.node.Arcs = slices.DeleteFunc(slices.Clone(n.node.Arcs), notPresent)
-		n.arcIndex = nil // its positions are now stale
+		// Both indexes hold positions which are now stale.
+		n.arcIndex, n.arcIndexLast = nil, nil
+		n.node.arcIndex = nil
 	}
 
 	failed := false
@@ -1032,7 +1050,11 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		}
 		arc = &Vertex{Parent: state.node, Label: f, ArcType: ArcPending}
 		if runMode != finalize && runMode != ignore {
-			v.Arcs = append(v.Arcs, arc)
+			if state.node == v {
+				state.appendArc(arc)
+			} else {
+				v.Arcs = append(v.Arcs, arc)
+			}
 		}
 		arcState = arc.getState(c) // TODO: consider using getBareState.
 	}

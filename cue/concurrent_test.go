@@ -735,6 +735,65 @@ func TestConcurrentEquals(t *testing.T) {
 
 }
 
+// TestConcurrentWide tests concurrent lookups in structs and lists with
+// enough arcs for lookups to use an index.
+func TestConcurrentWide(t *testing.T) {
+	ctx := cuecontext.New()
+	var sb strings.Builder
+	sb.WriteString("s: {" + wideFields() + "}\nl: [")
+	for i := range 70 {
+		fmt.Fprintf(&sb, "%d, ", i)
+	}
+	sb.WriteString("]\nd: *s | {}\n")
+	// The operand of a validator is not finalized along with it. Each call
+	// below evaluates a copy of it, where g looks a field up.
+	sb.WriteString("#m: matchN(1, [{" + wideFields() + "g: f69, ...}])\nb: s & #m\n")
+	v1 := ctx.CompileString(sb.String())
+	v2 := ctx.CompileString(sb.String())
+	if err := v1.Err(); err != nil {
+		t.Fatal(err)
+	}
+	s1, s2 := v1.LookupPath(cue.ParsePath("s")), v2.LookupPath(cue.ParsePath("s"))
+	m1, m2 := v1.LookupPath(cue.ParsePath("#m")), v2.LookupPath(cue.ParsePath("#m"))
+
+	runConcurrent(t, func() {
+		for i := range 71 {
+			p := cue.ParsePath(fmt.Sprintf("s.f%d", i))
+			if got, want := v1.LookupPath(p).Exists(), i < 70; got != want {
+				t.Errorf("%v exists: got %v, want %v", p, got, want)
+			}
+		}
+		if !s1.Equals(s2) || !v1.LookupPath(cue.ParsePath("l")).Equals(v2.LookupPath(cue.ParsePath("l"))) {
+			t.Error("values should be equal")
+		}
+		if err := s1.Subsume(s2); err != nil {
+			t.Error(err)
+		}
+		if err := s1.Unify(s2).Validate(cue.Concrete(true)); err != nil {
+			t.Error(err)
+		}
+		if d, _ := v1.LookupPath(cue.ParsePath("d")).Default(); !d.Equals(s2) {
+			t.Error("default should equal s")
+		}
+		if _, err := v1.MarshalJSON(); err != nil {
+			t.Error(err)
+		}
+		if err := v1.LookupPath(cue.ParsePath("b")).Validate(cue.Concrete(true)); err != nil {
+			t.Error(err)
+		}
+		if !m1.Equals(m2) {
+			t.Error("validators should be equal")
+		}
+		if err := m1.Unify(s2).Validate(cue.Concrete(true)); err != nil {
+			t.Error(err)
+		}
+		_, args := m1.Expr()
+		if p := cue.ParsePath("[0].g"); !args[2].LookupPath(p).Exists() {
+			t.Errorf("%v should exist in the operand of #m", p)
+		}
+	})
+}
+
 // TestConcurrentSubsume tests concurrent subsumption checks.
 func TestConcurrentSubsume(t *testing.T) {
 	ctx := cuecontext.New()

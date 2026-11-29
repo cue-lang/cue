@@ -152,7 +152,8 @@ package adt
 // arcIndexThreshold is the number of arcs from which a node indexes its arcs
 // by label rather than scanning them. Below it the scan costs no more than
 // building and using the map, and the vast majority of vertices stay well
-// below it.
+// below it. A finalized struct with as many arcs keeps its index as
+// [Vertex.arcIndex].
 //
 // It was chosen by evaluating, through the cue API, 3000 deployments and
 // services typed with the Kubernetes schemas, 5000 records of 16 to 40 fields
@@ -168,9 +169,12 @@ package adt
 //	128        within 0.1%     within 0.1%        within 0.1%
 //	256        within 0.1%     within 0.1%        within 0.1%
 //
-// TestEvalV3 and the live heap after evaluation stayed the same throughout,
-// and the cycles of 16 and 64 overlapped across link layouts from
-// -ldflags=-randlayout.
+// TestEvalV3 stayed the same throughout, and the cycles of 16 and 64
+// overlapped across link layouts from -ldflags=-randlayout. As finalized
+// structs keep their index, the threshold also sets the live heap after
+// evaluation: compared to 64, 16 grew it by 1.7% for the Kubernetes objects
+// and 2.4% for the records, 32 by 0.6% and 4.3%, and 128 or 256 saved
+// nothing.
 const arcIndexThreshold = 64
 
 // lookupArc returns the arc of n.node labeled f, or nil if there is none.
@@ -184,11 +188,18 @@ const arcIndexThreshold = 64
 // rebuilt otherwise. Labels are unique within a vertex, so as long as arcs
 // were only appended since it was built, agreeing in length means agreeing
 // entry for entry. That does not hold once arcs are removed, reordered or
-// replaced, so any code doing so must set [nodeContext.arcIndex] to nil.
+// replaced, so any code doing so must set [nodeContext.arcIndex] and
+// [Vertex.arcIndex] to nil. An index whose last arc differs panics, as does
+// a [Vertex.arcIndex] whose first arc differs and any index mapping a label
+// to another arc; other stale indexes go unnoticed.
 //
-// TODO(perf): unify the scan and the map into a single representation by
-// keeping Arcs sorted by Feature and binary searching, removing the side
-// index and its rebuilds.
+// TODO(perf): match up the arcs of two vertices by merging them in Feature
+// order, as unification traditionally does, rather than by a lookup per arc.
+// Arcs must stay in insertion order, and inserting into a sorted permutation
+// of them moves half of it, so one would be built when finalizing a vertex.
+// The gain is memory: 4 to 8 bytes per arc rather than the 15 of the map,
+// whereas merging saved 0.4% of the instructions of comparing two structs of
+// 20k fields.
 func (n *nodeContext) lookupArc(f Feature) *Vertex {
 	v := n.node
 	if len(v.Arcs) < arcIndexThreshold {
@@ -201,23 +212,39 @@ func (n *nodeContext) lookupArc(f Feature) *Vertex {
 	}
 	// Leave room for the arcs likely to follow.
 	if i, ok := n.syncArcIndex(2 * len(v.Arcs))[f]; ok {
-		return v.Arcs[i]
+		return checkArc(v.Arcs[i], f)
 	}
 	return nil
 }
 
 // syncArcIndex returns [nodeContext.arcIndex], first rebuilding it with room
-// for size arcs if stale.
+// for size arcs if stale. The node must have arcs.
 func (n *nodeContext) syncArcIndex(size int) map[Feature]int32 {
 	v := n.node
+	last := v.Arcs[len(v.Arcs)-1]
 	if len(n.arcIndex) != len(v.Arcs) {
 		m := make(map[Feature]int32, size)
 		for i, a := range v.Arcs {
 			m[a.Label] = int32(i)
 		}
 		n.arcIndex = m
+		n.arcIndexLast = last
+	} else if last != n.arcIndexLast {
+		// A label missing from the index would otherwise go unnoticed.
+		panic(staleArcIndex)
 	}
 	return n.arcIndex
+}
+
+const staleArcIndex = "stale arc index: arcs were removed, reordered or replaced"
+
+// checkArc returns a, which an index maps f to, panicking if a is not labeled
+// f because the index is stale.
+func checkArc(a *Vertex, f Feature) *Vertex {
+	if a.Label != f {
+		panic(staleArcIndex)
+	}
+	return a
 }
 
 func (n *nodeContext) getArc(f Feature, mode ArcType) (arc *Vertex, isNew bool) {
@@ -281,6 +308,7 @@ func (n *nodeContext) appendArc(arc *Vertex) {
 	v.Arcs = append(v.Arcs, arc)
 	if n.arcIndex != nil {
 		n.arcIndex[arc.Label] = int32(len(v.Arcs) - 1)
+		n.arcIndexLast = arc
 	}
 }
 

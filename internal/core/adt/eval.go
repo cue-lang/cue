@@ -297,8 +297,14 @@ type nodeContext struct {
 	// whenever it differs in length from node.Arcs. Code which removes,
 	// reorders or replaces arcs must set it to nil.
 	//
-	// It is not copied for cloning: a disjunct builds its own.
+	// It is not copied for cloning: a disjunct builds its own. Once the node
+	// is finalized, [Vertex.arcIndex] takes it over.
 	arcIndex map[Feature]int32
+
+	// arcIndexLast is the last arc indexed by [nodeContext.arcIndex]. An
+	// index as long as node.Arcs is stale if their last arcs differ, as when
+	// arcs were removed and as many appended without extending it.
+	arcIndexLast *Vertex
 
 	// Below are slices that need to be managed when cloning and reclaiming
 	// nodeContexts for reuse. We want to ensure that, instead of setting
@@ -634,6 +640,7 @@ func (c *OpContext) freeNodeContext(n *nodeContext) {
 	n.refCount = 0
 	n.containsDefIDCache = nil
 	n.arcIndex = nil
+	n.arcIndexLast = nil
 	n.disjunct = nil
 	n.scheduler.clear()
 }

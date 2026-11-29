@@ -48,6 +48,8 @@ func (v hiddenValue) Value() Value { return v }
 type Instance struct {
 	index *runtime.Runtime
 
+	// root is unevaluated when the runtime shares it with later builds and
+	// importers of the instance, so use [Instance.Value] to evaluate it.
 	root *adt.Vertex
 
 	ImportPath  string
@@ -145,12 +147,15 @@ func getImportFromNode(x *runtime.Runtime, v *adt.Vertex) *Instance {
 	if inst := lookupInstance(x, p); inst != nil {
 		return inst
 	}
-	inst := newUncachedInstance(x, p, root, nil)
 	// An instance which the runtime does not index must not outlive its
-	// root, so only cache the others.
-	if x.LoadInstance(p) != nil {
-		x.SetBuildData(p, inst)
+	// root, so only cache the others, which hold the root that the runtime
+	// keeps rather than an evaluated instance of it.
+	shared := x.LoadInstance(p)
+	if shared == nil || (shared != root && shared != root.ImportTemplate()) {
+		return newUncachedInstance(x, p, root, nil)
 	}
+	inst := newUncachedInstance(x, p, shared, nil)
+	x.SetBuildData(p, inst)
 	return inst
 }
 
@@ -195,6 +200,11 @@ func (inst *Instance) ID() string {
 // defines in emit value, it will be that value. Otherwise it will be all
 // top-level values.
 func (inst *Instance) Value() Value {
+	// The runtime evaluates a root which it shares with later builds and
+	// importers of the instance, as it must not be evaluated in place.
+	if root := inst.index.FinalizedRoot(inst.root); root != nil {
+		return makeValue(inst.index, root, nil)
+	}
 	ctx := newContext(inst.index)
 	// TODO: consider including these statistics as well. Right now, this only
 	// seems to be used in cue cmd for "auxiliary" evaluations, like filetypes.
@@ -236,13 +246,14 @@ func (inst *hiddenInstance) Build(p *build.Instance) *Instance {
 	idx := inst.index
 	r := inst.index
 
-	cfg := &compile.Config{Scope: valueScope(Value{idx: r, v: inst.root})}
+	root := inst.Value().v
+	cfg := &compile.Config{Scope: valueScope(Value{idx: r, v: root})}
 	v, err := compile.Instance(cfg, r, p)
 
 	// Just like [runtime.Runtime.Build], ensure that the @embed injector is run as needed.
 	err = errors.Append(err, r.InjectImplementations(p, v))
 
-	v.AddConjunct(adt.MakeRootConjunct(nil, inst.root))
+	v.AddConjunct(adt.MakeRootConjunct(nil, root))
 
 	i := newInstance(idx, p, v)
 	if p.ResolutionErr != nil {

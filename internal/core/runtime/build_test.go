@@ -136,8 +136,8 @@ func (b *barrier) InjectorForInstance(*build.Instance, *runtime.Runtime) (runtim
 }
 
 // TestBuildOverlapping tests that overlapping builds of an instance can each
-// evaluate their root in place at the same time, as Context.BuildInstance
-// does, so they must not share one.
+// evaluate their root in place at the same time, as callers of
+// [runtime.Runtime.Build] may do, so they must not share one.
 func TestBuildOverlapping(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("@extern(barrier)\n\npackage p\n\n")

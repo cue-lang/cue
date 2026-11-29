@@ -148,7 +148,7 @@ func (r *Runtime) Marshal(values ...InstanceOrValue) (b []byte, err error) {
 			return p
 		}
 		// TODO: support exporting instance
-		file, _ := export.Def(r.runtime(), inst.ID(), i.instance().root)
+		file, _ := export.Def(r.runtime(), inst.ID(), i.instance().Value().v)
 		imports := make(map[*build.Instance]bool)
 		for spec := range file.ImportSpecs() {
 			path, _ := strconv.Unquote(spec.Path.Value)

@@ -2233,6 +2233,24 @@ language: version: "v0.16.0"
 		qt.Assert(t, qt.Equals(again, inst))
 	})
 
+	t.Run("InstanceValue", func(t *testing.T) {
+		// The deprecated Instance gives the value which the Context builds,
+		// however many goroutines ask for it first.
+		ctx := cuecontext.New()
+		inst := load()
+		v := ctx.BuildInstance(inst)
+		insts, err := (*cue.Runtime)(ctx).BuildInstances([]*build.Instance{inst, inst.Imports[0]})
+		qt.Assert(t, qt.IsNil(err))
+		var wg sync.WaitGroup
+		for range 4 {
+			wg.Go(func() {
+				qt.Check(t, qt.Equals(insts[0].Value(), v))
+				qt.Check(t, qt.IsNil(insts[1].Value().Err()))
+			})
+		}
+		wg.Wait()
+	})
+
 	t.Run("ReferencePath", func(t *testing.T) {
 		// A reference to an imported package resolves to an evaluated
 		// instance of its root.

@@ -414,22 +414,27 @@ func (e *baseError) InputPositions() []token.Pos {
 }
 
 func (e *baseError) Path() (a []string) {
-	if e.site != nil {
-		for _, f := range appendPath(nil, e.site) {
-			a = append(a, f.SelectorString(e.r))
+	// The path is that of site followed by altPath,
+	// or else altPath alone, or else the path of v.
+	v := e.site
+	if v == nil {
+		if len(e.altPath) > 0 {
+			return e.altPath
 		}
-		return append(a, e.altPath...)
+		if v = e.v; v == nil {
+			return nil
+		}
 	}
-	if len(e.altPath) > 0 {
-		return e.altPath
-	}
-	if e.v == nil {
+	var buf [16]Feature // on the stack; few paths are longer
+	path := appendPath(buf[:0], v)
+	if len(path)+len(e.altPath) == 0 {
 		return nil
 	}
-	for _, f := range appendPath(nil, e.v) {
+	a = make([]string, 0, len(path)+len(e.altPath))
+	for _, f := range path {
 		a = append(a, f.SelectorString(e.r))
 	}
-	return a
+	return append(a, e.altPath...)
 }
 
 // A ValueError is returned as a result of evaluating a value.

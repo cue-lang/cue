@@ -259,7 +259,8 @@ func (r *Runtime) GetInstanceFromNode(key *adt.Vertex) *build.Instance {
 }
 
 // FinalizedRoot returns the finalized root of the package which r built
-// without options as template, or nil if template is not such a build.
+// without options as template, or nil if template is not such a build. A
+// template which is evaluated already is its own root.
 //
 // The root is an instance of template which r evaluates once and keeps, so
 // that a package has one root however it is reached: built on its own, or via
@@ -276,6 +277,10 @@ func (r *Runtime) FinalizedRoot(template *adt.Vertex) *adt.Vertex {
 		r.index.lock.RUnlock()
 		if !shared {
 			return nil
+		}
+		// Such as the root of a builtin package.
+		if template.IsFinal() {
+			return template
 		}
 		f, _ = r.index.roots.LoadOrStore(template, sync.OnceValue(func() *adt.Vertex {
 			c := adt.NewContext(r, nil)

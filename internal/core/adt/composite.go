@@ -817,6 +817,8 @@ func (v *Vertex) ToDataSingle() *Vertex {
 	w.isData = true
 	w.state = nil
 	w.status = finalized
+	// A copy which only holds data is not the root of its package.
+	w.origin = nil
 	return &w
 }
 

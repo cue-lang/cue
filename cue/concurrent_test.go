@@ -2248,15 +2248,14 @@ language: version: "v0.16.0"
 		again, _ := v.LookupPath(pathA).ReferencePath()
 		qt.Assert(t, qt.Equals(again, root))
 		qt.Assert(t, qt.Equals(ctx.BuildInstance(root.BuildInstance()), root))
-		// Except for a builtin package, which is evaluated as it is loaded:
-		// building it gives an instance of its root.
+		// So may they for a builtin package, which is evaluated as it is
+		// loaded.
 		fn := ctx.CompileString("import \"strings\"\nx: strings.ToUpper").LookupPath(cue.ParsePath("x"))
 		builtin, _ := fn.ReferencePath()
 		qt.Assert(t, qt.Equals(builtin.BuildInstance().ImportPath, "strings"))
-		qt.Assert(t, qt.Not(qt.Equals(ctx.BuildInstance(builtin.BuildInstance()), builtin)))
-		// A copy of the built value as data is a root of the package too, as
-		// it shares the origin of the instance.
-		qt.Assert(t, qt.IsNotNil(v.Eval().BuildInstance()))
+		qt.Assert(t, qt.Equals(ctx.BuildInstance(builtin.BuildInstance()), builtin))
+		// A copy of the built value as data is not a root of the package.
+		qt.Assert(t, qt.IsNil(v.Eval().BuildInstance()))
 
 		qt.Check(t, qt.IsTrue(shared.IsUnprocessed()))
 		evaluated := weak.Make(value.Vertex(root))

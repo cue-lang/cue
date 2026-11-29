@@ -56,7 +56,7 @@ type parser struct {
 	// Comments
 	leadComment  *ast.CommentGroup
 	comments     *commentState
-	commentStack []*commentState // to reuse [commentState] allocations
+	freeComments *commentState // [commentState] values to reuse, linked by parent
 
 	// Next token, filled by [parser.next0].
 	pos token.Pos   // token position
@@ -127,7 +127,8 @@ func (p *parser) init(filename string, src []byte, opts []Option) {
 
 	p.trace = p.cfg.Mode&Trace != 0 // for convenience (p.trace is used frequently)
 
-	p.comments = &commentState{pos: -1}
+	p.comments = p.allocCommentState()
+	p.comments.pos = -1
 
 	p.next()
 }
@@ -140,8 +141,7 @@ func (p *parser) versionAtLeast(v string) bool {
 }
 
 type commentState struct {
-	parent *commentState
-	pos    int8
+	parent *commentState // or the next free state, for one which is free
 	groups []*ast.CommentGroup
 
 	// lists are not attached to nodes themselves. Enclosed expressions may
@@ -149,23 +149,33 @@ type commentState struct {
 	// that comments will be passed to someone.
 	isList    int
 	lastChild ast.Node
-	lastPos   int8
+
+	pos     int8
+	lastPos int8
 }
 
+// commentChunkSize is the number of comment states which are allocated at
+// once, as a parse needs one for each level of nesting.
+const commentChunkSize = 8
+
 func (p *parser) allocCommentState() *commentState {
-	if n := len(p.commentStack); n > 0 {
-		c := p.commentStack[n-1]
-		p.commentStack = p.commentStack[:n-1]
-		return c
+	if p.freeComments == nil {
+		chunk := new([commentChunkSize]commentState)
+		for i := range chunk {
+			chunk[i].parent = p.freeComments
+			p.freeComments = &chunk[i]
+		}
 	}
-	return &commentState{}
+	c := p.freeComments
+	p.freeComments, c.parent = c.parent, nil
+	return c
 }
 
 func (p *parser) freeCommentState(c *commentState) {
-	// Ensure no pointers remain, which can hold onto memory.
-	// We only reuse the groups slice capacity.
-	*c = commentState{groups: c.groups[:0]}
-	p.commentStack = append(p.commentStack, c)
+	// Ensure no pointers remain, which can hold onto memory, other than
+	// the link to the next free state. We only reuse the groups slice capacity.
+	*c = commentState{parent: p.freeComments, groups: c.groups[:0]}
+	p.freeComments = c
 }
 
 // openComments reserves the next doc comment for the caller and flushes

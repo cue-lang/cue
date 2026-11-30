@@ -1,0 +1,646 @@
+# Tests structs and lists with enough arcs for the evaluator to index them
+# by label rather than scan them. Comprehensions over list.Range generate
+# the fields, which they add one at a time as a struct literal would.
+-- in.cue --
+import (
+	"encoding/json"
+	"list"
+)
+
+_r: list.Range(0, 70, 1)
+
+lookup: {
+	w: {for i in _r {"f\(i)": i}}
+
+	first:   w.f0
+	last:    w.f69
+	index:   w["f35"]
+	missing: w.f70
+	count:   len(w)
+}
+
+kinds: {
+	w: {
+		for i in _r {"f\(i)": i}
+		#d: 1
+		_h: 2
+		o?: 3
+		r!: 4
+		let L = 5
+		l: L
+	}
+
+	def:      w.#d
+	hidden:   w._h
+	optional: w.o
+	required: w.r
+	let:      w.l
+	count:    len(w)
+}
+
+// dropped has fields which false guards leave out, so that the index built
+// while evaluating w holds positions which are not there once w is
+// finalized.
+dropped: {
+	w: {
+		if false {x: 1}
+		for i in _r {"f\(i)": i}
+		if false {y: 1}
+	}
+
+	x:     w.x
+	y:     w.y
+	first: w.f0
+	last:  w.f69
+	count: len(w)
+}
+
+// self refers to fields of the struct it is evaluating.
+self: {
+	for i in _r {"f\(i)": i}
+	sum:   self.f0 + self.f69
+	index: self["f\(len(_r)-1)"]
+}
+
+// ahead looks up x.x0 before the comprehension adding it has run, once x has
+// enough fields to be indexed, which adds x0 to x as a pending field.
+ahead: {
+	for v in list.Concat([[0, X], []]) {
+		x: "x\(v)": {}
+	}
+	x: {for i in _r {"f\(i)": i}}
+	x.x0
+	X: 1
+
+	x0:    x.x0
+	x1:    x.x1
+	last:  x.f69
+	count: len(x)
+}
+
+equal: {
+	a: {for i in _r {"f\(i)": i}}
+	// b has the fields of a in the opposite order.
+	b: {for i in list.Range(69, -1, -1) {"f\(i)": i}}
+	c: {for i in _r {"f\(i)": i}, f70: 70}
+	d: {for i in list.Range(0, 69, 1) {"f\(i)": i}, f69: 70}
+
+	same:     a == b
+	extra:    a == c
+	missing:  c == a
+	differ:   a == d
+	unified:  (a & b) == a
+	conflict: a & d
+
+	// o has an optional field, which is not a field to compare, and p has
+	// the same field as a regular one.
+	o: {for i in _r {"f\(i)": i}, o?: 1}
+	p: {for i in _r {"f\(i)": i}, o: 1}
+
+	optional:        a == o
+	optionalSwapped: o == a
+	regular:         o == p
+	regularSwapped:  p == o
+
+	la: [for i in _r {i}]
+	lb: list.Range(0, 70, 1)
+	lc: list.Concat([list.Range(0, 69, 1), [70]])
+
+	listSame:     la == lb
+	listDiffer:   la == lc
+	listShorter:  la == lb[:69]
+	listUnified:  (la & lb) == la
+	listConflict: la & lc
+}
+
+// lists selects elements of wide lists by index, including a list whose arcs
+// also hold a definition.
+lists: {
+	l: [for i in _r {i}]
+
+	first: l[0]
+	last:  l[69]
+	past:  l[70]
+
+	withDef: {
+		#d: 1
+		[for i in _r {i}]
+	}
+	defFirst: withDef[0]
+	defLast:  withDef[69]
+	defPast:  withDef[70]
+	def:      withDef.#d
+	defSame:  withDef == l
+	defLen:   len(withDef)
+}
+
+disjunction: {
+	w: {for i in _r {"f\(i)": i}}
+
+	default:     *w | {}
+	defaultSame: default == w
+	defaultLast: default.f69
+
+	// dedup has two equal disjuncts, which disjunction deduplicates.
+	dedup:     {for i in _r {"f\(i)": i}} | {for i in _r {"f\(i)": i}}
+	dedupSame: dedup == w
+	dedupLast: dedup.f69
+
+	// pick has two disjuncts which differ in every field.
+	pick:      ({for i in _r {"f\(i)": i}} | {for i in _r {"f\(i)": i + 1}}) & {f69: 70}
+	pickFirst: pick.f0
+
+	// cross is a struct with a wide field which a cross product of two
+	// disjunctions clones.
+	cross: {
+		v: {for i in _r {"f\(i)": i}}
+	} & (*{a: 1} | {b: 1}) & (*{c: 1} | {d: 1})
+	crossLast: cross.v.f69
+
+	// wideCross is a wide struct which resolves to the default of a cross
+	// product of two disjunctions, discarding its own arcs.
+	wideCross: {for i in _r {"f\(i)": i}} & (*{a: 1} | {b: 1}) & (*{c: 1} | {d: 1})
+	wideCrossLast: wideCross.f69
+	wideCrossA:    wideCross.a
+	wideCrossLen:  len(wideCross)
+
+	// partial is a wide struct whose disjuncts are compared before they are
+	// finalized. Two remain, {a: 1, x: 1} and {x: 1}, which differ in a.
+	partial: {for i in _r {"f\(i)": i}}
+	partial: {a: 1} | {x: 1}
+	partial: {a: partial} | {x: 1}
+	partialX:   partial.x
+	partialTwo: (partial & {a: 2}).a
+	partialOne: (partial & {a: 1}).x
+}
+
+closedness: {
+	#W: {for i in _r {"f\(i)": int}}
+
+	ok:     #W & {for i in _r {"f\(i)": i}}
+	okLast: ok.f69
+	extra:  #W & {f70: 70}
+
+	// closedOrOpen has a closed and an open disjunct with the same fields,
+	// which disjunction deduplicates by merging their closedness.
+	closedOrOpen:      (#W & lookup.w) | lookup.w
+	closedOrOpenExtra: (closedOrOpen & {f70: 70}).f70
+
+	// #Merged unifies two embedded disjunctions with wide fields which
+	// only one disjunct of the first allows, so that the fields each
+	// disjunct allows are kept as equal disjuncts are merged.
+	#Embedded: {
+		*{} | {for i in _r {"f\(i)": string}}
+		*{} | {b: int}
+	}
+	#Merged: #Embedded & {for i in _r {"f\(i)": string}}
+	mergedOther: (#Merged & {b: 1}).b
+	mergedLast:  (#Merged & {f69: "x"}).f69
+	mergedExtra: #Merged & {c: 1}
+}
+
+// cycle instantiates an inline struct again with the same arguments while it
+// is being evaluated, which is a structural cycle. Telling so compares the
+// operands of both instantiations, which are looked up in wide structs.
+cycle: {
+	// scope is a wide struct which holds the template.
+	scope: {
+		for i in _r {"f\(i)": i}
+		g: {
+			x: _
+			let X = x
+			out: {n: _, out: (X & {x: X}).out}
+		}
+		out: (g & {x: g}).out
+	}
+
+	// template is a wide struct itself.
+	template: {
+		g: {
+			for i in _r {"f\(i)": i}
+			x: _
+			let X = x
+			out: {n: _, out: (X & {x: X}).out}
+		}
+		out: (g & {x: g}).out
+	}
+}
+
+selectors: {
+	w: {for i in _r {"f\(i)": i}}
+
+	// byKey selects each field of w by its key.
+	byKey:     {for k, v in w {(k): w[k] + v}}
+	byKeyLast: byKey.f69
+	sum:       list.Sum([for k, _ in w {w[k]}])
+	fields:    w.f1 + w.f17 + w.f63 + w.f64 + w.f69
+}
+
+data: {
+	w: {for i in _r {"f\(i)": i}}
+
+	roundTrip: json.Unmarshal(json.Marshal(w)) == w
+
+	// matchN converts its finalized operand to data.
+	match:     w & matchN(1, [{f69: 69, ...}])
+	matchLast: match.f69
+	noMatch:   w & matchN(1, [{f69: 0, ...}])
+}
+
+sharing: {
+	w:    {for i in _r {"f\(i)": i}}
+	a:    w
+	b:    a
+	last: b.f69
+}
+-- out/compile --
+--- in.cue
+{
+  _r: 〈import;list〉.Range(0, 70, 1)
+  lookup: {
+    w: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    first: 〈0;w〉.f0
+    last: 〈0;w〉.f69
+    index: 〈0;w〉["f35"]
+    missing: 〈0;w〉.f70
+    count: len(〈0;w〉)
+  }
+  kinds: {
+    w: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      #d: 1
+      _h: 2
+      o?: 3
+      r!: 4
+      let L#1 = 5
+      l: 〈0;let L#1〉
+    }
+    def: 〈0;w〉.#d
+    hidden: 〈0;w〉._h
+    optional: 〈0;w〉.o
+    required: 〈0;w〉.r
+    let: 〈0;w〉.l
+    count: len(〈0;w〉)
+  }
+  dropped: {
+    w: {
+      if false {
+        x: 1
+      }
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      if false {
+        y: 1
+      }
+    }
+    x: 〈0;w〉.x
+    y: 〈0;w〉.y
+    first: 〈0;w〉.f0
+    last: 〈0;w〉.f69
+    count: len(〈0;w〉)
+  }
+  self: {
+    for _, i in 〈1;_r〉 {
+      "f\(〈1;i〉)": 〈1;i〉
+    }
+    sum: (〈1;self〉.f0 + 〈1;self〉.f69)
+    index: 〈1;self〉["f\((len(〈1;_r〉) - 1))"]
+  }
+  ahead: {
+    for _, v in 〈import;list〉.Concat([
+      [
+        0,
+        〈2;X〉,
+      ],
+      [],
+    ]) {
+      x: {
+        "x\(〈2;v〉)": {}
+      }
+    }
+    x: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    〈0;x〉.x0
+    X: 1
+    x0: 〈0;x〉.x0
+    x1: 〈0;x〉.x1
+    last: 〈0;x〉.f69
+    count: len(〈0;x〉)
+  }
+  equal: {
+    a: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    b: {
+      for _, i in 〈import;list〉.Range(69, -1, -1) {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    c: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      f70: 70
+    }
+    d: {
+      for _, i in 〈import;list〉.Range(0, 69, 1) {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      f69: 70
+    }
+    same: (〈0;a〉 == 〈0;b〉)
+    extra: (〈0;a〉 == 〈0;c〉)
+    missing: (〈0;c〉 == 〈0;a〉)
+    differ: (〈0;a〉 == 〈0;d〉)
+    unified: ((〈0;a〉 & 〈0;b〉) == 〈0;a〉)
+    conflict: (〈0;a〉 & 〈0;d〉)
+    o: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      o?: 1
+    }
+    p: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      o: 1
+    }
+    optional: (〈0;a〉 == 〈0;o〉)
+    optionalSwapped: (〈0;o〉 == 〈0;a〉)
+    regular: (〈0;o〉 == 〈0;p〉)
+    regularSwapped: (〈0;p〉 == 〈0;o〉)
+    la: [
+      for _, i in 〈2;_r〉 {
+        〈1;i〉
+      },
+    ]
+    lb: 〈import;list〉.Range(0, 70, 1)
+    lc: 〈import;list〉.Concat([
+      〈import;list〉.Range(0, 69, 1),
+      [
+        70,
+      ],
+    ])
+    listSame: (〈0;la〉 == 〈0;lb〉)
+    listDiffer: (〈0;la〉 == 〈0;lc〉)
+    listShorter: (〈0;la〉 == 〈0;lb〉[:69])
+    listUnified: ((〈0;la〉 & 〈0;lb〉) == 〈0;la〉)
+    listConflict: (〈0;la〉 & 〈0;lc〉)
+  }
+  lists: {
+    l: [
+      for _, i in 〈2;_r〉 {
+        〈1;i〉
+      },
+    ]
+    first: 〈0;l〉[0]
+    last: 〈0;l〉[69]
+    past: 〈0;l〉[70]
+    withDef: {
+      #d: 1
+      [
+        for _, i in 〈3;_r〉 {
+          〈1;i〉
+        },
+      ]
+    }
+    defFirst: 〈0;withDef〉[0]
+    defLast: 〈0;withDef〉[69]
+    defPast: 〈0;withDef〉[70]
+    def: 〈0;withDef〉.#d
+    defSame: (〈0;withDef〉 == 〈0;l〉)
+    defLen: len(〈0;withDef〉)
+  }
+  disjunction: {
+    w: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    default: (*〈0;w〉|{})
+    defaultSame: (〈0;default〉 == 〈0;w〉)
+    defaultLast: 〈0;default〉.f69
+    dedup: ({
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }|{
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    })
+    dedupSame: (〈0;dedup〉 == 〈0;w〉)
+    dedupLast: 〈0;dedup〉.f69
+    pick: (({
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }|{
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": (〈1;i〉 + 1)
+      }
+    }) & {
+      f69: 70
+    })
+    pickFirst: 〈0;pick〉.f0
+    cross: (({
+      v: {
+        for _, i in 〈3;_r〉 {
+          "f\(〈1;i〉)": 〈1;i〉
+        }
+      }
+    } & (*{
+      a: 1
+    }|{
+      b: 1
+    })) & (*{
+      c: 1
+    }|{
+      d: 1
+    }))
+    crossLast: 〈0;cross〉.v.f69
+    wideCross: (({
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    } & (*{
+      a: 1
+    }|{
+      b: 1
+    })) & (*{
+      c: 1
+    }|{
+      d: 1
+    }))
+    wideCrossLast: 〈0;wideCross〉.f69
+    wideCrossA: 〈0;wideCross〉.a
+    wideCrossLen: len(〈0;wideCross〉)
+    partial: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    partial: ({
+      a: 1
+    }|{
+      x: 1
+    })
+    partial: ({
+      a: 〈1;partial〉
+    }|{
+      x: 1
+    })
+    partialX: 〈0;partial〉.x
+    partialTwo: (〈0;partial〉 & {
+      a: 2
+    }).a
+    partialOne: (〈0;partial〉 & {
+      a: 1
+    }).x
+  }
+  closedness: {
+    #W: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": int
+      }
+    }
+    ok: (〈0;#W〉 & {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    })
+    okLast: 〈0;ok〉.f69
+    extra: (〈0;#W〉 & {
+      f70: 70
+    })
+    closedOrOpen: ((〈0;#W〉 & 〈1;lookup〉.w)|〈1;lookup〉.w)
+    closedOrOpenExtra: (〈0;closedOrOpen〉 & {
+      f70: 70
+    }).f70
+    #Embedded: {
+      (*{}|{
+        for _, i in 〈3;_r〉 {
+          "f\(〈1;i〉)": string
+        }
+      })
+      (*{}|{
+        b: int
+      })
+    }
+    #Merged: (〈0;#Embedded〉 & {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": string
+      }
+    })
+    mergedOther: (〈0;#Merged〉 & {
+      b: 1
+    }).b
+    mergedLast: (〈0;#Merged〉 & {
+      f69: "x"
+    }).f69
+    mergedExtra: (〈0;#Merged〉 & {
+      c: 1
+    })
+  }
+  cycle: {
+    scope: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+      g: {
+        x: _
+        let X#2 = 〈0;x〉
+        out: {
+          n: _
+          out: (〈1;let X#2〉 & {
+            x: 〈2;let X#2〉
+          }).out
+        }
+      }
+      out: (〈0;g〉 & {
+        x: 〈1;g〉
+      }).out
+    }
+    template: {
+      g: {
+        for _, i in 〈3;_r〉 {
+          "f\(〈1;i〉)": 〈1;i〉
+        }
+        x: _
+        let X#3 = 〈0;x〉
+        out: {
+          n: _
+          out: (〈1;let X#3〉 & {
+            x: 〈2;let X#3〉
+          }).out
+        }
+      }
+      out: (〈0;g〉 & {
+        x: 〈1;g〉
+      }).out
+    }
+  }
+  selectors: {
+    w: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    byKey: {
+      for k, v in 〈1;w〉 {
+        〈1;k〉: (〈3;w〉[〈1;k〉] + 〈1;v〉)
+      }
+    }
+    byKeyLast: 〈0;byKey〉.f69
+    sum: 〈import;list〉.Sum([
+      for k, _ in 〈1;w〉 {
+        〈3;w〉[〈1;k〉]
+      },
+    ])
+    fields: ((((〈0;w〉.f1 + 〈0;w〉.f17) + 〈0;w〉.f63) + 〈0;w〉.f64) + 〈0;w〉.f69)
+  }
+  data: {
+    w: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    roundTrip: (〈import;"encoding/json"〉.Unmarshal(〈import;"encoding/json"〉.Marshal(〈0;w〉)) == 〈0;w〉)
+    match: (〈0;w〉 & matchN(1, [
+      {
+        f69: 69
+        ...
+      },
+    ]))
+    matchLast: 〈0;match〉.f69
+    noMatch: (〈0;w〉 & matchN(1, [
+      {
+        f69: 0
+        ...
+      },
+    ]))
+  }
+  sharing: {
+    w: {
+      for _, i in 〈2;_r〉 {
+        "f\(〈1;i〉)": 〈1;i〉
+      }
+    }
+    a: 〈0;w〉
+    b: 〈0;a〉
+    last: 〈0;b〉.f69
+  }
+}

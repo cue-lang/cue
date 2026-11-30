@@ -1,0 +1,322 @@
+# Tests structs and lists with enough arcs for the evaluator to index them
+# by label rather than scan them. Comprehensions over list.Range generate
+# the fields, which they add one at a time as a struct literal would.
+-- in.cue --
+import (
+	"encoding/json"
+	"list"
+)
+
+_r: list.Range(0, 70, 1)
+
+lookup: {
+	w: {for i in _r {"f\(i)": i}}
+
+	first:   w.f0     @test(eq, 0)
+	last:    w.f69    @test(eq, 69)
+	index:   w["f35"] @test(eq, 35)
+	missing: w.f70    @test(err, code=incomplete, contains="undefined field: f70")
+	count:   len(w)   @test(eq, 70)
+}
+
+kinds: {
+	w: {
+		for i in _r {"f\(i)": i}
+		#d: 1
+		_h: 2
+		o?: 3
+		r!: 4
+		let L = 5
+		l: L
+	}
+
+	def:      w.#d   @test(eq, 1)
+	hidden:   w._h   @test(eq, 2)
+	optional: w.o    @test(err, code=incomplete, contains="cannot reference optional field: o")
+	required: w.r    @test(err, code=incomplete, contains="required field missing: r")
+	let:      w.l    @test(eq, 5)
+	count:    len(w) @test(eq, 71)
+}
+
+// dropped has fields which false guards leave out, so that the index built
+// while evaluating w holds positions which are not there once w is
+// finalized.
+dropped: {
+	w: {
+		if false {x: 1}
+		for i in _r {"f\(i)": i}
+		if false {y: 1}
+	}
+
+	x:     w.x    @test(err, code=incomplete, contains="undefined field: x")
+	y:     w.y    @test(err, code=incomplete, contains="undefined field: y")
+	first: w.f0   @test(eq, 0)
+	last:  w.f69  @test(eq, 69)
+	count: len(w) @test(eq, 70)
+}
+
+// self refers to fields of the struct it is evaluating.
+self: {
+	for i in _r {"f\(i)": i}
+	sum:   self.f0 + self.f69     @test(eq, 69)
+	index: self["f\(len(_r)-1)"] @test(eq, 69)
+}
+
+// ahead looks up x.x0 before the comprehension adding it has run, once x has
+// enough fields to be indexed, which adds x0 to x as a pending field.
+ahead: {
+	for v in list.Concat([[0, X], []]) {
+		x: "x\(v)": {}
+	}
+	x: {for i in _r {"f\(i)": i}}
+	x.x0
+	X: 1
+
+	x0:    x.x0   @test(eq, {})
+	x1:    x.x1   @test(eq, {})
+	last:  x.f69  @test(eq, 69)
+	count: len(x) @test(eq, 72)
+}
+
+equal: {
+	a: {for i in _r {"f\(i)": i}}
+	// b has the fields of a in the opposite order.
+	b: {for i in list.Range(69, -1, -1) {"f\(i)": i}}
+	c: {for i in _r {"f\(i)": i}, f70: 70}
+	d: {for i in list.Range(0, 69, 1) {"f\(i)": i}, f69: 70}
+
+	same:     a == b       @test(eq, true)
+	extra:    a == c       @test(eq, false)
+	missing:  c == a       @test(eq, false)
+	differ:   a == d       @test(eq, false)
+	unified:  (a & b) == a @test(eq, true)
+	conflict: a & d        @test(err, code=eval, at=f69, contains="conflicting values")
+
+	// o has an optional field, which is not a field to compare, and p has
+	// the same field as a regular one.
+	o: {for i in _r {"f\(i)": i}, o?: 1}
+	p: {for i in _r {"f\(i)": i}, o: 1}
+
+	optional:        a == o @test(eq, true)
+	optionalSwapped: o == a @test(eq, true)
+	regular:         o == p @test(eq, false)
+	regularSwapped:  p == o @test(eq, false)
+
+	la: [for i in _r {i}]
+	lb: list.Range(0, 70, 1)
+	lc: list.Concat([list.Range(0, 69, 1), [70]])
+
+	listSame:     la == lb        @test(eq, true)
+	listDiffer:   la == lc        @test(eq, false)
+	listShorter:  la == lb[:69]   @test(eq, false)
+	listUnified:  (la & lb) == la @test(eq, true)
+	listConflict: la & lc         @test(err, code=eval, at="69", contains="conflicting values")
+}
+
+// lists selects elements of wide lists by index, including a list whose arcs
+// also hold a definition.
+lists: {
+	l: [for i in _r {i}]
+
+	first: l[0]  @test(eq, 0)
+	last:  l[69] @test(eq, 69)
+	past:  l[70] @test(err, code=eval, contains="index out of range [70] with length 70")
+
+	withDef: {
+		#d: 1
+		[for i in _r {i}]
+	}
+	defFirst: withDef[0]   @test(eq, 0)
+	defLast:  withDef[69]  @test(eq, 69)
+	defPast:  withDef[70]  @test(err, code=eval, contains="index out of range [70] with length 70")
+	def:      withDef.#d   @test(eq, 1)
+	defSame:  withDef == l @test(eq, true)
+	defLen:   len(withDef) @test(eq, 70)
+}
+
+disjunction: {
+	w: {for i in _r {"f\(i)": i}}
+
+	default:     *w | {}
+	defaultSame: default == w @test(eq, true)
+	defaultLast: default.f69  @test(eq, 69)
+
+	// dedup has two equal disjuncts, which disjunction deduplicates.
+	dedup:     {for i in _r {"f\(i)": i}} | {for i in _r {"f\(i)": i}}
+	dedupSame: dedup == w @test(eq, true)
+	dedupLast: dedup.f69  @test(eq, 69)
+
+	// pick has two disjuncts which differ in every field.
+	pick:      ({for i in _r {"f\(i)": i}} | {for i in _r {"f\(i)": i + 1}}) & {f69: 70}
+	pickFirst: pick.f0 @test(eq, 1)
+
+	// cross is a struct with a wide field which a cross product of two
+	// disjunctions clones.
+	cross: {
+		v: {for i in _r {"f\(i)": i}}
+	} & (*{a: 1} | {b: 1}) & (*{c: 1} | {d: 1})
+	crossLast: cross.v.f69 @test(eq, 69)
+
+	// wideCross is a wide struct which resolves to the default of a cross
+	// product of two disjunctions, discarding its own arcs.
+	wideCross: {for i in _r {"f\(i)": i}} & (*{a: 1} | {b: 1}) & (*{c: 1} | {d: 1})
+	wideCrossLast: wideCross.f69  @test(eq, 69)
+	wideCrossA:    wideCross.a    @test(eq, 1)
+	wideCrossLen:  len(wideCross) @test(eq, 72)
+
+	// partial is a wide struct whose disjuncts are compared before they are
+	// finalized. Two remain, {a: 1, x: 1} and {x: 1}, which differ in a.
+	partial: {for i in _r {"f\(i)": i}}
+	partial: {a: 1} | {x: 1}
+	partial: {a: partial} | {x: 1}
+	partialX:   partial.x            @test(err, code=incomplete, contains="unresolved disjunction")
+	partialTwo: (partial & {a: 2}).a @test(eq, 2)
+	partialOne: (partial & {a: 1}).x @test(eq, 1)
+}
+
+closedness: {
+	#W: {for i in _r {"f\(i)": int}}
+
+	ok:     #W & {for i in _r {"f\(i)": i}}
+	okLast: ok.f69         @test(eq, 69)
+	extra:  #W & {f70: 70} @test(err, code=eval, at=f70, contains="field not allowed")
+
+	// closedOrOpen has a closed and an open disjunct with the same fields,
+	// which disjunction deduplicates by merging their closedness.
+	closedOrOpen:      (#W & lookup.w) | lookup.w
+	closedOrOpenExtra: (closedOrOpen & {f70: 70}).f70 @test(eq, 70)
+
+	// #Merged unifies two embedded disjunctions with wide fields which
+	// only one disjunct of the first allows, so that the fields each
+	// disjunct allows are kept as equal disjuncts are merged.
+	#Embedded: {
+		*{} | {for i in _r {"f\(i)": string}}
+		*{} | {b: int}
+	}
+	#Merged: #Embedded & {for i in _r {"f\(i)": string}}
+	mergedOther: (#Merged & {b: 1}).b       @test(eq, 1)
+	mergedLast:  (#Merged & {f69: "x"}).f69 @test(eq, "x")
+	mergedExtra: #Merged & {c: 1}           @test(err, code=eval, contains="field not allowed")
+}
+
+// cycle instantiates an inline struct again with the same arguments while it
+// is being evaluated, which is a structural cycle. Telling so compares the
+// operands of both instantiations, which are looked up in wide structs.
+cycle: {
+	// scope is a wide struct which holds the template.
+	scope: {
+		for i in _r {"f\(i)": i}
+		g: {
+			x: _
+			let X = x
+			out: {n: _, out: (X & {x: X}).out}
+		}
+		out: (g & {x: g}).out @test(err, code=structural_cycle, contains="structural cycle")
+	}
+
+	// template is a wide struct itself.
+	template: {
+		g: {
+			for i in _r {"f\(i)": i}
+			x: _
+			let X = x
+			out: {n: _, out: (X & {x: X}).out}
+		}
+		out: (g & {x: g}).out @test(err, code=structural_cycle, contains="structural cycle")
+	}
+}
+
+selectors: {
+	w: {for i in _r {"f\(i)": i}}
+
+	// byKey selects each field of w by its key.
+	byKey:     {for k, v in w {(k): w[k] + v}}
+	byKeyLast: byKey.f69                            @test(eq, 138)
+	sum:       list.Sum([for k, _ in w {w[k]}])     @test(eq, 2415)
+	fields:    w.f1 + w.f17 + w.f63 + w.f64 + w.f69 @test(eq, 214)
+}
+
+data: {
+	w: {for i in _r {"f\(i)": i}}
+
+	roundTrip: json.Unmarshal(json.Marshal(w)) == w @test(eq, true)
+
+	// matchN converts its finalized operand to data.
+	match:     w & matchN(1, [{f69: 69, ...}])
+	matchLast: match.f69 @test(eq, 69)
+	noMatch:   w & matchN(1, [{f69: 0, ...}]) @test(err, code=eval, contains="does not satisfy matchN")
+}
+
+sharing: {
+	w:    {for i in _r {"f\(i)": i}} @test(shareID=W)
+	a:    w                          @test(shareID=W)
+	b:    a                          @test(shareID=W)
+	last: b.f69                      @test(eq, 69)
+}
+-- out/errors.txt --
+[incomplete] lookup.missing: undefined field: f70:
+    ./in.cue:14:13
+    ./in.cue:9:2
+[incomplete] kinds.optional: cannot reference optional field: o:
+    ./in.cue:31:14
+[incomplete] kinds.required: required field missing: r:
+    ./in.cue:32:14
+[incomplete] dropped.x: undefined field: x:
+    ./in.cue:47:11
+    ./in.cue:41:2
+[incomplete] dropped.y: undefined field: y:
+    ./in.cue:48:11
+    ./in.cue:41:2
+[eval] equal.conflict.f69: conflicting values 69 and 70:
+    ./in.cue:78:28
+    ./in.cue:82:55
+    ./in.cue:89:12
+    ./in.cue:89:16
+[eval] equal.listConflict.69: conflicting values 69 and 70:
+    ./in.cue:101:20
+    ./in.cue:103:42
+    ./in.cue:109:16
+    ./in.cue:109:21
+[eval] lists.past: index out of range [70] with length 70:
+    ./in.cue:119:11
+    ./in.cue:115:2
+[eval] lists.defPast: index out of range [70] with length 70:
+    ./in.cue:127:20
+    ./in.cue:121:2
+[incomplete] disjunction.partialX: unresolved disjunction {f0:0,f1:1,f2:2,f3:3,f4:4,f5:5,f6:6,f7:7,f8:8,f9:9,f10:10,f11:11,f12:12,f13:13,f14:14,f15:15,f16:16,f17:17,f18:18,f19:19,f20:20,f21:21,f22:22,f23:23,f24:24,f25:25,f26:26,f27:27,f28:28,f29:29,f30:30,f31:31,f32:32,f33:33,f34:34,f35:35,f36:36,f37:37,f38:38,f39:39,f40:40,f41:41,f42:42,f43:43,f44:44,f45:45,f46:46,f47:47,f48:48,f49:49,f50:50,f51:51,f52:52,f53:53,f54:54,f55:55,f56:56,f57:57,f58:58,f59:59,f60:60,f61:61,f62:62,f63:63,f64:64,f65:65,f66:66,f67:67,f68:68,f69:69,a:1,x:1} | {f0:0,f1:1,f2:2,f3:3,f4:4,f5:5,f6:6,f7:7,f8:8,f9:9,f10:10,f11:11,f12:12,f13:13,f14:14,f15:15,f16:16,f17:17,f18:18,f19:19,f20:20,f21:21,f22:22,f23:23,f24:24,f25:25,f26:26,f27:27,f28:28,f29:29,f30:30,f31:31,f32:32,f33:33,f34:34,f35:35,f36:36,f37:37,f38:38,f39:39,f40:40,f41:41,f42:42,f43:43,f44:44,f45:45,f46:46,f47:47,f48:48,f49:49,f50:50,f51:51,f52:52,f53:53,f54:54,f55:55,f56:56,f57:57,f58:58,f59:59,f60:60,f61:61,f62:62,f63:63,f64:64,f65:65,f66:66,f67:67,f68:68,f69:69,x:1} (type struct):
+    ./in.cue:168:14
+[eval] closedness.extra.f70: field not allowed:
+    ./in.cue:178:16
+[eval] closedness.mergedExtra.c: field not allowed:
+    ./in.cue:195:26
+[incomplete] cycle.scope.g.out.out: undefined field: out:
+    ./in.cue:208:34
+    ./in.cue:208:22
+[structural_cycle] cycle.scope.out.out.out: structural cycle:
+    ./in.cue:208:21
+[incomplete] cycle.template.g.out.out: undefined field: out:
+    ./in.cue:219:34
+    ./in.cue:219:22
+[structural_cycle] cycle.template.out.out.out: structural cycle:
+    ./in.cue:219:21
+[eval] data.noMatch.f69: conflicting values 0 and 69:
+    ./in.cue:243:34
+data.noMatch: invalid value {f0:0,f1:1,f2:2,f3:3,f4:4,f5:5,f6:6,f7:7,f8:8,f9:9,f10:10,f11:11,f12:12,f13:13,f14:14,f15:15,f16:16,f17:17,f18:18,f19:19,f20:20,f21:21,f22:22,f23:23,f24:24,f25:25,f26:26,f27:27,f28:28,f29:29,f30:30,f31:31,f32:32,f33:33,f34:34,f35:35,f36:36,f37:37,f38:38,f39:39,f40:40,f41:41,f42:42,f43:43,f44:44,f45:45,f46:46,f47:47,f48:48,f49:49,f50:50,f51:51,f52:52,f53:53,f54:54,f55:55,f56:56,f57:57,f58:58,f59:59,f60:60,f61:61,f62:62,f63:63,f64:64,f65:65,f66:66,f67:67,f68:68,f69:69} (does not satisfy matchN): 0 matched, expected 1:
+    ./in.cue:243:17
+    ./in.cue:243:13
+    ./in.cue:243:24
+-- out/eval/stats --
+Leaks:  78
+Freed:  8339
+Reused: 7735
+Allocs: 682
+Retain: 0
+
+Unifications: 4708
+Conjuncts:    11584
+Disjuncts:    66
+Notifications: 1
+
+GenerationMismatch: 5
+
+NumCloseIDs: 1128

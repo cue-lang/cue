@@ -49,7 +49,7 @@ func init() {
 				}
 			},
 		}},
-	})
+	}, "")
 }
 
 // TestCallCtxtValue checks the path and position of a builtin's [cue.Value]

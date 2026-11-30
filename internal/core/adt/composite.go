@@ -1216,7 +1216,6 @@ func (v *Vertex) ScalarCopy() *Vertex {
 	w := *d
 	w.state = nil
 	w.status = finalized
-	w.arcMap = nil // an arc index is never shared between vertices
 	w.Arcs = slices.Clip(d.Arcs)
 
 	// The same as those of d, unless v shares d.

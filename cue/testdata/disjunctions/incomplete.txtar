@@ -113,7 +113,7 @@ crossProduct: {
 	q: {k: string, z: k + "x"}
 	c: {w: 2}
 	d: {w: 3}
-	r1: (q | p) & (c | d) @test(err, code=eval, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
+	r1: (q | p) & (c | d) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
 	r2: (p | q) & (c | d) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
 	r3: (c | d) & (q | p) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
 	r4: (c | d) & (p | q) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
@@ -126,8 +126,8 @@ crossProduct: {
 // disjunction eliminates it.
 earlierDisjunction: {
 	x: {}
-	r1: (x.a | 1) & (2 | 3) @test(err, code=eval, incorrect) @test(err:todo, code=incomplete)
-	r2: (1 | x.a) & (2 | 3) @test(err, code=eval, incorrect) @test(err:todo, code=incomplete)
+	r1: (x.a | 1) & (2 | 3) @test(err, code=incomplete)
+	r2: (1 | x.a) & (2 | 3) @test(err, code=incomplete)
 	r3: (2 | 3) & (x.a | 1) @test(err, code=incomplete)
 	r4: (2 | 3) & (1 | x.a) @test(err, code=incomplete)
 }
@@ -135,7 +135,7 @@ earlierDisjunction: {
 [incomplete] crossProduct.q.z: non-concrete value string in operand to +:
     ./crossproduct.cue:8:20
     ./crossproduct.cue:8:9
-[eval] crossProduct.r1: 2 errors in empty disjunction:
+[incomplete] crossProduct.r1: 2 errors in empty disjunction:
 crossProduct.r1.w: conflicting values 2 and 1:
     ./crossproduct.cue:7:20
     ./crossproduct.cue:9:9
@@ -167,14 +167,14 @@ crossProduct.r4.w: conflicting values 1 and 3:
 crossProduct.r4.z: non-concrete value string in operand to +:
     ./crossproduct.cue:8:20
     ./crossproduct.cue:8:9
-[eval] earlierDisjunction.r1: 2 errors in empty disjunction:
+[incomplete] earlierDisjunction.r1: 2 errors in empty disjunction:
 earlierDisjunction.r1: conflicting values 2 and 1:
     ./crossproduct.cue:24:13
     ./crossproduct.cue:24:19
 earlierDisjunction.r1: conflicting values 3 and 1:
     ./crossproduct.cue:24:13
     ./crossproduct.cue:24:23
-[eval] earlierDisjunction.r2: 2 errors in empty disjunction:
+[incomplete] earlierDisjunction.r2: 2 errors in empty disjunction:
 earlierDisjunction.r2: conflicting values 2 and 1:
     ./crossproduct.cue:25:7
     ./crossproduct.cue:25:19

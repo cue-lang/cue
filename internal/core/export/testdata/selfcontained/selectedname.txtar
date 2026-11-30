@@ -1,0 +1,46 @@
+// A name which the exported value only selects cannot be captured, so a
+// generated let need not avoid it.
+#inlineImports: true
+
+-- cue.mod/module.cue --
+module: "mod.test/a"
+language: version: "v0.9.0"
+
+-- in.cue --
+import "mod.test/a/pkg"
+
+x: pkg.a.b.c
+y: pkg.a.b
+z: pkg.B
+
+-- pkg/pkg.cue --
+package pkg
+
+a: b: c: d: int
+B: 1
+-- out/self-v3/default --
+import "mod.test/a/pkg"
+
+x: pkg.a.b.c
+y: pkg.a.b
+z: pkg.B
+-- out/self-v3/expand_imports --
+x: B.c
+y: B
+z: 1
+
+//cue:path: "mod.test/a/pkg".a.b
+let B = {c: d: int}
+-- out/self-v3-noshare/default --
+import "mod.test/a/pkg"
+
+x: pkg.a.b.c
+y: pkg.a.b
+z: pkg.B
+-- out/self-v3-noshare/expand_imports --
+x: B.c
+y: B
+z: 1
+
+//cue:path: "mod.test/a/pkg".a.b
+let B = {c: d: int}

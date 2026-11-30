@@ -580,6 +580,10 @@ func (e *exporter) markUsedFeatures(x adt.Expr) {
 				e.usedFeature[f] = x.X
 			}
 
+		case *adt.SelectorExpr:
+			// A selected name is looked up in the value it selects from,
+			// never in scope, so no name bound in scope can capture it.
+
 		default:
 			e.usedFeature[f] = nil
 		}

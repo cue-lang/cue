@@ -10,3 +10,19 @@ out: {
 		v: out.z
 	}
 }
+-- out/self-v3/default --
+z: 3
+shadowed: {
+	z: 4
+	v: ROOT.z
+}
+
+let ROOT = self
+-- out/self-v3-noshare/default --
+z: 3
+shadowed: {
+	z: 4
+	v: ROOT.z
+}
+
+let ROOT = self

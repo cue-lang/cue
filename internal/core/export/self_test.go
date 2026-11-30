@@ -53,20 +53,6 @@ func TestSelfContained(t *testing.T) {
 			// replace the comprehension body with an unrelated reference.
 			"self-v3/selfcontained/issue2944":         `result.tests.0: field not allowed`,
 			"self-v3-noshare/selfcontained/issue2944": `result.tests.0: field not allowed`,
-
-			// A reference into the exported value is an identifier for the
-			// field it selects first, which does not resolve where the value
-			// gets the field from an embedding, a comprehension or a
-			// unification, which another field of the same name captures, and
-			// which is lost for a list element.
-			"self-v3/selfcontained/rootfields":              `embedded: reference "y" not found`,
-			"self-v3-noshare/selfcontained/rootfields":      `embedded: reference "y" not found`,
-			"self-v3/selfcontained/rootfieldsunify":         `p: reference "y" not found`,
-			"self-v3-noshare/selfcontained/rootfieldsunify": `p: reference "y" not found`,
-			"self-v3/selfcontained/rootfieldshadow":         `out.shadowed.v: conflicting values 4 and 3`,
-			"self-v3-noshare/selfcontained/rootfieldshadow": `out.shadowed.v: conflicting values 4 and 3`,
-			"self-v3/selfcontained/rootlist":                `out.1.a is _ rather than 1`,
-			"self-v3-noshare/selfcontained/rootlist":        `out.1.a is _ rather than 1`,
 		},
 	}
 

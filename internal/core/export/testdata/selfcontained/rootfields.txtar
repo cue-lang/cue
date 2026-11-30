@@ -22,3 +22,55 @@ out: {
 	hoisted1: #D
 	hoisted2: #D
 }
+-- out/self-v3/default --
+{
+	y: string
+	#x: a: string
+}
+for k, v in {c: 1} {
+	(k): v
+}
+embedded:      ROOT.y
+comprehension: ROOT.c
+shadowed: {
+	y: 2
+	v: ROOT.y
+}
+hoisted1: D.#x_1
+hoisted2: D.#x_1
+
+let ROOT = self
+
+//cue:path: #D
+let D = {
+	#x_1: {
+		v: ROOT.#x.a
+		w: 1
+	}
+}
+-- out/self-v3-noshare/default --
+{
+	y: string
+	#x: a: string
+}
+for k, v in {c: 1} {
+	(k): v
+}
+embedded:      ROOT.y
+comprehension: ROOT.c
+shadowed: {
+	y: 2
+	v: ROOT.y
+}
+hoisted1: D.#x_1
+hoisted2: D.#x_1
+
+let ROOT = self
+
+//cue:path: #D
+let D = {
+	#x_1: {
+		v: ROOT.#x.a
+		w: 1
+	}
+}

@@ -39,7 +39,7 @@ a: b~(B): {
 -- out/self/default --
 {
 	x: string
-	y: x
+	y: ROOT.x
 
 	// TODO: use with non-concrete value. Right now, this causes the reference
 	// above to not shorten (it will point to b, instead of x, as x won't be
@@ -50,7 +50,7 @@ a: b~(B): {
 	"y"~(Y): "foo"
 	enclosed: {
 		x~(V): string
-		y:     enclosed.x
+		y:     ROOT.enclosed.x
 		z:     V
 
 		// Comment.
@@ -70,6 +70,8 @@ a: b~(B): {
 	other: [string]~(INNER,_): name: INNER
 }
 name: "a"
+
+let ROOT = self
 
 //cue:path: ext
 let EXT = {

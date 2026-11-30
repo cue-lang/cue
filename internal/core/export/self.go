@@ -30,8 +30,9 @@ import (
 // This file contains the algorithm to contain a self-contained CUE file.
 
 // TODO:
-// - Handle below edge cases where a reference directly references the root
-//   of the exported main tree.
+// - Handle a reference to the root of the exported main tree itself, which
+//   dependency analysis does not report, and references into it without
+//   aliasv2; see [pivotter.linkDependencies].
 // - Inline smallish structs that themselves do not have outside
 //   references.
 // - Overall better inlining.
@@ -74,6 +75,16 @@ func (e *exporter) completePivot(f *ast.File) {
 			break
 		}
 	}
+	if r := s.root; r.needTopLevel && len(r.path) > 0 {
+		// The exported value is the top level of the file, which self
+		// refers to there; see [pivotter.linkDependencies].
+		let := &ast.LetClause{
+			Ident: s.x.ident(r.path[0]),
+			Expr:  ast.NewPredeclared("self"),
+		}
+		ast.SetRelPos(let, token.NewSection)
+		f.Decls = append(f.Decls, let)
+	}
 	f.Decls = append(f.Decls, s.decls...)
 }
 
@@ -103,6 +114,10 @@ type pivotter struct {
 
 	// def is the result of [pivotter.defLabel].
 	def adt.Feature
+
+	// root is the value being exported. Its path, if any, is a let bound to
+	// it; see [pivotter.linkDependencies].
+	root *depData
 
 	decls []ast.Decl
 }
@@ -153,6 +168,7 @@ func (p *pivotter) linkDependencies(v *adt.Vertex) {
 
 	// Explicitly add the root of the configuration.
 	p.markIncluded(v)
+	p.root = p.depsMap[v]
 
 	// Link one parent up
 	for _, d := range p.depsMap {
@@ -181,6 +197,20 @@ func (p *pivotter) linkDependencies(v *adt.Vertex) {
 		if d.parent == nil {
 			p.makeParentPath(d)
 		}
+	}
+
+	// A field of the exported value need not be declared where a reference
+	// could see it, and may be shadowed there, so refer to it through a let
+	// bound to self, which aliasv2 enables.
+	//
+	// TODO: without aliasv2, a field is referred to by its name, which fails
+	// in those cases. Language versions v0.15.0 to v0.17.x can enable aliasv2
+	// with an attribute, which the output then carries, but turning it on
+	// for every export which refers into the exported value would change
+	// the syntax of much output which already works.
+	if p.x.postfixAliases {
+		f, _ := p.x.uniqueFeature("ROOT")
+		p.root.path = []adt.Feature{f}
 	}
 }
 
@@ -378,6 +408,9 @@ func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Ex
 	}
 
 	if len(path) == 0 {
+		// Only a dependency without a path, such as an internal vertex,
+		// gets here. Nothing binds this name, unlike the let which refers
+		// to the exported value.
 		path = append(path, p.x.ctx.StringLabel("ROOT"))
 	}
 

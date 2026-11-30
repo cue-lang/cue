@@ -42,7 +42,7 @@ a: b: {
 c: "out"
 // TODO: should most likely resolve to "out", not c, because b points to
 // outside the exported value
-d: c
+d: ROOT.c
 e: {
 	s: "foo"
 	t: "bar"
@@ -50,4 +50,6 @@ e: {
 f: "a: " + "out"
 g: "a: " + "out"
 s: string
-t: s
+t: ROOT.s
+
+let ROOT = self

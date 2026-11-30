@@ -14,10 +14,12 @@ out: {
 p: D.#x_1
 q: D.#x_1
 
+let ROOT = self
+
 //cue:path: #D
 let D = {
 	#x_1: {
-		v: #x.a
+		v: ROOT.#x.a
 		w: 1
 	}
 }
@@ -26,10 +28,12 @@ let D = {
 p: D.#x_1
 q: D.#x_1
 
+let ROOT = self
+
 //cue:path: #D
 let D = {
 	#x_1: {
-		v: #x.a
+		v: ROOT.#x.a
 		w: 1
 	}
 }

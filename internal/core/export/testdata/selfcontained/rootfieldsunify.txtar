@@ -1,0 +1,9 @@
+# A reference to a field which the exported value gets from another operand
+# of a unification resolves.
+#path: out
+
+-- in.cue --
+_base: y: string
+out: _base & {
+	p: out.y
+}

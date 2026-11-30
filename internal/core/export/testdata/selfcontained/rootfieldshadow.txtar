@@ -1,0 +1,12 @@
+# A reference to a field of the exported value resolves to it where another
+# field of the same name shadows it.
+#path: out
+
+-- in.cue --
+out: {
+	z: 3
+	shadowed: {
+		z: 4
+		v: out.z
+	}
+}

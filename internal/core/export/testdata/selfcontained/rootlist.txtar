@@ -1,0 +1,5 @@
+# A reference to an element of the exported list resolves.
+#path: out
+
+-- in.cue --
+out: [1, {a: out[0]}]

@@ -1,0 +1,24 @@
+# A reference to a field which the exported value gets from an embedding or
+# a comprehension resolves, also where another field shadows it, and from a
+# hoisted value.
+#path: out
+
+-- in.cue --
+_base: {
+	y: string
+	#x: a: string
+}
+#D: {v: out.#x.a, w: 1}
+out: {
+	_base
+	for k, v in {c: 1} {(k): v}
+
+	embedded:      out.y
+	comprehension: out.c
+	shadowed: {
+		y: 2
+		v: out.y
+	}
+	hoisted1: #D
+	hoisted2: #D
+}

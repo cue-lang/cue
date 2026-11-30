@@ -978,11 +978,10 @@ func TestFields(t *testing.T) {
 		path:  "p",
 		res:   `{[_|_ // p: undefined field: foo]:int,a:"x",}`,
 	}, {
-		// TODO: list the label's error, as with a plain reference.
 		opts:  []cue.Option{cue.Patterns(true)},
 		value: `s: {}, p: {[(s.foo & =~"a")]: int, a: "x"}`,
 		path:  "p",
-		res:   `{[s.foo & {=~"a"}]:int,a:"x",}`,
+		res:   `{[_|_ // p: invalid pattern label: undefined field: foo]:int,a:"x",}`,
 	}, {
 		// The constraint refers back to itself through a disjunction.
 		opts:  []cue.Option{cue.Patterns(true)},

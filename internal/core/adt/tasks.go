@@ -299,13 +299,26 @@ func processPatternConstraint(ctx *OpContext, t *task, mode runMode) *Bottom {
 	if v == nil {
 		return nil
 	}
+	// evalState leaves the error of a unification such as s.foo & =~"a" in
+	// the vertex it returns. Report it at this struct and use it as the pattern.
+	var err *Bottom
+	if x, ok := v.(*Vertex); ok {
+		if b := x.Bottom(); b != nil {
+			err = &Bottom{
+				Code: b.Code,
+				Node: n.node,
+				Err:  errors.Wrap(ctx.NewPosf(Pos(field.Filter), "invalid pattern label"), b.Err),
+			}
+			v = err
+		}
+	}
 
 	// Do not update the CloseInfo, as we are passing the constraint value
 	// unevaluated.
 	ci := t.id
 
 	n.insertPattern(v, MakeConjunct(t.env, t.x, ci))
-	return nil
+	return err
 }
 
 func processComprehension(ctx *OpContext, t *task, mode runMode) *Bottom {

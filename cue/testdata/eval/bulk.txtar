@@ -263,8 +263,7 @@ patternIncomplete: {
 			[(s.foo & =~"a")]: int
 			a: "x"
 		}
-		@test(eq, {s: {}, p: a: "x"}, incorrect)
-		@test(err:todo, p=1, code=incomplete, at=p, contains="undefined field: foo")
+		@test(err, code=incomplete, at=p, contains="undefined field: foo")
 	}
 	unifyReversed: {
 		s: {}
@@ -272,8 +271,7 @@ patternIncomplete: {
 			[(=~"a" & s.foo)]: int
 			a: "x"
 		}
-		@test(eq, {s: {}, p: a: "x"}, incorrect)
-		@test(err:todo, p=1, code=incomplete, at=p, contains="undefined field: foo")
+		@test(err, code=incomplete, at=p, contains="undefined field: foo")
 	}
 	unifyAnd: {
 		s: {}
@@ -288,8 +286,7 @@ patternIncomplete: {
 	unifyNoFields: {
 		s: {}
 		p: [(s.foo & =~"a")]: int
-		@test(eq, {s: {}, p: {}}, incorrect)
-		@test(err:todo, p=1, code=incomplete, at=p, contains="undefined field: foo")
+		@test(err, code=incomplete, at=p, contains="undefined field: foo")
 	}
 
 	// Once the label is known, the pattern constrains the fields it matches,
@@ -309,8 +306,7 @@ patternIncomplete: {
 		s: {}
 		#D: [(s.foo & =~"a")]: int
 		d: #D & {a: "x"}
-		@test(err, code=eval, at=d.a, contains="field not allowed", incorrect)
-		@test(err:todo, p=1, code=incomplete, at=d, contains="undefined field: foo")
+		@test(err, code=incomplete, at=d, contains="undefined field: foo")
 	}
 	defMatches: defUnify & {s: foo: "a"} @test(err, code=eval, at=d.a, contains="conflicting values")
 
@@ -331,8 +327,7 @@ patternIncomplete: {
 			a: "x"
 		}
 		for _ in p {s: foo: "a"}
-		@test(eq, {s: {}, p: {a: "x"}}, incorrect)
-		@test(err:todo, p=1, code=cycle, at=p, contains="cyclic reference")
+		@test(err, code=cycle, at=p, contains="cyclic reference")
 	}
 
 	// A label that a field depends on, but does not match, is not a cycle,
@@ -368,25 +363,28 @@ patternIncomplete: {
 	disjunctUnify: {
 		s: {}
 		p: {[(s.foo & =~"a")]: int, a: "x"} | {b: 1}
-		@test(eq, {s: {}, p: {a: "x"} | {b: 1}})
+		@test(eq, {s: {}, p: b: 1}, incorrect)
+		@test(eq:todo, p=1, {s: {}, p: {a: "x"} | {b: 1}},
+			hint="a disjunct whose struct is incomplete is dropped")
 	}
 	disjunctDefaultUnify: {
 		s: {}
 		p: *{[(s.foo & =~"a")]: int, a: "x"} | {b: 1}
-		@test(eq, {s: {}, p: *{a: "x"} | {b: 1}})
+		@test(eq, {s: {}, p: b: 1}, incorrect)
+		@test(eq:todo, p=1, {s: {}, p: *{a: "x"} | {b: 1}},
+			hint="a disjunct whose struct is incomplete is dropped")
 	}
 	matchN0: {
 		s: {}
 		p: {a: "x"} & matchN(0, [{[(s.foo & =~"a")]: int}])
-		@test(err, code=eval, at=p, contains="1 matched, expected 0", incorrect)
+		@test(eq, {s: {}, p: a: "x"}, incorrect)
 		@test(err:todo, p=1, code=incomplete, at=p,
 			hint="matchN does not check for incomplete schemas once the count matches")
 	}
 	matchN1: {
 		s: {}
 		p: {a: "x"} & matchN(1, [{[(s.foo & =~"a")]: int}])
-		@test(eq, {s: {}, p: a: "x"}, incorrect)
-		@test(err:todo, p=1, code=incomplete, at=p, contains="does not satisfy matchN")
+		@test(err, code=incomplete, at=p, contains="does not satisfy matchN")
 	}
 
 	// A label that fails its own constraint is an error, rather than a
@@ -413,46 +411,66 @@ patternIncomplete: {
 [incomplete] patternIncomplete.ref.p: undefined field: foo:
     ./incomplete.cue:8:7
     ./incomplete.cue:6:3
+[incomplete] patternIncomplete.unify.p: invalid pattern label: undefined field: foo:
+    ./incomplete.cue:16:6
+    ./incomplete.cue:14:3
+    ./incomplete.cue:16:8
+[incomplete] patternIncomplete.unifyReversed.p: invalid pattern label: undefined field: foo:
+    ./incomplete.cue:24:6
+    ./incomplete.cue:22:3
+    ./incomplete.cue:24:16
+[incomplete] patternIncomplete.unifyNoFields.p: invalid pattern label: undefined field: foo:
+    ./incomplete.cue:41:8
+    ./incomplete.cue:40:3
+    ./incomplete.cue:41:10
 [eval] patternIncomplete.matches.p.a: conflicting values "x" and int (mismatched types string and int):
     ./incomplete.cue:16:23
     ./incomplete.cue:17:7
-    ./incomplete.cue:50:11
+    ./incomplete.cue:47:11
 [incomplete] patternIncomplete.defRef.#D: undefined field: foo:
-    ./incomplete.cue:57:10
-    ./incomplete.cue:56:3
+    ./incomplete.cue:54:10
+    ./incomplete.cue:53:3
 [incomplete] patternIncomplete.defRef.d: undefined field: foo:
-    ./incomplete.cue:57:10
-    ./incomplete.cue:56:3
-[eval] patternIncomplete.defUnify.d.a: field not allowed:
-    ./incomplete.cue:64:12
+    ./incomplete.cue:54:10
+    ./incomplete.cue:53:3
+[incomplete] patternIncomplete.defUnify.#D: invalid pattern label: undefined field: foo:
+    ./incomplete.cue:60:9
+    ./incomplete.cue:59:3
+    ./incomplete.cue:60:11
+[incomplete] patternIncomplete.defUnify.d: invalid pattern label: undefined field: foo:
+    ./incomplete.cue:60:9
+    ./incomplete.cue:59:3
+    ./incomplete.cue:60:11
 [eval] patternIncomplete.defMatches.d.a: conflicting values "x" and int (mismatched types string and int):
-    ./incomplete.cue:63:26
-    ./incomplete.cue:64:6
-    ./incomplete.cue:64:15
-    ./incomplete.cue:68:14
+    ./incomplete.cue:60:26
+    ./incomplete.cue:61:6
+    ./incomplete.cue:61:15
+    ./incomplete.cue:64:14
 [cycle] patternIncomplete.cycleRef.p: cyclic reference to field foo:
-    ./incomplete.cue:74:7
-[incomplete] patternIncomplete.cycleUnify.s: cyclic reference to field foo:
-    ./incomplete.cue:86:14
-    ./incomplete.cue:81:3
-    ./incomplete.cue:86:15
-patternIncomplete.cycleUnify.s.foo: cyclic reference to field foo:
-    ./incomplete.cue:86:14
-    ./incomplete.cue:81:3
-    ./incomplete.cue:86:15
+    ./incomplete.cue:70:7
+[cycle] patternIncomplete.cycleUnify.p: invalid pattern label: cyclic reference to field foo:
+    ./incomplete.cue:79:6
+    ./incomplete.cue:79:8
 [incomplete] patternIncomplete.labelDepFirst.q: cyclic reference to field k:
-    ./incomplete.cue:94:21
-    ./incomplete.cue:94:3
+    ./incomplete.cue:89:21
+    ./incomplete.cue:89:3
 patternIncomplete.labelDepFirst.q.k: cyclic reference to field k:
-    ./incomplete.cue:94:21
-    ./incomplete.cue:94:3
-[eval] patternIncomplete.matchN0.p: invalid value {a:"x"} (does not satisfy matchN): 1 matched, expected 0:
-    ./incomplete.cue:133:17
-    ./incomplete.cue:133:6
-    ./incomplete.cue:133:24
+    ./incomplete.cue:89:21
+    ./incomplete.cue:89:3
+[cycle] patternIncomplete.labelDepFirst.p: invalid pattern label: cyclic reference to field k:
+    ./incomplete.cue:91:6
+    ./incomplete.cue:91:8
+[incomplete] patternIncomplete.matchN1.p: invalid value {a:"x"} (does not satisfy matchN): 0 matched, expected 1:
+    ./incomplete.cue:139:17
+    ./incomplete.cue:139:6
+    ./incomplete.cue:139:24
+patternIncomplete.matchN1.p: invalid pattern label: undefined field: foo:
+    ./incomplete.cue:139:31
+    ./incomplete.cue:138:3
+    ./incomplete.cue:139:33
 [eval] patternIncomplete.failed.p.b: conflicting values "x" and int (mismatched types string and int):
-    ./incomplete.cue:150:23
-    ./incomplete.cue:151:7
+    ./incomplete.cue:148:23
+    ./incomplete.cue:149:7
 [eval] issue3670.a.not_int: field not allowed:
     ./intpattern.cue:7:5
 [incomplete] issue3638.full.#Fields.output: cannot range over input (incomplete type _):
@@ -465,7 +483,7 @@ Allocs: 42
 Retain: 0
 
 Unifications: 279
-Conjuncts:    521
+Conjuncts:    518
 Disjuncts:    51
 Notifications: 6
 

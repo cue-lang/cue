@@ -971,6 +971,19 @@ func TestFields(t *testing.T) {
 		value: `{[1, 2, ...int], [string]: int}`,
 		res:   `{[>=2]:int,[string]:int,0:1,1:2,}`,
 	}, {
+		// An incomplete label is listed as a pattern, whether the label is
+		// a plain reference or a unification.
+		opts:  []cue.Option{cue.Patterns(true)},
+		value: `s: {}, p: {[s.foo]: int, a: "x"}`,
+		path:  "p",
+		res:   `{[_|_ // p: undefined field: foo]:int,a:"x",}`,
+	}, {
+		// TODO: list the label's error, as with a plain reference.
+		opts:  []cue.Option{cue.Patterns(true)},
+		value: `s: {}, p: {[(s.foo & =~"a")]: int, a: "x"}`,
+		path:  "p",
+		res:   `{[s.foo & {=~"a"}]:int,a:"x",}`,
+	}, {
 		// The constraint refers back to itself through a disjunction.
 		opts:  []cue.Option{cue.Patterns(true)},
 		value: `#A: [string]: {x: #A} | {x: #B}, #B: [string]: {x: #A} | {x: #B}`,

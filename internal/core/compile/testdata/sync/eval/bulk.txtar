@@ -1,5 +1,6 @@
 // Tests bulk pattern constraints including pattern cycles, multiple pattern
-// constraints, and field-not-allowed errors from pattern constraint closedness.
+// constraints, incomplete or invalid pattern labels, and field-not-allowed
+// errors from pattern constraint closedness.
 // Also covers regressions: issue 2109 (pattern cycle detection), issue 3638
 // (closedness/default markers erased in multiple contexts), and issue 3670
 // (int pattern incorrectly allowing non-int fields).
@@ -176,6 +177,131 @@ patternDefaults: {
 		if true {c: 1}
 	}
 }
+-- incomplete.cue --
+// A pattern whose label is incomplete may still constrain fields once the
+// label is known, so the struct holding it is incomplete, whatever form the
+// label takes.
+patternIncomplete: {
+	ref: {
+		s: {}
+		p: {
+			[s.foo]: int
+			a: "x"
+		}
+	}
+	unify: {
+		s: {}
+		p: {
+			[(s.foo & =~"a")]: int
+			a: "x"
+		}
+	}
+	unifyReversed: {
+		s: {}
+		p: {
+			[(=~"a" & s.foo)]: int
+			a: "x"
+		}
+	}
+	unifyAnd: {
+		s: {}
+		p: {
+			[and([s.foo, =~"a"])]: int
+			a: "x"
+		}
+	}
+	unifyNoFields: {
+		s: {}
+		p: [(s.foo & =~"a")]: int
+	}
+
+	// Once the label is known, the pattern constrains the fields it matches,
+	// and only those.
+	matches: unify & {s: foo: "a"}
+	noMatch: unify & {s: foo: "ab"}
+
+	// A definition holding such a pattern does not yet reject the fields
+	// that the pattern may allow.
+	defRef: {
+		s: {}
+		#D: [s.foo]: int
+		d: #D & {a: "x"}
+	}
+	defUnify: {
+		s: {}
+		#D: [(s.foo & =~"a")]: int
+		d: #D & {a: "x"}
+	}
+	defMatches: defUnify & {s: foo: "a"}
+
+	// A label that depends on the fields its own struct holds is a cycle.
+	cycleRef: {
+		s: {}
+		p: {
+			[s.foo]: int
+			a: "x"
+		}
+		for _ in p {s: foo: "a"}
+	}
+	cycleUnify: {
+		s: {}
+		p: {
+			[(s.foo & =~"a")]: int
+			a: "x"
+		}
+		for _ in p {s: foo: "a"}
+	}
+
+	// A label that a field depends on, but does not match, is not a cycle,
+	// in either field order.
+	labelDepFirst: {
+		q: {if p.a != _|_ {k: "zz"}}
+		p: {
+			[(q.k & string)]: int
+			a: "x"
+		}
+	}
+	labelDepLast: {
+		p: {
+			[(q.k & string)]: int
+			a: "x"
+		}
+		q: {if p.a != _|_ {k: "zz"}}
+	}
+
+	// Neither a disjunct nor a matchN schema holding an incomplete pattern
+	// is decided yet.
+	disjunctRef: {
+		s: {}
+		p: {[s.foo]: int, a: "x"} | {b: 1}
+	}
+	disjunctUnify: {
+		s: {}
+		p: {[(s.foo & =~"a")]: int, a: "x"} | {b: 1}
+	}
+	disjunctDefaultUnify: {
+		s: {}
+		p: *{[(s.foo & =~"a")]: int, a: "x"} | {b: 1}
+	}
+	matchN0: {
+		s: {}
+		p: {a: "x"} & matchN(0, [{[(s.foo & =~"a")]: int}])
+	}
+	matchN1: {
+		s: {}
+		p: {a: "x"} & matchN(1, [{[(s.foo & =~"a")]: int}])
+	}
+
+	// A label that fails its own constraint is an error, rather than a
+	// pattern matching its value without the constraint.
+	failed: {
+		s: foo: "b"
+		p: {
+			[(s.foo & =~"a")]: int
+			b: "x"
+		}
+	}
+}
 -- out/compile --
 --- defaults.cue
 {
@@ -238,6 +364,183 @@ patternDefaults: {
     c: (〈0;#a〉 & {
       z: 4
     })
+  }
+}
+--- incomplete.cue
+{
+  patternIncomplete: {
+    ref: {
+      s: {}
+      p: {
+        [〈1;s〉.foo]: int
+        a: "x"
+      }
+    }
+    unify: {
+      s: {}
+      p: {
+        [(〈1;s〉.foo & =~"a")]: int
+        a: "x"
+      }
+    }
+    unifyReversed: {
+      s: {}
+      p: {
+        [(=~"a" & 〈1;s〉.foo)]: int
+        a: "x"
+      }
+    }
+    unifyAnd: {
+      s: {}
+      p: {
+        [and([
+          〈2;s〉.foo,
+          =~"a",
+        ])]: int
+        a: "x"
+      }
+    }
+    unifyNoFields: {
+      s: {}
+      p: {
+        [(〈1;s〉.foo & =~"a")]: int
+      }
+    }
+    matches: (〈0;unify〉 & {
+      s: {
+        foo: "a"
+      }
+    })
+    noMatch: (〈0;unify〉 & {
+      s: {
+        foo: "ab"
+      }
+    })
+    defRef: {
+      s: {}
+      #D: {
+        [〈1;s〉.foo]: int
+      }
+      d: (〈0;#D〉 & {
+        a: "x"
+      })
+    }
+    defUnify: {
+      s: {}
+      #D: {
+        [(〈1;s〉.foo & =~"a")]: int
+      }
+      d: (〈0;#D〉 & {
+        a: "x"
+      })
+    }
+    defMatches: (〈0;defUnify〉 & {
+      s: {
+        foo: "a"
+      }
+    })
+    cycleRef: {
+      s: {}
+      p: {
+        [〈1;s〉.foo]: int
+        a: "x"
+      }
+      for _, _ in 〈0;p〉 {
+        s: {
+          foo: "a"
+        }
+      }
+    }
+    cycleUnify: {
+      s: {}
+      p: {
+        [(〈1;s〉.foo & =~"a")]: int
+        a: "x"
+      }
+      for _, _ in 〈0;p〉 {
+        s: {
+          foo: "a"
+        }
+      }
+    }
+    labelDepFirst: {
+      q: {
+        if (〈1;p〉.a != _|_(explicit error (_|_ literal) in source)) {
+          k: "zz"
+        }
+      }
+      p: {
+        [(〈1;q〉.k & string)]: int
+        a: "x"
+      }
+    }
+    labelDepLast: {
+      p: {
+        [(〈1;q〉.k & string)]: int
+        a: "x"
+      }
+      q: {
+        if (〈1;p〉.a != _|_(explicit error (_|_ literal) in source)) {
+          k: "zz"
+        }
+      }
+    }
+    disjunctRef: {
+      s: {}
+      p: ({
+        [〈1;s〉.foo]: int
+        a: "x"
+      }|{
+        b: 1
+      })
+    }
+    disjunctUnify: {
+      s: {}
+      p: ({
+        [(〈1;s〉.foo & =~"a")]: int
+        a: "x"
+      }|{
+        b: 1
+      })
+    }
+    disjunctDefaultUnify: {
+      s: {}
+      p: (*{
+        [(〈1;s〉.foo & =~"a")]: int
+        a: "x"
+      }|{
+        b: 1
+      })
+    }
+    matchN0: {
+      s: {}
+      p: ({
+        a: "x"
+      } & matchN(0, [
+        {
+          [(〈2;s〉.foo & =~"a")]: int
+        },
+      ]))
+    }
+    matchN1: {
+      s: {}
+      p: ({
+        a: "x"
+      } & matchN(1, [
+        {
+          [(〈2;s〉.foo & =~"a")]: int
+        },
+      ]))
+    }
+    failed: {
+      s: {
+        foo: "b"
+      }
+      p: {
+        [(〈1;s〉.foo & =~"a")]: int
+        b: "x"
+      }
+    }
   }
 }
 --- intpattern.cue

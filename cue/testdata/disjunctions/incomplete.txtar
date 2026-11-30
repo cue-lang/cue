@@ -102,7 +102,99 @@ issue3680: t2: {
 	x:	{} | {}
 	@test(eq, {x: {} | {a?: _|_, b?: _|_}})
 }
+-- crossproduct.cue --
+// p conflicts with c and d, while q is only incomplete, so the result is the
+// two disjuncts of q. The evaluator eliminates q as incomplete instead, but
+// then the result must at least stay incomplete, in whichever order the
+// disjuncts and the disjunctions are written, as more information may still
+// complete q.
+crossProduct: {
+	p: {k: string, w: 1}
+	q: {k: string, z: k + "x"}
+	c: {w: 2}
+	d: {w: 3}
+	r1: (q | p) & (c | d) @test(err, code=eval, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
+	r2: (p | q) & (c | d) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
+	r3: (c | d) & (q | p) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
+	r4: (c | d) & (p | q) @test(err, code=incomplete, incorrect) @test(eq:todo, {k: string, z: k + "x", w: 2} | {k: string, z: k + "x", w: 3})
+
+	ok1: r1 & {k: "a"} @test(eq, {k: "a", z: "ax", w: 2} | {k: "a", z: "ax", w: 3})
+	ok2: r2 & {k: "a"} @test(eq, {k: "a", z: "ax", w: 2} | {k: "a", z: "ax", w: 3})
+}
+
+// x.a is incomplete, as x is open, so the result is incomplete, whichever
+// disjunction eliminates it.
+earlierDisjunction: {
+	x: {}
+	r1: (x.a | 1) & (2 | 3) @test(err, code=eval, incorrect) @test(err:todo, code=incomplete)
+	r2: (1 | x.a) & (2 | 3) @test(err, code=eval, incorrect) @test(err:todo, code=incomplete)
+	r3: (2 | 3) & (x.a | 1) @test(err, code=incomplete)
+	r4: (2 | 3) & (1 | x.a) @test(err, code=incomplete)
+}
 -- out/errors.txt --
+[incomplete] crossProduct.q.z: non-concrete value string in operand to +:
+    ./crossproduct.cue:8:20
+    ./crossproduct.cue:8:9
+[eval] crossProduct.r1: 2 errors in empty disjunction:
+crossProduct.r1.w: conflicting values 2 and 1:
+    ./crossproduct.cue:7:20
+    ./crossproduct.cue:9:9
+    ./crossproduct.cue:11:11
+    ./crossproduct.cue:11:17
+crossProduct.r1.w: conflicting values 3 and 1:
+    ./crossproduct.cue:7:20
+    ./crossproduct.cue:10:9
+    ./crossproduct.cue:11:11
+    ./crossproduct.cue:11:21
+[incomplete] crossProduct.r2.z: non-concrete value string in operand to +:
+    ./crossproduct.cue:8:20
+    ./crossproduct.cue:8:9
+[incomplete] crossProduct.r3: 2 errors in empty disjunction:
+crossProduct.r3.w: conflicting values 1 and 3:
+    ./crossproduct.cue:7:20
+    ./crossproduct.cue:10:9
+    ./crossproduct.cue:13:11
+    ./crossproduct.cue:13:21
+crossProduct.r3.z: non-concrete value string in operand to +:
+    ./crossproduct.cue:8:20
+    ./crossproduct.cue:8:9
+[incomplete] crossProduct.r4: 2 errors in empty disjunction:
+crossProduct.r4.w: conflicting values 1 and 3:
+    ./crossproduct.cue:7:20
+    ./crossproduct.cue:10:9
+    ./crossproduct.cue:14:11
+    ./crossproduct.cue:14:17
+crossProduct.r4.z: non-concrete value string in operand to +:
+    ./crossproduct.cue:8:20
+    ./crossproduct.cue:8:9
+[eval] earlierDisjunction.r1: 2 errors in empty disjunction:
+earlierDisjunction.r1: conflicting values 2 and 1:
+    ./crossproduct.cue:24:13
+    ./crossproduct.cue:24:19
+earlierDisjunction.r1: conflicting values 3 and 1:
+    ./crossproduct.cue:24:13
+    ./crossproduct.cue:24:23
+[eval] earlierDisjunction.r2: 2 errors in empty disjunction:
+earlierDisjunction.r2: conflicting values 2 and 1:
+    ./crossproduct.cue:25:7
+    ./crossproduct.cue:25:19
+earlierDisjunction.r2: conflicting values 3 and 1:
+    ./crossproduct.cue:25:7
+    ./crossproduct.cue:25:23
+[incomplete] earlierDisjunction.r3: 2 errors in empty disjunction:
+earlierDisjunction.r3: conflicting values 1 and 3:
+    ./crossproduct.cue:26:11
+    ./crossproduct.cue:26:23
+earlierDisjunction.r3: undefined field: a:
+    ./crossproduct.cue:26:19
+    ./crossproduct.cue:23:2
+[incomplete] earlierDisjunction.r4: 2 errors in empty disjunction:
+earlierDisjunction.r4: conflicting values 1 and 3:
+    ./crossproduct.cue:27:11
+    ./crossproduct.cue:27:17
+earlierDisjunction.r4: undefined field: a:
+    ./crossproduct.cue:27:23
+    ./crossproduct.cue:23:2
 [incomplete] lookup.y: undefined field: a:
     ./in.cue:17:14
     ./in.cue:14:2
@@ -126,14 +218,14 @@ func.ok1: error in call to encoding/yaml.MarshalStream: non-concrete argument 0:
 func.ok1: error in call to encoding/yaml.Marshal: non-concrete argument 0:
     ./in.cue:36:31
 -- out/eval/stats --
-Leaks:  15
-Freed:  83
-Reused: 62
-Allocs: 36
+Leaks:  26
+Freed:  233
+Reused: 203
+Allocs: 56
 Retain: 0
 
-Unifications: 46
-Conjuncts:    104
-Disjuncts:    42
+Unifications: 103
+Conjuncts:    284
+Disjuncts:    98
 
-NumCloseIDs: 9
+NumCloseIDs: 44

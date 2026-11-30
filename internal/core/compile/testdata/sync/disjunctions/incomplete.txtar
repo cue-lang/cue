@@ -73,7 +73,72 @@ issue3680: t2: {
 	}
 	x:	{} | {}
 }
+-- crossproduct.cue --
+// p conflicts with c and d, while q is only incomplete, so the result is the
+// two disjuncts of q. The evaluator eliminates q as incomplete instead, but
+// then the result must at least stay incomplete, in whichever order the
+// disjuncts and the disjunctions are written, as more information may still
+// complete q.
+crossProduct: {
+	p: {k: string, w: 1}
+	q: {k: string, z: k + "x"}
+	c: {w: 2}
+	d: {w: 3}
+	r1: (q | p) & (c | d)
+	r2: (p | q) & (c | d)
+	r3: (c | d) & (q | p)
+	r4: (c | d) & (p | q)
+
+	ok1: r1 & {k: "a"}
+	ok2: r2 & {k: "a"}
+}
+
+// x.a is incomplete, as x is open, so the result is incomplete, whichever
+// disjunction eliminates it.
+earlierDisjunction: {
+	x: {}
+	r1: (x.a | 1) & (2 | 3)
+	r2: (1 | x.a) & (2 | 3)
+	r3: (2 | 3) & (x.a | 1)
+	r4: (2 | 3) & (1 | x.a)
+}
 -- out/compile --
+--- crossproduct.cue
+{
+  crossProduct: {
+    p: {
+      k: string
+      w: 1
+    }
+    q: {
+      k: string
+      z: (〈0;k〉 + "x")
+    }
+    c: {
+      w: 2
+    }
+    d: {
+      w: 3
+    }
+    r1: ((〈0;q〉|〈0;p〉) & (〈0;c〉|〈0;d〉))
+    r2: ((〈0;p〉|〈0;q〉) & (〈0;c〉|〈0;d〉))
+    r3: ((〈0;c〉|〈0;d〉) & (〈0;q〉|〈0;p〉))
+    r4: ((〈0;c〉|〈0;d〉) & (〈0;p〉|〈0;q〉))
+    ok1: (〈0;r1〉 & {
+      k: "a"
+    })
+    ok2: (〈0;r2〉 & {
+      k: "a"
+    })
+  }
+  earlierDisjunction: {
+    x: {}
+    r1: ((〈0;x〉.a|1) & (2|3))
+    r2: ((1|〈0;x〉.a) & (2|3))
+    r3: ((2|3) & (〈0;x〉.a|1))
+    r4: ((2|3) & (1|〈0;x〉.a))
+  }
+}
 --- in.cue
 {
   issue700: {

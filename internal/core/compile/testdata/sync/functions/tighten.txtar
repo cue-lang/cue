@@ -1334,6 +1334,21 @@ entitlement: {
 	ncLComp:  (func(g: func([for v in [1] {v}]) -> int) -> int: 7)(cbA)
 	ncIdx:    (func(g: func(#Sel.l[_n()]) -> int) -> int: 7)(cbA)
 }
+
+// An error which each disjunct of a failed disjunction in a function body
+// reports alike is reported once, at the field holding the call.
+errorPaths: {
+	d:      func(a: _, b: _) -> _: {v: {t: a} & {t: b} & ({t: _, p?: 1} | {t: _, q?: 2})}
+	merged: d("x", "y")
+	// Likewise when an interpolation wraps the error, and when it is merged
+	// again by an enclosing disjunction.
+	di:           func(a: _, b: _) -> _: {s: "\(v.t)", v: {t: b} & ({t: a, p?: 1} | {t: a, q?: 2})}
+	mergedInterp: di("x", "y")
+	dn: func(a: _, b: _) -> _: {
+		v: {w: {t: b}} & ({w: {t: a, p?: 1} | {t: a, q?: 2}} | {w: {t: a, p?: 1} | {t: a, q?: 2}, z?: 1})
+	}
+	mergedNested: dn("x", "y")
+}
 -- try.cue --
 @experiment(functions)
 @experiment(try)
@@ -2996,6 +3011,60 @@ admission: {
       },
     ]) -> int) -> int: 7(〈0;cbA〉)
     ncIdx: func(g: func(〈0;#Sel〉.l[〈0;_n〉()]) -> int) -> int: 7(〈0;cbA〉)
+  }
+  errorPaths: {
+    d: func(a: _, b: _) -> _: {
+      v: (({
+        t: 〈2;a〉
+      } & {
+        t: 〈2;b〉
+      }) & ({
+        t: _
+        p?: 1
+      }|{
+        t: _
+        q?: 2
+      }))
+    }
+    merged: 〈0;d〉("x", "y")
+    di: func(a: _, b: _) -> _: {
+      s: "\(〈0;v〉.t)"
+      v: ({
+        t: 〈2;b〉
+      } & ({
+        t: 〈2;a〉
+        p?: 1
+      }|{
+        t: 〈2;a〉
+        q?: 2
+      }))
+    }
+    mergedInterp: 〈0;di〉("x", "y")
+    dn: func(a: _, b: _) -> _: {
+      v: ({
+        w: {
+          t: 〈3;b〉
+        }
+      } & ({
+        w: ({
+          t: 〈3;a〉
+          p?: 1
+        }|{
+          t: 〈3;a〉
+          q?: 2
+        })
+      }|{
+        w: ({
+          t: 〈3;a〉
+          p?: 1
+        }|{
+          t: 〈3;a〉
+          q?: 2
+        })
+        z?: 1
+      }))
+    }
+    mergedNested: 〈0;dn〉("x", "y")
   }
 }
 --- try.cue

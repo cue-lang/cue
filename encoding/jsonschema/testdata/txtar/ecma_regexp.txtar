@@ -1,0 +1,80 @@
+# In ECMA-262 patterns with the "u" flag, \s also matches \v and Unicode
+# spaces, and the dot does not match \r, U+2028, or U+2029.
+# Go reads them differently, so err-matches.json fails to match,
+# and the other test files match even though they should not.
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "space": {"type": "string", "pattern": "^\\s$"},
+        "notSpace": {"type": "string", "pattern": "^\\S$"},
+        "dot": {"type": "string", "pattern": "^.$"},
+        "any": {"type": "string", "pattern": "^[\\s\\S]$"},
+        "classSpace": {"type": "string", "pattern": "^[\\sa]$"},
+        "classNotSpace": {"type": "string", "pattern": "^[\\S\\n]$"},
+        "nested": {"type": "string", "pattern": "^[[\\s\\S]\\s$"},
+        "classDot": {"type": "string", "pattern": "^[.]$"},
+        "classDash": {"type": "string", "pattern": "^[\\w\\s-.]+$"},
+        "keys": {
+            "type": "object",
+            "patternProperties": {"^.$": {"type": "integer"}},
+            "additionalProperties": false
+        },
+        "unevaluated": {
+            "type": "object",
+            "allOf": [{"patternProperties": {"^.$": {"type": "integer"}}}],
+            "unevaluatedProperties": false
+        }
+    }
+}
+-- test/err-matches.json --
+{
+    "space": "\u00a0",
+    "notSpace": "a",
+    "dot": "a",
+    "any": "\u2028",
+    "classSpace": "\u000b",
+    "classNotSpace": "\n",
+    "nested": "a ",
+    "classDot": ".",
+    "classDash": "a b-c.",
+    "keys": {"x": 1},
+    "unevaluated": {"x": 1}
+}
+-- test/notSpace.json --
+{"notSpace": "\u3000"}
+-- test/dot.json --
+{"dot": "\r"}
+-- test/classNotSpace.json --
+{"classNotSpace": "\ufeff"}
+-- test/keys.json --
+{"keys": {"\u2029": 1}}
+-- test/unevaluated.json --
+{"unevaluated": {"\u2029": 1}}
+-- out/decode/extract --
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+space?:         =~"^\\s$"
+notSpace?:      =~"^\\S$"
+dot?:           =~"^.$"
+any?:           =~"^[\\s\\S]$"
+classSpace?:    =~"^[\\sa]$"
+classNotSpace?: =~"^[\\S\\n]$"
+nested?:        =~"^[[\\s\\S]\\s$"
+classDot?:      =~"^[.]$"
+classDash?:     =~"^[\\w\\s-.]+$"
+keys?: close({
+
+	{[=~"^.$"]: int}})
+unevaluated?: {
+	{[=~"^.$"]: int}
+	...
+} & close({
+
+	{[=~"^.$"]: _}})
+...
+-- out/decode/testerr/err-matches --
+space: invalid value "\u00a0" (out of bound =~"^\\s$"):
+    generated.cue:2:17
+    test/err-matches.json:2:14

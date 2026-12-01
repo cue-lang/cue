@@ -1,0 +1,13 @@
+# Repeat counts beyond the limits of Go's regexp engine, though valid
+# in ECMA-262, make the schema fail to decode.
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "pattern": "^([a-z0-9-]{1,63}\\.){0,126}[a-z]{2,63}$"
+}
+-- out/decode/extract --
+ERROR:
+invalid regexp "^([a-z0-9-]{1,63}\\.){0,126}[a-z]{2,63}$": error parsing regexp: invalid repeat count: `{0,126}`:
+    schema.json:4:6

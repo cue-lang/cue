@@ -5,9 +5,9 @@ is enabled.
 -- schema.json --
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "pattern": "^(?![ \\t\\n]*\\(default(.*)\\))[\\s\\S]*"
+    "pattern": "(?![ \\t\\n]*\\(default(.*)\\))[\\s\\S]*"
 }
 -- out/decode/extract --
 ERROR:
-unsupported Perl regexp syntax in "^(?![ \\t\\n]*\\(default(.*)\\))[\\s\\S]*": error parsing regexp: invalid or unsupported Perl syntax: `(?!`:
+unsupported Perl regexp syntax in "(?![ \\t\\n]*\\(default(.*)\\))[\\s\\S]*": error parsing regexp: invalid or unsupported Perl syntax: `(?!`:
     schema.json:3:6

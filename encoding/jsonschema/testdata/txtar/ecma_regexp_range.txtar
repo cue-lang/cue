@@ -1,0 +1,11 @@
+# A range out of order is an invalid regexp, not an unsupported class.
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "pattern": "^[\\u007a-\\u0061]$"
+}
+-- out/decode/extract --
+ERROR:
+invalid regexp "^[\\u007a-\\u0061]$": error parsing regexp: invalid escape sequence: `\u`:
+    schema.json:3:6

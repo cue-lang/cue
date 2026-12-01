@@ -1,0 +1,45 @@
+# ECMA-262 escapes and classes which Go rejects as written,
+# so the schema fails to decode.
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "unicode": {"type": "string", "pattern": "^\\u00e9\\u{1F600}$"},
+        "control": {"type": "string", "pattern": "^\\cJ$"},
+        "none": {"type": "string", "pattern": "^a[]?\\s$"},
+        "all": {"type": "string", "pattern": "^[^].$"},
+        "posix": {"type": "string", "pattern": "^[[:alpha:]\\s$"},
+        "backspace": {"type": "string", "pattern": "^[\\b]$"}
+    }
+}
+-- test/matches.json --
+{
+    "unicode": "\u00e9\ud83d\ude00",
+    "control": "\n",
+    "none": "a ",
+    "all": "\na",
+    "posix": ": ",
+    "backspace": "\b"
+}
+-- test/err-unicode.json --
+{"unicode": "\u00e9"}
+-- test/err-none.json --
+{"none": "a] "}
+-- test/err-all.json --
+{"all": "a"}
+-- out/decode/extract --
+ERROR:
+invalid regexp "^\\u00e9\\u{1F600}$": error parsing regexp: invalid escape sequence: `\u`:
+    schema.json:5:40
+invalid regexp "^\\cJ$": error parsing regexp: invalid escape sequence: `\c`:
+    schema.json:6:40
+invalid regexp "^a[]?\\s$": error parsing regexp: missing closing ]: `[]?\s$`:
+    schema.json:7:37
+invalid regexp "^[^].$": error parsing regexp: missing closing ]: `[^].$`:
+    schema.json:8:36
+invalid regexp "^[[:alpha:]\\s$": error parsing regexp: missing closing ]: `[[:alpha:]\s$`:
+    schema.json:9:38
+invalid regexp "^[\\b]$": error parsing regexp: invalid escape sequence: `\b`:
+    schema.json:10:42

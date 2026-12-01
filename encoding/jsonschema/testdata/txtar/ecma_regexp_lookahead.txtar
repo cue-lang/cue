@@ -1,0 +1,36 @@
+# Leading lookaheads in anchored patterns, as in SchemaStore's package.json.
+# Go rejects lookaheads, so the schema fails to decode.
+#strictFeatures
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "exports": {
+            "type": "object",
+            "patternProperties": {"^(?![0-9]+$)[^.][\\s\\S]*$": {"type": "string"}},
+            "additionalProperties": {"type": "integer"}
+        },
+        "name": {"type": "string", "pattern": "^(?=[a-z])(?!.*--|.*-$)[a-z-]+$"}
+    }
+}
+-- test/matches.json --
+{
+    "exports": {"node": "x", "1a": "y", "123": 1, ".x": 2},
+    "name": "a-b"
+}
+-- test/err-exports.json --
+{"exports": {"123": "x"}}
+-- test/err-name-start.json --
+{"name": "-a"}
+-- test/err-name-dashes.json --
+{"name": "a--b"}
+-- test/err-name-end.json --
+{"name": "a-"}
+-- out/decode/extract --
+ERROR:
+unsupported Perl regexp syntax in "^(?![0-9]+$)[^.][\\s\\S]*$": error parsing regexp: invalid or unsupported Perl syntax: `(?!`:
+    schema.json:7:35
+unsupported Perl regexp syntax in "^(?=[a-z])(?!.*--|.*-$)[a-z-]+$": error parsing regexp: invalid or unsupported Perl syntax: `(?=`:
+    schema.json:10:37

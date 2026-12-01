@@ -11,14 +11,14 @@
         "additional": {
             "type": "object",
             "patternProperties": {
-                "^(?!x)": {}
+                "(?!x)": {}
             },
             "additionalProperties": false
         },
         "additionalSchema": {
             "type": "object",
             "patternProperties": {
-                "^(?!x)": {}
+                "(?!x)": {}
             },
             "additionalProperties": {
                 "$id": "https://example.com/value",
@@ -40,7 +40,7 @@
                 }
             ],
             "patternProperties": {
-                "^(?!x)": {}
+                "(?!x)": {}
             },
             "unevaluatedProperties": false
         }

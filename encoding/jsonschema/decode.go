@@ -376,6 +376,9 @@ func (d *decoder) checkRegexp(n cue.Value, s string) ([]regexpTerm, bool) {
 	}
 	var regErr *syntax.Error
 	if errors.As(err, &regErr) {
+		// unsupported describes a feature which Go lacks, as opposed to
+		// an invalid regexp.
+		var unsupported string
 		switch regErr.Code {
 		case syntax.ErrInvalidPerlOp:
 			// It's Perl syntax that we'll never support because the CUE evaluation
@@ -383,21 +386,31 @@ func (d *decoder) checkRegexp(n cue.Value, s string) ([]regexpTerm, bool) {
 			// features are usually not there for good reason (e.g. exponential
 			// runtime). In other words, this is a missing feature but not an invalid
 			// regular expression as such.
-			if d.cfg.StrictFeatures {
-				// TODO: could fall back to  https://github.com/dlclark/regexp2 instead
-				d.errf(n, "unsupported Perl regexp syntax in %q: %v", s, err)
-			}
-			return nil, false
+			// TODO: could fall back to  https://github.com/dlclark/regexp2 instead
+			unsupported = "unsupported Perl regexp syntax"
 		case syntax.ErrInvalidCharRange:
 			// There are many more character class ranges than Go supports currently
 			// (see https://go.dev/issue/14509) so treat an unknown character class
 			// range as a feature error rather than a bad regexp.
+			// A range out of order, such as z-a, is invalid instead.
 			// TODO translate names to Go-supported class names when possible.
-			if !strings.HasPrefix(regErr.Expr, `\p`) && !strings.HasPrefix(regErr.Expr, `\P`) {
-				break // a range out of order, such as z-a
+			if strings.HasPrefix(regErr.Expr, `\p`) || strings.HasPrefix(regErr.Expr, `\P`) {
+				unsupported = "unsupported regexp character class"
 			}
+		case syntax.ErrInvalidRepeatSize:
+			// Valid in ECMA-262 but beyond the limits of Go's regexp engine,
+			// unless out of order, such as {2,1}.
+			var lo, hi int
+			if n, _ := fmt.Sscanf(regErr.Expr, "{%d,%d}", &lo, &hi); n < 2 || lo <= hi {
+				unsupported = "unsupported regexp repeat count"
+			}
+		case syntax.ErrLarge, syntax.ErrNestingDepth:
+			// Also valid in ECMA-262 but beyond Go's limits.
+			unsupported = "unsupported regexp size"
+		}
+		if unsupported != "" {
 			if d.cfg.StrictFeatures {
-				d.errf(n, "unsupported regexp character class in %q: %v", s, err)
+				d.errf(n, "%s in %q: %v", unsupported, s, err)
 			}
 			return nil, false
 		}

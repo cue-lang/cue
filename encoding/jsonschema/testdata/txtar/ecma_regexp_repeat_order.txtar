@@ -1,0 +1,12 @@
+# A repeat count out of order is an invalid regexp.
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "pattern": "^a{2,1}$"
+}
+-- out/decode/extract --
+ERROR:
+invalid regexp "^a{2,1}$": error parsing regexp: invalid repeat count: `{2,1}`:
+    schema.json:4:6

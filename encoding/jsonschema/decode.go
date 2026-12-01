@@ -367,11 +367,12 @@ func (d *decoder) strValue(n cue.Value) (s string, ok bool) {
 	return s, true
 }
 
-// checkRegexp reports whether [goRegexp] can translate the pattern s.
-func (d *decoder) checkRegexp(n cue.Value, s string) bool {
-	_, err := syntax.Parse(goRegexp(s), syntax.Perl)
+// checkRegexp returns the [goPattern] translation of the pattern s,
+// reporting whether it succeeded.
+func (d *decoder) checkRegexp(n cue.Value, s string) ([]regexpTerm, bool) {
+	terms, err := goPattern(s)
 	if err == nil {
-		return true
+		return terms, true
 	}
 	var regErr *syntax.Error
 	if errors.As(err, &regErr) {
@@ -386,7 +387,7 @@ func (d *decoder) checkRegexp(n cue.Value, s string) bool {
 				// TODO: could fall back to  https://github.com/dlclark/regexp2 instead
 				d.errf(n, "unsupported Perl regexp syntax in %q: %v", s, err)
 			}
-			return false
+			return nil, false
 		case syntax.ErrInvalidCharRange:
 			// There are many more character class ranges than Go supports currently
 			// (see https://go.dev/issue/14509) so treat an unknown character class
@@ -398,11 +399,11 @@ func (d *decoder) checkRegexp(n cue.Value, s string) bool {
 			if d.cfg.StrictFeatures {
 				d.errf(n, "unsupported regexp character class in %q: %v", s, err)
 			}
-			return false
+			return nil, false
 		}
 	}
 	d.errf(n, "invalid regexp %q: %v", s, err)
-	return false
+	return nil, false
 }
 
 // ensureDefinition ensures that node n will
@@ -571,8 +572,8 @@ type state struct {
 	obj  *ast.StructLit
 	objN cue.Value // used for adding obj to constraints
 
-	// patterns holds the JSON Schema regexps of the pattern constraints in obj.
-	patterns []string
+	// patterns holds the translated regexps of the pattern constraints in obj.
+	patterns [][]regexpTerm
 
 	// patternSkipped holds whether "patternProperties" has a regexp
 	// which could not be expressed, leaving its properties unknown.

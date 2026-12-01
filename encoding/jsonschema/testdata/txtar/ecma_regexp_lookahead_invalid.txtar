@@ -1,0 +1,29 @@
+# Leading lookaheads which are invalid in ECMA-262: quantified, starting
+# with a quantifier, or unterminated.
+
+-- schema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+        "after": {"pattern": "^(?!a)?b"},
+        "brace": {"pattern": "^(?!a){foo})(b"},
+        "body": {"pattern": "^(?=*a)b"},
+        "open": {"pattern": "^(?=a"},
+        "group": {"pattern": "^(?=a(b)"},
+        "class": {"pattern": "^(?=[a)"}
+    }
+}
+-- out/decode/extract --
+ERROR:
+invalid regexp "^(?!a)?b": error parsing regexp: missing argument to repetition operator: `^(?!a)?b`:
+    schema.json:4:20
+invalid regexp "^(?!a){foo})(b": error parsing regexp: missing argument to repetition operator: `^(?!a){foo})(b`:
+    schema.json:5:20
+invalid regexp "^(?=*a)b": error parsing regexp: missing argument to repetition operator: `^(?=*a)b`:
+    schema.json:6:19
+invalid regexp "^(?=a": error parsing regexp: missing closing ): `^(?=a`:
+    schema.json:7:19
+invalid regexp "^(?=a(b)": error parsing regexp: missing closing ): `^(?=a(b)`:
+    schema.json:8:20
+invalid regexp "^(?=[a)": error parsing regexp: missing closing ): `^(?=[a)`:
+    schema.json:9:20

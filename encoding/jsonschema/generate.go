@@ -1577,6 +1577,9 @@ func (g *generator) makeStructItem(v cue.Value, mode closedMode) item {
 					// might cover any number of possible labels, so the
 					// only thing we can do is treat the whole thing as explicitly
 					// open.
+					// TODO a conjunction of =~ and !~, which the decoder
+					// produces for additionalProperties and leading lookaheads,
+					// could become ECMA-262 lookaheads such as ^(?![\s\S]*?A).
 					addPatternProperty("", g.unique.intern(&itemTrue{}))
 					widened = true
 				}

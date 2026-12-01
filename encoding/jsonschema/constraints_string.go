@@ -46,7 +46,9 @@ func constraintMinLength(key string, n cue.Value, s *state) {
 }
 
 func constraintPattern(key string, n cue.Value, s *state) {
-	if str, ok := s.strValue(n); ok && s.checkRegexp(n, str) {
-		s.add(n, stringType, patternExpr(str, false))
+	if str, ok := s.strValue(n); ok {
+		if terms, ok := s.checkRegexp(n, str); ok {
+			s.add(n, stringType, patternExpr(terms, false))
+		}
 	}
 }

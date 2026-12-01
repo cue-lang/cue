@@ -17,7 +17,6 @@ package jsonschema
 import (
 	"cmp"
 	"fmt"
-	"regexp/syntax"
 	"slices"
 	"strconv"
 	"strings"
@@ -125,8 +124,8 @@ func constraintAdditionalProperties(key string, n cue.Value, s *state) {
 		}
 		// [!~(properties|patternProperties)]: schema
 		var existing []ast.Expr
-		for _, pattern := range s.patterns {
-			existing = append(existing, patternExpr(pattern, true))
+		for _, terms := range s.patterns {
+			existing = append(existing, patternExpr(terms, true))
 		}
 		existing = append(existing, excludeFields(obj.Elts)...)
 		if len(existing) == 0 {
@@ -207,9 +206,10 @@ func (s *state) declareEvaluated(key string, n cue.Value) bool {
 		declared[name] = f
 		obj.Elts = append(obj.Elts, f)
 	}
-	for _, pattern := range ev.patterns {
-		if !slices.Contains(s.patterns, pattern) {
-			s.addPattern(obj, pattern, top())
+	for _, terms := range ev.patterns {
+		same := func(t []regexpTerm) bool { return slices.Equal(t, terms) }
+		if !slices.ContainsFunc(s.patterns, same) {
+			s.addPattern(obj, terms, top())
 		}
 	}
 	return true
@@ -227,8 +227,8 @@ type evaluatedProps struct {
 	// which "$ref" values are resolved against.
 	root *state
 
-	names    []string // keys of "properties"
-	patterns []string // keys of "patternProperties"
+	names    []string       // keys of "properties"
+	patterns [][]regexpTerm // keys of "patternProperties", translated
 
 	// all holds whether every property is evaluated.
 	all bool
@@ -302,11 +302,12 @@ func (ev *evaluatedProps) addSchema(n cue.Value) {
 			})
 		case "patternProperties":
 			ev.root.processMap(v, func(pattern string, _ cue.Value) {
-				if _, err := syntax.Parse(goRegexp(pattern), syntax.Perl); err != nil {
+				terms, err := goPattern(pattern)
+				if err != nil {
 					ev.unknown = cmp.Or(ev.unknown, fmt.Sprintf("%q: %q", key, pattern))
 					return
 				}
-				ev.patterns = append(ev.patterns, pattern)
+				ev.patterns = append(ev.patterns, terms)
 			})
 		case "additionalProperties", "unevaluatedProperties":
 			ev.all = true
@@ -502,11 +503,12 @@ func constraintPatternProperties(key string, n cue.Value, s *state) {
 	}
 	obj := s.object(n)
 	s.processMap(n, func(key string, n cue.Value) {
-		if !s.checkRegexp(n, key) {
+		terms, ok := s.checkRegexp(n, key)
+		if !ok {
 			s.patternSkipped = true
 			return
 		}
-		s.addPattern(obj, key, s.schema(n))
+		s.addPattern(obj, terms, s.schema(n))
 	})
 }
 
@@ -516,7 +518,7 @@ func constraintPatternProperties(key string, n cue.Value, s *state) {
 //
 // to obj, recording the pattern for potential use by additionalProperties
 // because patternProperties are considered before additionalProperties.
-func (s *state) addPattern(obj *ast.StructLit, pattern string, value ast.Expr) {
+func (s *state) addPattern(obj *ast.StructLit, pattern []regexpTerm, value ast.Expr) {
 	s.patterns = append(s.patterns, pattern)
 	f := embedStruct(ast.NewStruct(&ast.Field{
 		Label: ast.NewList(patternExpr(pattern, false)),

@@ -1,5 +1,4 @@
 # Leading lookaheads in anchored patterns, as in SchemaStore's package.json.
-# Go rejects lookaheads, so the schema fails to decode.
 #strictFeatures
 
 -- schema.json --
@@ -29,8 +28,28 @@
 -- test/err-name-end.json --
 {"name": "a-"}
 -- out/decode/extract --
-ERROR:
-unsupported Perl regexp syntax in "^(?![0-9]+$)[^.][\\s\\S]*$": error parsing regexp: invalid or unsupported Perl syntax: `(?!`:
-    schema.json:7:35
-unsupported Perl regexp syntax in "^(?=[a-z])(?!.*--|.*-$)[a-z-]+$": error parsing regexp: invalid or unsupported Perl syntax: `(?=`:
-    schema.json:10:37
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+exports?: {
+	{[!~"^[0-9]+$" & =~"^[^.][\\s\\S]*$"]: string}
+	{[(=~"^[0-9]+$" | !~"^[^.][\\s\\S]*$")]: int}
+}
+name?: =~"^[a-z]" & !~"^(?:[^\\n\\r\\x{2028}\\x{2029}]*--|[^\\n\\r\\x{2028}\\x{2029}]*-$)" & =~"^[a-z-]+$"
+...
+-- out/decode/testerr/err-exports --
+exports."123": conflicting values "x" and int (mismatched types string and int):
+    generated.cue:4:43
+    test/err-exports.json:1:21
+-- out/decode/testerr/err-name-dashes --
+name: invalid value "a--b" (out of bound !~"^(?:[^\\n\\r\\x{2028}\\x{2029}]*--|[^\\n\\r\\x{2028}\\x{2029}]*-$)"):
+    generated.cue:6:21
+    generated.cue:6:8
+    test/err-name-dashes.json:1:10
+-- out/decode/testerr/err-name-end --
+name: invalid value "a-" (out of bound !~"^(?:[^\\n\\r\\x{2028}\\x{2029}]*--|[^\\n\\r\\x{2028}\\x{2029}]*-$)"):
+    generated.cue:6:21
+    generated.cue:6:8
+    test/err-name-end.json:1:10
+-- out/decode/testerr/err-name-start --
+name: invalid value "-a" (out of bound =~"^[a-z]"):
+    generated.cue:6:8
+    test/err-name-start.json:1:10

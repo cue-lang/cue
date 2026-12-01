@@ -373,12 +373,98 @@ func ecmaUnicodeEscape(s string) (hex string, n int) {
 	return hex, n
 }
 
-// patternExpr returns the CUE constraint for a JSON Schema pattern
-// which [goRegexp] translates, or for its negation.
-func patternExpr(pattern string, negate bool) ast.Expr {
-	op := token.MAT
-	if negate {
-		op = token.NMAT
+// A regexpTerm is a Go regexp which a string must match,
+// or must not match if not is set.
+type regexpTerm struct {
+	re  string
+	not bool
+}
+
+// goPattern translates a JSON Schema pattern into Go regexp terms which
+// all hold exactly where the pattern matches, or returns a parse error.
+// Leading lookaheads in an anchored pattern become separate terms,
+// such as !~"^A" and =~"^B" for "^(?!A)B".
+func goPattern(re string) ([]regexpTerm, error) {
+	var terms []regexpTerm
+	rest, ok := strings.CutPrefix(re, "^")
+	for ok && (strings.HasPrefix(rest, "(?=") || strings.HasPrefix(rest, "(?!")) {
+		end := ecmaSkip(rest, 0)
+		if end > len(rest) {
+			return nil, &syntax.Error{Code: syntax.ErrMissingParen, Expr: re}
+		}
+		body, not := rest[3:end-1], rest[2] == '!'
+		rest = rest[end:]
+		if strings.IndexAny(body, "*+?{") == 0 || strings.IndexAny(rest, "*+?{") == 0 {
+			// Invalid in ECMA-262, but Go would repeat the "^" anchor.
+			return nil, &syntax.Error{Code: syntax.ErrMissingRepeatArgument, Expr: re}
+		}
+		if hasECMAAlternation(body) {
+			body = "(?:" + body + ")"
+		}
+		terms = append(terms, regexpTerm{goRegexp("^" + body), not})
 	}
-	return &ast.UnaryExpr{Op: op, X: ast.NewString(goRegexp(pattern))}
+	if terms == nil || hasECMAAlternation(rest) {
+		// Any alternation in rest would not be bound by the lookaheads.
+		terms = []regexpTerm{{re: goRegexp(re)}}
+	} else if rest != "" {
+		terms = append(terms, regexpTerm{re: goRegexp("^" + rest)})
+	}
+	for _, t := range terms {
+		if _, err := syntax.Parse(t.re, syntax.Perl); err != nil {
+			return nil, err
+		}
+	}
+	return terms, nil
+}
+
+// hasECMAAlternation reports whether the ECMA-262 regexp re has a top-level "|".
+func hasECMAAlternation(re string) bool {
+	for i := 0; i < len(re); i = ecmaSkip(re, i) {
+		if re[i] == '|' {
+			return true
+		}
+	}
+	return false
+}
+
+// ecmaSkip returns the index just past the atom at index i of the ECMA-262
+// regexp re, or len(re)+1 if the atom is unterminated.
+func ecmaSkip(re string, i int) int {
+	switch re[i] {
+	case '\\':
+		i++
+	case '[':
+		for i++; i < len(re) && re[i] != ']'; i++ {
+			if re[i] == '\\' {
+				i++
+			}
+		}
+	case '(':
+		for i++; i < len(re) && re[i] != ')'; {
+			i = ecmaSkip(re, i)
+		}
+	}
+	return min(i, len(re)) + 1
+}
+
+// patternExpr returns the CUE constraint for a [goPattern] translation,
+// or for its negation.
+func patternExpr(terms []regexpTerm, negate bool) ast.Expr {
+	op := token.AND
+	if negate {
+		op = token.OR
+	}
+	var xs []ast.Expr
+	for _, t := range terms {
+		match := token.MAT
+		if t.not != negate {
+			match = token.NMAT
+		}
+		xs = append(xs, &ast.UnaryExpr{Op: match, X: ast.NewString(t.re)})
+	}
+	x := ast.NewBinExpr(op, xs...)
+	if negate && len(xs) > 1 {
+		x = &ast.ParenExpr{X: x}
+	}
+	return x
 }

@@ -367,10 +367,11 @@ func (d *decoder) strValue(n cue.Value) (s string, ok bool) {
 	return s, true
 }
 
-// checkRegexp returns the [goPattern] translation of the pattern s,
+// checkRegexp returns the [goPattern] translation of the pattern re,
 // reporting whether it succeeded.
-func (d *decoder) checkRegexp(n cue.Value, s string) ([]regexpTerm, bool) {
-	terms, err := goPattern(s)
+func (s *state) checkRegexp(n cue.Value, re string) ([]regexpTerm, bool) {
+	ecma := s.ecmaPatterns()
+	terms, err := goPattern(re, ecma)
 	if err == nil {
 		return terms, true
 	}
@@ -401,22 +402,30 @@ func (d *decoder) checkRegexp(n cue.Value, s string) ([]regexpTerm, bool) {
 			// Valid in ECMA-262 but beyond the limits of Go's regexp engine,
 			// unless out of order, such as {2,1}.
 			var lo, hi int
-			if n, _ := fmt.Sscanf(regErr.Expr, "{%d,%d}", &lo, &hi); n < 2 || lo <= hi {
+			if n, _ := fmt.Sscanf(regErr.Expr, "{%d,%d}", &lo, &hi); ecma && (n < 2 || lo <= hi) {
 				unsupported = "unsupported regexp repeat count"
 			}
 		case syntax.ErrLarge, syntax.ErrNestingDepth:
 			// Also valid in ECMA-262 but beyond Go's limits.
-			unsupported = "unsupported regexp size"
+			if ecma {
+				unsupported = "unsupported regexp size"
+			}
 		}
 		if unsupported != "" {
-			if d.cfg.StrictFeatures {
-				d.errf(n, "%s in %q: %v", unsupported, s, err)
+			if s.cfg.StrictFeatures {
+				s.errf(n, "%s in %q: %v", unsupported, re, err)
 			}
 			return nil, false
 		}
 	}
-	d.errf(n, "invalid regexp %q: %v", s, err)
+	s.errf(n, "invalid regexp %q: %v", re, err)
 	return nil, false
+}
+
+// ecmaPatterns reports whether patterns are ECMA-262 regexps, as JSON Schema
+// specifies, rather than the Go regexps which Kubernetes validates them as.
+func (s *state) ecmaPatterns() bool {
+	return !s.schemaVersion.is(k8s)
 }
 
 // ensureDefinition ensures that node n will

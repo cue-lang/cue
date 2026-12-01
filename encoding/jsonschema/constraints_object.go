@@ -302,7 +302,7 @@ func (ev *evaluatedProps) addSchema(n cue.Value) {
 			})
 		case "patternProperties":
 			ev.root.processMap(v, func(pattern string, _ cue.Value) {
-				terms, err := goPattern(pattern)
+				terms, err := goPattern(pattern, ev.root.ecmaPatterns())
 				if err != nil {
 					ev.unknown = cmp.Or(ev.unknown, fmt.Sprintf("%q: %q", key, pattern))
 					return

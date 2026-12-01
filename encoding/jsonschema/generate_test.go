@@ -92,6 +92,10 @@ func TestGenerate(t *testing.T) {
 			// in-document references.
 			extractCfg.StrictKeywords = false
 		}
+		if s, ok := t.Value("decodeVersion"); ok {
+			// Such as Kubernetes, which reads patterns as Go regexps.
+			extractCfg.DefaultVersion = testVersion(t, s)
+		}
 		extractedSchemaFile, err := jsonschema.Extract(schemaValue, extractCfg)
 		qt.Assert(t, qt.IsNil(err), qt.Commentf("generated JSON Schema should round-trip cleanly via Extract"))
 		extractedSchemaValue := ctx.BuildFile(extractedSchemaFile)
@@ -254,7 +258,9 @@ func testVersion(t *cuetxtar.Test, s string) jsonschema.Version {
 		return jsonschema.VersionDraft7
 	case "openapi":
 		return jsonschema.VersionOpenAPI
+	case "k8sAPI":
+		return jsonschema.VersionKubernetesAPI
 	}
-	t.Fatalf("unknown #version tag %q", s)
+	t.Fatalf("unknown version %q", s)
 	return jsonschema.VersionUnknown
 }

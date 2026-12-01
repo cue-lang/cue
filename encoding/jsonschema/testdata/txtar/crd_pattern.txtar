@@ -1,0 +1,67 @@
+# Kubernetes validates CRD patterns with Go's regexp package, so they are
+# Go regexps rather than ECMA-262 ones: they are kept as they are, and
+# lookaheads remain unsupported.
+#version: k8sCRD
+
+-- schema.yaml --
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: myapps.example.com
+spec:
+  group: example.com
+  scope: Namespaced
+  names:
+    kind: MyApp
+    singular: myapp
+    plural: myapps
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          url:
+            type: string
+            pattern: '^https?://.+$'
+          name:
+            type: string
+            pattern: '^\S+(\s\S+)*$'
+          notHidden:
+            type: string
+            pattern: '^(?!\.).*$'
+-- out/decode/extract --
+_embeddedResource
+url?:       =~"^https?://.+$"
+name?:      =~"^\\S+(\\s\\S+)*$"
+notHidden?: string
+
+_embeddedResource: {
+	apiVersion!: string
+	kind!:       string
+	metadata?:   {...}
+}
+-- out/decodeCRD/extractCRD/0/v1 --
+package v1
+
+_embeddedResource
+url?:       =~"^https?://.+$"
+name?:      =~"^\\S+(\\s\\S+)*$"
+notHidden?: string
+
+_embeddedResource: {
+	apiVersion!: string
+	kind!:       string
+	metadata?:   {...}
+}
+apiVersion: "example.com/v1"
+kind:       "MyApp"
+metadata!: {
+	name!:      string
+	namespace!: string
+	labels?: [string]:      string
+	annotations?: [string]: string
+	...
+}

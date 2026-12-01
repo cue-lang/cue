@@ -383,11 +383,12 @@ type regexpTerm struct {
 // goPattern translates a JSON Schema pattern into Go regexp terms which
 // all hold exactly where the pattern matches, or returns a parse error.
 // Leading lookaheads in an anchored pattern become separate terms,
-// such as !~"^A" and =~"^B" for "^(?!A)B".
-func goPattern(re string) ([]regexpTerm, error) {
+// such as !~"^A" and =~"^B" for "^(?!A)B". Unless ecma is set,
+// the pattern is a Go regexp already, as in Kubernetes.
+func goPattern(re string, ecma bool) ([]regexpTerm, error) {
 	var terms []regexpTerm
 	rest, ok := strings.CutPrefix(re, "^")
-	for ok && (strings.HasPrefix(rest, "(?=") || strings.HasPrefix(rest, "(?!")) {
+	for ecma && ok && (strings.HasPrefix(rest, "(?=") || strings.HasPrefix(rest, "(?!")) {
 		end := ecmaSkip(rest, 0)
 		if end > len(rest) {
 			return nil, &syntax.Error{Code: syntax.ErrMissingParen, Expr: re}
@@ -403,10 +404,13 @@ func goPattern(re string) ([]regexpTerm, error) {
 		}
 		terms = append(terms, regexpTerm{goRegexp("^" + body), not})
 	}
-	if terms == nil || hasECMAAlternation(rest) {
+	switch {
+	case !ecma:
+		terms = []regexpTerm{{re: re}}
+	case terms == nil || hasECMAAlternation(rest):
 		// Any alternation in rest would not be bound by the lookaheads.
 		terms = []regexpTerm{{re: goRegexp(re)}}
-	} else if rest != "" {
+	case rest != "":
 		terms = append(terms, regexpTerm{re: goRegexp("^" + rest)})
 	}
 	for _, t := range terms {

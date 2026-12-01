@@ -133,8 +133,8 @@ func formatDate(n cue.Value, s *state) {
 }
 
 func formatRegex(n cue.Value, s *state) {
-	// TODO this is a bit stricter than the spec, because the spec
-	// allows Perl idioms such as back-references.
+	// TODO regexp.Valid checks Go syntax rather than ECMA-262, so it rejects
+	// lookarounds and back-references, and accepts Go-only syntax such as \a.
 	s.add(n, stringType, ast.NewSel(s.addImport(n, "regexp"), "Valid"))
 }
 

@@ -44,10 +44,7 @@
 			{
 				"description": "a regular expression with unclosed parens is invalid",
 				"data": "^(abc]",
-				"valid": false,
-				"skip": {
-					"v3-roundtrip": "unexpected success"
-				}
+				"valid": false
 			}
 		]
 	}

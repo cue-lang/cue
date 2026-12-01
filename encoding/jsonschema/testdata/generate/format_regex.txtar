@@ -1,0 +1,39 @@
+-- test.cue --
+package test
+
+import "regexp"
+
+re?: regexp.Valid
+
+str?: string
+
+// A call is a bool, not a regexp validator.
+valid?: regexp.Valid(str)
+
+-- datatest/tests.cue --
+package datatest
+
+ok: data: re: "^[a-z]+$"
+
+badRegexp: {
+	data: re: "^(abc]"
+	error: true
+}
+-- out/generate-v3/schema --
+{
+	$schema: "https://json-schema.org/draft/2020-12/schema"
+	type:    "object"
+	properties: {
+		re: {
+			type:   "string"
+			format: "regex"
+		}
+		str: type:          "string"
+		valid: description: "A call is a bool, not a regexp validator."
+	}
+}
+-- out/generate-v3/badRegexp --
+badRegexp.data.re: invalid value "^(abc]" (does not satisfy regexp.Valid): error parsing regexp: missing closing ): `^(abc]`:
+    ./datatest/tests.cue:6:12
+    1:111
+-- out/generate-v3/ok --

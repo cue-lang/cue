@@ -1152,6 +1152,16 @@ func (g *generator) makeSizedNumberItem(v cue.Value) item {
 	return &itemSizedNumber{typ: f.typ, format: f.format}
 }
 
+// stringFormatItem returns an item for a string with the given format.
+func (g *generator) stringFormatItem(format string) item {
+	return &itemAllOf{
+		elems: []internItem{
+			g.unique.intern(&itemType{kinds: []string{"string"}}),
+			g.unique.intern(&itemFormat{format: format}),
+		},
+	}
+}
+
 func (g *generator) makeCallItem(v cue.Value, args []cue.Value, mode closedMode) item {
 	if len(args) < 1 {
 		// Invalid call - not enough arguments
@@ -1251,12 +1261,13 @@ func (g *generator) makeCallItem(v cue.Value, args []cue.Value, mode closedMode)
 			// but at least we know it's a string.
 			return g.widened(&itemType{kinds: []string{"string"}})
 		}
-		return &itemAllOf{
-			elems: []internItem{
-				g.unique.intern(&itemType{kinds: []string{"string"}}),
-				g.unique.intern(&itemFormat{format: format}),
-			},
+		return g.stringFormatItem(format)
+	case "regexp.Valid", "regexp.Valid()":
+		if len(args) != 1 {
+			return nil // a call such as regexp.Valid(x) is a bool, not a validator
 		}
+		// Go and ECMA-262 syntax differ, but no dialect requires asserting formats.
+		return g.stringFormatItem("regex")
 	case "list.UniqueItems", "list.UniqueItems()":
 		return &itemAllOf{
 			elems: []internItem{

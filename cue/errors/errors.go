@@ -420,44 +420,56 @@ func (p *list) removeMultiples() {
 	if len(a) <= 1 {
 		return
 	}
-	// Sort by position and path alone, with no rendering, so that any potential
-	// duplicates end up adjacent, keeping their order so that merging keeps
-	// the first of them.
-	slices.SortStableFunc(a, func(x, y Error) int {
-		if c := comparePosWithNoPosFirst(x.Position(), y.Position()); c != 0 {
-			return c
-		}
-		return slices.Compare(x.Path(), y.Path())
-	})
-
-	// rendered pairs an error with its message so that a group can be ordered
-	// and merged by message after rendering each member just once.
-	type rendered struct {
-		err Error
-		msg string
+	// keyed pairs an error with what it is sorted and merged by, each fetched
+	// just once, as an error may build its path on each call.
+	type keyed struct {
+		err  Error
+		pos  token.Pos
+		path []string // only for errors sharing a position
+		msg  string   // only for errors sharing a position and path
 	}
-	out := make(list, 0, len(a))
-	for i := 0; i < len(a); {
-		// Find the group sharing a position and path with a[i].
+	ks := make([]keyed, len(a))
+	for i, e := range a {
+		ks[i] = keyed{err: e, pos: e.Position()}
+	}
+	// Sort stably, so that any potential duplicates end up adjacent in their
+	// original order, and merging keeps the first of them.
+	slices.SortStableFunc(ks, func(x, y keyed) int {
+		return comparePosWithNoPosFirst(x.pos, y.pos)
+	})
+	for i := 0; i < len(ks); {
 		j := i + 1
-		for j < len(a) && a[i].Position() == a[j].Position() &&
-			slices.Equal(a[i].Path(), a[j].Path()) {
+		for j < len(ks) && ks[i].pos == ks[j].pos {
 			j++
 		}
-		if j-i == 1 {
-			// A lone error is kept without rendering it.
-			out = append(out, a[i])
-			i = j
-			continue
+		if run := ks[i:j]; len(run) > 1 {
+			for k := range run {
+				run[k].path = run[k].err.Path()
+			}
+			slices.SortStableFunc(run, func(x, y keyed) int {
+				return slices.Compare(x.path, y.path)
+			})
 		}
-		// Render each message once, then order and merge by it.
-		group := make([]rendered, j-i)
-		for k, e := range a[i:j] {
-			group[k] = rendered{e, e.Error()}
+		i = j
+	}
+
+	out := make(list, 0, len(ks))
+	for i := 0; i < len(ks); {
+		// Find the group sharing a position and path with ks[i].
+		j := i + 1
+		for j < len(ks) && ks[i].pos == ks[j].pos &&
+			slices.Equal(ks[i].path, ks[j].path) {
+			j++
 		}
-		slices.SortStableFunc(group, func(x, y rendered) int {
-			return cmp.Compare(x.msg, y.msg)
-		})
+		group := ks[i:j]
+		if len(group) > 1 {
+			for k := range group {
+				group[k].msg = group[k].err.Error()
+			}
+			slices.SortStableFunc(group, func(x, y keyed) int {
+				return cmp.Compare(x.msg, y.msg)
+			})
+		}
 		for k := 0; k < len(group); {
 			first := group[k].err
 			l := k + 1

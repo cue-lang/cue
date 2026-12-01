@@ -332,6 +332,33 @@ func (n *nodeContext) reqIndexByID(p defID) int {
 	return slices.IndexFunc(n.reqDefIDs, func(x refInfo) bool { return x.id == p })
 }
 
+// reunifiedArc returns the arc which a conjunct with info id belongs to, if n
+// unified the conjuncts of that arc a second time, and nil otherwise; see
+// [nodeContext.scheduleVertexConjuncts]. Each time, the conjuncts of an arc
+// have the scope id which [nodeContext.addResolver] first gave the arc,
+// however many embeddings or struct literals within the arc enclose them.
+func (n *nodeContext) reunifiedArc(id CloseInfo) *Vertex {
+	if id.opID != n.ctx.opID {
+		return nil
+	}
+	for p := id.defID; p != 0; {
+		i := n.reqIndexByID(p)
+		if i < 0 {
+			break
+		}
+		x := n.reqDefIDs[i]
+		if x.kind != defReference {
+			p = x.parent
+			continue
+		}
+		if slices.ContainsFunc(n.arcMap, func(u unifiedArc) bool { return u.arc == x.v && u.reunified }) {
+			return x.v
+		}
+		break
+	}
+	return nil
+}
+
 func (n *nodeContext) updateConjunctInfo(k Kind, id CloseInfo, flags conjunctFlags) {
 	if n.ctx.OpenDef {
 		return

@@ -579,6 +579,7 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 	// supply it, as it does for #D.s. A reference from within the definition
 	// itself, such as a sibling field referring to _a, does not close.
 	x := c.Expr()
+	closes := false
 	if namesDefinition(x, closeInfo) || arc.Label.IsDef() || crossesDefinition(n.ctx, c.Env, x, arc) {
 		if (c.CloseInfo.Opened || c.CloseInfo.ConjunctOpened) && !arc.ClosedRecursive {
 			// Definitions are always recursively closed, even if arc
@@ -592,6 +593,7 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 		closeInfo.TopDef = false
 
 		closeInfo = n.addResolver(c.x, arc, closeInfo, ClosesRecursively)
+		closes = true
 	} else {
 		closeInfo = n.addResolver(c.x, arc, closeInfo, NoClosing)
 	}
@@ -620,10 +622,30 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 	// (pointer can probably be shared). Aside from being more performant,
 	// this is probably the best way to guarantee that conjunctions are
 	// linear in this case.
-	if slices.Contains(n.arcMap, arc) {
-		return
+	//
+	// An arc unified within an embedding or through an opened reference does
+	// not close the node as one unified directly does, so a later direct
+	// occurrence must still close it. For an arc which closes the node
+	// recursively, the requirement which addResolver gave the direct
+	// occurrence above does so, and the conjuncts unified already satisfy it.
+	// Any other arc, such as a regular field holding a definition, closes
+	// the node only through its conjuncts, which are unified once more. That
+	// bounds each arc to two unifications, and a disjunction among its
+	// conjuncts still to one; see [nodeContext.scheduleDisjunction].
+	open := closeInfo.isOpen()
+	if i := slices.IndexFunc(n.arcMap, func(u unifiedArc) bool { return u.arc == arc }); i >= 0 {
+		u := &n.arcMap[i]
+		if open || !u.open {
+			return
+		}
+		u.open = false
+		if closes {
+			return
+		}
+		u.reunified = true
+	} else {
+		n.arcMap = append(n.arcMap, unifiedArc{arc: arc, open: open})
 	}
-	n.arcMap = append(n.arcMap, arc)
 
 	closeInfo = n.splitPackage(arc, closeInfo)
 

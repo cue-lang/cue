@@ -107,6 +107,8 @@ directAfterEmbeddedDisjunction: {
 	closed: {{u}, k: "a", c: 1} & u
 	closedReverse: u & {{u}, k: "a", c: 1}
 
+	// TODO: a field of w does not close the field of the node yet, as a node
+	// does not add a conjunct which its field holds already.
 	w: {f: #A | #B} & __no_sharing
 	field: {{w}, f: {k: "a", c: 1}} & w
 	fieldReverse: w & {{w}, f: {k: "a", c: 1}}

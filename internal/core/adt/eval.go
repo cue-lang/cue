@@ -236,6 +236,20 @@ func isCyclePlaceholder(v BaseValue) bool {
 	return v == cycle
 }
 
+// unifiedArc records an arc whose conjuncts a node unified; see
+// [nodeContext.scheduleVertexConjuncts].
+type unifiedArc struct {
+	arc *Vertex
+
+	// open is set while the node only unified the arc where it does not
+	// close the node.
+	open bool
+
+	// reunified is set once the node unified the conjuncts of the arc a
+	// second time.
+	reunified bool
+}
+
 // A nodeContext is used to collate all conjuncts of a value to facilitate
 // unification. Conceptually order of unification does not matter. However,
 // order has relevance when performing checks of non-monotic properties. Such
@@ -291,7 +305,7 @@ type nodeContext struct {
 	// slices to nil, we truncate the existing buffers so that they do not
 	// need to be reallocated upon reuse of the nodeContext.
 
-	arcMap []*Vertex // not copied for cloning
+	arcMap []unifiedArc // not copied for cloning
 
 	// vertexMap is used to map vertices in disjunctions.
 	vertexMap vertexMap

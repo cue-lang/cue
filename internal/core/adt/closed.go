@@ -258,6 +258,13 @@ type CloseInfo struct {
 	Refs *RefNode
 }
 
+// isOpen reports whether a conjunct with this info lies within an embedding
+// or was opened, so that it does not close a node as one unified directly
+// does.
+func (c CloseInfo) isOpen() bool {
+	return c.enclosingEmbed != 0 || c.Opened || c.ConjunctOpened
+}
+
 func (c CloseInfo) Location(ctx *OpContext) token.Pos {
 	if c.opID != ctx.opID || c.defID == 0 {
 		return token.NoPos

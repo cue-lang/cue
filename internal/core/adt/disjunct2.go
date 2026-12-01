@@ -209,6 +209,31 @@ type disjunct struct {
 }
 
 func (n *nodeContext) scheduleDisjunction(d envDisjunct) {
+	// A node unifies the conjuncts of an arc a second time when the arc
+	// occurs directly after an open occurrence; see
+	// [nodeContext.scheduleVertexConjuncts]. Unification is idempotent, so
+	// rather than cross a disjunction among them with itself, keep it once,
+	// as the direct occurrence unifies it, which closes the node at least as
+	// much. The direct occurrence comes last, which also decides between two
+	// occurrences which an embedding within the arc makes open.
+	//
+	// TODO(perf): a disjunction which a comprehension yields is still
+	// crossed with itself, as each run of the comprehension has an
+	// environment of its own.
+	for i := range n.disjunctions {
+		e := &n.disjunctions[i]
+		if e.src != d.src || !e.env.sameScope(d.env) {
+			continue
+		}
+		if arc := n.reunifiedArc(d.cloneID); arc == nil || arc != n.reunifiedArc(e.cloneID) {
+			continue
+		}
+		if !d.cloneID.isOpen() || e.cloneID.isOpen() {
+			e.cloneID = d.cloneID
+		}
+		return
+	}
+
 	if len(n.disjunctions) == 0 {
 		// This processes all disjunctions in a single pass.
 		n.scheduleTask(handleDisjunctions, nil, nil, CloseInfo{})

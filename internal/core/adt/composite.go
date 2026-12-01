@@ -118,6 +118,20 @@ func (e *Environment) Equal(ctx *OpContext, f *Environment) bool {
 	return e.key(ctx) == f.key(ctx)
 }
 
+// sameScope reports whether e and f are the same environment, or were made
+// by scheduling the same conjuncts into the same nodes twice, so that an
+// expression has the same value in both.
+func (e *Environment) sameScope(f *Environment) bool {
+	for e != f {
+		if e == nil || f == nil ||
+			e.Vertex != f.Vertex || e.DynamicLabel != f.DynamicLabel || e.CompID != f.CompID {
+			return false
+		}
+		e, f = e.Up, f.Up
+	}
+	return true
+}
+
 // envKey is the identity of an environment as [Environment.Equal] compares
 // it: its parent environment and the vertex it resolves to. Environment
 // pointers are shared across disjunct branches (overlay cloning copies task

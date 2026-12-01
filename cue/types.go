@@ -1036,6 +1036,9 @@ func (v Value) BuildInstance() *build.Instance {
 }
 
 // Err returns the error represented by v, or nil if v is not an error.
+//
+// A struct or list with errors in its fields or elements is an error too,
+// but Err reports only one of them; [Value.Validate] reports all of them.
 func (v Value) Err() error {
 	if err := v.checkKind(v.ctx(), adt.BottomKind); err != nil {
 		return v.toErr(err)

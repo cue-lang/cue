@@ -1,7 +1,6 @@
 # In ECMA-262 patterns with the "u" flag, \s also matches \v and Unicode
-# spaces, and the dot does not match \r, U+2028, or U+2029.
-# Go reads them differently, so err-matches.json fails to match,
-# and the other test files match even though they should not.
+# spaces, and the dot does not match \r, U+2028, or U+2029. A "-" next to
+# a class escape such as \s is a literal, as without the "u" flag.
 
 -- schema.json --
 {
@@ -29,7 +28,7 @@
         }
     }
 }
--- test/err-matches.json --
+-- test/matches.json --
 {
     "space": "\u00a0",
     "notSpace": "a",
@@ -43,38 +42,52 @@
     "keys": {"x": 1},
     "unevaluated": {"x": 1}
 }
--- test/notSpace.json --
+-- test/err-notSpace.json --
 {"notSpace": "\u3000"}
--- test/dot.json --
+-- test/err-dot.json --
 {"dot": "\r"}
--- test/classNotSpace.json --
+-- test/err-classNotSpace.json --
 {"classNotSpace": "\ufeff"}
--- test/keys.json --
+-- test/err-keys.json --
 {"keys": {"\u2029": 1}}
--- test/unevaluated.json --
+-- test/err-unevaluated.json --
 {"unevaluated": {"\u2029": 1}}
 -- out/decode/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-space?:         =~"^\\s$"
-notSpace?:      =~"^\\S$"
-dot?:           =~"^.$"
+space?:         =~"^[\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"
+notSpace?:      =~"^[^\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"
+dot?:           =~"^[^\\n\\r\\x{2028}\\x{2029}]$"
 any?:           =~"^[\\s\\S]$"
-classSpace?:    =~"^[\\sa]$"
-classNotSpace?: =~"^[\\S\\n]$"
-nested?:        =~"^[[\\s\\S]\\s$"
+classSpace?:    =~"^[\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}a]$"
+classNotSpace?: =~"^[\\x00-\\x08\\x0E-\\x1F!-\\x{9F}\\x{A1}-\\x{167F}\\x{1681}-\\x{1FFF}\\x{200B}-\\x{2027}\\x{202A}-\\x{202E}\\x{2030}-\\x{205E}\\x{2060}-\\x{2FFF}\\x{3001}-\\x{FEFE}\\x{FF00}-\\x{10FFFF}\\n]$"
+nested?:        =~"^[\\[\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}\\x00-\\x08\\x0E-\\x1F!-\\x{9F}\\x{A1}-\\x{167F}\\x{1681}-\\x{1FFF}\\x{200B}-\\x{2027}\\x{202A}-\\x{202E}\\x{2030}-\\x{205E}\\x{2060}-\\x{2FFF}\\x{3001}-\\x{FEFE}\\x{FF00}-\\x{10FFFF}][\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"
 classDot?:      =~"^[.]$"
-classDash?:     =~"^[\\w\\s-.]+$"
+classDash?:     =~"^[\\w\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}\\-.]+$"
 keys?: close({
 
-	{[=~"^.$"]: int}})
+	{[=~"^[^\\n\\r\\x{2028}\\x{2029}]$"]: int}})
 unevaluated?: {
-	{[=~"^.$"]: int}
+	{[=~"^[^\\n\\r\\x{2028}\\x{2029}]$"]: int}
 	...
 } & close({
 
-	{[=~"^.$"]: _}})
+	{[=~"^[^\\n\\r\\x{2028}\\x{2029}]$"]: _}})
 ...
--- out/decode/testerr/err-matches --
-space: invalid value "\u00a0" (out of bound =~"^\\s$"):
-    generated.cue:2:17
-    test/err-matches.json:2:14
+-- out/decode/testerr/err-classNotSpace --
+classNotSpace: invalid value "\ufeff" (out of bound =~"^[\\x00-\\x08\\x0E-\\x1F!-\\x{9F}\\x{A1}-\\x{167F}\\x{1681}-\\x{1FFF}\\x{200B}-\\x{2027}\\x{202A}-\\x{202E}\\x{2030}-\\x{205E}\\x{2060}-\\x{2FFF}\\x{3001}-\\x{FEFE}\\x{FF00}-\\x{10FFFF}\\n]$"):
+    generated.cue:7:17
+    test/err-classNotSpace.json:1:19
+-- out/decode/testerr/err-dot --
+dot: invalid value "\r" (out of bound =~"^[^\\n\\r\\x{2028}\\x{2029}]$"):
+    generated.cue:4:17
+    test/err-dot.json:1:9
+-- out/decode/testerr/err-keys --
+keys."\u2029": field not allowed:
+    test/err-keys.json:1:11
+-- out/decode/testerr/err-notSpace --
+notSpace: invalid value "\u3000" (out of bound =~"^[^\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"):
+    generated.cue:3:17
+    test/err-notSpace.json:1:14
+-- out/decode/testerr/err-unevaluated --
+unevaluated."\u2029": field not allowed:
+    test/err-unevaluated.json:1:18

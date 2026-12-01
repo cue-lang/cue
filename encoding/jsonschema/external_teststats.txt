@@ -15,11 +15,11 @@ v3-roundtrip:
 Optional tests:
 
 v3:
-	schema extract (pass / total): 255 / 274 = 93.1%
-	tests (pass / total): 1736 / 2372 = 73.2%
-	tests on extracted schemas (pass / total): 1736 / 2332 = 74.4%
+	schema extract (pass / total): 265 / 274 = 96.7%
+	tests (pass / total): 1806 / 2372 = 76.1%
+	tests on extracted schemas (pass / total): 1806 / 2352 = 76.8%
 
 v3-roundtrip:
-	schema extract (pass / total): 62 / 274 = 22.6%
-	tests (pass / total): 425 / 2372 = 17.9%
-	tests on extracted schemas (pass / total): 425 / 622 = 68.3%
+	schema extract (pass / total): 64 / 274 = 23.4%
+	tests (pass / total): 439 / 2372 = 18.5%
+	tests on extracted schemas (pass / total): 439 / 626 = 70.1%

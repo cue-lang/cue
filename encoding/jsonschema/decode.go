@@ -358,10 +358,6 @@ func (d *decoder) boolValue(n cue.Value) bool {
 	return x
 }
 
-func (d *decoder) string(n cue.Value) ast.Expr {
-	return n.Syntax(cue.Final()).(ast.Expr)
-}
-
 func (d *decoder) strValue(n cue.Value) (s string, ok bool) {
 	s, err := n.String()
 	if err != nil {
@@ -371,19 +367,9 @@ func (d *decoder) strValue(n cue.Value) (s string, ok bool) {
 	return s, true
 }
 
-func (d *decoder) regexpValue(n cue.Value) (ast.Expr, bool) {
-	s, ok := d.strValue(n)
-	if !ok {
-		return nil, false
-	}
-	if !d.checkRegexp(n, s) {
-		return nil, false
-	}
-	return d.string(n), true
-}
-
+// checkRegexp reports whether [goRegexp] can translate the pattern s.
 func (d *decoder) checkRegexp(n cue.Value, s string) bool {
-	_, err := syntax.Parse(s, syntax.Perl)
+	_, err := syntax.Parse(goRegexp(s), syntax.Perl)
 	if err == nil {
 		return true
 	}
@@ -406,6 +392,9 @@ func (d *decoder) checkRegexp(n cue.Value, s string) bool {
 			// (see https://go.dev/issue/14509) so treat an unknown character class
 			// range as a feature error rather than a bad regexp.
 			// TODO translate names to Go-supported class names when possible.
+			if !strings.HasPrefix(regErr.Expr, `\p`) && !strings.HasPrefix(regErr.Expr, `\P`) {
+				break // a range out of order, such as z-a
+			}
 			if d.cfg.StrictFeatures {
 				d.errf(n, "unsupported regexp character class in %q: %v", s, err)
 			}
@@ -582,7 +571,7 @@ type state struct {
 	obj  *ast.StructLit
 	objN cue.Value // used for adding obj to constraints
 
-	// patterns holds the regexps of the pattern constraints in obj.
+	// patterns holds the JSON Schema regexps of the pattern constraints in obj.
 	patterns []string
 
 	// patternSkipped holds whether "patternProperties" has a regexp

@@ -1,5 +1,4 @@
-# ECMA-262 escapes and classes which Go rejects as written,
-# so the schema fails to decode.
+# ECMA-262 escapes and classes which Go rejects as written.
 
 -- schema.json --
 {
@@ -30,16 +29,23 @@
 -- test/err-all.json --
 {"all": "a"}
 -- out/decode/extract --
-ERROR:
-invalid regexp "^\\u00e9\\u{1F600}$": error parsing regexp: invalid escape sequence: `\u`:
-    schema.json:5:40
-invalid regexp "^\\cJ$": error parsing regexp: invalid escape sequence: `\c`:
-    schema.json:6:40
-invalid regexp "^a[]?\\s$": error parsing regexp: missing closing ]: `[]?\s$`:
-    schema.json:7:37
-invalid regexp "^[^].$": error parsing regexp: missing closing ]: `[^].$`:
-    schema.json:8:36
-invalid regexp "^[[:alpha:]\\s$": error parsing regexp: missing closing ]: `[[:alpha:]\s$`:
-    schema.json:9:38
-invalid regexp "^[\\b]$": error parsing regexp: invalid escape sequence: `\b`:
-    schema.json:10:42
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+unicode?:   =~"^\\x{00e9}\\x{1F600}$"
+control?:   =~"^\\x0A$"
+none?:      =~"^a[^\\s\\S]?[\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"
+all?:       =~"^[\\s\\S][^\\n\\r\\x{2028}\\x{2029}]$"
+posix?:     =~"^[\\[:alpha:][\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"
+backspace?: =~"^[\\x08]$"
+...
+-- out/decode/testerr/err-unicode --
+unicode: invalid value "é" (out of bound =~"^\\x{00e9}\\x{1F600}$"):
+    generated.cue:2:13
+    test/err-unicode.json:1:13
+-- out/decode/testerr/err-all --
+all: invalid value "a" (out of bound =~"^[\\s\\S][^\\n\\r\\x{2028}\\x{2029}]$"):
+    generated.cue:5:13
+    test/err-all.json:1:9
+-- out/decode/testerr/err-none --
+none: invalid value "a] " (out of bound =~"^a[^\\s\\S]?[\\t-\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]$"):
+    generated.cue:4:13
+    test/err-none.json:1:10

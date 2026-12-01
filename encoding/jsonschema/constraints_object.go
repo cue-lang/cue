@@ -126,7 +126,7 @@ func constraintAdditionalProperties(key string, n cue.Value, s *state) {
 		// [!~(properties|patternProperties)]: schema
 		var existing []ast.Expr
 		for _, pattern := range s.patterns {
-			existing = append(existing, &ast.UnaryExpr{Op: token.NMAT, X: ast.NewString(pattern)})
+			existing = append(existing, patternExpr(pattern, true))
 		}
 		existing = append(existing, excludeFields(obj.Elts)...)
 		if len(existing) == 0 {
@@ -302,7 +302,7 @@ func (ev *evaluatedProps) addSchema(n cue.Value) {
 			})
 		case "patternProperties":
 			ev.root.processMap(v, func(pattern string, _ cue.Value) {
-				if _, err := syntax.Parse(pattern, syntax.Perl); err != nil {
+				if _, err := syntax.Parse(goRegexp(pattern), syntax.Perl); err != nil {
 					ev.unknown = cmp.Or(ev.unknown, fmt.Sprintf("%q: %q", key, pattern))
 					return
 				}
@@ -519,7 +519,7 @@ func constraintPatternProperties(key string, n cue.Value, s *state) {
 func (s *state) addPattern(obj *ast.StructLit, pattern string, value ast.Expr) {
 	s.patterns = append(s.patterns, pattern)
 	f := embedStruct(ast.NewStruct(&ast.Field{
-		Label: ast.NewList(&ast.UnaryExpr{Op: token.MAT, X: ast.NewString(pattern)}),
+		Label: ast.NewList(patternExpr(pattern, false)),
 		Value: value,
 	}))
 	ast.SetRelPos(f, token.NewSection)

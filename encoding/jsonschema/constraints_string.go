@@ -17,7 +17,6 @@ package jsonschema
 import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/cue/token"
 )
 
 // String constraints
@@ -47,9 +46,7 @@ func constraintMinLength(key string, n cue.Value, s *state) {
 }
 
 func constraintPattern(key string, n cue.Value, s *state) {
-	str, ok := s.regexpValue(n)
-	if !ok {
-		return
+	if str, ok := s.strValue(n); ok && s.checkRegexp(n, str) {
+		s.add(n, stringType, patternExpr(str, false))
 	}
-	s.add(n, stringType, &ast.UnaryExpr{Op: token.MAT, X: str})
 }

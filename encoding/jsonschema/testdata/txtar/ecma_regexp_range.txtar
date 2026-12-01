@@ -7,5 +7,5 @@
 }
 -- out/decode/extract --
 ERROR:
-invalid regexp "^[\\u007a-\\u0061]$": error parsing regexp: invalid escape sequence: `\u`:
+invalid regexp "^[\\u007a-\\u0061]$": error parsing regexp: invalid character class range: `\x{007a}-\x{0061}`:
     schema.json:3:6

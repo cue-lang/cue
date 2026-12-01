@@ -65,8 +65,7 @@
 			"pattern": "^\\cC$"
 		},
 		"skip": {
-			"v3": "extract error: invalid regexp \"^\\\\cC$\": error parsing regexp: invalid escape sequence: `\\c`",
-			"v3-roundtrip": "inital extract failed"
+			"v3-roundtrip": "generation only supported in version https://json-schema.org/draft/2020-12/schema"
 		},
 		"tests": [
 			{
@@ -74,7 +73,6 @@
 				"data": "\\cC",
 				"valid": false,
 				"skip": {
-					"v3": "could not extract schema",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -83,7 +81,6 @@
 				"data": "\u0003",
 				"valid": true,
 				"skip": {
-					"v3": "could not extract schema",
 					"v3-roundtrip": "could not extract schema"
 				}
 			}
@@ -97,8 +94,7 @@
 			"pattern": "^\\cc$"
 		},
 		"skip": {
-			"v3": "extract error: invalid regexp \"^\\\\cc$\": error parsing regexp: invalid escape sequence: `\\c`",
-			"v3-roundtrip": "inital extract failed"
+			"v3-roundtrip": "generation only supported in version https://json-schema.org/draft/2020-12/schema"
 		},
 		"tests": [
 			{
@@ -106,7 +102,6 @@
 				"data": "\\cc",
 				"valid": false,
 				"skip": {
-					"v3": "could not extract schema",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -115,7 +110,6 @@
 				"data": "\u0003",
 				"valid": true,
 				"skip": {
-					"v3": "could not extract schema",
 					"v3-roundtrip": "could not extract schema"
 				}
 			}
@@ -285,7 +279,6 @@
 				"data": "\u000b",
 				"valid": true,
 				"skip": {
-					"v3": "invalid value \"\\v\" (out of bound =~\"^\\\\s$\"):\n    generated.cue:3:1\n    generated.cue:1:1\n    instance.json:1:1\n",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -302,7 +295,6 @@
 				"data": "\u00a0",
 				"valid": true,
 				"skip": {
-					"v3": "invalid value \"\\u00a0\" (out of bound =~\"^\\\\s$\"):\n    generated.cue:3:1\n    generated.cue:1:1\n    instance.json:1:1\n",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -311,7 +303,6 @@
 				"data": "\ufeff",
 				"valid": true,
 				"skip": {
-					"v3": "invalid value \"\\ufeff\" (out of bound =~\"^\\\\s$\"):\n    generated.cue:3:1\n    generated.cue:1:1\n    instance.json:1:1\n",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -328,7 +319,6 @@
 				"data": "\u2029",
 				"valid": true,
 				"skip": {
-					"v3": "invalid value \"\\u2029\" (out of bound =~\"^\\\\s$\"):\n    generated.cue:3:1\n    generated.cue:1:1\n    instance.json:1:1\n",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -337,7 +327,6 @@
 				"data": "\u2003",
 				"valid": true,
 				"skip": {
-					"v3": "invalid value \"\\u2003\" (out of bound =~\"^\\\\s$\"):\n    generated.cue:3:1\n    generated.cue:1:1\n    instance.json:1:1\n",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -391,7 +380,6 @@
 				"data": "\u000b",
 				"valid": false,
 				"skip": {
-					"v3": "unexpected success",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -408,7 +396,6 @@
 				"data": "\u00a0",
 				"valid": false,
 				"skip": {
-					"v3": "unexpected success",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -417,7 +404,6 @@
 				"data": "\ufeff",
 				"valid": false,
 				"skip": {
-					"v3": "unexpected success",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -434,7 +420,6 @@
 				"data": "\u2029",
 				"valid": false,
 				"skip": {
-					"v3": "unexpected success",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},
@@ -443,7 +428,6 @@
 				"data": "\u2003",
 				"valid": false,
 				"skip": {
-					"v3": "unexpected success",
 					"v3-roundtrip": "could not extract schema"
 				}
 			},

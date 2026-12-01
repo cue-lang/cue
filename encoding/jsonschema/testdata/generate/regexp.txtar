@@ -1,7 +1,6 @@
 JSON Schema patterns use ECMA-262 regular expressions, which validators
 evaluate with the "u" flag, so Go regular expressions must be translated
-to match the same strings. The translation must also be valid Go syntax
-with the same meaning, which the data tests check by decoding the
+to match the same strings, which the data tests check by decoding the
 generated schema.
 
 ECMA-262 differs for dot, which does not match \r, \u2028, or \u2029,

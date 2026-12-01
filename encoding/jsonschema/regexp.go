@@ -25,6 +25,9 @@ import (
 	"sync"
 	"unicode"
 	"unicode/utf8"
+
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/token"
 )
 
 // ecmaRegexp translates the Go regular expression re into an ECMA-262
@@ -259,4 +262,123 @@ func writeECMARune(b *strings.Builder, r rune, inClass bool) {
 		b.WriteByte('\\')
 	}
 	b.WriteRune(r)
+}
+
+// goRegexp translates the ECMA-262 regexp re into Go, with the "u" flag which
+// JSON Schema 2020-12 asks for, and which suits earlier versions too.
+// Other syntax is left for Go to read or reject.
+func goRegexp(re string) string {
+	var b strings.Builder
+	inClass := false
+	for i := 0; i < len(re); i++ {
+		switch c := re[i]; {
+		case c == '[' && inClass:
+			b.WriteString(`\[`) // not a POSIX class like [:alpha:] in Go
+		case c == '[':
+			inClass = true
+			for _, class := range ecmaWholeClasses {
+				if strings.HasPrefix(re[i:], class[0]) {
+					b.WriteString(class[1])
+					i += len(class[0]) - 1
+					inClass = false
+					break
+				}
+			}
+			if inClass {
+				b.WriteByte(c)
+			}
+		case c == ']':
+			inClass = false
+			b.WriteByte(c)
+		case c == '.' && !inClass:
+			b.WriteString(`[^\n\r\x{2028}\x{2029}]`)
+		case c == '-' && inClass && isClassEscape(re[i+1:]):
+			b.WriteString(`\-`) // a literal next to a class escape, as in [a-\s]
+		case c == '\\' && i+1 < len(re):
+			i++
+			switch c := re[i]; {
+			case (c == 's' || c == 'S') && inClass:
+				if c == 's' {
+					b.WriteString(ecmaSpaces)
+				} else {
+					b.WriteString(ecmaNonSpaces)
+				}
+				if i+1 < len(re) && re[i+1] == '-' {
+					b.WriteString(`\-`) // a literal, as in [\s-.]
+					i++
+				}
+			case c == 's':
+				b.WriteString(`[` + ecmaSpaces + `]`)
+			case c == 'S':
+				b.WriteString(`[^` + ecmaSpaces + `]`)
+			case c == 'b' && inClass:
+				b.WriteString(`\x08`) // a backspace
+			case c == 'c' && i+1 < len(re) && 'a' <= re[i+1]|0x20 && re[i+1]|0x20 <= 'z':
+				i++
+				writeECMARune(&b, rune(re[i]%32), inClass) // a control character
+			case c == 'u':
+				if hex, n := ecmaUnicodeEscape(re[i+1:]); n > 0 {
+					b.WriteString(`\x{` + hex + `}`)
+					i += n
+					break
+				}
+				b.WriteString(`\u`) // left for Go to reject
+			default:
+				b.WriteByte('\\')
+				b.WriteByte(c)
+			}
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// isClassEscape reports whether s starts with a class escape such as \s.
+func isClassEscape(s string) bool {
+	return len(s) > 1 && s[0] == '\\' && strings.IndexByte("dDsSwW", s[1]) >= 0
+}
+
+// ecmaWholeClasses maps ECMA-262 classes matching all runes or none to short
+// Go forms; Go reads a "]" just after "[" or "[^" literally.
+var ecmaWholeClasses = [][2]string{
+	{`[\s\S]`, `[\s\S]`},
+	{`[^\s\S]`, `[^\s\S]`},
+	{`[^]`, `[\s\S]`},
+	{`[]`, `[^\s\S]`},
+}
+
+// ecmaSpaces and ecmaNonSpaces are Go class contents for ECMA-262's \s and \S,
+// listing the Unicode Zs spaces so that they stay complements of each other.
+const (
+	ecmaSpaces    = `\t-\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}`
+	ecmaNonSpaces = `\x00-\x08\x0E-\x1F!-\x{9F}\x{A1}-\x{167F}\x{1681}-\x{1FFF}\x{200B}-\x{2027}\x{202A}-\x{202E}\x{2030}-\x{205E}\x{2060}-\x{2FFF}\x{3001}-\x{FEFE}\x{FF00}-\x{10FFFF}`
+)
+
+// ecmaUnicodeEscape returns the hex digits of the "{X...}" or "XXXX" which
+// follows a \u escape in s, and their length, or zero if not a valid rune.
+func ecmaUnicodeEscape(s string) (hex string, n int) {
+	if inner, ok := strings.CutPrefix(s, "{"); ok {
+		hex, _, _ = strings.Cut(inner, "}")
+		n = len(hex) + 2
+	} else {
+		hex, n = s[:min(4, len(s))], 4
+	}
+	if n > len(s) {
+		return "", 0 // unterminated
+	}
+	if r, err := strconv.ParseUint(hex, 16, 32); err != nil || !utf8.ValidRune(rune(r)) {
+		return "", 0 // not hex digits, or a surrogate
+	}
+	return hex, n
+}
+
+// patternExpr returns the CUE constraint for a JSON Schema pattern
+// which [goRegexp] translates, or for its negation.
+func patternExpr(pattern string, negate bool) ast.Expr {
+	op := token.MAT
+	if negate {
+		op = token.NMAT
+	}
+	return &ast.UnaryExpr{Op: op, X: ast.NewString(goRegexp(pattern))}
 }

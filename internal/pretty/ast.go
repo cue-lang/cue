@@ -98,19 +98,25 @@ import (
 //
 // # Limits of Scope
 //
-// In scope: rendering ASTs that the CUE parser can produce. We hold
+// In scope: ASTs which the CUE parser can produce, including where it
+// attaches each comment, meaning both the node and the Position. We hold
 // the invariant "if t is an AST and b = format(t), then b ==
-// format(parse(b))". Programmatic ASTs that match this shape (no
-// RelPos hints, but otherwise parser-shaped) are also fully
-// supported.
+// format(parse(b))". Programmatic ASTs of the same shape, without RelPos
+// hints, are also fully supported.
 //
-// Out of scope: rendering AST shapes the parser cannot produce.
-// Consider an [ast.Field] with a Position=1 comment (between label and
-// colon): it has no source layout, since `//` runs to end of line and
-// the parser doesn't allow a newline between label and colon, so this
-// construction can only be built programmatically. We render such ASTs
-// with a best-effort placement that may not round-trip; preserving
-// such positional intent is not a goal.
+// Out of scope: shapes the parser cannot produce, such as a right-nested
+// chain of one operator without parentheses, or a comment on a node or
+// Position the parser never uses, like a Position=1 comment on an
+// [ast.Field]: `//` runs to the end of the line, and the parser allows
+// no newline between label and colon. Such ASTs render on a best-effort
+// basis, where a comment may move or be dropped, and we do not add code
+// for individual shapes.
+//
+// We do aim for output which parses: a `//` comment must not swallow a
+// token following it on the same line. Code which builds ASTs, such as
+// `cue get go` and the textproto decoder, attaches line comments to
+// arbitrary nodes, so the renderer moves such comments past the tokens
+// that follow; see [converter.liftTailComments].
 
 // nodeFlag bits record precomputed properties of AST nodes used by
 // the layout decision points (see [converter.analyse]).

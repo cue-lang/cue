@@ -2272,11 +2272,11 @@ language: version: "v0.16.0"
 		builtin, _ := fn.ReferencePath()
 		qt.Assert(t, qt.Equals(builtin.BuildInstance().ImportPath, "strings"))
 		qt.Assert(t, qt.Equals(ctx.BuildInstance(builtin.BuildInstance()), builtin))
-		// A copy of the built value as data is not a root of the package.
+		// A copy of the built value, as data or as its default, is not a
+		// root of the package.
 		qt.Assert(t, qt.IsNil(v.Eval().BuildInstance()))
-		// A copy as its default is, as it shares the origin of the instance.
 		def, _ := ctx.BuildInstance(newInstance(t, "*1 | 2")).Default()
-		qt.Assert(t, qt.IsNotNil(def.BuildInstance()))
+		qt.Assert(t, qt.IsNil(def.BuildInstance()))
 		// A reference within a disjunct of a root resolves to that root.
 		disj := ctx.BuildInstance(newInstance(t, "*{#A: 1, b: #A} | {c: 2}"))
 		def, _ = disj.Default()

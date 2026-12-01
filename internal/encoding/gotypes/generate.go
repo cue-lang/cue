@@ -750,6 +750,9 @@ func (g *generator) emitTypeReference(val cue.Value) (bool, typeFacts, error) {
 		return false, typeFacts{}, nil
 	}
 	inst := root.BuildInstance()
+	if inst == nil {
+		return false, typeFacts{}, nil // Not the root of a package.
+	}
 	// Go has no notion of qualified import paths; if a CUE file imports
 	// "foo.com/bar:qualified", we import just "foo.com/bar" on the Go side.
 	// TODO: deal with multiple packages existing in the same directory.

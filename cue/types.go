@@ -2118,7 +2118,8 @@ func mkPath(r *runtime.Runtime, v *adt.Vertex) (root *adt.Vertex, path []Selecto
 		return nil, nil
 	}
 	if v.Parent == nil {
-		if t := v.ImportTemplate(); t != nil {
+		// v may be a copy of the root, such as one of its disjuncts.
+		if t := v.PackageTemplate(); t != nil {
 			if root := r.FinalizedRoot(t); root != nil {
 				return root, nil
 			}

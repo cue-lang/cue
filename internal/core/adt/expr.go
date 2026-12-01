@@ -942,7 +942,6 @@ func (c *OpContext) ImportInstance(template *Vertex) *Vertex {
 	}
 	v := &Vertex{
 		Parent:             template.Parent,
-		origin:             &rootOrigin{template: template},
 		Label:              template.Label,
 		ClosedRecursive:    template.ClosedRecursive,
 		ClosedNonRecursive: template.ClosedNonRecursive,
@@ -952,6 +951,7 @@ func (c *OpContext) ImportInstance(template *Vertex) *Vertex {
 		// template's backing array.
 		Conjuncts: slices.Clip(template.Conjuncts),
 	}
+	v.origin = &rootOrigin{template: template, root: v}
 	// A failed-to-compile instance is cached as a bottom vertex with no
 	// conjuncts; carry the error over.
 	if len(template.Conjuncts) == 0 {

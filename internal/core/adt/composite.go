@@ -362,7 +362,8 @@ func equalDeref(a, b *Vertex) bool {
 // of an imported package. The runtime registers only the shared root, so use
 // this to map an instance back to its [build.Instance].
 func (v *Vertex) ImportTemplate() *Vertex {
-	if o := v.origin; o != nil {
+	// A copy of a root is not the root of its package.
+	if o := v.origin; o != nil && o.root == v {
 		return o.template
 	}
 	return nil
@@ -375,10 +376,20 @@ type rootOrigin struct {
 	// [OpContext.ImportInstance] was instantiated from.
 	template *Vertex
 
-	// root is the vertex which info was recorded for, so that its copies are
-	// not mistaken for it.
+	// root is the vertex which the origin was made for, so that its copies
+	// are not mistaken for it.
 	root *Vertex
 	info any
+}
+
+// PackageTemplate is like [Vertex.ImportTemplate], but also reports the
+// template for a copy of a package root, such as one of its disjuncts, which
+// belongs to the package without being its root.
+func (v *Vertex) PackageTemplate() *Vertex {
+	if o := v.origin; o != nil {
+		return o.template
+	}
+	return nil
 }
 
 // RootInfo returns what [Vertex.SetRootInfo] recorded for v, or nil if there
@@ -817,8 +828,6 @@ func (v *Vertex) ToDataSingle() *Vertex {
 	w.isData = true
 	w.state = nil
 	w.status = finalized
-	// A copy which only holds data is not the root of its package.
-	w.origin = nil
 	return &w
 }
 

@@ -3625,10 +3625,17 @@ func TestUnifyAccept(t *testing.T) {
 	a: int
 	b: 1
 }`,
-		// TODO: the result is closed again by the values it was made from.
-		again: `_|_ // #v.a: field not allowed (and 1 more errors)
-_|_ // #u.a: field not allowed (and 1 more errors)`,
-		conjuncts: 2,
+		again: `{
+	a: int
+	b: 1
+	c: 1
+}
+{
+	a: int
+	b: 1
+	c: 1
+}`,
+		conjuncts: 3,
 	}, {
 		value: `#v: {a: int, s: x: int}, #w: {b: 1, s: y: 1}, #u: {c: 1, s: z: 1}, #accept: {...}, data: {b: 1}`,
 		want: `{
@@ -3639,10 +3646,27 @@ _|_ // #u.a: field not allowed (and 1 more errors)`,
 	}
 	b: 1
 }`,
-		// TODO: the result is closed again by the values it was made from.
-		again: `_|_ // #v.a: field not allowed (and 1 more errors)
-_|_ // #u.a: field not allowed (and 1 more errors)`,
-		conjuncts: 2,
+		again: `{
+	a: int
+	s: {
+		x: int
+		y: 1
+		z: 1
+	}
+	b: 1
+	c: 1
+}
+{
+	a: int
+	s: {
+		x: int
+		y: 1
+		z: 1
+	}
+	b: 1
+	c: 1
+}`,
+		conjuncts: 3,
 	}, {
 		// A regular field holding a definition, which only its conjuncts
 		// close.
@@ -3652,10 +3676,17 @@ _|_ // #u.a: field not allowed (and 1 more errors)`,
 	a: int
 	b: 1
 }`,
-		// TODO: the result is closed again by the values it was made from.
-		again: `_|_ // v.b: field not allowed (and 1 more errors)
-_|_ // #u.b: field not allowed (and 1 more errors)`,
-		conjuncts: 2,
+		again: `{
+	a: int
+	b: 1
+	c: 1
+}
+{
+	a: int
+	b: 1
+	c: 1
+}`,
+		conjuncts: 3,
 	}, {
 		// A definition within the operands, which closes a field of theirs.
 		// TODO: add data to check that an operand unified as it is closes
@@ -3668,12 +3699,35 @@ _|_ // #u.b: field not allowed (and 1 more errors)`,
 		y: 1
 	}
 }`,
-		// TODO: the result is closed again by the values it was made from.
-		again: `_|_ // v.s.y: field not allowed (and 1 more errors)
-_|_ // #u.s.y: field not allowed (and 1 more errors)`,
-		conjuncts: 2,
-		open: `_|_ // v.s.y: field not allowed
-_|_ // v.s.y: field not allowed (and 2 more errors)`,
+		again: `{
+	s: {
+		x: int
+		y: 1
+		z: 1
+	}
+}
+{
+	s: {
+		x: int
+		y: 1
+		z: 1
+	}
+}`,
+		conjuncts: 3,
+		open: `{
+	s: {
+		x: int
+		y: 1
+		z: 1
+	}
+}
+{
+	s: {
+		x: int
+		y: 1
+		t: 1
+	}
+}`,
 	}, {
 		// A result which is an error stays a conjunct of what it is unified
 		// into, whose syntax shows the error.

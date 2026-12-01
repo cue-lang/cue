@@ -1942,8 +1942,8 @@ func (v Value) UnifyAccept(w Value, accept Value) Value {
 	n := &adt.Vertex{}
 	ctx := v.ctx()
 
-	n.AddOpenConjunct(ctx, v.v)
-	n.AddOpenConjunct(ctx, w.v)
+	n.AddOpenConjunct(v.v)
+	n.AddOpenConjunct(w.v)
 	n.Finalize(ctx)
 
 	n.Parent = v.v.Parent

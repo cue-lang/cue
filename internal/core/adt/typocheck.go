@@ -609,14 +609,38 @@ func (n *nodeContext) newReq(p Node, id CloseInfo, kind defIDType) CloseInfo {
 	return id
 }
 
-// AddOpenConjunct adds w as a conjunct of v and disables typo checking for w,
-// even if it is a definition.
+// AddOpenConjunct adds w as a conjunct of v as if it were opened with the
+// postfix ... operator: the closedness rules which w implies are
+// disregarded, recursively, even if it is a definition.
 // This is called from UnifyAccept only.
-func (v *Vertex) AddOpenConjunct(ctx *OpContext, w *Vertex) {
-	n := v.getBareState(ctx)
-	ci := n.injectEmbedNode(w, CloseInfo{})
-	c := MakeConjunct(nil, w, ci)
-	v.AddConjunct(c)
+func (v *Vertex) AddOpenConjunct(w *Vertex) {
+	// Add the conjuncts of a vertex which only unifies opened vertices in
+	// its place, so that a chain of such vertices does not nest as deep as
+	// it is long. Not those of a vertex which is an error, as exporting a
+	// vertex conjunct shows its error rather than its conjuncts.
+	if w.unifiesOpenConjuncts() && w.Bottom() == nil {
+		for _, c := range w.Conjuncts {
+			v.AddOpenConjunct(c.x.(*Vertex))
+		}
+		return
+	}
+	v.AddConjunct(MakeConjunct(nil, w, CloseInfo{Opened: true}))
+}
+
+// unifiesOpenConjuncts reports whether v only unifies opened vertices, such
+// as those added with [Vertex.AddOpenConjunct], so that opening v is the
+// same as opening each of them. A copy of such a vertex as data does not
+// count, as it no longer has the value of its conjuncts.
+func (v *Vertex) unifiesOpenConjuncts() bool {
+	if len(v.Conjuncts) == 0 || v.isData {
+		return false
+	}
+	for _, c := range v.Conjuncts {
+		if _, ok := c.x.(*Vertex); !ok || !c.CloseInfo.Opened {
+			return false
+		}
+	}
+	return true
 }
 
 // injectEmbedNode is used to track typo checking within an embedding.

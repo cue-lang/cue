@@ -81,6 +81,12 @@ func (n *nodeContext) scheduleConjunct(c Conjunct, id CloseInfo) {
 		}
 
 	case *Vertex:
+		if c.CloseInfo.Opened {
+			// A vertex is scheduled with the close info of whatever
+			// replays it, so one added by [Vertex.AddOpenConjunct] opens
+			// itself wherever that is.
+			id.Opened = true
+		}
 		// TODO: move this logic to scheduleVertexConjuncts or at least ensure
 		// that we can also share data Vertices?
 		if x.IsData() {

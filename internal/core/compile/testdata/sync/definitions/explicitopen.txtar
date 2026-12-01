@@ -82,6 +82,40 @@ combineold: {
 	f8: ok: {NewClosed1, NewOpen1}
 }
 
+// A regular field holding a definition closes a node only through its
+// conjuncts. Unified within an embedding, which fields declared outside of it
+// satisfy, it still closes the node when it is unified directly after. v is
+// unified with __no_sharing so that no reference to it is shared.
+directAfterEmbedded: {
+	#V: a: int
+	v: #V & __no_sharing
+	embed: {{v}, b: 1} & v
+	embedReverse: v & {{v}, b: 1}
+}
+
+// As directAfterEmbedded, where what closes the node lies within a
+// disjunction: its disjuncts, those of a field, or those of an embedding.
+directAfterEmbeddedDisjunction: {
+	#A: {k: "a", a: int}
+	#B: {k: "b", b: int}
+
+	v: (#A | #B) & __no_sharing
+	defs: {{v}, k: "a", c: 1} & v
+	defsReverse: v & {{v}, k: "a", c: 1}
+
+	u: (close({k: "a"}) | close({k: "b"})) & __no_sharing
+	closed: {{u}, k: "a", c: 1} & u
+	closedReverse: u & {{u}, k: "a", c: 1}
+
+	w: {f: #A | #B} & __no_sharing
+	field: {{w}, f: {k: "a", c: 1}} & w
+	fieldReverse: w & {{w}, f: {k: "a", c: 1}}
+
+	s: {{#A | #B}, z: 1} & __no_sharing
+	embedded: {{s}, k: "a", c: 1} & s
+	embeddedReverse: s & {{s}, k: "a", c: 1}
+}
+
 -- new.cue --
 @experiment(explicitopen)
 
@@ -603,6 +637,17 @@ spreadNotClosed: {
 	#L: [{b: 1}]
 	sharedList: #L...
 	elemShared: sharedList[0]
+}
+
+// As directAfterEmbedded, with v unified first through an opened reference or
+// within an opened embedding.
+directAfterOpened: {
+	#V: a: int
+	v: #V & __no_sharing
+	spread: v... & v & {b: 1}
+	embed: {v...} & v & {b: 1}
+	spreadReverse: v & v... & {b: 1}
+	embedReverse: v & {v...} & {b: 1}
 }
 
 -- out/compile --
@@ -1144,6 +1189,28 @@ spreadNotClosed: {
     sharedList: 〈0;#L〉...
     elemShared: 〈0;sharedList〉[0]
   }
+  directAfterOpened: {
+    #V: {
+      a: int
+    }
+    v: (〈0;#V〉 & _|_(no sharing))
+    spread: ((〈0;v〉... & 〈0;v〉) & {
+      b: 1
+    })
+    embed: (({
+      〈1;v〉...
+    } & 〈0;v〉) & {
+      b: 1
+    })
+    spreadReverse: ((〈0;v〉 & 〈0;v〉...) & {
+      b: 1
+    })
+    embedReverse: ((〈0;v〉 & {
+      〈1;v〉...
+    }) & {
+      b: 1
+    })
+  }
 }
 --- new.cue
 {
@@ -1681,5 +1748,108 @@ spreadNotClosed: {
         〈3;NewOpen1〉
       }
     }
+  }
+  directAfterEmbedded: {
+    #V: {
+      a: int
+    }
+    v: (〈0;#V〉 & _|_(no sharing))
+    embed: ({
+      {
+        〈2;v〉
+      }
+      b: 1
+    } & 〈0;v〉)
+    embedReverse: (〈0;v〉 & {
+      {
+        〈2;v〉
+      }
+      b: 1
+    })
+  }
+  directAfterEmbeddedDisjunction: {
+    #A: {
+      k: "a"
+      a: int
+    }
+    #B: {
+      k: "b"
+      b: int
+    }
+    v: ((〈0;#A〉|〈0;#B〉) & _|_(no sharing))
+    defs: ({
+      {
+        〈2;v〉
+      }
+      k: "a"
+      c: 1
+    } & 〈0;v〉)
+    defsReverse: (〈0;v〉 & {
+      {
+        〈2;v〉
+      }
+      k: "a"
+      c: 1
+    })
+    u: ((close({
+      k: "a"
+    })|close({
+      k: "b"
+    })) & _|_(no sharing))
+    closed: ({
+      {
+        〈2;u〉
+      }
+      k: "a"
+      c: 1
+    } & 〈0;u〉)
+    closedReverse: (〈0;u〉 & {
+      {
+        〈2;u〉
+      }
+      k: "a"
+      c: 1
+    })
+    w: ({
+      f: (〈1;#A〉|〈1;#B〉)
+    } & _|_(no sharing))
+    field: ({
+      {
+        〈2;w〉
+      }
+      f: {
+        k: "a"
+        c: 1
+      }
+    } & 〈0;w〉)
+    fieldReverse: (〈0;w〉 & {
+      {
+        〈2;w〉
+      }
+      f: {
+        k: "a"
+        c: 1
+      }
+    })
+    s: ({
+      {
+        (〈2;#A〉|〈2;#B〉)
+      }
+      z: 1
+    } & _|_(no sharing))
+    embedded: ({
+      {
+        〈2;s〉
+      }
+      k: "a"
+      c: 1
+    } & 〈0;s〉)
+    embeddedReverse: (〈0;s〉 & {
+      {
+        〈2;s〉
+      }
+      k: "a"
+      c: 1
+    })
   }
 }

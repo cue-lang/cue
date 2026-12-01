@@ -1,0 +1,63 @@
+# A node unifies a vertex a second time when it occurs directly after an
+# occurrence within an embedding. A disjunction which the vertex holds is not
+# crossed with itself: the number of disjuncts stays linear in its size.
+-- cue.mod/module.cue --
+module: "mod.test"
+
+language: version: "v0.15.0"
+
+-- in.cue --
+package bench
+
+#Base: {k: "a", a: int} |
+	{k: "b", b: int} |
+	{k: "c", c: int} |
+	{k: "d", d: int} |
+	{k: "e", e: int} |
+	{k: "f", f: int}
+
+// The disjunction is a definition which v refers to.
+v:      #Base
+viaDef: {v} & v @test(eq, {k: "a", a: int} | {k: "b", b: int} | {k: "c", c: int} | {k: "d", d: int} | {k: "e", e: int} | {k: "f", f: int})
+
+// The disjunction is a conjunct of w itself.
+w: {k: "a", a: int} |
+	{k: "b", b: int} |
+	{k: "c", c: int} |
+	{k: "d", d: int} |
+	{k: "e", e: int} |
+	{k: "f", f: int}
+viaField: {w} & w @test(eq, {k: "a", a: int} | {k: "b", b: int} | {k: "c", c: int} | {k: "d", d: int} | {k: "e", e: int} | {k: "f", f: int})
+
+// The disjunction is embedded in a struct literal.
+s: {
+	{k: "a", a: int} |
+		{k: "b", b: int} |
+		{k: "c", c: int} |
+		{k: "d", d: int} |
+		{k: "e", e: int} |
+		{k: "f", f: int}
+	z: 1
+}
+viaEmbedding: {s} & s @test(eq, {k: "a", a: int, z: 1} | {k: "b", b: int, z: 1} | {k: "c", c: int, z: 1} | {k: "d", d: int, z: 1} | {k: "e", e: int, z: 1} | {k: "f", f: int, z: 1})
+
+// The disjunction is a field of t.
+t: f: {k: "a", a: int} |
+	{k: "b", b: int} |
+	{k: "c", c: int} |
+	{k: "d", d: int} |
+	{k: "e", e: int} |
+	{k: "f", f: int}
+viaArc: {t} & t @test(eq, {f: {k: "a", a: int} | {k: "b", b: int} | {k: "c", c: int} | {k: "d", d: int} | {k: "e", e: int} | {k: "f", f: int}})
+-- out/eval/stats --
+Leaks:  0
+Freed:  170
+Reused: 135
+Allocs: 35
+Retain: 0
+
+Unifications: 110
+Conjuncts:    172
+Disjuncts:    48
+
+NumCloseIDs: 16

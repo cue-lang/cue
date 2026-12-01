@@ -83,6 +83,40 @@ combineold: {
 	f8: ok: {NewClosed1, NewOpen1} @test(eq, { a: 1, b: 1 })
 }
 
+// A regular field holding a definition closes a node only through its
+// conjuncts. Unified within an embedding, which fields declared outside of it
+// satisfy, it still closes the node when it is unified directly after. v is
+// unified with __no_sharing so that no reference to it is shared.
+directAfterEmbedded: {
+	#V: a: int
+	v: #V & __no_sharing
+	embed: {{v}, b: 1} & v @test(eq, {a: int, b: 1}, incorrect) @test(err:todo, code=eval, contains="field not allowed")
+	embedReverse: v & {{v}, b: 1} @test(err, code=eval, contains="field not allowed")
+}
+
+// As directAfterEmbedded, where what closes the node lies within a
+// disjunction: its disjuncts, those of a field, or those of an embedding.
+directAfterEmbeddedDisjunction: {
+	#A: {k: "a", a: int}
+	#B: {k: "b", b: int}
+
+	v: (#A | #B) & __no_sharing
+	defs: {{v}, k: "a", c: 1} & v @test(eq, {k: "a", a: int, c: 1}, incorrect) @test(err:todo, code=eval, contains="empty disjunction")
+	defsReverse: v & {{v}, k: "a", c: 1} @test(err, code=eval, contains="empty disjunction")
+
+	u: (close({k: "a"}) | close({k: "b"})) & __no_sharing
+	closed: {{u}, k: "a", c: 1} & u @test(eq, {k: "a", c: 1}, incorrect) @test(err:todo, code=eval, contains="empty disjunction")
+	closedReverse: u & {{u}, k: "a", c: 1} @test(err, code=eval, contains="empty disjunction")
+
+	w: {f: #A | #B} & __no_sharing
+	field: {{w}, f: {k: "a", c: 1}} & w @test(eq, {f: {k: "a", a: int, c: 1}}, incorrect) @test(err:todo, code=eval, contains="empty disjunction")
+	fieldReverse: w & {{w}, f: {k: "a", c: 1}} @test(err, code=eval, contains="empty disjunction")
+
+	s: {{#A | #B}, z: 1} & __no_sharing
+	embedded: {{s}, k: "a", c: 1} & s @test(eq, {k: "a", a: int, c: 1, z: 1}, incorrect) @test(err:todo, code=eval, contains="empty disjunction")
+	embeddedReverse: s & {{s}, k: "a", c: 1} @test(err, code=eval, contains="empty disjunction")
+}
+
 -- new.cue --
 @experiment(explicitopen)
 
@@ -607,6 +641,17 @@ spreadNotClosed: {
 	elemShared: sharedList[0] @test(closed:todo=false) @test(allows:todo, z)
 }
 
+// As directAfterEmbedded, with v unified first through an opened reference or
+// within an opened embedding.
+directAfterOpened: {
+	#V: a: int
+	v: #V & __no_sharing
+	spread: v... & v & {b: 1} @test(eq, {a: int, b: 1}, incorrect) @test(err:todo, code=eval, contains="field not allowed")
+	embed: {v...} & v & {b: 1} @test(eq, {a: int, b: 1}, incorrect) @test(err:todo, code=eval, contains="field not allowed")
+	spreadReverse: v & v... & {b: 1} @test(err, code=eval, contains="field not allowed")
+	embedReverse: v & {v...} & {b: 1} @test(err, code=eval, contains="field not allowed")
+}
+
 -- out/errors.txt --
 [eval] reclose.t1.err.b: field not allowed:
     ./issues.cue:36:16
@@ -743,6 +788,10 @@ recloseSame.def.t.y: field not allowed:
     ./issues.cue:382:40
 [eval] spreadNotClosed.extendHeldDef.shared.z: field not allowed:
     ./issues.cue:399:38
+[eval] directAfterOpened.spreadReverse.b: field not allowed:
+    ./issues.cue:419:29
+[eval] directAfterOpened.embedReverse.b: field not allowed:
+    ./issues.cue:420:30
 [eval] useOld1.t1.err.c: field not allowed:
     ./new.cue:23:19
 [eval] useOld1.t2.err.c: field not allowed:
@@ -813,23 +862,64 @@ recloseSame.def.t.y: field not allowed:
     ./new.cue:12:2
 [eval] combineold.f3.err.b: field not allowed:
     ./new.cue:17:2
+[eval] directAfterEmbedded.embedReverse.b: field not allowed:
+    ./old.cue:85:26
+[eval] directAfterEmbeddedDisjunction.defsReverse: 2 errors in empty disjunction:
+directAfterEmbeddedDisjunction.defsReverse.c: field not allowed:
+    ./old.cue:96:33
+directAfterEmbeddedDisjunction.defsReverse.k: conflicting values "b" and "a":
+    ./old.cue:92:10
+    ./old.cue:94:11
+    ./old.cue:96:15
+    ./old.cue:96:19
+    ./old.cue:96:28
+[eval] directAfterEmbeddedDisjunction.closedReverse: 2 errors in empty disjunction:
+directAfterEmbeddedDisjunction.closedReverse.c: field not allowed:
+    ./old.cue:100:35
+directAfterEmbeddedDisjunction.closedReverse.k: conflicting values "b" and "a":
+    ./old.cue:98:30
+    ./old.cue:98:34
+    ./old.cue:100:17
+    ./old.cue:100:21
+    ./old.cue:100:30
+[eval] directAfterEmbeddedDisjunction.fieldReverse.f: 2 errors in empty disjunction:
+directAfterEmbeddedDisjunction.fieldReverse.f.c: field not allowed:
+    ./old.cue:104:38
+directAfterEmbeddedDisjunction.fieldReverse.f.k: conflicting values "b" and "a":
+    ./old.cue:92:10
+    ./old.cue:102:14
+    ./old.cue:104:16
+    ./old.cue:104:20
+    ./old.cue:104:33
+[eval] directAfterEmbeddedDisjunction.embeddedReverse: 2 errors in empty disjunction:
+directAfterEmbeddedDisjunction.embeddedReverse.c: field not allowed:
+    ./old.cue:108:37
+directAfterEmbeddedDisjunction.embeddedReverse.k: conflicting values "b" and "a":
+    ./old.cue:92:10
+    ./old.cue:106:5
+    ./old.cue:106:6
+    ./old.cue:106:7
+    ./old.cue:106:12
+    ./old.cue:108:19
+    ./old.cue:108:23
+    ./old.cue:108:32
 -- out/diff-v2-v3.txt --
 f9: combinenew.f9.ok is in error because two f9 declarations conflict.
 Structure sharing: NewOpen2: ~(#A), combinenew.f4.ok ~(NewClosed1), combinenew.f18.ok ~(NewClosed1).
 -- out/eval/stats --
 Leaks:  2
-Freed:  994
-Reused: 905
-Allocs: 91
+Freed:  1151
+Reused: 1059
+Allocs: 94
 Retain: 0
 
-Unifications: 901
-Conjuncts:    2169
-Disjuncts:    50
+Unifications: 990
+Conjuncts:    2404
+Disjuncts:    74
 
-NumCloseIDs: 721
+NumCloseIDs: 812
 
-ConjunctInfos:       1465
-MaxConjunctInfos:    5
+ConjunctInfos:       1638
+MaxConjunctInfos:    8
 MaxReqSets:          9
 MaxRedirect:         3

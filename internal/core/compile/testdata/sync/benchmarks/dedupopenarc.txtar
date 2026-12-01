@@ -1,0 +1,149 @@
+# A node unifies a vertex a second time when it occurs directly after an
+# occurrence within an embedding. A disjunction which the vertex holds is not
+# crossed with itself: the number of disjuncts stays linear in its size.
+-- cue.mod/module.cue --
+module: "mod.test"
+
+language: version: "v0.15.0"
+
+-- in.cue --
+package bench
+
+#Base: {k: "a", a: int} |
+	{k: "b", b: int} |
+	{k: "c", c: int} |
+	{k: "d", d: int} |
+	{k: "e", e: int} |
+	{k: "f", f: int}
+
+// The disjunction is a definition which v refers to.
+v:      #Base
+viaDef: {v} & v
+
+// The disjunction is a conjunct of w itself.
+w: {k: "a", a: int} |
+	{k: "b", b: int} |
+	{k: "c", c: int} |
+	{k: "d", d: int} |
+	{k: "e", e: int} |
+	{k: "f", f: int}
+viaField: {w} & w
+
+// The disjunction is embedded in a struct literal.
+s: {
+	{k: "a", a: int} |
+		{k: "b", b: int} |
+		{k: "c", c: int} |
+		{k: "d", d: int} |
+		{k: "e", e: int} |
+		{k: "f", f: int}
+	z: 1
+}
+viaEmbedding: {s} & s
+
+// The disjunction is a field of t.
+t: f: {k: "a", a: int} |
+	{k: "b", b: int} |
+	{k: "c", c: int} |
+	{k: "d", d: int} |
+	{k: "e", e: int} |
+	{k: "f", f: int}
+viaArc: {t} & t
+-- out/compile --
+--- in.cue
+{
+  #Base: ({
+    k: "a"
+    a: int
+  }|{
+    k: "b"
+    b: int
+  }|{
+    k: "c"
+    c: int
+  }|{
+    k: "d"
+    d: int
+  }|{
+    k: "e"
+    e: int
+  }|{
+    k: "f"
+    f: int
+  })
+  v: 〈0;#Base〉
+  viaDef: ({
+    〈1;v〉
+  } & 〈0;v〉)
+  w: ({
+    k: "a"
+    a: int
+  }|{
+    k: "b"
+    b: int
+  }|{
+    k: "c"
+    c: int
+  }|{
+    k: "d"
+    d: int
+  }|{
+    k: "e"
+    e: int
+  }|{
+    k: "f"
+    f: int
+  })
+  viaField: ({
+    〈1;w〉
+  } & 〈0;w〉)
+  s: {
+    ({
+      k: "a"
+      a: int
+    }|{
+      k: "b"
+      b: int
+    }|{
+      k: "c"
+      c: int
+    }|{
+      k: "d"
+      d: int
+    }|{
+      k: "e"
+      e: int
+    }|{
+      k: "f"
+      f: int
+    })
+    z: 1
+  }
+  viaEmbedding: ({
+    〈1;s〉
+  } & 〈0;s〉)
+  t: {
+    f: ({
+      k: "a"
+      a: int
+    }|{
+      k: "b"
+      b: int
+    }|{
+      k: "c"
+      c: int
+    }|{
+      k: "d"
+      d: int
+    }|{
+      k: "e"
+      e: int
+    }|{
+      k: "f"
+      f: int
+    })
+  }
+  viaArc: ({
+    〈1;t〉
+  } & 〈0;t〉)
+}

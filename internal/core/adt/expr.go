@@ -2615,6 +2615,9 @@ func (c *OpContext) validate(env *Environment, src ast.Node, x Expr, op Op, flag
 				}
 			}
 
+			// PopState below drops c.errs, and evalState sets pending errors
+			// aside, so clearing them only avoids merging the two errors.
+			c.errs = nil
 			c.evalState(x, Flags{
 				status:    finalized,
 				condition: allKnown,

@@ -535,9 +535,9 @@ The flag is only a fallback. The files of a module that declares a
 language version keep that version, and a file's @version attribute
 takes precedence. It is not an error if the flag applies to no
 input, so the same command can be repeated while files move into
-modules or gain @version attributes. The CUE written by cue import
-and cue get crd targets the module it lands in, and the flag only
-outside any module.
+modules or gain @version attributes. The CUE written by cue import,
+cue get crd, and cue get go targets the module it lands in, and the
+flag only outside any module.
 
 A file outside any module may declare its own version with a
 @version(v0.17.0) file attribute. It must be the file's first

@@ -594,7 +594,13 @@ func extract(cmd *Command, args []string) error {
 	if versionErr := (*langversion.Error)(nil); errors.As(binst.Err, &versionErr) {
 		return binst.Err
 	}
-	version := cmp.Or(binst.TargetLanguageVersion(), langVersion)
+	// Target the working directory's module, which the load may not include.
+	// TODO: --local and --outfile may write into another module.
+	declared, err := new(moduleVersions).enclosing(".")
+	if err != nil {
+		return err
+	}
+	version := cmp.Or(declared, langVersion)
 
 	// TODO: require explicitly set root.
 	root := binst.Root

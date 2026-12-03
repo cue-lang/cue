@@ -360,7 +360,7 @@ func (ctx *overlayContext) cloneScheduler(dst, src *nodeContext) {
 
 			t.defunct = true
 			t := ctx.cloneTask(t, ds, ss)
-			t.state = taskREADY
+			ds.requeue(t)
 			ds.tasks = append(ds.tasks, t)
 		}
 	}

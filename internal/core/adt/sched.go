@@ -275,6 +275,9 @@ type scheduler struct {
 	// TODO: do we need a separate field for this, or can we use completed?
 	frozen condition
 
+	// startedPrefix counts the leading tasks known not to be READY.
+	startedPrefix int32
+
 	// frozenBy is the node that referenced this node's field set, freezing
 	// it. It is used to point at the source of the freeze in errors about
 	// fields added after the fact.
@@ -345,12 +348,21 @@ func (s *scheduler) clear() {
 
 // allTasksStarted reports whether all tasks have started processing.
 func allTasksStarted(x *nodeContext) bool {
-	for _, t := range x.tasks {
-		if t.state == taskREADY {
+	for i := int(x.startedPrefix); i < len(x.tasks); i++ {
+		if x.tasks[i].state == taskREADY {
+			x.startedPrefix = int32(i)
 			return false
 		}
 	}
+	x.startedPrefix = int32(len(x.tasks))
 	return true
+}
+
+// requeue makes t READY again; every started task of s that becomes READY
+// must go through here, to keep startedPrefix valid.
+func (s *scheduler) requeue(t *task) {
+	t.state = taskREADY
+	s.startedPrefix = 0
 }
 
 // allTasksFinished reports whether all tasks have completed processing.
@@ -450,6 +462,7 @@ func (s *scheduler) process(needs condition, mode runMode) bool {
 	if s.isPendingArc() {
 		if mode == finalize {
 			s.tasks = s.tasks[:0]
+			s.startedPrefix = 0
 			s.deferred = nil
 		}
 		// The parent tasks above may have been the last that could declare
@@ -464,7 +477,8 @@ func (s *scheduler) process(needs condition, mode runMode) bool {
 	s.running = true
 	// Use variable instead of range, because s.tasks may grow during processes.
 
-	taskPos := 0
+	// The loop below would skip the tasks before startedPrefix.
+	taskPos := int(s.startedPrefix)
 
 	// Waits this finalize leaves alone, see [scheduler.unblockTasks]. Declared
 	// before the label so that a jump back does not reset it.
@@ -1066,6 +1080,7 @@ func (s *scheduler) insertTask(t *task) {
 		j := sort.Search(i, func(k int) bool { return s.tasks[k].run.priority > p })
 		copy(s.tasks[j+1:], s.tasks[j:i])
 		s.tasks[j] = t
+		s.startedPrefix = min(s.startedPrefix, int32(j))
 	}
 }
 
@@ -1178,7 +1193,7 @@ func runTask(t *task, mode runMode) {
 		// rather than completing it and dropping its conjuncts.
 		// TODO: consider using the waitFor blocking machinery instead.
 		t.retry = false
-		t.state = taskREADY
+		t.node.requeue(t)
 		return
 	}
 

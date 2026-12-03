@@ -1122,7 +1122,26 @@ func runTask(t *task, mode runMode) {
 	}
 
 	ctx.freeScope = append(ctx.freeScope, t.node)
+	savedArc := ctx.PushArc(t.node.node)
+	// TODO: merge these two mechanisms.
+	ctx.pushTask(t)
+	var savedState frame
+	pushedState := t.env != nil
+	if pushedState {
+		id := t.id
+		// This is done to avoid struct args from passing fields up.
+		// Use [task.updateCI] to get the current CloseInfo with this field
+		// restored.
+		savedState = ctx.pushConjunct(MakeConjunct(t.env, t.x, id))
+	}
+
+	// One defer, so that it is open-coded.
 	defer func() {
+		if pushedState {
+			ctx.PopState(savedState)
+		}
+		ctx.popTask()
+		ctx.PopArc(savedArc)
 		ctx.freeScope = ctx.freeScope[:len(ctx.freeScope)-1]
 
 		// TODO(pushdown): try to remove once transitioned.
@@ -1166,20 +1185,6 @@ func runTask(t *task, mode runMode) {
 			panic(r)
 		}
 	}()
-
-	defer ctx.PopArc(ctx.PushArc(t.node.node))
-
-	// TODO: merge these two mechanisms.
-	ctx.pushTask(t)
-	defer ctx.popTask()
-	if t.env != nil {
-		id := t.id
-		// This is done to avoid struct args from passing fields up.
-		// Use [task.updateCI] to get the current CloseInfo with this field
-		// restored.
-		s := ctx.pushConjunct(MakeConjunct(t.env, t.x, id))
-		defer ctx.PopState(s)
-	}
 
 	t.state = taskRUNNING
 

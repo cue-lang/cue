@@ -2942,7 +2942,8 @@ func (builtin *Builtin) rawCall(c *OpContext, call *CallExpr, state Flags) Value
 	}()
 
 	args := make([]Value, 0, len(call.Args))
-	rawArgs := make([]Value, 0, len(call.Args))
+	// rawArgs only holds what [BuiltinCallContext.RawValue] can return.
+	var rawArgs []Value
 	for i, a := range call.Args {
 		saved := c.errs
 		c.errs = nil
@@ -3051,8 +3052,15 @@ func (builtin *Builtin) rawCall(c *OpContext, call *CallExpr, state Flags) Value
 			c.errs = CombineErrors(a.Source(), c.errs, v)
 
 		default:
+			// args stays aligned with call.Args, as any argument which is
+			// not appended leaves an error.
+			if raw != expr && isVertex(raw) && isVertex(expr) {
+				if rawArgs == nil {
+					rawArgs = make([]Value, len(call.Args))
+				}
+				rawArgs[i] = raw
+			}
 			args = append(args, expr)
-			rawArgs = append(rawArgs, raw)
 		}
 		c.errs = CombineErrors(a.Source(), saved, c.errs)
 	}
@@ -3494,6 +3502,11 @@ func (b *Builtin) IsValidator(numArgs int) bool {
 	return !b.Foreign && numArgs == len(b.Params)-1 &&
 		b.Result&^BoolKind == 0 &&
 		b.Params[numArgs].Default() == nil
+}
+
+func isVertex(v Value) bool {
+	_, ok := v.(*Vertex)
+	return ok
 }
 
 func bottom(v Value) *Bottom {

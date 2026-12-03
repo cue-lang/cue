@@ -19,12 +19,13 @@ import (
 )
 
 // A BuiltinCallContext holds all relevant information for a function call to
-// be executed.
+// be executed. It is only valid during the call, and must not be kept
+// afterwards.
 type BuiltinCallContext struct {
 	ctx         *OpContext
 	call        *CallExpr
 	builtin     *Builtin
-	args        []Value
+	args        []Value // on [OpContext.builtinArgs]
 	rawArgs     []Value
 	isValidator bool
 }

@@ -167,6 +167,13 @@ type OpContext struct {
 	// disjunctBuffer is reused when constructing [envDisjunct.disjuncts].
 	disjunctBuffer []disjunct
 
+	// builtinArgs is a stack of the arguments of the builtins and validators
+	// being called. A call pushes its arguments and pops them with a deferred
+	// [OpContext.popBuiltinArgs], so that a task yielding by panicking pops
+	// them too, in order. A call's arguments are only valid until it returns,
+	// as a later call overwrites them: clone them to keep them.
+	builtinArgs []Value
+
 	stats        stats.Counts
 	freeListNode *nodeContext
 
@@ -311,15 +318,15 @@ type OpContext struct {
 	// detect structural cycles and their severity.s
 	evalDepth int32
 
-	// holdID is a unique identifier for the current "hole", a choice of
-	// disjunct to be made when processing disjunctions.
-	holeID int
-
 	// nextCompID counts per-firing comprehension identifiers. Each call to
 	// [nodeContext.processComprehension] allocates one ID and stamps it on
 	// every per-yield Environment so toposort can group sibling body decls
 	// (see [Environment.CompID]). 0 is reserved for "not from a comprehension".
 	nextCompID uint32
+
+	// holdID is a unique identifier for the current "hole", a choice of
+	// disjunct to be made when processing disjunctions.
+	holeID int
 
 	// inDetached indicates that inline structs evaluated in the current context
 	// should never be shared. This is the case, for instance, with the source
@@ -437,6 +444,13 @@ func AssertConcreteIsPossible(op Op, x Expr) bool {
 		return v.Concreteness() == Concrete
 	}
 	return true
+}
+
+// popBuiltinArgs truncates [OpContext.builtinArgs] to n, clearing what it
+// pops so as not to keep it alive.
+func (c *OpContext) popBuiltinArgs(n int) {
+	clear(c.builtinArgs[n:])
+	c.builtinArgs = c.builtinArgs[:n]
 }
 
 // HasErr reports whether any error was reported, including whether value

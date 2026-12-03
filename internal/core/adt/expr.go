@@ -2936,12 +2936,13 @@ func (builtin *Builtin) rawCall(c *OpContext, call *CallExpr, state Flags) Value
 	saved := c.ci
 	c.ci.FromDef = false
 	c.ci.FromEmbed = false
+	base := len(c.builtinArgs)
 	defer func() {
 		c.ci.FromDef = saved.FromDef
 		c.ci.FromEmbed = saved.FromEmbed
+		c.popBuiltinArgs(base)
 	}()
 
-	args := make([]Value, 0, len(call.Args))
 	// rawArgs only holds what [BuiltinCallContext.RawValue] can return.
 	var rawArgs []Value
 	for i, a := range call.Args {
@@ -3052,26 +3053,27 @@ func (builtin *Builtin) rawCall(c *OpContext, call *CallExpr, state Flags) Value
 			c.errs = CombineErrors(a.Source(), c.errs, v)
 
 		default:
-			// args stays aligned with call.Args, as any argument which is
-			// not appended leaves an error.
+			// The stack stays aligned with call.Args, as any argument which
+			// is not pushed leaves an error.
 			if raw != expr && isVertex(raw) && isVertex(expr) {
 				if rawArgs == nil {
 					rawArgs = make([]Value, len(call.Args))
 				}
 				rawArgs[i] = raw
 			}
-			args = append(args, expr)
+			c.builtinArgs = append(c.builtinArgs, expr)
 		}
 		c.errs = CombineErrors(a.Source(), saved, c.errs)
 	}
 	if c.HasErr() {
 		return nil
 	}
+	args := c.builtinArgs[base:len(c.builtinArgs):len(c.builtinArgs)]
 	if builtin.IsValidator(len(args)) {
 		return &BuiltinValidator{
 			Src:     call,
 			Builtin: builtin,
-			Args:    args,
+			Args:    slices.Clone(args),
 			Env:     c.Env(0),
 		}
 	}
@@ -3743,9 +3745,12 @@ func (x *BuiltinValidator) validate(c *OpContext, v Value) *Bottom {
 			isValidator: false,
 		}
 	} else {
-		args := make([]Value, len(x.Args)+1)
-		args[0] = v
-		copy(args[1:], x.Args)
+		// args stays valid if a nested call grows the stack.
+		n := len(c.builtinArgs)
+		c.builtinArgs = append(c.builtinArgs, v)
+		c.builtinArgs = append(c.builtinArgs, x.Args...)
+		args := c.builtinArgs[n:len(c.builtinArgs):len(c.builtinArgs)]
+		defer c.popBuiltinArgs(n)
 
 		call = BuiltinCallContext{
 			ctx:         c,

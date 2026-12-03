@@ -63,13 +63,33 @@ func (v Value) Decode(x any) error {
 
 type decoder struct {
 	errs errors.Error
+
+	// opCtx is shared by all the values decoded. This relies on a context
+	// being idle between uses: [adt.Vertex.Finalize] and
+	// [adt.Vertex.PatternConstraint] must restore what they change in it.
+	opCtx *adt.OpContext
+}
+
+func (d *decoder) ctx(v Value) *adt.OpContext {
+	if d.opCtx == nil {
+		d.opCtx = v.ctx()
+	}
+	return d.opCtx
+}
+
+func (d *decoder) fields(v Value, opts ...Option) (*Iterator, error) {
+	return v.fieldsWith(d.ctx(v), opts)
+}
+
+func (d *decoder) list(v Value) (Iterator, error) {
+	return v.listWith(d.ctx(v))
 }
 
 // structMap decodes the regular fields of v, as [Value.Fields] iterates
 // them, into a map. As their order does not matter there, they are only
 // sorted to report errors in their order.
 func (d *decoder) structMap(v Value) map[string]any {
-	iter, err := v.Fields(unorderedFields())
+	iter, err := d.fields(v, unorderedFields())
 	d.addErr(err)
 	m := make(map[string]any, len(iter.arcs))
 	errs := d.errs
@@ -178,7 +198,8 @@ func (d *decoder) decode(x reflect.Value, v Value, isPtr bool) {
 		return
 	}
 
-	unmarshaler, x := indirect(x, v.IsNull())
+	isNull := v.IsNull()
+	unmarshaler, x := indirect(x, isNull)
 	if unmarshaler != nil {
 		d.addErr(unmarshaler.unmarshalValue(v))
 		return
@@ -188,7 +209,7 @@ func (d *decoder) decode(x reflect.Value, v Value, isPtr bool) {
 	switch kind {
 	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface:
 		// nullable types
-		if v.IsNull() || !v.IsConcrete() {
+		if isNull || !v.IsConcrete() {
 			d.clear(x)
 			return
 		}
@@ -267,7 +288,7 @@ func (d *decoder) decode(x reflect.Value, v Value, isPtr bool) {
 		}
 
 		var a []Value
-		list, err := v.List()
+		list, err := d.list(v)
 		d.addErr(err)
 		for list.Next() {
 			a = append(a, list.Value())
@@ -290,7 +311,7 @@ func (d *decoder) decode(x reflect.Value, v Value, isPtr bool) {
 		}
 
 		var a []Value
-		list, err := v.List()
+		list, err := d.list(v)
 		d.addErr(err)
 		for list.Next() {
 			a = append(a, list.Value())
@@ -350,7 +371,7 @@ func (d *decoder) interfaceValue(v Value) (x any) {
 
 	case ListKind:
 		var a []any
-		list, err := v.List()
+		list, err := d.list(v)
 		d.addErr(err)
 		for list.Next() {
 			a = append(a, d.interfaceValue(list.Value()))
@@ -398,7 +419,7 @@ func (d *decoder) convertMap(x reflect.Value, v Value) {
 
 	var mapElem reflect.Value
 
-	iter, err := v.Fields()
+	iter, err := d.fields(v)
 	d.addErr(err)
 	for iter.Next() {
 		key := iter.Selector().Unquoted()
@@ -455,7 +476,7 @@ func (d *decoder) convertStruct(x reflect.Value, v Value) {
 	t := x.Type()
 	fields := cachedTypeFields(t)
 
-	iter, err := v.Fields()
+	iter, err := d.fields(v)
 	d.addErr(err)
 	for iter.Next() {
 		key := iter.Selector().Unquoted()

@@ -1282,8 +1282,12 @@ func (v hiddenValue) Elem() (Value, bool) {
 // List creates an iterator over the values of a list or reports an error if
 // v is not a list.
 func (v Value) List() (Iterator, error) {
+	return v.listWith(v.ctx())
+}
+
+// listWith is like [Value.List], but using ctx.
+func (v Value) listWith(ctx *adt.OpContext) (Iterator, error) {
 	v, _ = v.Default()
-	ctx := v.ctx()
 	if err := v.checkKind(ctx, adt.ListKind); err != nil {
 		return Iterator{idx: v.idx, ctx: ctx}, v.toErr(err)
 	}
@@ -1551,13 +1555,17 @@ func (s *hiddenStruct) Fields(opts ...Option) *Iterator {
 // It honors the [All], [Concrete], [Definitions], [Final], [Hidden],
 // [Optional], and [Patterns] options.
 func (v Value) Fields(opts ...Option) (*Iterator, error) {
+	return v.fieldsWith(v.ctx(), opts)
+}
+
+// fieldsWith is like [Value.Fields], but using ctx.
+func (v Value) fieldsWith(ctx *adt.OpContext, opts []Option) (*Iterator, error) {
 	o := options{
 		omitDefinitions: true,
 		omitHidden:      true,
 		omitOptional:    true,
 	}
 	o.updateOptions(opts)
-	ctx := v.ctx()
 	obj, err := v.structValOpts(ctx, o)
 	if err != nil {
 		return &Iterator{idx: v.idx, ctx: ctx}, v.toErr(err)

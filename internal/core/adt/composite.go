@@ -1103,6 +1103,9 @@ func addConjuncts(ctx *OpContext, dst *Vertex, src Value) {
 	dst.AddConjunct(c)
 }
 
+// Finalize evaluates v completely. When it returns, it has restored the
+// state of c which it changed, so that callers such as the cue package can
+// use one context for several values in turn.
 func (v *Vertex) Finalize(c *OpContext) {
 	// Saving and restoring the error context prevents v from panicking in
 	// case the caller did not handle existing errors in the context.

@@ -57,6 +57,9 @@ type PatternConstraint struct {
 // A constraint is not necessarily finalized along with v, which may be
 // shared between goroutines once finalized. Such a constraint is not
 // mutated: a copy of it is evaluated on first use and cached.
+//
+// Like [Vertex.Finalize], when it returns, it has restored the state of c
+// which it changed.
 func (v *Vertex) PatternConstraint(c *OpContext, i int) *Vertex {
 	pc := &v.PatternConstraints.Pairs[i]
 	orig := pc.Constraint

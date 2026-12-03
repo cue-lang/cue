@@ -15,6 +15,7 @@
 package adt
 
 import (
+	"iter"
 	"maps"
 	"slices"
 )
@@ -65,7 +66,64 @@ type overlayContext struct {
 	vertexMap vertexMap
 }
 
-type vertexMap map[*Vertex]*Vertex
+// A vertexMap maps original Vertex values to their clones. Nearly all
+// disjuncts clone a single vertex, possibly of a disjunct which inherited
+// one entry itself: on a large project, over 90% of vertex maps were
+// measured to hold two entries or fewer. So it holds its first two entries
+// without allocating a map.
+type vertexMap struct {
+	inline [2]struct{ orig, clone *Vertex } // filled in order; unused if orig is nil
+	more   map[*Vertex]*Vertex
+}
+
+func (m *vertexMap) set(orig, clone *Vertex) {
+	for i := range m.inline {
+		if e := &m.inline[i]; e.orig == nil || e.orig == orig {
+			e.orig, e.clone = orig, clone
+			return
+		}
+	}
+	if m.more == nil {
+		m.more = make(map[*Vertex]*Vertex)
+	}
+	m.more[orig] = clone
+}
+
+// get returns the clone of v, or nil if m has none.
+func (m *vertexMap) get(v *Vertex) *Vertex {
+	if v == nil {
+		return nil
+	}
+	for i := range m.inline {
+		if e := &m.inline[i]; e.orig == v {
+			return e.clone
+		}
+	}
+	if m.more == nil {
+		return nil
+	}
+	return m.more[v]
+}
+
+// origs returns the original vertices in m.
+func (m *vertexMap) origs() iter.Seq[*Vertex] {
+	return func(yield func(*Vertex) bool) {
+		for i := range m.inline {
+			orig := m.inline[i].orig
+			if orig == nil || !yield(orig) {
+				return
+			}
+		}
+		if m.more == nil {
+			return
+		}
+		for orig := range m.more {
+			if !yield(orig) {
+				return
+			}
+		}
+	}
+}
 
 // overlayFrom is used to store overlay information in the OpContext. This
 // is used for dynamic resolution of vertices, which prevents data structures
@@ -105,12 +163,12 @@ func (c *OpContext) popOverlay() {
 // disjunction evaluation.
 func (c *OpContext) derefRoot(v *Vertex) *Vertex {
 	for i := len(c.overlays) - 1; i >= 0; i-- {
-		f := c.overlays[i]
+		f := &c.overlays[i]
 		// Dereference transitively: when disjuncts are chained across
 		// multiple disjunctions, the map contains a chain from each
 		// intermediate cross product to the most recent clone, and only
 		// the most recent clone is being evaluated.
-		if x, ok := f.vertexMap[v]; ok {
+		if x := f.vertexMap.get(v); x != nil {
 			return f.vertexMap.deref(x)
 		}
 	}
@@ -126,15 +184,15 @@ func (c *OpContext) derefRoot(v *Vertex) *Vertex {
 // new Vertex nodes and only entries from old to new nodes are created, this
 // should never happen. But just in case we will panic instead of hang in such
 // situations.
-func (m vertexMap) deref(v *Vertex) *Vertex {
+func (m *vertexMap) deref(v *Vertex) *Vertex {
 	for i := 0; ; i++ {
-		x, ok := m[v]
-		if !ok {
+		x := m.get(v)
+		if x == nil {
 			break
 		}
 		v = x
 
-		if i > len(m) {
+		if i > len(m.more)+len(m.inline) {
 			panic("cycle detected in vertexMap")
 		}
 	}
@@ -148,11 +206,8 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 	// clone below, where it seeds the vertexMap of any later disjunct that
 	// uses the clone as its basis. Cloning is much cheaper than inserting
 	// each entry into a new map.
-	if len(root.vertexMap) > 0 {
-		ctx.vertexMap = maps.Clone(root.vertexMap)
-	} else {
-		ctx.vertexMap = make(vertexMap)
-	}
+	ctx.vertexMap = root.vertexMap
+	ctx.vertexMap.more = maps.Clone(ctx.vertexMap.more)
 
 	// Clone all vertices that need to be cloned to support the overlay.
 	v := ctx.cloneVertex(root.node)
@@ -160,7 +215,7 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 	v.state.vertexMap = ctx.vertexMap
 	ctx.root = v
 
-	for v := range ctx.vertexMap {
+	for v := range ctx.vertexMap.origs() {
 		v = v.overlay
 		if v == nil {
 			// Skip vertices copied from root.vertexMap that weren't cloned.
@@ -199,7 +254,7 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 //
 // TODO(perf): consider using generation counters.
 func (ctx *overlayContext) unlinkOverlay() {
-	for orig := range ctx.vertexMap {
+	for orig := range ctx.vertexMap.origs() {
 		if orig.overlay != nil {
 			orig.overlay = nil
 		}
@@ -223,7 +278,7 @@ func (ctx *overlayContext) cloneVertex(x *Vertex) *Vertex {
 	// TODO(mem-mgmt): use free list for Vertex allocation.
 	v := &Vertex{}
 	*v = *x
-	ctx.vertexMap[x] = v
+	ctx.vertexMap.set(x, v)
 	x.overlay = v
 
 	v.Conjuncts = slices.Clip(v.Conjuncts)

@@ -96,7 +96,7 @@ func (d *decoder) structMap(v Value) map[string]any {
 	var fieldErrs map[adt.Feature]errors.Error
 	for iter.Next() {
 		d.errs = nil
-		m[iter.Selector().Unquoted()] = d.interfaceValue(iter.Value())
+		m[iter.unquoted()] = d.interfaceValue(iter.Value())
 		if d.errs != nil {
 			if fieldErrs == nil {
 				fieldErrs = make(map[adt.Feature]errors.Error)
@@ -422,7 +422,7 @@ func (d *decoder) convertMap(x reflect.Value, v Value) {
 	iter, err := d.fields(v)
 	d.addErr(err)
 	for iter.Next() {
-		key := iter.Selector().Unquoted()
+		key := iter.unquoted()
 
 		var kv reflect.Value
 		kt := t.Key()
@@ -479,7 +479,7 @@ func (d *decoder) convertStruct(x reflect.Value, v Value) {
 	iter, err := d.fields(v)
 	d.addErr(err)
 	for iter.Next() {
-		key := iter.Selector().Unquoted()
+		key := iter.unquoted()
 		index, ok := fields.byName[key]
 		if !ok {
 			// Fall back to a case-insensitive match.

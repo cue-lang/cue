@@ -267,6 +267,18 @@ func (i *Iterator) Value() Value {
 	return i.cur
 }
 
+// unquoted is [Iterator.Selector] then [Selector.Unquoted], without
+// allocating for a string label.
+//
+// TODO(perf): drop it once a [Selector] can hold a label as a unique
+// handle, which boxes without allocating.
+func (i *Iterator) unquoted() string {
+	if !i.isPattern && i.f.IsString() {
+		return i.f.StringValue(i.idx)
+	}
+	return i.Selector().Unquoted()
+}
+
 // Selector reports the field label of this iteration.
 func (i *Iterator) Selector() Selector {
 	if !i.isPattern {

@@ -566,7 +566,6 @@ func parseArgs(cmd *Command, args []string, cfg *config) (p *buildPlan, err erro
 
 	// CUE generated from another encoding targets the version of the load;
 	// cue import refines it per output with [buildPlan.importTarget].
-	p.encConfig.TargetLanguageVersion = cfg.loadCfg.LanguageVersion
 	for _, b := range builds {
 		if version := b.TargetLanguageVersion(); version != "" {
 			p.encConfig.TargetLanguageVersion = version

@@ -9,6 +9,14 @@ exec cue get go --local --language-version v0.17.0 ./decls
 ! grep '#Base\.\.\.' decls/p_go_gen.cue
 grep '^\t#Base$' decls/p_go_gen.cue
 
+# A CUE package which fails to load is tolerated, and the flag still applies.
+rm decls/p_go_gen.cue
+cp a.cue.in a.cue
+cp b.cue.in b.cue
+exec cue get go --local --language-version v0.17.0 ./decls
+grep '^\t#Base$' decls/p_go_gen.cue
+rm a.cue b.cue
+
 # Inside a CUE module declaring a version, the flag is only a fallback: the
 # module's v0.17.0 applies, so the embedding is not opened.
 rm decls/p_go_gen.cue
@@ -58,6 +66,10 @@ grep '^\t#Base$' ../../decls/p_go_gen.cue
 package gen
 
 x: 1
+-- a.cue.in --
+package a
+-- b.cue.in --
+package b
 -- legacy.cue.in --
 module: "mod.test"
 -- broken.cue.in --

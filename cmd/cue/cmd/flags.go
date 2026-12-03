@@ -143,6 +143,8 @@ func addLanguageVersionFlag(cmd *cobra.Command) {
 
 // languageVersionFlag returns the language version selected with
 // --language-version, or "" if the flag is unset or was not added.
+// Pass it to the loader, whose
+// [cuelang.org/go/cue/build.Instance.TargetLanguageVersion] falls back to it.
 func languageVersionFlag(flags *pflag.FlagSet) (string, error) {
 	f := flags.Lookup(string(flagLanguageVersion))
 	if f == nil {

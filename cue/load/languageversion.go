@@ -57,6 +57,7 @@ func (c Config) completeFor(args []string) (*Config, error) {
 		return nil, err
 	}
 	if !cfg.anyInModule(normalized) {
+		cfg.targetVersion = v
 		return cfg, nil
 	}
 	c.LanguageVersion = ""
@@ -65,6 +66,9 @@ func (c Config) completeFor(args []string) (*Config, error) {
 	}
 	cfg.fallbackVersion = v
 	cfg.fallbackFiles = map[*build.File]bool{}
+	if cfg.modFile == nil {
+		cfg.targetVersion = v
+	}
 	return cfg, nil
 }
 

@@ -4,21 +4,74 @@
 #
 # TestLatest: skip -- the module deliberately uses the prefix alias form.
 
-stdin stdin.cue
+cd oldmod
+stdin ../stdin.cue
 exec cue add x.cue
 cmp x.cue x.cue-1
+cd ..
 
--- cue.mod/module.cue --
-module: "main.org@v0"
-language: version: "v0.16.0"
+# From outside any module, the load of a file in a module includes no module,
+# so --language-version selects its target, yet the file is still formatted at
+# the version of the module owning it.
+cd loose
+stdin ../stdin.cue
+exec cue add --language-version v0.17.0 ../newmod/x.cue
+cmp ../newmod/x.cue ../newmod/x.cue-1
+
+# With -p, a new file in an empty directory tolerates the load error and is
+# still formatted at the version selected by --language-version.
+mkdir empty
+stdin ../prefix.cue
+exec cue add --language-version v0.17.0 -p x empty/new.cue
+cmp empty/new.cue empty-new.cue
+
+# Conversely, a file outside any module is formatted at the version selected
+# by --language-version, not at that of the module the command runs from.
+cd ../newmod
+stdin ../stdin.cue
+exec cue add --language-version v0.17.0 ../loose/x.cue
+cmp ../loose/x.cue ../loose/x.cue-1
+
 -- stdin.cue --
 added: 2
--- x.cue --
+-- prefix.cue --
+_alias: X={a: 1, b: X.a}
+-- oldmod/cue.mod/module.cue --
+module: "main.org@v0"
+language: version: "v0.16.0"
+-- oldmod/x.cue --
 package x
 
 _alias: X={a: 1, b: X.a}
--- x.cue-1 --
+-- oldmod/x.cue-1 --
 package x
 
 _alias: X={a: 1, b: X.a}
 added:  2
+-- newmod/cue.mod/module.cue --
+module: "new.org@v0"
+language: version: "v0.18.0"
+-- newmod/x.cue --
+package x
+
+a~X: {b: 1}
+c: X.b
+-- newmod/x.cue-1 --
+package x
+
+a~(X): {b: 1}
+c:     X.b
+added: 2
+-- loose/x.cue --
+package x
+
+_alias: X={a: 1, b: X.a}
+-- loose/x.cue-1 --
+package x
+
+_alias: X={a: 1, b: X.a}
+added:  2
+-- loose/empty-new.cue --
+package x
+
+_alias: X={a: 1, b: X.a}

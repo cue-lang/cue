@@ -242,14 +242,14 @@ func TestLanguageVersion(t *testing.T) {
 		want:       []string{"v0.17.0", "v0.16.0"},
 		wantTarget: "v0.16.0",
 	}, {
-		// A file of another module is read as without the option, and so is
-		// the export target.
+		// A file of another module is read as without the option, but export
+		// still targets the option's version.
 		name:       "FileOfOtherModule",
 		dir:        "loose",
 		args:       []string{"../mod/nested/n.cue"},
 		version:    "v0.17.0",
 		want:       []string{current},
-		wantTarget: "",
+		wantTarget: "v0.17.0",
 	}, {
 		name: "FileOfOtherModuleNoOption",
 		dir:  "loose",
@@ -305,12 +305,13 @@ func TestLanguageVersion(t *testing.T) {
 		version: "v0.17.0",
 		wantErr: []string{"no language version declared in module.cue"},
 	}, {
-		// A load which fails outside any module does not target the option.
+		// A load which fails outside any module still targets the option,
+		// for callers which tolerate the error.
 		name:       "ErrorOutsideModule",
 		dir:        "multi",
 		args:       []string{"."},
 		version:    "v0.17.0",
-		wantTarget: "",
+		wantTarget: "v0.17.0",
 		wantErr:    []string{"found packages"},
 	}}
 	for _, test := range tests {

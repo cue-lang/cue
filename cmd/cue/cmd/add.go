@@ -16,6 +16,7 @@ package cmd
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -102,6 +103,7 @@ func doAdd(cmd *Command, args []string) (err error) {
 	todo := []*fileInfo{}
 
 	done := map[string]bool{}
+	var modVersions moduleVersions
 
 	for _, arg := range args {
 		dir, base := filepath.Split(arg)
@@ -126,6 +128,12 @@ func doAdd(cmd *Command, args []string) (err error) {
 			if err != nil {
 				return err
 			}
+			// The file may lie in a module which the load does not include.
+			declared, err := modVersions.enclosing(filepath.Dir(fi.filename))
+			if err != nil {
+				return err
+			}
+			fi.langVersion = cmp.Or(declared, fi.build.TargetLanguageVersion())
 			todo = append(todo, fi)
 			b := fi.build
 			if flagList.Bool(cmd) && (b == nil) {
@@ -221,10 +229,11 @@ func (fo *originalFile) restore() error {
 }
 
 type fileInfo struct {
-	filename string
-	buildArg string
-	contents *bytes.Buffer
-	build    *build.Instance
+	filename    string
+	buildArg    string
+	langVersion string
+	contents    *bytes.Buffer
+	build       *build.Instance
 }
 
 func initFile(cmd *Command, file string, getBuild func(path string) *build.Instance) (todo *fileInfo, err error) {
@@ -234,7 +243,7 @@ func initFile(cmd *Command, file string, getBuild func(path string) *build.Insta
 		}
 	}()
 	dir := filepath.Dir(file)
-	todo = &fileInfo{file, dir, &bytes.Buffer{}, nil}
+	todo = &fileInfo{filename: file, buildArg: dir, contents: &bytes.Buffer{}}
 
 	if fi, err := os.Stat(file); err != nil {
 		if !os.IsNotExist(err) {
@@ -302,10 +311,9 @@ func (fi *fileInfo) appendAndCheck() (fo originalFile, err error) {
 	}
 	b = append(b, fi.contents.Bytes()...)
 
-	// Format at the language version of the module owning the file, or the
-	// one chosen for a file outside any module, so that syntax only some
-	// versions accept is parsed the way the file means it.
-	b, err = format.Source(b, format.Version(fi.build.TargetLanguageVersion()))
+	// Format at the version of the module owning the file, or else at the
+	// version chosen for a file outside any module.
+	b, err = format.Source(b, format.Version(fi.langVersion))
 	if err != nil {
 		return originalFile{}, err
 	}

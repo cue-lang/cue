@@ -161,7 +161,8 @@ type Config struct {
 	// repeated while files move into modules or gain @version attributes.
 	//
 	// For a file outside a module, @version takes precedence for that file;
-	// LanguageVersion still selects the export target.
+	// LanguageVersion still selects the export target, as reported by
+	// [build.Instance.TargetLanguageVersion].
 	//
 	// AST overlays added with [FromFile] are used as given, so their
 	// language version is the one they were parsed with.
@@ -174,6 +175,10 @@ type Config struct {
 	// are first read.
 	fallbackVersion string
 	fallbackFiles   map[*build.File]bool
+
+	// targetVersion is the target of a load which includes no module, as
+	// set by [Config.completeFor].
+	targetVersion string
 
 	// modFile holds the contents of the module file, or nil
 	// if no module file was present. If non-nil, then
@@ -796,6 +801,7 @@ func (c *Config) newErrInstance(err error) *build.Instance {
 	}
 	i.ModuleFile = c.modFile
 	i.Err = errors.Promote(err, "")
+	i.SetTargetLanguageVersion(c.targetVersion)
 	if c.FS != nil {
 		i.RootLoc = makeFSLoc(c.FS, c.ModuleRoot, c.FromFSPath)
 		if c.FromFSPath != nil {

@@ -171,9 +171,9 @@ func Instances(args []string, c *Config) []*build.Instance {
 		a = append(a, l.cueFilesPackage(otherFiles))
 	}
 
-	if c.modFile == nil {
+	if c.targetVersion != "" {
 		for _, p := range a {
-			p.SetTargetLanguageVersion(c.LanguageVersion)
+			p.SetTargetLanguageVersion(c.targetVersion)
 		}
 	}
 

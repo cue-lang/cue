@@ -259,9 +259,11 @@ func (inst *Instance) LanguageVersion() string {
 	return inst.ModuleFile.Language.Version
 }
 
-// TargetLanguageVersion reports the target language version for CUE output.
-// A module's language version takes precedence over the loader-selected target
-// for input outside a module. An empty target selects the current version.
+// TargetLanguageVersion reports the target language version for CUE written
+// within the module of the load, not into another module: the module's
+// version, or else the loader's fallback, such as
+// [cuelang.org/go/cue/load.Config.LanguageVersion]. An empty target selects
+// the current version.
 // Source files' own versions do not change this target. It can be older
 // than a source file's version when the loader chooses an older output
 // target; formatting and export use the requested target.
@@ -277,7 +279,8 @@ func (inst *Instance) TargetLanguageVersion() string {
 
 type hiddenInstance = Instance
 
-// SetTargetLanguageVersion sets the target for output from input outside a module.
+// SetTargetLanguageVersion sets the fallback target for output of a load
+// which includes no module.
 // It does not change the version used to parse or evaluate any source file.
 //
 // NOTE: this is an internal API and may change at any time without notice.

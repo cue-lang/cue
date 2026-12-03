@@ -138,7 +138,6 @@ func (n *nodeContext) scheduleConjuncts() {
 func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 	needs := flags.condition
 	mode := flags.mode
-	checkTypos := flags.checkTypos
 	// foreign is set if an OpContext other than the one that started
 	// evaluating v is finalizing it.
 	foreign := false
@@ -193,7 +192,7 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 		// json.Marshal re-entering via [value.Make] mid-evaluation).
 		// Arc conjunctInfo defIDs belong to the original context, so
 		// the typo check would falsely reject sanctioned fields here.
-		checkTypos = false
+		flags.checkTypos = false
 		foreign = true
 	}
 
@@ -207,12 +206,36 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 	}
 
 	n.retainProcess()
+	// f records what to restore, so that one open-coded defer does it all.
+	var f unifyFrame
 	defer func() {
+		if f.pushedArc {
+			c.PopArc(f.savedArc)
+		}
+		if f.markedDepth {
+			n.unmarkDepth(f.savedDepth)
+		}
 		n.releaseProcess()
 		if v.state != nil && v.status == finalized {
 			n.ctx.reclaimTempBuffers(v)
 		}
 	}()
+	return v.unifyState(c, n, flags, foreign, &f)
+}
+
+// unifyFrame records what [Vertex.unify] restores after [Vertex.unifyState].
+type unifyFrame struct {
+	savedArc    *Vertex
+	savedDepth  int32
+	markedDepth bool
+	pushedArc   bool
+}
+
+// unifyState is the part of [Vertex.unify] that runs once n is retained.
+func (v *Vertex) unifyState(c *OpContext, n *nodeContext, flags Flags, foreign bool, f *unifyFrame) bool {
+	needs := flags.condition
+	mode := flags.mode
+	checkTypos := flags.checkTypos
 
 	// TODO(perf): reintroduce freeing once we have the lifetime under control.
 	// Right now this is not managed anyway, so we prevent bugs by disabling it.
@@ -264,7 +287,7 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 
 	v.status = evaluating
 
-	defer n.unmarkDepth(n.markDepth())
+	f.savedDepth, f.markedDepth = n.markDepth(), true
 
 	n.process(nodeOnlyNeeds, mode)
 
@@ -274,7 +297,7 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 		n.signal(arcTypeKnown)
 	}
 
-	defer c.PopArc(c.PushArc(v))
+	f.savedArc, f.pushedArc = c.PushArc(v), true
 
 	w := v.DerefDisjunct()
 	if w != v {

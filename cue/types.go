@@ -1040,6 +1040,16 @@ func (v Value) BuildInstance() *build.Instance {
 // A struct or list with errors in its fields or elements is an error too,
 // but Err reports only one of them; [Value.Validate] reports all of them.
 func (v Value) Err() error {
+	if v.v == nil {
+		return v.toErr(errNotExists)
+	}
+	if v.v.IsDone() {
+		// In the happy path, avoid creating a new [OpContext], which is wasteful.
+		if b := v.v.Bottom(); b != nil {
+			return v.toErr(b)
+		}
+		return nil
+	}
 	if err := v.checkKind(v.ctx(), adt.BottomKind); err != nil {
 		return v.toErr(err)
 	}
@@ -1302,9 +1312,12 @@ func (v Value) Null() error {
 // IsNull reports whether v is null.
 func (v Value) IsNull() bool {
 	v, _ = v.Default()
-	if b, _ := v.v.BaseValue.(*adt.Null); b != nil {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
-		return true
+	if v.v == nil {
+		return false
+	}
+	// In the happy path, avoid creating a new [OpContext], which is wasteful.
+	if _, ok := v.v.DerefValue().BaseValue.(*adt.Null); ok || v.v.IsDone() {
+		return ok
 	}
 	return v.isKind(v.ctx(), adt.NullKind)
 }

@@ -1045,7 +1045,7 @@ func (x *LetReference) resolve(ctx *OpContext, state Flags) *Vertex {
 	// Use the arc directly only once done, as only the cache detects a let
 	// that refers to itself via a selector. Check without creating state, as
 	// other contexts may share the arc.
-	if !arc.MultiLet && ((b == nil && arc.isDone()) || isCyclePlaceholder(b)) {
+	if !arc.MultiLet && ((b == nil && arc.IsDone()) || isCyclePlaceholder(b)) {
 		return arc
 	}
 

@@ -150,9 +150,28 @@ package adt
 //   Vertex inserted into the Conjuncts could be a special ConjunctGroup.
 
 // arcIndexThreshold is the number of arcs from which a node indexes its arcs
-// by label rather than scanning them. Below it the scan is cheaper than the
-// map, and the vast majority of vertices stay well below it.
-const arcIndexThreshold = 16
+// by label rather than scanning them. Below it the scan costs no more than
+// building and using the map, and the vast majority of vertices stay well
+// below it.
+//
+// It was chosen by evaluating, through the cue API, 3000 deployments and
+// services typed with the Kubernetes schemas, 5000 records of 16 to 40 fields
+// typed with a definition, and 3000 pairs of structs of 20 to 63 fields with
+// a selector per field. With GOGC=off, perf counted instructions:u and
+// runtime/metrics counted allocations. Other thresholds compared to 64 as
+// follows, on one developer's machine in December 2026:
+//
+//	threshold  instructions    objects allocated  bytes allocated
+//	8          +0.6% to +1.2%  +2.2% to +3.6%     +2.4% to +4.9%
+//	16         +0.1% to +0.7%  +0.5% to +2.3%     +1.0% to +3.7%
+//	32         +0.2% to +0.6%  +0.2% to +2.4%     +0.7% to +6.2%
+//	128        within 0.1%     within 0.1%        within 0.1%
+//	256        within 0.1%     within 0.1%        within 0.1%
+//
+// TestEvalV3 and the live heap after evaluation stayed the same throughout,
+// and the cycles of 16 and 64 overlapped across link layouts from
+// -ldflags=-randlayout.
+const arcIndexThreshold = 64
 
 // lookupArc returns the arc of n.node labeled f, or nil if there is none.
 //

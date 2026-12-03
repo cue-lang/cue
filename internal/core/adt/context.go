@@ -1575,8 +1575,13 @@ func (c *OpContext) evalStateRef(v Expr, state Flags) (result Value, ci CloseInf
 	// Save the old CloseInfo and restore after evaluate to avoid detecting
 	// spurious cycles.
 	saved := c.ci
+	// Released by the one defer below, keeping it open-coded.
+	var retained *nodeContext
 
 	defer func() {
+		if retained != nil {
+			retained.releaseProcess()
+		}
 		c.errs = CombineErrors(c.src, c.errs, err)
 
 		if v, ok := result.(*Vertex); ok {
@@ -1642,7 +1647,7 @@ func (c *OpContext) evalStateRef(v Expr, state Flags) (result Value, ci CloseInf
 		if s := arc.getState(c); s != nil {
 			c.ci, _ = s.detectCycle(arc, nil, x, c.ci)
 
-			defer s.retainProcess().releaseProcess()
+			retained = s.retainProcess()
 
 			origNeeds := state.condition
 			needs := origNeeds | arcTypeKnown

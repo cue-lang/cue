@@ -62,6 +62,39 @@ cp ../../gen.cue.in x.cue
 exec cue get go --local mod.test/decls
 grep '^\t#Base$' ../../decls/p_go_gen.cue
 
+# Generated CUE lands in the module of the --outfile or, with --local, of the
+# Go package, which need not be the module of the working directory, if any.
+# Yet the version of the working directory applies, even to a module whose
+# module file fails to parse, which stops output to stdout instead.
+cd $WORK
+rm cue.mod decls/p_go_gen.cue
+exec cue get go --outfile oldmod/p_go_gen.cue ./decls
+grep '#Base\.\.\.' oldmod/p_go_gen.cue
+exec cue get go --local ./oldmod/decls
+grep '#Base\.\.\.' oldmod/decls/p_go_gen.cue
+exec cue get go --outfile brokenmod/p_go_gen.cue ./decls
+exists brokenmod/p_go_gen.cue
+cd brokenmod
+! exec cue get go --outfile - --language-version v0.17.0 mod.test/decls
+stderr 'cue.mod/module.cue'
+! stdout .
+
+-- oldmod/cue.mod/module.cue --
+module: "oldmod.test"
+language: version: "v0.17.0"
+-- oldmod/decls/p.go --
+package decls
+
+type Base struct {
+	Name string `json:"name"`
+}
+
+type Derived struct {
+	Base
+	Size int `json:"size"`
+}
+-- brokenmod/cue.mod/module.cue --
+this is not CUE
 -- gen.cue.in --
 package gen
 

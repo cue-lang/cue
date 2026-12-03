@@ -49,6 +49,7 @@ import (
 	cuetoken "cuelang.org/go/cue/token"
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cueexperiment"
+	"cuelang.org/go/internal/cueversion"
 	"cuelang.org/go/internal/gopurge"
 	"cuelang.org/go/internal/mod/langversion"
 )
@@ -385,13 +386,19 @@ type extractor struct {
 
 	codecs []*codec
 
-	// langVersion is the language version of the generated CUE: the module's,
-	// or the one chosen with --language-version outside a module.
+	// langVersion is the language version of the current package's CUE, as
+	// set by [extractor.setTarget].
 	langVersion string
 
-	// explicitOpen reports whether the module's language version
-	// enables explicitopen, where embedding a definition closes the struct.
+	// explicitOpen reports whether langVersion enables explicitopen, where
+	// embedding a definition closes the struct.
 	explicitOpen bool
+
+	// flagVersion is --language-version, and loadVersion the load's target.
+	flagVersion, loadVersion string
+
+	// modVersions caches the versions of the modules written into.
+	modVersions moduleVersions
 
 	// jsonV2Errors records why encoding/json/v2 rejects a struct type,
 	// or the empty string if it does not.
@@ -594,13 +601,6 @@ func extract(cmd *Command, args []string) error {
 	if versionErr := (*langversion.Error)(nil); errors.As(binst.Err, &versionErr) {
 		return binst.Err
 	}
-	// Target the working directory's module, which the load may not include.
-	// TODO: --local and --outfile may write into another module.
-	declared, err := new(moduleVersions).enclosing(".")
-	if err != nil {
-		return err
-	}
-	version := cmp.Or(declared, langVersion)
 
 	// TODO: require explicitly set root.
 	root := binst.Root
@@ -634,8 +634,8 @@ func extract(cmd *Command, args []string) error {
 
 	e := extractor{
 		cmd:            cmd,
-		langVersion:    version,
-		explicitOpen:   cueexperiment.IsStable("explicitopen", version),
+		flagVersion:    langVersion,
+		loadVersion:    binst.TargetLanguageVersion(),
 		allPkgs:        map[string]*packages.Package{},
 		orig:           map[types.Type]*ast.StructType{},
 		omitted:        map[types.Object]bool{},
@@ -745,6 +745,9 @@ outer:
 	}
 
 	outFile := flagOutFile.String(e.cmd)
+	if err := e.setTarget(outFile, dir); err != nil {
+		return err
+	}
 	if outFile == "" {
 		if err := os.MkdirAll(dir, 0777); err != nil {
 			return err
@@ -865,6 +868,28 @@ outer:
 		}
 	}
 
+	return nil
+}
+
+// setTarget sets the language version of a package's CUE: that of the module
+// enclosing outFile or else dir, or else --language-version. Standard output
+// takes the load's target instead, if any. A module file which fails to parse
+// is an error.
+func (e *extractor) setTarget(outFile, dir string) error {
+	version := e.loadVersion
+	if outFile != "-" {
+		if outFile != "" {
+			dir = filepath.Dir(outFile)
+		}
+		declared, err := e.modVersions.enclosing(dir)
+		if err != nil {
+			return err
+		}
+		version = declared
+	}
+	version = cmp.Or(version, e.flagVersion, cueversion.LanguageVersion())
+	e.langVersion = version
+	e.explicitOpen = cueexperiment.IsStable("explicitopen", version)
 	return nil
 }
 

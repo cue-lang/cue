@@ -1339,10 +1339,14 @@ func ToVertex(v Value) *Vertex {
 // Unwrap returns the possibly non-concrete scalar value of v, v itself for
 // lists and structs, or nil if v is an undefined type.
 func Unwrap(v Value) Value {
-	x, ok := v.(*Vertex)
-	if !ok {
-		return v
+	// Small enough to inline; most callers pass no vertex.
+	if x, ok := v.(*Vertex); ok {
+		return x.unwrap()
 	}
+	return v
+}
+
+func (x *Vertex) unwrap() Value {
 	// TODO(deref): BaseValue is currently overloaded to track cycles as well
 	// as the actual or dereferenced value. We should use the new cycle
 	// tracking mechanism for cycle detection and keep BaseValue clean.

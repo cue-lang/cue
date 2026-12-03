@@ -164,6 +164,13 @@ type OpContext struct {
 	positionTable []token.Pos          // unique positions
 	positionIndex map[token.Pos]uint32 // reverse lookup for interning
 
+	// freeDisjunctions holds the emptied buffers of disjunctions which
+	// [nodeContext.processDisjunctions] processed, for any node to reuse.
+	//
+	// TODO(perf): this is a stopgap: nodes with disjunctions are rarely
+	// reclaimed, which would reuse their buffers through the free list.
+	freeDisjunctions [][]envDisjunct
+
 	// builtinArgs is a stack of the arguments of the builtins and validators
 	// being called. A call pushes its arguments and pops them with a deferred
 	// [OpContext.popBuiltinArgs], so that a task yielding by panicking pops

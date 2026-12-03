@@ -235,6 +235,13 @@ func (n *nodeContext) scheduleDisjunction(env *Environment, src Node, id CloseIn
 	if len(n.disjunctions) == 0 {
 		// This processes all disjunctions in a single pass.
 		n.scheduleTask(handleDisjunctions, nil, nil, CloseInfo{})
+
+		if c := n.ctx; cap(n.disjunctions) == 0 && len(c.freeDisjunctions) > 0 {
+			last := len(c.freeDisjunctions) - 1
+			n.disjunctions = c.freeDisjunctions[last]
+			c.freeDisjunctions[last] = nil
+			c.freeDisjunctions = c.freeDisjunctions[:last]
+		}
 	}
 
 	n.disjunctions = append(n.disjunctions, d)
@@ -325,24 +332,22 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 	ID := n.pushDisjunctionTask()
 	defer ID.pop()
 
-	defer func() {
-		// TODO:
-		// Clear the buffers.
-		// TODO: we may want to retain history of which disjunctions were
-		// processed. In that case we can set a disjunction position to end
-		// of the list and schedule new tasks if this position equals the
-		// disjunction list length.
-	}()
-
 	// TODO(perf): check scalar errors so far to avoid unnecessary work.
 
 	// TODO: during processing disjunctions, new disjunctions may be added.
 	// Take the slice rather than truncate it, so that those are appended to a
 	// new slice instead of overwriting the ones processed here.
-	// TODO(perf): use some pre-existing buffer or use a persising position
-	// so that disjunctions can be processed incrementally.
+	// TODO(perf): use a persisting position so that disjunctions can be
+	// processed incrementally.
 	a := n.disjunctions
 	n.disjunctions = nil
+	defer func() {
+		// Nothing refers to a once these disjunctions are processed, so hand
+		// it to any node which schedules disjunctions next.
+		if cap(a) > 0 {
+			n.ctx.freeDisjunctions = append(n.ctx.freeDisjunctions, reuse(a))
+		}
+	}()
 
 	if !initArcs(n.ctx, n.node) {
 		return n.getError()

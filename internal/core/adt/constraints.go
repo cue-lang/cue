@@ -119,8 +119,21 @@ func (n *nodeContext) insertConstraint(pattern Value, c Conjunct) bool {
 	v := n.node
 
 	pcs := v.PatternConstraints
+	var first *Vertex
 	if pcs == nil {
-		pcs = &Constraints{}
+		// Most nodes have one pattern with one conjunct, so allocate the
+		// first pair, its constraint and its conjunct together. Pairs and
+		// Conjuncts have room for one, so later appends copy them out.
+		alloc := &struct {
+			pcs       Constraints
+			pairs     [1]PatternConstraint
+			v         Vertex
+			conjuncts [1]Conjunct
+		}{}
+		pcs = &alloc.pcs
+		pcs.Pairs = alloc.pairs[:0]
+		first = &alloc.v
+		first.Conjuncts = alloc.conjuncts[:0]
 		v.PatternConstraints = pcs
 	}
 
@@ -135,10 +148,12 @@ func (n *nodeContext) insertConstraint(pattern Value, c Conjunct) bool {
 	}
 
 	if constraint == nil {
-		constraint = &Vertex{
-			// See "Self-referencing patterns" in cycle.go
-			IsPatternConstraint: true,
+		constraint = first
+		if constraint == nil {
+			constraint = &Vertex{}
 		}
+		// See "Self-referencing patterns" in cycle.go
+		constraint.IsPatternConstraint = true
 		pcs.Pairs = append(pcs.Pairs, PatternConstraint{
 			Pattern:    pattern,
 			Constraint: constraint,

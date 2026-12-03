@@ -2529,6 +2529,9 @@ func (c *OpContext) moveToCallSite(e errors.Error, site, args, result *Vertex) (
 	case *ConflictError:
 		m := *x
 		base, moved = &m.baseError, &m
+	case *FieldError:
+		m := *x
+		base, moved = &m.baseError, &m
 	default:
 		u, ok := errors.Unwrap(e).(errors.Error)
 		if !ok || u == nil || !slices.Equal(e.Path(), u.Path()) {

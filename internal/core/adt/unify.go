@@ -1187,12 +1187,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 
 	switch arc.ArcType {
 	case ArcRequired:
-		label := f.SelectorString(c.Runtime)
-		b := &Bottom{
-			Code: IncompleteError,
-			Err:  c.NewPosf(pos, "required field missing: %s", label),
-			Node: v,
-		}
+		b := c.newFieldError(IncompleteError, v, pos, "required field missing: %s", f, false, 0)
 		// TODO: yield failure
 		c.AddBottom(b) // TODO: unify error mechanism.
 		return arcReturn
@@ -1213,13 +1208,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		// definition, but this is fine for the purpose it serves.
 		// TODO(refRequired): revisit whether referencing required fields should
 		// fail.
-		label := f.SelectorString(c.Runtime)
-		b := &Bottom{
-			Code: IncompleteError,
-			Node: v,
-			Err: c.NewPosf(pos,
-				"cannot reference optional field: %s", label),
-		}
+		b := c.newFieldError(IncompleteError, v, pos, "cannot reference optional field: %s", f, false, 0)
 		c.AddBottom(b)
 		// TODO: yield failure
 		return nil
@@ -1243,13 +1232,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		if arcState != nil {
 			for _, pt := range arcState.parentTasks {
 				if pt.state == taskRUNNING || pt.state == taskWAITING || pt.state == taskFAILED {
-					label := f.SelectorString(c.Runtime)
-					b := &Bottom{
-						Code: CycleError,
-						Err:  c.NewPosf(pos, "cyclic reference to field %s", label),
-						Node: v,
-					}
-					c.AddBottom(b)
+					c.AddBottom(c.newFieldError(CycleError, v, pos, "cyclic reference to field %s", f, false, 0))
 					return nil
 				}
 			}

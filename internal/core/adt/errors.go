@@ -331,9 +331,9 @@ func (v *Vertex) reportFieldCycleError(c *OpContext, pos token.Pos, f Feature) *
 //
 // Unlike [addPositions], this keeps conjuncts that are not fields, as an
 // inline struct or list is just as much a declaration site as a field is.
-func addVertexPositions(err *ValueError, v *Vertex) {
+func addVertexPositions(err *baseError, v *Vertex) {
 	for c := range v.LeafConjuncts() {
-		err.AddPosition(c.x)
+		err.AddPos(Pos(c.x))
 	}
 }
 
@@ -353,21 +353,53 @@ func (v *Vertex) reportFieldError(c *OpContext, pos token.Pos, f Feature, intMsg
 		code = EvalError
 	}
 
-	var err *ValueError
+	var b *Bottom
 	if f.IsInt() {
-		err = c.NewPosf(pos, intMsg, f.Index(), iterutil.Count(v.Elems()))
+		b = c.newFieldError(code, v, pos, intMsg, f, true, iterutil.Count(v.Elems()))
 	} else {
-		err = c.NewPosf(pos, stringMsg, f.SelectorString(c.Runtime))
+		b = c.newFieldError(code, v, pos, stringMsg, f, false, 0)
 	}
-	addVertexPositions(err, v)
-	b := &Bottom{
-		Code: code,
-		Err:  err,
-		Node: v,
-	}
+	addVertexPositions(&b.Err.(*FieldError).baseError, v)
 	// TODO: yield failure
 	c.AddBottom(b) // TODO: unify error mechanism.
 	return b
+}
+
+// A FieldError is an error about the field f of a vertex. Its message is
+// only formatted when shown, as most, such as those of `x[k] != _|_`, never
+// are.
+type FieldError struct {
+	baseError
+
+	format string
+	f      Feature
+	// index reports that format takes f.Index() and n, the length of the
+	// list, rather than the selector of f.
+	index bool
+	n     int
+}
+
+// newFieldError returns a [Bottom] holding a [FieldError] at pos about the
+// field f of v, allocating both together.
+func (c *OpContext) newFieldError(code ErrorCode, v *Vertex, pos token.Pos, format string, f Feature, index bool, n int) *Bottom {
+	x := &struct {
+		b Bottom
+		e FieldError
+	}{e: FieldError{format: format, f: f, index: index, n: n}}
+	c.initBaseError(&x.e.baseError, pos)
+	x.b = Bottom{Code: code, Err: &x.e, Node: v}
+	return &x.b
+}
+
+func (e *FieldError) Msg() (format string, args []interface{}) {
+	if e.index {
+		return e.format, []interface{}{e.f.Index(), e.n}
+	}
+	return e.format, []interface{}{e.f.SelectorString(e.r)}
+}
+
+func (e *FieldError) Error() string {
+	return errors.String(e)
 }
 
 // baseError contains common fields and methods for error types.
@@ -488,22 +520,26 @@ func appendNodePositions(a []token.Pos, n Node) []token.Pos {
 	return a
 }
 
-func (c *OpContext) NewPosf(p token.Pos, format string, args ...interface{}) *ValueError {
-	err := &ValueError{
-		baseError: baseError{
-			r:       c.Runtime,
-			v:       c.errNode(),
-			pos:     p,
-			altPath: c.makeAltPath(),
-		},
+// initBaseError initializes e for an error at p, with the positions of the
+// position stack.
+func (c *OpContext) initBaseError(e *baseError, p token.Pos) {
+	*e = baseError{
+		r:       c.Runtime,
+		v:       c.errNode(),
+		pos:     p,
+		altPath: c.makeAltPath(),
 	}
-	err.auxpos = err.auxposBootstrap[:0]
+	e.auxpos = e.auxposBootstrap[:0]
 
-	if len(c.positions) > 0 {
-		for _, n := range c.positions {
-			err.auxpos = appendNodePositions(err.auxpos, n)
-		}
+	for _, n := range c.positions {
+		e.auxpos = appendNodePositions(e.auxpos, n)
 	}
+}
+
+func (c *OpContext) NewPosf(p token.Pos, format string, args ...interface{}) *ValueError {
+	err := &ValueError{}
+	c.initBaseError(&err.baseError, p)
+
 	for i, arg := range args {
 		switch x := arg.(type) {
 		case Node:

@@ -996,6 +996,21 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 		}
 	}
 
+	// Parents have smaller defIDs, see [nodeContext.addReplacement], so a
+	// walk below both node and the smallest replaced ID cannot reach node.
+	if len(n.flatReplaceIDs) == 0 {
+		// The walk of [nodeContext.containsDefIDRec], without replacements.
+		p := child
+		for p > node {
+			p = c.containments[p].id
+		}
+		return p == node && (node != 0 || child == 0)
+	}
+	stop := min(node, n.minFlatReplaceIDTo)
+	if child < stop {
+		return false
+	}
+
 	// Caching in [nodeContext.containsDefIDCache] adds overhead;
 	// only do it if we estimate that [nodeContext.containsDefIDRec]
 	// will do significant work by looking at the number of replaceIDs.
@@ -1015,7 +1030,7 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 
 	// Seed the visited set with child, as containsDefIDRec explores it now.
 	c.containsDefIDVisited = append(c.containsDefIDVisited[:0], child)
-	result := n.containsDefIDRec(node, child, child)
+	result := n.containsDefIDRec(node, child, child, stop)
 
 	if caching {
 		n.containsDefIDCache[key] = result
@@ -1041,7 +1056,8 @@ func (n *nodeContext) ancestorDefIDCache() map[uint64]bool {
 	return make(map[uint64]bool)
 }
 
-func (n *nodeContext) containsDefIDRec(node, child, start defID) bool {
+// containsDefIDRec reports whether node contains child, giving up below stop.
+func (n *nodeContext) containsDefIDRec(node, child, start, stop defID) bool {
 	c := n.ctx
 
 	// Walk up the containment hierarchy.
@@ -1052,6 +1068,9 @@ func (n *nodeContext) containsDefIDRec(node, child, start defID) bool {
 	for p := child; p != 0; {
 		if p == node {
 			return true
+		}
+		if p < stop {
+			return false
 		}
 
 		// Early bailout: if p < minFlatReplaceIDTo, no replaceID entries
@@ -1072,7 +1091,7 @@ func (n *nodeContext) containsDefIDRec(node, child, start defID) bool {
 				// cycle would recurse forever, so explore each one once.
 				if !slices.Contains(c.containsDefIDVisited, from) {
 					c.containsDefIDVisited = append(c.containsDefIDVisited, from)
-					if n.containsDefIDRec(node, from, start) {
+					if n.containsDefIDRec(node, from, start, stop) {
 						return true
 					}
 				}

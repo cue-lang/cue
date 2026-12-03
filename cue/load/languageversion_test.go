@@ -85,6 +85,10 @@ b: 1
 -- empty/cue.mod/module.cue --
 -- empty/e.cue --
 e: 1
+-- multi/a.cue --
+package a
+-- multi/b.cue --
+package b
 `
 
 func writeTree(t *testing.T, archive string) string {
@@ -119,33 +123,38 @@ func TestLanguageVersion(t *testing.T) {
 
 		// Either the versions of the files of the single instance, or an
 		// error which all of the substrings must appear in.
-		want    []string
-		wantErr []string
+		want       []string
+		wantTarget string // the instance's TargetLanguageVersion
+		wantErr    []string
 	}{{
-		name:    "LooseFile",
-		dir:     "loose",
-		args:    []string{"y.cue"},
-		version: "v0.17.0",
-		want:    []string{"v0.17.0"},
+		name:       "LooseFile",
+		dir:        "loose",
+		args:       []string{"y.cue"},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0"},
+		wantTarget: "v0.17.0",
 	}, {
-		name:    "LooseFiles",
-		dir:     "loose",
-		args:    []string{"y.cue", "z.cue"},
-		version: "v0.17.0",
-		want:    []string{"v0.17.0", "v0.17.0"},
+		name:       "LooseFiles",
+		dir:        "loose",
+		args:       []string{"y.cue", "z.cue"},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0", "v0.17.0"},
+		wantTarget: "v0.17.0",
 	}, {
-		name:    "LoosePackage",
-		dir:     "loose",
-		args:    []string{"./pkg"},
-		version: "v0.17.0",
-		want:    []string{"v0.17.0"},
+		name:       "LoosePackage",
+		dir:        "loose",
+		args:       []string{"./pkg"},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0"},
+		wantTarget: "v0.17.0",
 	}, {
-		name:    "Stdin",
-		dir:     "loose",
-		args:    []string{"-"},
-		stdin:   "s: 1\n",
-		version: "v0.17.0",
-		want:    []string{"v0.17.0"},
+		name:       "Stdin",
+		dir:        "loose",
+		args:       []string{"-"},
+		stdin:      "s: 1\n",
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0"},
+		wantTarget: "v0.17.0",
 	}, {
 		name: "NoOption",
 		dir:  "loose",
@@ -158,22 +167,25 @@ func TestLanguageVersion(t *testing.T) {
 		version: "current",
 		wantErr: []string{`language version "current" is not canonical`},
 	}, {
-		name: "NoOptionInsideModule",
-		dir:  "mod",
-		args: []string{"."},
-		want: []string{"v0.16.0"},
+		name:       "NoOptionInsideModule",
+		dir:        "mod",
+		args:       []string{"."},
+		want:       []string{"v0.16.0"},
+		wantTarget: "v0.16.0",
 	}, {
 		// The module's version allows one experiment but not the other,
 		// whether their package is loaded directly or through an import.
-		name:    "ExperimentTooEarly",
-		dir:     "mod",
-		args:    []string{"./exp"},
-		wantErr: []string{`cannot set experiment "functions" before version v0.18.0`, "exp.cue:2:1"},
+		name:       "ExperimentTooEarly",
+		dir:        "mod",
+		args:       []string{"./exp"},
+		wantTarget: "v0.16.0",
+		wantErr:    []string{`cannot set experiment "functions" before version v0.18.0`, "exp.cue:2:1"},
 	}, {
-		name:    "ExperimentTooEarlyImported",
-		dir:     "mod",
-		args:    []string{"./imp"},
-		wantErr: []string{`cannot set experiment "functions" before version v0.18.0`, "exp.cue:2:1"},
+		name:       "ExperimentTooEarlyImported",
+		dir:        "mod",
+		args:       []string{"./imp"},
+		wantTarget: "v0.16.0",
+		wantErr:    []string{`cannot set experiment "functions" before version v0.18.0`, "exp.cue:2:1"},
 	}, {
 		name:    "NotCanonical",
 		dir:     "loose",
@@ -195,64 +207,95 @@ func TestLanguageVersion(t *testing.T) {
 	}, {
 		// The option is only a fallback: files of a module that declares a
 		// version keep it, and it is no error if nothing falls back.
-		name:    "PackageInsideModule",
-		dir:     "mod",
-		args:    []string{"."},
-		version: "v0.17.0",
-		want:    []string{"v0.16.0"},
+		name:       "PackageInsideModule",
+		dir:        "mod",
+		args:       []string{"."},
+		version:    "v0.17.0",
+		want:       []string{"v0.16.0"},
+		wantTarget: "v0.16.0",
 	}, {
-		name:    "DefaultPackageInsideModule",
-		dir:     "mod",
-		version: "v0.17.0",
-		want:    []string{"v0.16.0"},
+		name:       "DefaultPackageInsideModule",
+		dir:        "mod",
+		version:    "v0.17.0",
+		want:       []string{"v0.16.0"},
+		wantTarget: "v0.16.0",
 	}, {
-		name:    "FileInsideModule",
-		dir:     "mod",
-		args:    []string{"x.cue"},
-		version: "v0.15.0",
-		want:    []string{"v0.16.0"},
+		name:       "FileInsideModule",
+		dir:        "mod",
+		args:       []string{"x.cue"},
+		version:    "v0.15.0",
+		want:       []string{"v0.16.0"},
+		wantTarget: "v0.16.0",
 	}, {
-		name:    "FileOutsideRoot",
-		dir:     "mod",
-		args:    []string{"../loose/y.cue"},
-		version: "v0.17.0",
-		want:    []string{"v0.17.0"},
+		name:       "FileOutsideRoot",
+		dir:        "mod",
+		args:       []string{"../loose/y.cue"},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0"},
+		wantTarget: "v0.17.0",
 	}, {
 		// Only the file outside the module falls back.
-		name:    "MixedFiles",
-		dir:     "mod",
-		args:    []string{"../loose/y.cue", "x.cue"},
-		version: "v0.17.0",
-		want:    []string{"v0.17.0", "v0.16.0"},
+		name:       "MixedFiles",
+		dir:        "mod",
+		args:       []string{"../loose/y.cue", "x.cue"},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0", "v0.16.0"},
+		wantTarget: "v0.16.0",
 	}, {
-		// A file of another module is read as without the option.
-		name:    "FileOfOtherModule",
-		dir:     "loose",
-		args:    []string{"../mod/nested/n.cue"},
-		version: "v0.17.0",
-		want:    []string{current},
+		// A file of another module is read as without the option, and so is
+		// the export target.
+		name:       "FileOfOtherModule",
+		dir:        "loose",
+		args:       []string{"../mod/nested/n.cue"},
+		version:    "v0.17.0",
+		want:       []string{current},
+		wantTarget: "",
+	}, {
+		name: "FileOfOtherModuleNoOption",
+		dir:  "loose",
+		args: []string{"../mod/nested/n.cue"},
+		want: []string{current},
 	}, {
 		// The pattern's scan starts at prefix, which is outside any module,
 		// and skips the nested module foo, so only foobar matches.
-		name:    "PartialPattern",
-		dir:     "prefix",
-		args:    []string{"./foo..."},
-		version: "v0.17.0",
-		want:    []string{"v0.17.0"},
+		name:       "PartialPattern",
+		dir:        "prefix",
+		args:       []string{"./foo..."},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0"},
+		wantTarget: "v0.17.0",
 	}, {
-		name:    "PatternInsideModule",
-		dir:     "prefix/foo",
-		args:    []string{"./..."},
-		version: "v0.17.0",
-		want:    []string{"v0.16.0"},
+		name:       "PatternInsideModule",
+		dir:        "prefix/foo",
+		args:       []string{"./..."},
+		version:    "v0.17.0",
+		want:       []string{"v0.16.0"},
+		wantTarget: "v0.16.0",
 	}, {
 		// The working directory's module is broken, but the input does not
 		// belong to it.
-		name:    "BrokenUnrelatedModule",
+		name:       "BrokenUnrelatedModule",
+		dir:        "broken",
+		args:       []string{"../loose/y.cue"},
+		version:    "v0.17.0",
+		want:       []string{"v0.17.0"},
+		wantTarget: "v0.17.0",
+	}, {
+		// A module whose module file fails to parse does not fall back to
+		// the option.
+		name:    "BrokenModuleWithOption",
 		dir:     "broken",
-		args:    []string{"../loose/y.cue"},
+		args:    []string{"."},
 		version: "v0.17.0",
-		want:    []string{"v0.17.0"},
+		wantErr: []string{"module.cue"},
+	}, {
+		// Loading from inside cue.mod fails before checking the module, so
+		// it does not fall back to the option.
+		name:    "InsideCueModWithOption",
+		dir:     "mod/cue.mod",
+		args:    []string{"."},
+		version: "v0.17.0",
+		wantErr: []string{"cannot load packages inside the cue.mod directory"},
 	}, {
 		// A module file that declares no version fails to load, with or
 		// without the option.
@@ -261,6 +304,14 @@ func TestLanguageVersion(t *testing.T) {
 		args:    []string{"e.cue"},
 		version: "v0.17.0",
 		wantErr: []string{"no language version declared in module.cue"},
+	}, {
+		// A load which fails outside any module does not target the option.
+		name:       "ErrorOutsideModule",
+		dir:        "multi",
+		args:       []string{"."},
+		version:    "v0.17.0",
+		wantTarget: "",
+		wantErr:    []string{"found packages"},
 	}}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -274,6 +325,7 @@ func TestLanguageVersion(t *testing.T) {
 			insts := load.Instances(test.args, cfg)
 			qt.Assert(t, qt.HasLen(insts, 1))
 			inst := insts[0]
+			qt.Assert(t, qt.Equals(inst.TargetLanguageVersion(), test.wantTarget))
 			if test.wantErr != nil {
 				qt.Assert(t, qt.IsNotNil(inst.Err))
 				msg := errors.Details(inst.Err, nil)
@@ -364,15 +416,17 @@ func TestVersionAttributeLoad(t *testing.T) {
 		want:         []string{"v0.17.0", current},
 		wantInstance: "",
 	}, {
-		name:    "InsideModule",
-		dir:     "mod",
-		args:    []string{"."},
-		wantErr: "the @version attribute cannot be used in a file of the module whose cue.mod/module.cue declares language version v0.16.0",
+		name:         "InsideModule",
+		dir:          "mod",
+		args:         []string{"."},
+		wantErr:      "the @version attribute cannot be used in a file of the module whose cue.mod/module.cue declares language version v0.16.0",
+		wantInstance: "v0.16.0",
 	}, {
-		name:    "InsideModuleFile",
-		dir:     "mod",
-		args:    []string{"v.cue"},
-		wantErr: "the @version attribute cannot be used in a file of the module whose cue.mod/module.cue declares language version v0.16.0",
+		name:         "InsideModuleFile",
+		dir:          "mod",
+		args:         []string{"v.cue"},
+		wantErr:      "the @version attribute cannot be used in a file of the module whose cue.mod/module.cue declares language version v0.16.0",
+		wantInstance: "v0.16.0",
 	}, {
 		// A file outside the module root belongs to no module, whatever the
 		// working directory: its attribute applies, then the option, and only
@@ -412,6 +466,7 @@ func TestVersionAttributeLoad(t *testing.T) {
 			})
 			qt.Assert(t, qt.HasLen(insts, 1))
 			inst := insts[0]
+			qt.Assert(t, qt.Equals(inst.TargetLanguageVersion(), test.wantInstance))
 			if test.wantErr != "" {
 				qt.Assert(t, qt.IsNotNil(inst.Err))
 				qt.Assert(t, qt.StringContains(inst.Err.Error(), test.wantErr))
@@ -419,7 +474,6 @@ func TestVersionAttributeLoad(t *testing.T) {
 			}
 			qt.Assert(t, qt.IsNil(inst.Err))
 			qt.Assert(t, qt.DeepEquals(fileVersions(inst), test.want))
-			qt.Assert(t, qt.Equals(inst.TargetLanguageVersion(), test.wantInstance))
 		})
 	}
 }

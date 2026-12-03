@@ -31,11 +31,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum(data), nil
 		},
 	}},
 	CUE: `

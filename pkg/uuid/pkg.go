@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BottomKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = Valid(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Valid(s), nil
 		},
 	}, {
 		Name: "Parse",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Parse(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Parse(s)
 		},
 	}, {
 		Name: "URN",
@@ -49,11 +51,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = URN(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return URN(x)
 		},
 	}, {
 		Name: "FromInt",
@@ -61,11 +64,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			i := c.BigInt(0)
-			if c.Do() {
-				c.Ret, c.Err = FromInt(i)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FromInt(i)
 		},
 	}, {
 		Name: "ToInt",
@@ -73,11 +77,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ToInt(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ToInt(x)
 		},
 	}, {
 		Name: "Variant",
@@ -85,11 +90,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Variant(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Variant(x)
 		},
 	}, {
 		Name: "Version",
@@ -97,11 +103,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Version(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Version(x)
 		},
 	}, {
 		Name: "SHA1",
@@ -110,11 +117,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			space, data := c.String(0), c.Bytes(1)
-			if c.Do() {
-				c.Ret, c.Err = SHA1(space, data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return SHA1(space, data)
 		},
 	}, {
 		Name: "MD5",
@@ -123,11 +131,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			space, data := c.String(0), c.Bytes(1)
-			if c.Do() {
-				c.Ret, c.Err = MD5(space, data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MD5(space, data)
 		},
 	}},
 	CUE: `

@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			v := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = Marshal(v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Marshal(v)
 		},
 	}, {
 		Name: "MarshalStream",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			v := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = MarshalStream(v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MarshalStream(v)
 		},
 	}, {
 		Name: "Unmarshal",
@@ -49,11 +51,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.TopKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret, c.Err = Unmarshal(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Unmarshal(data)
 		},
 	}, {
 		Name: "UnmarshalStream",
@@ -61,11 +64,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.TopKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret, c.Err = UnmarshalStream(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return UnmarshalStream(data)
 		},
 	}, {
 		Name: "Validate",
@@ -75,11 +79,12 @@ var p = &pkg.Package{
 		},
 		Result:      adt.BoolKind,
 		NonConcrete: true,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			b, v := c.Bytes(0), c.Schema(1)
-			if c.Do() {
-				c.Ret, c.Err = validate(c.OpContext(), b, v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return validate(c.OpContext(), b, v)
 		},
 	}, {
 		Name: "ValidatePartial",
@@ -89,11 +94,12 @@ var p = &pkg.Package{
 		},
 		Result:      adt.BoolKind,
 		NonConcrete: true,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			b, v := c.Bytes(0), c.Schema(1)
-			if c.Do() {
-				c.Ret, c.Err = validatePartial(c.OpContext(), b, v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return validatePartial(c.OpContext(), b, v)
 		},
 	}},
 	CUE: `

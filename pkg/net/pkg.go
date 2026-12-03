@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = SplitHostPort(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return SplitHostPort(s)
 		},
 	}, {
 		Name: "JoinHostPort",
@@ -38,11 +39,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			host, port := c.Value(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = JoinHostPort(host, port)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return JoinHostPort(host, port)
 		},
 	}, {
 		Name: "FQDN",
@@ -50,11 +52,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = FQDN(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FQDN(s), nil
 		},
 	}, {
 		Name:  "IPv4len",
@@ -68,11 +71,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ParseIP(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseIP(s)
 		},
 	}, {
 		Name: "IPv4",
@@ -80,11 +84,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = IPv4(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IPv4(ip)
 		},
 	}, {
 		Name: "IPv6",
@@ -92,11 +97,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = IPv6(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IPv6(ip)
 		},
 	}, {
 		Name: "IP",
@@ -104,11 +110,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = IP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IP(ip)
 		},
 	}, {
 		Name: "IPCIDR",
@@ -116,11 +123,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = IPCIDR(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IPCIDR(ip)
 		},
 	}, {
 		Name: "LoopbackIP",
@@ -128,11 +136,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = LoopbackIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return LoopbackIP(ip)
 		},
 	}, {
 		Name: "MulticastIP",
@@ -140,11 +149,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = MulticastIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MulticastIP(ip)
 		},
 	}, {
 		Name: "InterfaceLocalMulticastIP",
@@ -152,11 +162,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = InterfaceLocalMulticastIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return InterfaceLocalMulticastIP(ip)
 		},
 	}, {
 		Name: "LinkLocalMulticastIP",
@@ -164,11 +175,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = LinkLocalMulticastIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return LinkLocalMulticastIP(ip)
 		},
 	}, {
 		Name: "LinkLocalUnicastIP",
@@ -176,11 +188,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = LinkLocalUnicastIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return LinkLocalUnicastIP(ip)
 		},
 	}, {
 		Name: "GlobalUnicastIP",
@@ -188,11 +201,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = GlobalUnicastIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return GlobalUnicastIP(ip)
 		},
 	}, {
 		Name: "UnspecifiedIP",
@@ -200,11 +214,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = UnspecifiedIP(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return UnspecifiedIP(ip)
 		},
 	}, {
 		Name: "ToIP4",
@@ -212,11 +227,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = ToIP4(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ToIP4(ip)
 		},
 	}, {
 		Name: "ToIP16",
@@ -224,11 +240,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = ToIP16(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ToIP16(ip)
 		},
 	}, {
 		Name: "IPString",
@@ -236,11 +253,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = IPString(ip)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IPString(ip)
 		},
 	}, {
 		Name: "AddIP",
@@ -249,11 +267,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip, offset := c.Value(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret, c.Err = AddIP(ip, offset)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return AddIP(ip, offset)
 		},
 	}, {
 		Name: "AddIPCIDR",
@@ -262,11 +281,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip, offset := c.Value(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret, c.Err = AddIPCIDR(ip, offset)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return AddIPCIDR(ip, offset)
 		},
 	}, {
 		Name: "ParseCIDR",
@@ -274,11 +294,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StructKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ParseCIDR(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseCIDR(s)
 		},
 	}, {
 		Name: "InCIDR",
@@ -287,11 +308,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip, cidr := c.Value(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = InCIDR(ip, cidr)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return InCIDR(ip, cidr)
 		},
 	}, {
 		Name: "CompareIP",
@@ -300,11 +322,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			ip1, ip2 := c.Value(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = CompareIP(ip1, ip2)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return CompareIP(ip1, ip2)
 		},
 	}, {
 		Name: "PathEscape",
@@ -312,11 +335,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = PathEscape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return PathEscape(s), nil
 		},
 	}, {
 		Name: "PathUnescape",
@@ -324,11 +348,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = PathUnescape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return PathUnescape(s)
 		},
 	}, {
 		Name: "QueryEscape",
@@ -336,11 +361,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = QueryEscape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QueryEscape(s), nil
 		},
 	}, {
 		Name: "QueryUnescape",
@@ -348,11 +374,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = QueryUnescape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QueryUnescape(s)
 		},
 	}, {
 		Name: "URL",
@@ -360,11 +387,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = URL(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return URL(s)
 		},
 	}, {
 		Name: "AbsURL",
@@ -372,11 +400,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = AbsURL(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return AbsURL(s)
 		},
 	}},
 	CUE: `

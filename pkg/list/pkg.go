@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, n := c.List(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = Drop(x, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Drop(x, n)
 		},
 	}, {
 		Name: "FlattenN",
@@ -39,11 +40,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			xs, depth := c.Value(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = FlattenN(xs, depth)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FlattenN(xs, depth)
 		},
 	}, {
 		Name: "Repeat",
@@ -52,11 +54,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, count := c.List(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = Repeat(x, count)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Repeat(x, count)
 		},
 	}, {
 		Name: "Concat",
@@ -64,11 +67,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a := c.List(0)
-			if c.Do() {
-				c.Ret, c.Err = Concat(a)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Concat(a)
 		},
 	}, {
 		Name: "Take",
@@ -77,11 +81,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, n := c.List(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = Take(x, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Take(x, n)
 		},
 	}, {
 		Name: "Slice",
@@ -91,11 +96,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, i, j := c.List(0), c.Int(1), c.Int(2)
-			if c.Do() {
-				c.Ret, c.Err = Slice(x, i, j)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Slice(x, i, j)
 		},
 	}, {
 		Name: "Reverse",
@@ -103,11 +109,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.List(0)
-			if c.Do() {
-				c.Ret = Reverse(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Reverse(x), nil
 		},
 	}, {
 		Name: "MinItems",
@@ -116,11 +123,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, n := c.CueList(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = MinItems(list, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MinItems(list, n)
 		},
 	}, {
 		Name: "MaxItems",
@@ -129,11 +137,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, n := c.CueList(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = MaxItems(list, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MaxItems(list, n)
 		},
 	}, {
 		Name: "UniqueItems",
@@ -141,11 +150,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a := c.List(0)
-			if c.Do() {
-				c.Ret, c.Err = UniqueItems(a)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return UniqueItems(a)
 		},
 	}, {
 		Name: "Contains",
@@ -154,11 +164,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a, v := c.List(0), c.Value(1)
-			if c.Do() {
-				c.Ret = Contains(a, v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Contains(a, v), nil
 		},
 	}, {
 		Name: "MatchN",
@@ -169,11 +180,12 @@ var p = &pkg.Package{
 		},
 		Result:      adt.BoolKind,
 		NonConcrete: true,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, n, matchValue := c.List(0), c.Schema(1), c.Schema(2)
-			if c.Do() {
-				c.Ret, c.Err = matchN(c.OpContext(), list, n, matchValue)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return matchN(c.OpContext(), list, n, matchValue)
 		},
 	}, {
 		Name: "Avg",
@@ -181,11 +193,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			xs := c.NumList(0)
-			if c.Do() {
-				c.Ret, c.Err = Avg(xs)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Avg(xs)
 		},
 	}, {
 		Name: "Max",
@@ -193,11 +206,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			xs := c.NumList(0)
-			if c.Do() {
-				c.Ret, c.Err = Max(xs)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Max(xs)
 		},
 	}, {
 		Name: "Min",
@@ -205,11 +219,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			xs := c.NumList(0)
-			if c.Do() {
-				c.Ret, c.Err = Min(xs)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Min(xs)
 		},
 	}, {
 		Name: "Product",
@@ -217,11 +232,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			xs := c.NumList(0)
-			if c.Do() {
-				c.Ret, c.Err = Product(xs)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Product(xs)
 		},
 	}, {
 		Name: "Range",
@@ -231,11 +247,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			start, limit, step := c.Num(0), c.Num(1), c.Num(2)
-			if c.Do() {
-				c.Ret, c.Err = Range(start, limit, step)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Range(start, limit, step)
 		},
 	}, {
 		Name: "Sum",
@@ -243,11 +260,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			xs := c.NumList(0)
-			if c.Do() {
-				c.Ret, c.Err = Sum(xs)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum(xs)
 		},
 	}, {
 		Name: "Sort",
@@ -256,11 +274,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, cmp := c.List(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = Sort(list, cmp)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sort(list, cmp)
 		},
 	}, {
 		Name: "SortStable",
@@ -269,11 +288,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, cmp := c.List(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = SortStable(list, cmp)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return SortStable(list, cmp)
 		},
 	}, {
 		Name: "SortStrings",
@@ -281,11 +301,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a := c.StringList(0)
-			if c.Do() {
-				c.Ret = SortStrings(a)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return SortStrings(a), nil
 		},
 	}, {
 		Name: "IsSorted",
@@ -294,11 +315,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, cmp := c.List(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = IsSorted(list, cmp)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IsSorted(list, cmp)
 		},
 	}, {
 		Name: "IsSortedStrings",
@@ -306,11 +328,12 @@ var p = &pkg.Package{
 			{Kind: adt.ListKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a := c.StringList(0)
-			if c.Do() {
-				c.Ret = IsSortedStrings(a)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IsSortedStrings(a), nil
 		},
 	}},
 	CUE: `

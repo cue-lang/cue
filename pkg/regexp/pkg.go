@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = Find(pattern, s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Find(pattern, s)
 		},
 	}, {
 		Name: "FindAll",
@@ -40,11 +41,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s, n := c.String(0), c.String(1), c.Int(2)
-			if c.Do() {
-				c.Ret, c.Err = FindAll(pattern, s, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FindAll(pattern, s, n)
 		},
 	}, {
 		Name: "FindAllNamedSubmatch",
@@ -54,11 +56,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s, n := c.String(0), c.String(1), c.Int(2)
-			if c.Do() {
-				c.Ret, c.Err = FindAllNamedSubmatch(pattern, s, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FindAllNamedSubmatch(pattern, s, n)
 		},
 	}, {
 		Name: "FindAllSubmatch",
@@ -68,11 +71,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s, n := c.String(0), c.String(1), c.Int(2)
-			if c.Do() {
-				c.Ret, c.Err = FindAllSubmatch(pattern, s, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FindAllSubmatch(pattern, s, n)
 		},
 	}, {
 		Name: "FindNamedSubmatch",
@@ -81,11 +85,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StructKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = FindNamedSubmatch(pattern, s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FindNamedSubmatch(pattern, s)
 		},
 	}, {
 		Name: "FindSubmatch",
@@ -94,11 +99,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = FindSubmatch(pattern, s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FindSubmatch(pattern, s)
 		},
 	}, {
 		Name: "ReplaceAll",
@@ -108,11 +114,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, src, repl := c.String(0), c.String(1), c.String(2)
-			if c.Do() {
-				c.Ret, c.Err = ReplaceAll(pattern, src, repl)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ReplaceAll(pattern, src, repl)
 		},
 	}, {
 		Name: "ReplaceAllLiteral",
@@ -122,11 +129,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, src, repl := c.String(0), c.String(1), c.String(2)
-			if c.Do() {
-				c.Ret, c.Err = ReplaceAllLiteral(pattern, src, repl)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ReplaceAllLiteral(pattern, src, repl)
 		},
 	}, {
 		Name: "Valid",
@@ -134,11 +142,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Valid(pattern)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Valid(pattern)
 		},
 	}, {
 		Name: "Match",
@@ -147,11 +156,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, s := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = Match(pattern, s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Match(pattern, s)
 		},
 	}, {
 		Name: "QuoteMeta",
@@ -159,11 +169,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = QuoteMeta(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QuoteMeta(s), nil
 		},
 	}},
 	CUE: `

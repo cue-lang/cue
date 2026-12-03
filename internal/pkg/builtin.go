@@ -48,7 +48,7 @@ type Builtin struct {
 	Params      []Param
 	Result      adt.Kind
 	NonConcrete bool
-	Func        func(c *CallCtxt)
+	Func        func(c CallCtxt) (any, error) // c by value, so as not to allocate it
 	Const       string
 }
 
@@ -149,21 +149,19 @@ func ToBuiltin(b *Builtin) *adt.Builtin {
 	x.Func = func(call adt.BuiltinCallContext) (ret adt.Expr) {
 		ctx := call.OpContext()
 
-		// call, _ := ctx.Source().(*ast.CallExpr)
-		c := &CallCtxt{
-			BuiltinCallContext: call,
-			ctx:                ctx,
-			builtin:            b,
-		}
 		defer func() {
-			var errVal interface{} = c.Err
 			if err := recover(); err != nil {
-				errVal = err
+				ret = processErr(ctx, err, ret)
 			}
-			ret = processErr(c, errVal, ret)
 		}()
-		b.Func(c)
-		switch v := c.Ret.(type) {
+		result, err := b.Func(CallCtxt{BuiltinCallContext: call})
+		if err != nil {
+			// A validation error only matters to a validator.
+			if _, ok := err.(ValidationError); !ok || ctx.IsValidator() {
+				return processErr(ctx, err, nil)
+			}
+		}
+		switch v := result.(type) {
 		case nil:
 			// Validators may return a nil in case validation passes.
 			return nil
@@ -182,12 +180,7 @@ func ToBuiltin(b *Builtin) *adt.Builtin {
 			}
 			return nil
 		}
-		if c.Err != nil {
-			if _, ok := c.Err.(ValidationError); !ok || c.ctx.IsValidator() {
-				return nil
-			}
-		}
-		return convert.FromGoValue(ctx, c.Ret, true)
+		return convert.FromGoValue(ctx, result, true)
 	}
 	return x
 }
@@ -207,7 +200,7 @@ func mustParseConstBuiltin(ctx adt.Runtime, name, val string) adt.Expr {
 
 }
 
-func processErr(call *CallCtxt, errVal interface{}, ret adt.Expr) adt.Expr {
+func processErr(ctx *adt.OpContext, errVal any, ret adt.Expr) adt.Expr {
 	// A Bottomer holding no Bottom is handled like any other error below.
 	if b, ok := errVal.(Bottomer); ok && b.Bottom() != nil {
 		errVal = b.Bottom()
@@ -215,17 +208,17 @@ func processErr(call *CallCtxt, errVal interface{}, ret adt.Expr) adt.Expr {
 	switch err := errVal.(type) {
 	case nil:
 	case ValidationError:
-		if call.ctx.IsValidator() {
+		if ctx.IsValidator() {
 			ret = err.B
 		}
 	case *adt.Bottom:
 		ret = err
-	case *callError:
+	case callError:
 		ret = err.b
 	case *json.MarshalerError:
 		// A failed marshal is an error even when what it wraps is not,
 		// such as a validation error outside a validator.
-		if ret = processErr(call, err.Err, nil); ret == nil {
+		if ret = processErr(ctx, err.Err, nil); ret == nil {
 			ret = &adt.Bottom{Err: errors.Promote(err, "")}
 		}
 	case errors.Error:
@@ -233,7 +226,7 @@ func processErr(call *CallCtxt, errVal interface{}, ret adt.Expr) adt.Expr {
 		if list := errors.Errors(err); len(list) != 0 && list[0] != errVal {
 			var errs *adt.Bottom
 			for _, err := range list {
-				if b, ok := processErr(call, err, nil).(*adt.Bottom); ok {
+				if b, ok := processErr(ctx, err, nil).(*adt.Bottom); ok {
 					errs = adt.CombineErrors(nil, errs, b)
 				}
 			}
@@ -249,12 +242,12 @@ func processErr(call *CallCtxt, errVal interface{}, ret adt.Expr) adt.Expr {
 	case string, fmt.Stringer:
 		// A string or a stringer likely used as a panic value.
 		ret = &adt.Bottom{
-			Err: errors.Newf(call.ctx.Pos(), "%s", err),
+			Err: errors.Newf(ctx.Pos(), "%s", err),
 		}
 	default:
 		// Some other value used when panicking; likely a bug.
 		ret = &adt.Bottom{
-			Err: errors.Newf(call.ctx.Pos(), "BUG: non-stringifiable %T", err),
+			Err: errors.Newf(ctx.Pos(), "BUG: non-stringifiable %T", err),
 		}
 	}
 	return ret

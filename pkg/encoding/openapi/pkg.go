@@ -27,11 +27,12 @@ var p = &pkg.Package{
 		},
 		Result:      adt.StringKind,
 		NonConcrete: true,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			config, schema := c.Value(0), c.Schema(1)
-			if c.Do() {
-				c.Ret, c.Err = marshalSchema(c.OpContext(), config, schema)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return marshalSchema(c.OpContext(), config, schema)
 		},
 	}},
 	CUE: `

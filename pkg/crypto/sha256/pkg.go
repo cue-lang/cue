@@ -34,11 +34,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum256(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum256(data), nil
 		},
 	}, {
 		Name: "Sum224",
@@ -46,11 +47,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum224(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum224(data), nil
 		},
 	}},
 	CUE: `

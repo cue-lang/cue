@@ -34,6 +34,11 @@ func (c BuiltinCallContext) OpContext() *OpContext {
 	return c.ctx
 }
 
+// NonConcrete reports whether the builtin supports non-concrete arguments.
+func (c BuiltinCallContext) NonConcrete() bool {
+	return c.builtin != nil && c.builtin.NonConcrete
+}
+
 func (c BuiltinCallContext) Pos() token.Pos {
 	if c.call != nil {
 		return Pos(c.call)

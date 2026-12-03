@@ -40,11 +40,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum512(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum512(data), nil
 		},
 	}, {
 		Name: "Sum384",
@@ -52,11 +53,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum384(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum384(data), nil
 		},
 	}, {
 		Name: "Sum512_224",
@@ -64,11 +66,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum512_224(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum512_224(data), nil
 		},
 	}, {
 		Name: "Sum512_256",
@@ -76,11 +79,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Sum512_256(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sum512_256(data), nil
 		},
 	}},
 	CUE: `

@@ -26,11 +26,12 @@ type Bottomer interface {
 	Bottom() *adt.Bottom
 }
 
+// callError is an error which only wraps b, so it boxes without allocating.
 type callError struct {
 	b *adt.Bottom
 }
 
-func (e *callError) Error() string {
+func (e callError) Error() string {
 	return fmt.Sprint(e.b)
 }
 
@@ -48,14 +49,15 @@ func (c *CallCtxt) errf(underlying error, format string, args ...interface{}) {
 	case error:
 		errs = errors.Promote(x, "")
 	}
-	vErr := c.ctx.NewPosf(c.ctx.Pos(), format, args...)
-	c.Err = &callError{&adt.Bottom{Code: code, Err: errors.Wrap(vErr, errs)}}
+	ctx := c.OpContext()
+	vErr := ctx.NewPosf(ctx.Pos(), format, args...)
+	c.Err = callError{&adt.Bottom{Code: code, Err: errors.Wrap(vErr, errs)}}
 }
 
 func (c *CallCtxt) errcf(code adt.ErrorCode, format string, args ...interface{}) {
-	err := c.ctx.NewErrf(format, args...)
+	err := c.OpContext().NewErrf(format, args...)
 	err.Code = code
-	c.Err = &callError{err}
+	c.Err = callError{err}
 }
 
 func (c *CallCtxt) invalidArgType(arg adt.Value, i int, typ string, err error) {
@@ -64,7 +66,7 @@ func (c *CallCtxt) invalidArgType(arg adt.Value, i int, typ string, err error) {
 		return
 	}
 	if b, ok := adt.Unwrap(arg).(*adt.Bottom); ok {
-		c.Err = b
+		c.Err = callError{b}
 		return
 	}
 	// TODO: make these permanent errors if the value did not originate from

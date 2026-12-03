@@ -92,11 +92,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = Split(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Split(path, OS(os)), nil
 		},
 	}, {
 		Name: "SplitList",
@@ -105,11 +106,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: osRequired},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = SplitList(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return SplitList(path, OS(os)), nil
 		},
 	}, {
 		Name: "Join",
@@ -118,11 +120,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			list, os := c.StringList(0), c.String(1)
-			if c.Do() {
-				c.Ret = Join(list, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Join(list, OS(os)), nil
 		},
 	}, {
 		Name: "Match",
@@ -132,11 +135,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			pattern, name, os := c.String(0), c.String(1), c.String(2)
-			if c.Do() {
-				c.Ret, c.Err = Match(pattern, name, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Match(pattern, name, OS(os))
 		},
 	}, {
 		Name: "Clean",
@@ -145,11 +149,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = Clean(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Clean(path, OS(os)), nil
 		},
 	}, {
 		Name: "ToSlash",
@@ -158,11 +163,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: osRequired},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = ToSlash(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ToSlash(path, OS(os)), nil
 		},
 	}, {
 		Name: "FromSlash",
@@ -171,11 +177,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: osRequired},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = FromSlash(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FromSlash(path, OS(os)), nil
 		},
 	}, {
 		Name: "Ext",
@@ -184,11 +191,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = Ext(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Ext(path, OS(os)), nil
 		},
 	}, {
 		Name: "Resolve",
@@ -198,11 +206,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			dir, sub, os := c.String(0), c.String(1), c.String(2)
-			if c.Do() {
-				c.Ret = Resolve(dir, sub, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Resolve(dir, sub, OS(os)), nil
 		},
 	}, {
 		Name: "Rel",
@@ -212,11 +221,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			base, target, os := c.String(0), c.String(1), c.String(2)
-			if c.Do() {
-				c.Ret, c.Err = Rel(base, target, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Rel(base, target, OS(os))
 		},
 	}, {
 		Name: "Base",
@@ -225,11 +235,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = Base(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Base(path, OS(os)), nil
 		},
 	}, {
 		Name: "Dir",
@@ -238,11 +249,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = Dir(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Dir(path, OS(os)), nil
 		},
 	}, {
 		Name: "IsAbs",
@@ -251,11 +263,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: unixDefault},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = IsAbs(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IsAbs(path, OS(os)), nil
 		},
 	}, {
 		Name: "VolumeName",
@@ -264,11 +277,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind, Value: windowsDefault},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			path, os := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret = VolumeName(path, OS(os))
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return VolumeName(path, OS(os)), nil
 		},
 	}},
 }

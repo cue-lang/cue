@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			v := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = Marshal(v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Marshal(v)
 		},
 	}, {
 		Name: "Unmarshal",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.TopKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret, c.Err = Unmarshal(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Unmarshal(data)
 		},
 	}},
 	CUE: `

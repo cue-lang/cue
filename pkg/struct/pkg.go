@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			object, n := c.Struct(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = MinFields(object, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MinFields(object, n)
 		},
 	}, {
 		Name: "MaxFields",
@@ -39,11 +40,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			object, n := c.Struct(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = MaxFields(object, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MaxFields(object, n)
 		},
 	}},
 	CUE: `

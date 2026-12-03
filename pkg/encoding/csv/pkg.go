@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = Encode(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Encode(x)
 		},
 	}, {
 		Name: "Decode",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.ListKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			r := c.Reader(0)
-			if c.Do() {
-				c.Ret, c.Err = Decode(r)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Decode(r)
 		},
 	}},
 	CUE: `

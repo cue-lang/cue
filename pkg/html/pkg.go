@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = Escape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Escape(s), nil
 		},
 	}, {
 		Name: "Unescape",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = Unescape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Unescape(s), nil
 		},
 	}},
 	CUE: `

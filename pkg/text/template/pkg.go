@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			templ, data := c.String(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = Execute(templ, data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Execute(templ, data)
 		},
 	}, {
 		Name: "HTMLEscape",
@@ -38,11 +39,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = HTMLEscape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return HTMLEscape(s), nil
 		},
 	}, {
 		Name: "JSEscape",
@@ -50,11 +52,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = JSEscape(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return JSEscape(s), nil
 		},
 	}},
 	CUE: `

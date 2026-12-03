@@ -30,11 +30,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			publicKey, message, signature := c.Bytes(0), c.Bytes(1), c.Bytes(2)
-			if c.Do() {
-				c.Ret, c.Err = Valid(publicKey, message, signature)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Valid(publicKey, message, signature)
 		},
 	}},
 	CUE: `

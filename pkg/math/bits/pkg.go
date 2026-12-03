@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, n := c.BigInt(0), c.Uint(1)
-			if c.Do() {
-				c.Ret = Lsh(x, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Lsh(x, n), nil
 		},
 	}, {
 		Name: "Rsh",
@@ -39,11 +40,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, n := c.BigInt(0), c.Uint(1)
-			if c.Do() {
-				c.Ret = Rsh(x, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Rsh(x, n), nil
 		},
 	}, {
 		Name: "At",
@@ -52,11 +54,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, i := c.BigInt(0), c.Uint(1)
-			if c.Do() {
-				c.Ret, c.Err = At(x, i)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return At(x, i)
 		},
 	}, {
 		Name: "Set",
@@ -66,11 +69,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, i, bit := c.BigInt(0), c.Int(1), c.Uint(2)
-			if c.Do() {
-				c.Ret = Set(x, i, bit)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Set(x, i, bit), nil
 		},
 	}, {
 		Name: "And",
@@ -79,11 +83,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a, b := c.BigInt(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret = And(a, b)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return And(a, b), nil
 		},
 	}, {
 		Name: "Or",
@@ -92,11 +97,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a, b := c.BigInt(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret = Or(a, b)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Or(a, b), nil
 		},
 	}, {
 		Name: "Xor",
@@ -105,11 +111,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a, b := c.BigInt(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret = Xor(a, b)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Xor(a, b), nil
 		},
 	}, {
 		Name: "Clear",
@@ -118,11 +125,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			a, b := c.BigInt(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret = Clear(a, b)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Clear(a, b), nil
 		},
 	}, {
 		Name: "OnesCount",
@@ -130,11 +138,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.BigInt(0)
-			if c.Do() {
-				c.Ret = OnesCount(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return OnesCount(x), nil
 		},
 	}, {
 		Name: "Len",
@@ -142,11 +151,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.BigInt(0)
-			if c.Do() {
-				c.Ret = Len(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Len(x), nil
 		},
 	}},
 	CUE: `

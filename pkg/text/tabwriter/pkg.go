@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = Write(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Write(data)
 		},
 	}},
 	CUE: `

@@ -43,11 +43,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Duration(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Duration(s)
 		},
 	}, {
 		Name: "FormatDuration",
@@ -55,11 +56,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			d := c.Int64(0)
-			if c.Do() {
-				c.Ret = FormatDuration(d)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FormatDuration(d), nil
 		},
 	}, {
 		Name: "ParseDuration",
@@ -67,11 +69,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ParseDuration(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseDuration(s)
 		},
 	}, {
 		Name:  "ANSIC",
@@ -175,11 +178,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Time(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Time(s)
 		},
 	}, {
 		Name: "Format",
@@ -188,11 +192,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			value, layout := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = Format(value, layout)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Format(value, layout)
 		},
 	}, {
 		Name: "FormatString",
@@ -201,11 +206,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			layout, value := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = FormatString(layout, value)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FormatString(layout, value)
 		},
 	}, {
 		Name: "Parse",
@@ -214,11 +220,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			layout, value := c.String(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = Parse(layout, value)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Parse(layout, value)
 		},
 	}, {
 		Name: "Unix",
@@ -227,11 +234,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			sec, nsec := c.Int64(0), c.Int64(1)
-			if c.Do() {
-				c.Ret = Unix(sec, nsec)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Unix(sec, nsec), nil
 		},
 	}, {
 		Name: "ToUnix",
@@ -239,11 +247,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			value := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ToUnix(value)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ToUnix(value)
 		},
 	}, {
 		Name: "ToUnixNano",
@@ -251,11 +260,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			value := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ToUnixNano(value)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ToUnixNano(value)
 		},
 	}, {
 		Name: "Split",
@@ -263,11 +273,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StructKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			t := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Split(t)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Split(t)
 		},
 	}},
 	CUE: `

@@ -128,7 +128,7 @@ func encBytes(i *instance, b []byte) *memory {
 // arguments will be converted according to the ABI. The result of the
 // call will be then also be converted back into a Go value and handed
 // to the runtime.
-func cABIFunc(i *instance, name string, sig []cue.Value) func(*pkg.CallCtxt) {
+func cABIFunc(i *instance, name string, sig []cue.Value) func(pkg.CallCtxt) (any, error) {
 	// Compute the layout of all encountered structs (arguments
 	// and result) such that we will have it available at the time
 	// of an actual call.
@@ -148,7 +148,7 @@ func cABIFunc(i *instance, name string, sig []cue.Value) func(*pkg.CallCtxt) {
 	}
 
 	fn, _ := i.load(name)
-	return func(c *pkg.CallCtxt) {
+	return func(c pkg.CallCtxt) (any, error) {
 		argsTyp, resTyp := splitLast(sig)
 		args := make([]uint64, 0, len(argsTyp))
 		for k, typ := range argsTyp {
@@ -175,22 +175,22 @@ func cABIFunc(i *instance, name string, sig []cue.Value) func(*pkg.CallCtxt) {
 			args = append(args, uint64(retMem.ptr))
 		}
 
-		if c.Do() {
-			res, err := fn.Call(i.ctx, args...)
-			if err != nil {
-				c.Err = err
-				return
-			}
-			switch resTyp.IncompleteKind() {
-			case cue.BoolKind:
-				c.Ret = decBool(res[0])
-			case cue.IntKind, cue.FloatKind, cue.NumberKind:
-				c.Ret = decNumber(resTyp, res[0])
-			case cue.StructKind:
-				c.Ret = decodeStruct(retMem.Bytes(), retLayout)
-			default:
-				panic(fmt.Sprintf("unsupported result type %v (kind %v)", resTyp, resTyp.IncompleteKind()))
-			}
+		if !c.Do() {
+			return nil, c.Err
+		}
+		res, err := fn.Call(i.ctx, args...)
+		if err != nil {
+			return nil, err
+		}
+		switch resTyp.IncompleteKind() {
+		case cue.BoolKind:
+			return decBool(res[0]), nil
+		case cue.IntKind, cue.FloatKind, cue.NumberKind:
+			return decNumber(resTyp, res[0]), nil
+		case cue.StructKind:
+			return decodeStruct(retMem.Bytes(), retLayout), nil
+		default:
+			panic(fmt.Sprintf("unsupported result type %v (kind %v)", resTyp, resTyp.IncompleteKind()))
 		}
 	}
 }

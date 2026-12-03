@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s, label := c.Value(0), c.Value(1)
-			if c.Do() {
-				c.Ret, c.Err = Allows(s, label)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Allows(s, label)
 		},
 	}, {
 		Name: "Field",
@@ -39,11 +40,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.TopKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s, name := c.Value(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = Field(s, name)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Field(s, name)
 		},
 	}},
 	CUE: `

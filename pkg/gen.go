@@ -565,18 +565,19 @@ func (g *goEmitter) function(fn *types.Func) {
 		name = strings.ToLower(name[:1]) + name[1:]
 	}
 
-	fmt.Fprintf(g.w, "Func: func(c *pkg.CallCtxt) {")
+	fmt.Fprintf(g.w, "Func: func(c pkg.CallCtxt) (any, error) {")
 	defer fmt.Fprintln(g.w, "},")
 	fmt.Fprintln(g.w)
 	if init != "" {
 		fmt.Fprintln(g.w, init)
 	}
-	fmt.Fprintln(g.w, "if c.Do() {")
-	defer fmt.Fprintln(g.w, "}")
+	fmt.Fprintln(g.w, "if !c.Do() {")
+	fmt.Fprintln(g.w, "return nil, c.Err")
+	fmt.Fprintln(g.w, "}")
 	if results.Len() == 1 {
-		fmt.Fprintf(g.w, "c.Ret = %s(%s)", name, argList)
+		fmt.Fprintf(g.w, "return %s(%s), nil\n", name, argList)
 	} else {
-		fmt.Fprintf(g.w, "c.Ret, c.Err = %s(%s)", name, argList)
+		fmt.Fprintf(g.w, "return %s(%s)\n", name, argList)
 	}
 }
 

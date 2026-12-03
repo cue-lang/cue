@@ -29,12 +29,13 @@ import (
 )
 
 // CallCtxt is passed to builtin implementations that need to use a cue.Value. This is an internal type. Its interface may change.
+//
+// [Builtin.Func] gets a copy, so an error its methods set in Err is only
+// reported if Func returns it. Like its [adt.BuiltinCallContext], it is only
+// valid during the call.
 type CallCtxt struct {
 	adt.BuiltinCallContext
-	ctx     *adt.OpContext
-	builtin *Builtin
-	Err     any
-	Ret     any
+	Err error
 }
 
 // Do returns whether the call should be done.
@@ -49,7 +50,7 @@ func (c *CallCtxt) Do() bool {
 // further evaluation. We should enforce as we port the old calls.
 func (c *CallCtxt) Schema(i int) Schema {
 	v := c.Arg(i)
-	return value.Make(c.ctx, v)
+	return value.Make(c.OpContext(), v)
 }
 
 // scalarOf returns the concrete scalar of x if x is a vertex holding one,
@@ -77,20 +78,20 @@ func (c *CallCtxt) Value(i int) cue.Value {
 			arg = s
 		}
 	}
-	v := value.Make(c.ctx, arg)
-	if c.builtin.NonConcrete {
+	v := value.Make(c.OpContext(), arg)
+	if c.NonConcrete() {
 		// In case NonConcrete is false, the concreteness is already checked
 		// at call time. We may want to use finalize semantics in both cases,
 		// though.
 		_, f := value.ToInternal(v)
-		f = f.ToDataAll(c.ctx)
-		v = value.Make(c.ctx, f)
+		f = f.ToDataAll(c.OpContext())
+		v = value.Make(c.OpContext(), f)
 	}
 	if !v.IsConcrete() {
 		// An incomplete error says why the argument is not concrete; report that.
 		_, x := value.ToInternal(v)
 		if b := x.Bottom(); b != nil {
-			c.Err = &callError{b}
+			c.Err = callError{b}
 		} else {
 			c.errcf(adt.IncompleteError, "non-concrete argument %d", i)
 		}
@@ -100,12 +101,12 @@ func (c *CallCtxt) Value(i int) cue.Value {
 
 func (c *CallCtxt) Struct(i int) Struct {
 	x := c.BuiltinCallContext.Value(i)
-	if c.builtin.NonConcrete {
+	if c.NonConcrete() {
 		x = adt.ConcreteDefault(x)
 	}
 	switch v, ok := x.(*adt.Vertex); {
 	case ok && !v.IsList():
-		v.CompleteArcsRecursive(c.ctx)
+		v.CompleteArcsRecursive(c.OpContext())
 		return Struct{v}
 
 	case v != nil:
@@ -114,13 +115,11 @@ func (c *CallCtxt) Struct(i int) Struct {
 	if x.Kind()&adt.StructKind == 0 {
 		var err error
 		if b, ok := x.(*adt.Bottom); ok {
-			err = &callError{b}
+			err = callError{b}
 		}
 		c.invalidArgType(x, i, "struct", err)
 	} else {
-		err := c.ctx.NewErrf("non-concrete struct for argument %d", i)
-		err.Code = adt.IncompleteError
-		c.Err = &callError{err}
+		c.errcf(adt.IncompleteError, "non-concrete struct for argument %d", i)
 	}
 	return Struct{}
 }
@@ -146,13 +145,13 @@ func (c *CallCtxt) Int64(i int) int64 {
 
 func (c *CallCtxt) intValue(i int, minVal, maxVal int64, typ string) int64 {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil && num.K == adt.IntKind {
+	if num, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Num); num != nil && num.K == adt.IntKind {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		if n, ok := num.Int64(); ok && n >= minVal && n <= maxVal {
 			return n
 		}
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	n, err := x.Int(nil)
 	if err != nil {
 		c.invalidArgType(arg, i, typ, err)
@@ -189,13 +188,13 @@ func (c *CallCtxt) Uint64(i int) uint64 {
 
 func (c *CallCtxt) uintValue(i int, maxVal uint64, typ string) uint64 {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil && num.K == adt.IntKind {
+	if num, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Num); num != nil && num.K == adt.IntKind {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		if n, ok := num.Uint64(); ok && n <= maxVal {
 			return n
 		}
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	n, err := x.Int(nil)
 	if err != nil || n.Sign() < 0 {
 		c.invalidArgType(arg, i, typ, err)
@@ -222,11 +221,11 @@ func (c *CallCtxt) Decimal(i int) *apd.Decimal {
 // integer apart from a float that happens to be integral.
 func (c *CallCtxt) Num(i int) *adt.Num {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return num
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	res, err := x.Decimal()
 	if err != nil {
 		c.invalidArgType(arg, i, "number", err)
@@ -237,13 +236,13 @@ func (c *CallCtxt) Num(i int) *adt.Num {
 
 func (c *CallCtxt) Float64(i int) float64 {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		if f, err := num.X.Float64(); err == nil {
 			return f
 		}
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	res, err := x.Float64()
 	if err != nil {
 		c.invalidArgType(arg, i, "float64", err)
@@ -254,11 +253,11 @@ func (c *CallCtxt) Float64(i int) float64 {
 
 func (c *CallCtxt) BigInt(i int) *big.Int {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return num.BigInt(nil)
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	n, err := x.Int(nil)
 	if err != nil {
 		c.invalidArgType(arg, i, "int", err)
@@ -271,10 +270,10 @@ var ten = big.NewInt(10)
 
 func (c *CallCtxt) BigFloat(i int) *big.Float {
 	arg := c.BuiltinCallContext.Value(i)
-	if num, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Num); num != nil {
+	if num, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Num); num != nil {
 		arg = num
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	var mant big.Int
 	exp, err := x.MantExp(&mant)
 	if err != nil {
@@ -293,11 +292,11 @@ func (c *CallCtxt) BigFloat(i int) *big.Float {
 
 func (c *CallCtxt) String(i int) string {
 	arg := c.BuiltinCallContext.Value(i)
-	if str, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.String); str != nil {
+	if str, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.String); str != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return str.Str
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	v, err := x.String()
 	if err != nil {
 		c.invalidArgType(arg, i, "string", err)
@@ -308,11 +307,11 @@ func (c *CallCtxt) String(i int) string {
 
 func (c *CallCtxt) Bytes(i int) []byte {
 	arg := c.BuiltinCallContext.Value(i)
-	if bs, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Bytes); bs != nil {
+	if bs, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Bytes); bs != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return bs.B
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	v, err := x.Bytes()
 	if err != nil {
 		c.invalidArgType(arg, i, "bytes", err)
@@ -323,13 +322,13 @@ func (c *CallCtxt) Bytes(i int) []byte {
 
 func (c *CallCtxt) Reader(i int) io.Reader {
 	arg := c.BuiltinCallContext.Value(i)
-	switch x := scalarOf(c.ctx.EvaluateKeepState(arg)).(type) {
+	switch x := scalarOf(c.OpContext().EvaluateKeepState(arg)).(type) {
 	case *adt.String:
 		return strings.NewReader(x.Str)
 	case *adt.Bytes:
 		return bytes.NewReader(x.B)
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	r, err := x.Reader()
 	if err != nil {
 		c.invalidArgType(arg, i, "bytes|string", err)
@@ -340,11 +339,11 @@ func (c *CallCtxt) Reader(i int) io.Reader {
 
 func (c *CallCtxt) Bool(i int) bool {
 	arg := c.BuiltinCallContext.Value(i)
-	if b, _ := scalarOf(c.ctx.EvaluateKeepState(arg)).(*adt.Bool); b != nil {
+	if b, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Bool); b != nil {
 		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
 		return b.B
 	}
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	b, err := x.Bool()
 	if err != nil {
 		c.invalidArgType(arg, i, "bool", err)
@@ -355,7 +354,7 @@ func (c *CallCtxt) Bool(i int) bool {
 
 func (c *CallCtxt) List(i int) (a []cue.Value) {
 	arg := c.BuiltinCallContext.Value(i)
-	x := value.Make(c.ctx, arg)
+	x := value.Make(c.OpContext(), arg)
 	v, err := x.List()
 	if err != nil {
 		c.invalidArgType(arg, i, "list", err)
@@ -381,14 +380,14 @@ func (c *CallCtxt) CueList(i int) List {
 
 func (c *CallCtxt) getList(i int) *adt.Vertex {
 	x := c.BuiltinCallContext.Value(i)
-	if c.builtin.NonConcrete {
+	if c.NonConcrete() {
 		x = adt.ConcreteDefault(x)
 	}
 	switch v, ok := x.(*adt.Vertex); {
 	case ok && v.IsList():
-		v.Finalize(c.ctx)
+		v.Finalize(c.OpContext())
 		if err := v.Bottom(); err != nil {
-			c.Err = &callError{err}
+			c.Err = callError{err}
 			return nil
 		}
 		return v
@@ -400,13 +399,11 @@ func (c *CallCtxt) getList(i int) *adt.Vertex {
 	if x.Kind()&adt.ListKind == 0 {
 		var err error
 		if b, ok := x.(*adt.Bottom); ok {
-			err = &callError{b}
+			err = callError{b}
 		}
 		c.invalidArgType(x, i, "list", err)
 	} else {
-		err := c.ctx.NewErrf("non-concrete list for argument %d", i)
-		err.Code = adt.IncompleteError
-		c.Err = &callError{err}
+		c.errcf(adt.IncompleteError, "non-concrete list for argument %d", i)
 	}
 	return nil
 }
@@ -428,24 +425,22 @@ func (c *CallCtxt) NumList(i int) (a []*adt.Num) {
 
 		case *adt.Bottom:
 			if x.IsIncomplete() {
-				c.Err = x
+				c.Err = callError{x}
 				return nil
 			}
 
 		default:
 			if k := w.Kind(); k&adt.NumberKind == 0 {
-				err := c.ctx.NewErrf(
+				err := c.OpContext().NewErrf(
 					"invalid list element %d in argument %d to call: cannot use value %v (%s) as number",
 					j, i, w, k)
-				c.Err = &callError{err}
+				c.Err = callError{err}
 				return a
 			}
 
-			err := c.ctx.NewErrf(
+			c.errcf(adt.IncompleteError,
 				"non-concrete value %v for element %d of number list argument %d",
 				w, j, i)
-			err.Code = adt.IncompleteError
-			c.Err = &callError{err}
 			return nil
 		}
 		j++
@@ -468,24 +463,22 @@ func (c *CallCtxt) StringList(i int) (a []string) {
 
 		case *adt.Bottom:
 			if x.IsIncomplete() {
-				c.Err = x
+				c.Err = callError{x}
 				return nil
 			}
 
 		default:
 			if k := w.Kind(); k&adt.StringKind == 0 {
-				err := c.ctx.NewErrf(
+				err := c.OpContext().NewErrf(
 					"invalid list element %d in argument %d to call: cannot use value %v (%s) as string",
 					j, i, w, k)
-				c.Err = &callError{err}
+				c.Err = callError{err}
 				return a
 			}
 
-			err := c.ctx.NewErrf(
+			c.errcf(adt.IncompleteError,
 				"non-concrete value %v for element %d of string list argument %d",
 				w, j, i)
-			err.Code = adt.IncompleteError
-			c.Err = &callError{err}
 			return nil
 		}
 		j++

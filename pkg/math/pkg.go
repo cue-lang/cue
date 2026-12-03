@@ -62,11 +62,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.BigInt(0), c.BigInt(1)
-			if c.Do() {
-				c.Ret = Jacobi(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Jacobi(x, y), nil
 		},
 	}, {
 		Name:  "MaxBase",
@@ -77,11 +78,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Floor(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Floor(x)
 		},
 	}, {
 		Name: "Ceil",
@@ -89,11 +91,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Ceil(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Ceil(x)
 		},
 	}, {
 		Name: "Trunc",
@@ -101,11 +104,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Trunc(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Trunc(x)
 		},
 	}, {
 		Name: "Round",
@@ -113,11 +117,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Round(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Round(x)
 		},
 	}, {
 		Name: "RoundToEven",
@@ -125,11 +130,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = RoundToEven(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return RoundToEven(x)
 		},
 	}, {
 		Name: "MultipleOf",
@@ -138,11 +144,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.Decimal(0), c.Decimal(1)
-			if c.Do() {
-				c.Ret, c.Err = MultipleOf(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MultipleOf(x, y)
 		},
 	}, {
 		Name: "Abs",
@@ -150,11 +157,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Num(0)
-			if c.Do() {
-				c.Ret = Abs(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Abs(x), nil
 		},
 	}, {
 		Name: "Acosh",
@@ -162,11 +170,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Acosh(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Acosh(x), nil
 		},
 	}, {
 		Name: "Asin",
@@ -174,11 +183,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Asin(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Asin(x), nil
 		},
 	}, {
 		Name: "Acos",
@@ -186,11 +196,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Acos(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Acos(x), nil
 		},
 	}, {
 		Name: "Asinh",
@@ -198,11 +209,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Asinh(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Asinh(x), nil
 		},
 	}, {
 		Name: "Atan",
@@ -210,11 +222,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Atan(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Atan(x), nil
 		},
 	}, {
 		Name: "Atan2",
@@ -223,11 +236,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			y, x := c.Float64(0), c.Float64(1)
-			if c.Do() {
-				c.Ret = Atan2(y, x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Atan2(y, x), nil
 		},
 	}, {
 		Name: "Atanh",
@@ -235,11 +249,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Atanh(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Atanh(x), nil
 		},
 	}, {
 		Name: "Cbrt",
@@ -247,11 +262,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Cbrt(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Cbrt(x)
 		},
 	}, {
 		Name:  "E",
@@ -293,11 +309,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.Num(0), c.Num(1)
-			if c.Do() {
-				c.Ret = Copysign(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Copysign(x, y), nil
 		},
 	}, {
 		Name: "Dim",
@@ -306,11 +323,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.Num(0), c.Num(1)
-			if c.Do() {
-				c.Ret, c.Err = Dim(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Dim(x, y)
 		},
 	}, {
 		Name: "Erf",
@@ -318,11 +336,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Erf(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Erf(x), nil
 		},
 	}, {
 		Name: "Erfc",
@@ -330,11 +349,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Erfc(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Erfc(x), nil
 		},
 	}, {
 		Name: "Erfinv",
@@ -342,11 +362,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Erfinv(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Erfinv(x), nil
 		},
 	}, {
 		Name: "Erfcinv",
@@ -354,11 +375,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Erfcinv(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Erfcinv(x), nil
 		},
 	}, {
 		Name: "Exp",
@@ -366,11 +388,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Exp(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Exp(x)
 		},
 	}, {
 		Name: "Exp2",
@@ -378,11 +401,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Exp2(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Exp2(x)
 		},
 	}, {
 		Name: "Expm1",
@@ -390,11 +414,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Expm1(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Expm1(x), nil
 		},
 	}, {
 		Name: "Gamma",
@@ -402,11 +427,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Gamma(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Gamma(x), nil
 		},
 	}, {
 		Name: "Hypot",
@@ -415,11 +441,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			p, q := c.Float64(0), c.Float64(1)
-			if c.Do() {
-				c.Ret = Hypot(p, q)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Hypot(p, q), nil
 		},
 	}, {
 		Name: "J0",
@@ -427,11 +454,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = J0(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return J0(x), nil
 		},
 	}, {
 		Name: "Y0",
@@ -439,11 +467,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Y0(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Y0(x), nil
 		},
 	}, {
 		Name: "J1",
@@ -451,11 +480,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = J1(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return J1(x), nil
 		},
 	}, {
 		Name: "Y1",
@@ -463,11 +493,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Y1(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Y1(x), nil
 		},
 	}, {
 		Name: "Jn",
@@ -476,11 +507,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			n, x := c.Int(0), c.Float64(1)
-			if c.Do() {
-				c.Ret = Jn(n, x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Jn(n, x), nil
 		},
 	}, {
 		Name: "Yn",
@@ -489,11 +521,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			n, x := c.Int(0), c.Float64(1)
-			if c.Do() {
-				c.Ret = Yn(n, x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Yn(n, x), nil
 		},
 	}, {
 		Name: "Ldexp",
@@ -502,11 +535,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			frac, exp := c.Float64(0), c.Int(1)
-			if c.Do() {
-				c.Ret = Ldexp(frac, exp)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Ldexp(frac, exp), nil
 		},
 	}, {
 		Name: "Log",
@@ -514,11 +548,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Log(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Log(x)
 		},
 	}, {
 		Name: "Log10",
@@ -526,11 +561,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Log10(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Log10(x)
 		},
 	}, {
 		Name: "Log2",
@@ -538,11 +574,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret, c.Err = Log2(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Log2(x)
 		},
 	}, {
 		Name: "Log1p",
@@ -550,11 +587,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Log1p(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Log1p(x), nil
 		},
 	}, {
 		Name: "Logb",
@@ -562,11 +600,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Logb(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Logb(x), nil
 		},
 	}, {
 		Name: "Ilogb",
@@ -574,11 +613,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Ilogb(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Ilogb(x), nil
 		},
 	}, {
 		Name: "Mod",
@@ -587,11 +627,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.Float64(0), c.Float64(1)
-			if c.Do() {
-				c.Ret = Mod(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Mod(x, y), nil
 		},
 	}, {
 		Name: "Pow",
@@ -600,11 +641,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.Decimal(0), c.Decimal(1)
-			if c.Do() {
-				c.Ret, c.Err = Pow(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Pow(x, y)
 		},
 	}, {
 		Name: "Pow10",
@@ -612,11 +654,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			n := c.Int32(0)
-			if c.Do() {
-				c.Ret = Pow10(n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Pow10(n), nil
 		},
 	}, {
 		Name: "Remainder",
@@ -625,11 +668,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x, y := c.Float64(0), c.Float64(1)
-			if c.Do() {
-				c.Ret = Remainder(x, y)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Remainder(x, y), nil
 		},
 	}, {
 		Name: "Signbit",
@@ -637,11 +681,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Decimal(0)
-			if c.Do() {
-				c.Ret = Signbit(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Signbit(x), nil
 		},
 	}, {
 		Name: "Cos",
@@ -649,11 +694,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Cos(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Cos(x), nil
 		},
 	}, {
 		Name: "Sin",
@@ -661,11 +707,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Sin(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sin(x), nil
 		},
 	}, {
 		Name: "Sinh",
@@ -673,11 +720,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Sinh(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sinh(x), nil
 		},
 	}, {
 		Name: "Cosh",
@@ -685,11 +733,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Cosh(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Cosh(x), nil
 		},
 	}, {
 		Name: "Sqrt",
@@ -697,11 +746,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Sqrt(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Sqrt(x), nil
 		},
 	}, {
 		Name: "Tan",
@@ -709,11 +759,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Tan(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Tan(x), nil
 		},
 	}, {
 		Name: "Tanh",
@@ -721,11 +772,12 @@ var p = &pkg.Package{
 			{Kind: adt.NumberKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			x := c.Float64(0)
-			if c.Do() {
-				c.Ret = Tanh(x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Tanh(x), nil
 		},
 	}},
 	CUE: `

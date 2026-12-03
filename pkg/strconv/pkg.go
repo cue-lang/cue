@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Unquote(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Unquote(s)
 		},
 	}, {
 		Name: "ParseBool",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			str := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ParseBool(str)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseBool(str)
 		},
 	}, {
 		Name: "FormatBool",
@@ -49,11 +51,12 @@ var p = &pkg.Package{
 			{Kind: adt.BoolKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			b := c.Bool(0)
-			if c.Do() {
-				c.Ret = FormatBool(b)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FormatBool(b), nil
 		},
 	}, {
 		Name: "ParseFloat",
@@ -62,11 +65,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s, bitSize := c.String(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = ParseFloat(s, bitSize)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseFloat(s, bitSize)
 		},
 	}, {
 		Name: "ParseNumber",
@@ -74,11 +78,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.NumberKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = ParseNumber(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseNumber(s)
 		},
 	}, {
 		Name:  "IntSize",
@@ -91,11 +96,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s, base, bitSize := c.String(0), c.Int(1), c.Int(2)
-			if c.Do() {
-				c.Ret, c.Err = ParseUint(s, base, bitSize)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseUint(s, base, bitSize)
 		},
 	}, {
 		Name: "ParseInt",
@@ -105,11 +111,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s, base, bitSize := c.String(0), c.Int(1), c.Int(2)
-			if c.Do() {
-				c.Ret, c.Err = ParseInt(s, base, bitSize)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return ParseInt(s, base, bitSize)
 		},
 	}, {
 		Name: "Atoi",
@@ -117,11 +124,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret, c.Err = Atoi(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Atoi(s)
 		},
 	}, {
 		Name: "FormatFloat",
@@ -132,11 +140,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			f, fmtVal, prec, bitSize := c.Float64(0), c.Value(1), c.Int(2), c.Int(3)
-			if c.Do() {
-				c.Ret, c.Err = FormatFloat(f, fmtVal, prec, bitSize)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FormatFloat(f, fmtVal, prec, bitSize)
 		},
 	}, {
 		Name: "FormatUint",
@@ -145,11 +154,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			i, base := c.BigInt(0), c.Int(1)
-			if c.Do() {
-				c.Ret = FormatUint(i, base)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FormatUint(i, base), nil
 		},
 	}, {
 		Name: "FormatInt",
@@ -158,11 +168,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			i, base := c.BigInt(0), c.Int(1)
-			if c.Do() {
-				c.Ret = FormatInt(i, base)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return FormatInt(i, base), nil
 		},
 	}, {
 		Name: "Quote",
@@ -170,11 +181,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = Quote(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Quote(s), nil
 		},
 	}, {
 		Name: "QuoteToASCII",
@@ -182,11 +194,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = QuoteToASCII(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QuoteToASCII(s), nil
 		},
 	}, {
 		Name: "QuoteToGraphic",
@@ -194,11 +207,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			s := c.String(0)
-			if c.Do() {
-				c.Ret = QuoteToGraphic(s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QuoteToGraphic(s), nil
 		},
 	}, {
 		Name: "QuoteRune",
@@ -206,11 +220,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			r := c.Rune(0)
-			if c.Do() {
-				c.Ret = QuoteRune(r)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QuoteRune(r), nil
 		},
 	}, {
 		Name: "QuoteRuneToASCII",
@@ -218,11 +233,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			r := c.Rune(0)
-			if c.Do() {
-				c.Ret = QuoteRuneToASCII(r)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QuoteRuneToASCII(r), nil
 		},
 	}, {
 		Name: "QuoteRuneToGraphic",
@@ -230,11 +246,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			r := c.Rune(0)
-			if c.Do() {
-				c.Ret = QuoteRuneToGraphic(r)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return QuoteRuneToGraphic(r), nil
 		},
 	}, {
 		Name: "IsPrint",
@@ -242,11 +259,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			r := c.Rune(0)
-			if c.Do() {
-				c.Ret = IsPrint(r)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IsPrint(r), nil
 		},
 	}, {
 		Name: "IsGraphic",
@@ -254,11 +272,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			r := c.Rune(0)
-			if c.Do() {
-				c.Ret = IsGraphic(r)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return IsGraphic(r), nil
 		},
 	}},
 	CUE: `

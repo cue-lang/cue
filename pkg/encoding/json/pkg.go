@@ -25,11 +25,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.BoolKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret = Valid(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Valid(data), nil
 		},
 	}, {
 		Name: "Compact",
@@ -37,11 +38,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			src := c.Bytes(0)
-			if c.Do() {
-				c.Ret, c.Err = Compact(src)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Compact(src)
 		},
 	}, {
 		Name: "Indent",
@@ -51,11 +53,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			src, prefix, indent := c.Bytes(0), c.String(1), c.String(2)
-			if c.Do() {
-				c.Ret, c.Err = Indent(src, prefix, indent)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Indent(src, prefix, indent)
 		},
 	}, {
 		Name: "HTMLEscape",
@@ -63,11 +66,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			src := c.Bytes(0)
-			if c.Do() {
-				c.Ret = HTMLEscape(src)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return HTMLEscape(src), nil
 		},
 	}, {
 		Name: "Marshal",
@@ -75,11 +79,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			v := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = Marshal(v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Marshal(v)
 		},
 	}, {
 		Name: "MarshalStream",
@@ -87,11 +92,12 @@ var p = &pkg.Package{
 			{Kind: adt.TopKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			v := c.Value(0)
-			if c.Do() {
-				c.Ret, c.Err = MarshalStream(v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return MarshalStream(v)
 		},
 	}, {
 		Name: "UnmarshalStream",
@@ -99,11 +105,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.TopKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			data := c.Bytes(0)
-			if c.Do() {
-				c.Ret, c.Err = UnmarshalStream(data)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return UnmarshalStream(data)
 		},
 	}, {
 		Name: "Unmarshal",
@@ -111,11 +118,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.TopKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			b := c.Bytes(0)
-			if c.Do() {
-				c.Ret, c.Err = Unmarshal(b)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Unmarshal(b)
 		},
 	}, {
 		Name: "Validate",
@@ -125,11 +133,12 @@ var p = &pkg.Package{
 		},
 		Result:      adt.BoolKind,
 		NonConcrete: true,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			b, v := c.Bytes(0), c.Schema(1)
-			if c.Do() {
-				c.Ret, c.Err = validate(c.OpContext(), b, v)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return validate(c.OpContext(), b, v)
 		},
 	}},
 	CUE: `

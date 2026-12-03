@@ -36,17 +36,18 @@ func init() {
 			Name:   "Arg",
 			Params: []pkg.Param{{Kind: adt.TopKind}},
 			Result: adt.BoolKind,
-			Func: func(c *pkg.CallCtxt) {
+			Func: func(c pkg.CallCtxt) (any, error) {
 				v := c.Value(0)
-				if c.Do() {
-					pos := v.Pos()
-					s := fmt.Sprintf("%v@%d:%d", v.Path(), pos.Line(), pos.Column())
-					if f := v.LookupPath(cue.MakePath(cue.Def("#f"))); f.Exists() {
-						s += fmt.Sprintf(" #f=%v", f)
-					}
-					seen = append(seen, s)
-					c.Ret = true
+				if !c.Do() {
+					return nil, c.Err
 				}
+				pos := v.Pos()
+				s := fmt.Sprintf("%v@%d:%d", v.Path(), pos.Line(), pos.Column())
+				if f := v.LookupPath(cue.MakePath(cue.Def("#f"))); f.Exists() {
+					s += fmt.Sprintf(" #f=%v", f)
+				}
+				seen = append(seen, s)
+				return true, nil
 			},
 		}},
 	}, "")

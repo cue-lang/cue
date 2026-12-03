@@ -26,11 +26,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			encoding, n := c.Value(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = EncodedLen(encoding, n)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return EncodedLen(encoding, n)
 		},
 	}, {
 		Name: "DecodedLen",
@@ -39,11 +40,12 @@ var p = &pkg.Package{
 			{Kind: adt.IntKind},
 		},
 		Result: adt.IntKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			encoding, x := c.Value(0), c.Int(1)
-			if c.Do() {
-				c.Ret, c.Err = DecodedLen(encoding, x)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return DecodedLen(encoding, x)
 		},
 	}, {
 		Name: "Encode",
@@ -52,11 +54,12 @@ var p = &pkg.Package{
 			{Kind: adt.BytesKind | adt.StringKind},
 		},
 		Result: adt.StringKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			encoding, src := c.Value(0), c.Bytes(1)
-			if c.Do() {
-				c.Ret, c.Err = Encode(encoding, src)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Encode(encoding, src)
 		},
 	}, {
 		Name: "Decode",
@@ -65,11 +68,12 @@ var p = &pkg.Package{
 			{Kind: adt.StringKind},
 		},
 		Result: adt.BytesKind,
-		Func: func(c *pkg.CallCtxt) {
+		Func: func(c pkg.CallCtxt) (any, error) {
 			encoding, s := c.Value(0), c.String(1)
-			if c.Do() {
-				c.Ret, c.Err = Decode(encoding, s)
+			if !c.Do() {
+				return nil, c.Err
 			}
+			return Decode(encoding, s)
 		},
 	}},
 	CUE: `

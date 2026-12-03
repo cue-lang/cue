@@ -2027,11 +2027,18 @@ func matchBuiltinParams(x *Function, b *Builtin) []int {
 // matchBuiltinParamsWith is [matchBuiltinParams] with the labels taken from
 // types instead of the signatures recorded on b.
 func matchBuiltinParamsWith(x *Function, b *Builtin, types []FuncType) []int {
-	byLabel, _ := builtinParamLabels(types)
-	matches := make([]int, len(x.Params))
-	for i := range matches {
-		matches[i] = -1
+	return appendBuiltinParamMatches(nil, x, b, types)
+}
+
+// appendBuiltinParamMatches is [matchBuiltinParamsWith], appending to dst.
+func appendBuiltinParamMatches(dst []int, x *Function, b *Builtin, types []FuncType) []int {
+	// Only a name-only parameter needs the labels, so compute them lazily.
+	var byLabel map[Feature]int
+	start := len(dst)
+	for range x.Params {
+		dst = append(dst, -1)
 	}
+	matches := dst[start:]
 	used := make([]bool, len(b.Params))
 	pos := 0
 	for i, p := range x.Params {
@@ -2040,6 +2047,9 @@ func matchBuiltinParamsWith(x *Function, b *Builtin, types []FuncType) []int {
 			j = pos
 			pos++
 		} else if p.Label != InvalidLabel {
+			if byLabel == nil {
+				byLabel, _ = builtinParamLabels(types)
+			}
 			var ok bool
 			j, ok = byLabel[p.Label]
 			if !ok {
@@ -2052,7 +2062,7 @@ func matchBuiltinParamsWith(x *Function, b *Builtin, types []FuncType) []int {
 		matches[i] = j
 		used[j] = true
 	}
-	return matches
+	return dst
 }
 
 // MatchBuiltinParams maps every parameter of x to the raw parameter position
@@ -2224,7 +2234,7 @@ func mergeBuiltinFunc(c *OpContext, b *Builtin, f *FuncValue) (*Builtin, *Bottom
 		return nil, err
 	}
 	merged := b.clone()
-	merged.Types = types
+	merged.setTypes(types)
 	return merged, nil
 }
 
@@ -2303,14 +2313,15 @@ func mergeBuiltins(c *OpContext, a, b *Builtin) (*Builtin, *Bottom) {
 	if err := checkFuncTypeSetsMeet(c, a.Types, b.Types); err != nil {
 		return nil, err
 	}
+	types := mergeFuncTypes(a.Types, b.Types)
+	if err := checkBuiltinParamLabels(c, types); err != nil {
+		return nil, err
+	}
+	if err := checkBuiltinSignatures(c, a, types); err != nil {
+		return nil, err
+	}
 	merged := a.clone()
-	merged.Types = mergeFuncTypes(a.Types, b.Types)
-	if err := checkBuiltinParamLabels(c, merged.Types); err != nil {
-		return nil, err
-	}
-	if err := checkBuiltinSignatures(c, merged, merged.Types); err != nil {
-		return nil, err
-	}
+	merged.setTypes(types)
 	return merged, nil
 }
 

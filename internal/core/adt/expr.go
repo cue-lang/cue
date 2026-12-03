@@ -3168,14 +3168,9 @@ func (builtin *Builtin) callPerDisjunct(c *OpContext, callCtx BuiltinCallContext
 // Like native function constraints, these expressions are
 // evaluated in the environment in which their signature was declared.
 func (builtin *Builtin) applyParamTypes(c *OpContext, args []Value) ([]Value, *Bottom) {
-	if len(builtin.Types) == 0 {
+	checks := builtin.paramChecks
+	if checks == nil {
 		return args, nil
-	}
-	// This runs on every call. The parameter matches depend on the builtin
-	// and its types only, so they are computed once for both passes below.
-	matches := make([][]int, len(builtin.Types))
-	for k, t := range builtin.Types {
-		matches[k] = matchBuiltinParams(t.Fn, builtin)
 	}
 
 	// A parameter typed by a signature entitles the builtin to call its
@@ -3189,10 +3184,12 @@ func (builtin *Builtin) applyParamTypes(c *OpContext, args []Value) ([]Value, *B
 	// skips the search for function types.
 	var argSigs [][]FuncType
 	var argNames []string
-	for k, t := range builtin.Types {
+	idx := 0
+	for _, t := range builtin.Types {
 		for j, tp := range t.Fn.Params {
-			i := matches[k][j]
-			if tp.Value == nil || i < 0 || i >= len(args) || args[i] == nil ||
+			i := checks[idx]
+			idx++
+			if i < 0 || i >= len(args) || args[i] == nil ||
 				args[i].Kind()&FuncKind == 0 {
 				continue
 			}
@@ -3217,18 +3214,12 @@ func (builtin *Builtin) applyParamTypes(c *OpContext, args []Value) ([]Value, *B
 			}
 		}
 	}
-	for k, t := range builtin.Types {
-		for j, tp := range t.Fn.Params {
-			i := matches[k][j]
-			if tp.Value == nil || i < 0 || i >= len(args) || args[i] == nil {
-				continue
-			}
-			// A constraint that only restricts the kind is already enforced
-			// by the builtin's own parameter kind, which was checked against
-			// the type when the two were unified. Skip it rather than
-			// materialize the argument (see kindOnlyConstraint).
-			if k, ok := kindOnlyConstraint(tp.Value); ok &&
-				i < len(builtin.Params) && builtin.Params[i].Kind()&^k == 0 {
+	idx = 0
+	for _, t := range builtin.Types {
+		for _, tp := range t.Fn.Params {
+			i := checks[idx]
+			idx++
+			if i < 0 || i >= len(args) || args[i] == nil {
 				continue
 			}
 			w := c.newInlineVertex(nil, nil,
@@ -3248,33 +3239,18 @@ func (builtin *Builtin) applyParamTypes(c *OpContext, args []Value) ([]Value, *B
 // constraints of the function types the builtin was unified with. The
 // constraints are evaluated in their type's environment.
 func (x *Builtin) applyResultTypes(c *OpContext, v Value) Value {
-	if len(x.Types) == 0 || v == nil {
+	if !x.checkResultTypes || v == nil {
 		return v
 	}
 	if _, ok := v.(*Bottom); ok {
 		return v
 	}
-	// Most results are only constrained by kind, so allocate the conjuncts
-	// once a result constraint needs them.
-	var a []Conjunct
+	a := make([]Conjunct, 1, len(x.Types)+1)
+	a[0] = MakeConjunct(nil, v, c.ci)
 	for _, t := range x.Types {
-		if t.Fn.Ret == nil {
-			continue
+		if t.Fn.Ret != nil && !x.resultKindCovered(t.Fn.Ret) {
+			a = append(a, MakeConjunct(t.Env, t.Fn.Ret, c.ci))
 		}
-		// As for arguments: a constraint that only restricts the kind cannot
-		// reject a result the builtin can produce, since its result kind was
-		// checked against the type at unification (see kindOnlyConstraint).
-		if k, ok := kindOnlyConstraint(t.Fn.Ret); ok && x.Result&^k == 0 {
-			continue
-		}
-		if a == nil {
-			a = make([]Conjunct, 1, len(x.Types)+1)
-			a[0] = MakeConjunct(nil, v, c.ci)
-		}
-		a = append(a, MakeConjunct(t.Env, t.Fn.Ret, c.ci))
-	}
-	if a == nil {
-		return v
 	}
 	w := c.newInlineVertex(nil, nil, a...)
 	w.Finalize(c)
@@ -3349,6 +3325,10 @@ type Builtin struct {
 	// This is used for builtins like existsN that validate field presence.
 	ValidatorNoSelf bool
 
+	// checkResultTypes reports whether a result constraint in Types needs
+	// checking at a call; see [Builtin.setTypes].
+	checkResultTypes bool
+
 	Func func(call BuiltinCallContext) Expr
 
 	// RawFunc gives low-level control to CUE's internals for builtins.
@@ -3378,6 +3358,11 @@ type Builtin struct {
 	// remains identified through orig.
 	Types []FuncType
 
+	// paramChecks holds, for each parameter of each of Types in turn, the
+	// position in Params of the argument it constrains, or -1 if it needs no
+	// checking at a call. It is nil if none does. See [Builtin.setTypes].
+	paramChecks []int
+
 	// Src is the identifier through which a predeclared builtin such as len
 	// is used; see [Builtin.WithSource]. It is nil for a shared builtin.
 	Src *ast.Ident
@@ -3402,6 +3387,52 @@ func (x *Builtin) clone() *Builtin {
 	c := *x
 	c.orig = x.self()
 	return &c
+}
+
+// setTypes sets the function types unified with x, matching their
+// parameters to x's once rather than at every call.
+//
+// A constraint that only restricts the kind, which most do, needs no
+// checking at a call: x's own parameter or result kind enforces it, and was
+// checked against the type when the two were unified (see
+// [kindOnlyConstraint]). Nor is it a function type for
+// [Builtin.applyParamTypes] to check an argument's signatures against.
+func (x *Builtin) setTypes(types []FuncType) {
+	x.Types = types
+	x.checkResultTypes = false
+	var checks []int
+	needed := false
+	for _, t := range types {
+		start := len(checks)
+		checks = appendBuiltinParamMatches(checks, t.Fn, x, types)
+		for j, tp := range t.Fn.Params {
+			i := &checks[start+j]
+			if *i < 0 {
+				continue
+			}
+			if tp.Value == nil {
+				*i = -1
+			} else if k, ok := kindOnlyConstraint(tp.Value); ok && x.Params[*i].Kind()&^k == 0 {
+				*i = -1
+			} else {
+				needed = true
+			}
+		}
+		if t.Fn.Ret != nil && !x.resultKindCovered(t.Fn.Ret) {
+			x.checkResultTypes = true
+		}
+	}
+	x.paramChecks = nil
+	if needed {
+		x.paramChecks = checks
+	}
+}
+
+// resultKindCovered reports whether the result constraint v only restricts
+// the kind, which x's own result kind enforces; see [Builtin.setTypes].
+func (x *Builtin) resultKindCovered(v Expr) bool {
+	k, ok := kindOnlyConstraint(v)
+	return ok && x.Result&^k == 0
 }
 
 // WithSource returns a clone of x positioned at src, the identifier of one

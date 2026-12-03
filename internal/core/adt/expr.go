@@ -3970,6 +3970,10 @@ type ForClause struct {
 	Key    Feature
 	Value  Feature
 	Src    Expr
+
+	// KeyUnused reports that nothing refers to [ForClause.Key], so that it
+	// need not be bound.
+	KeyUnused bool
 }
 
 func (x *ForClause) Source() ast.Node {
@@ -4139,7 +4143,7 @@ func (x *ForClause) yield(s *compState) {
 			n.Arcs = append(n.Arcs, b)
 		}
 
-		if x.Key != InvalidLabel {
+		if x.Key != InvalidLabel && !x.KeyUnused {
 			v := &alloc.v2
 			*v = Vertex{
 				Label:     x.Key,

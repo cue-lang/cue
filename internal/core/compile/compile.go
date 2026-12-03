@@ -182,6 +182,9 @@ type frame struct {
 	// that is part of a comprehension embedded in a struct.
 	isComprehensionVar bool
 
+	// forClause is the clause of a for scope, to record whether its key is used.
+	forClause *adt.ForClause
+
 	aliases map[string]aliasEntry
 }
 
@@ -619,6 +622,9 @@ func (c *compiler) resolve(n *ast.Ident) adt.Expr {
 			if f.isComprehensionVar {
 				c.refersToForVariable = true
 			}
+			if fc := f.forClause; fc != nil && fc.Syntax.Key != nil && fc.Syntax.Key.Name == n.Name {
+				fc.KeyUnused = false
+			}
 			break
 		}
 		upCount += c.stack[k].upCount
@@ -985,14 +991,16 @@ func (c *compiler) comprehension(x *ast.Comprehension, inList bool) adt.Elem {
 				key = c.label(x.Key)
 			}
 			y := &adt.ForClause{
-				Syntax: x,
-				Key:    key,
-				Value:  c.label(x.Value),
-				Src:    c.expr(x.Source),
+				Syntax:    x,
+				Key:       key,
+				KeyUnused: x.Key != nil,
+				Value:     c.label(x.Value),
+				Src:       c.expr(x.Source),
 			}
 			f := c.pushScope((*forScope)(x), 1, v)
 			defer c.popScope()
 			f.isComprehensionVar = !inList
+			f.forClause = y
 			a = append(a, y)
 
 		case *ast.IfClause:

@@ -145,6 +145,7 @@ func ToBuiltin(b *Builtin) *adt.Builtin {
 		Package:     b.Pkg,
 		Name:        b.Name,
 	}
+	x.CacheBareValidator()
 	x.Func = func(call adt.BuiltinCallContext) (ret adt.Expr) {
 		ctx := call.OpContext()
 

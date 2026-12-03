@@ -3379,6 +3379,9 @@ type Builtin struct {
 	// (a builtin carrying Types) or a positioned clone (one carrying Src)
 	// was derived. It is nil for an original builtin. See [Builtin.self].
 	orig *Builtin
+
+	// bare is set by [Builtin.CacheBareValidator].
+	bare *BuiltinValidator
 }
 
 // self returns the identity of the builtin: the package-level builtin from
@@ -3394,6 +3397,9 @@ func (x *Builtin) self() *Builtin {
 func (x *Builtin) clone() *Builtin {
 	c := *x
 	c.orig = x.self()
+	if x.bare != nil {
+		c.bare = &BuiltinValidator{Builtin: &c}
+	}
 	return &c
 }
 
@@ -3487,12 +3493,24 @@ func (x *Builtin) Kind() Kind {
 	return FuncKind
 }
 
+// BareValidator returns the validator for x used without arguments, as in
+// `x: net.IPv4`, or nil if x cannot be one. The result may be shared with
+// other uses of x, so it must not be modified.
 func (x *Builtin) BareValidator() *BuiltinValidator {
+	if x.bare != nil {
+		return x.bare
+	}
 	if x.Foreign || len(x.Params) != 1 ||
 		(x.Result != BoolKind && x.Result != BottomKind) {
 		return nil
 	}
 	return &BuiltinValidator{Builtin: x}
+}
+
+// CacheBareValidator makes [Builtin.BareValidator] return one validator
+// rather than allocate one per use. Call it before x is shared.
+func (x *Builtin) CacheBareValidator() {
+	x.bare = x.BareValidator()
 }
 
 // IsValidator reports whether b should be interpreted as a Validator for the

@@ -1065,6 +1065,10 @@ func (s *scheduler) insertTask(t *task) {
 	t.completes = completes
 
 	s.incrementCounts(completes)
+	if s.tasks == nil {
+		// Most nodes have a few tasks: skip growing from one.
+		s.tasks = make([]*task, 0, 4)
+	}
 	s.tasks = append(s.tasks, t)
 
 	// Keep the tasks sorted by priority, stable within each priority, as that

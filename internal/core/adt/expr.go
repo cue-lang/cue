@@ -1357,7 +1357,11 @@ func (x *Interpolation) Source() ast.Node {
 }
 
 func (x *Interpolation) evaluate(c *OpContext, state Flags) Value {
-	var sb strings.Builder
+	// Join the string parts once, skipping empty ones such as the literals
+	// around "\(x)", so that a single part is used without a copy.
+	var partsBuf [8]string
+	parts := partsBuf[:0]
+	var sb strings.Builder // for BytesKind
 	for _, e := range x.Parts {
 		v := c.value(e, Flags{
 			status:    partial,
@@ -1374,8 +1378,8 @@ func (x *Interpolation) evaluate(c *OpContext, state Flags) Value {
 		}
 		if x.K == BytesKind {
 			sb.Write(c.ToBytes(v))
-		} else {
-			sb.WriteString(c.ToString(v))
+		} else if s := c.ToString(v); s != "" {
+			parts = append(parts, s)
 		}
 	}
 	if err := c.Err(); err != nil {
@@ -1393,7 +1397,7 @@ func (x *Interpolation) evaluate(c *OpContext, state Flags) Value {
 		// it's okay that we allocate twice in this case.
 		return &Bytes{x.Src, []byte(sb.String())}
 	}
-	return &String{x.Src, sb.String()}
+	return &String{x.Src, strings.Join(parts, "")}
 }
 
 // UnaryExpr is a unary expression.

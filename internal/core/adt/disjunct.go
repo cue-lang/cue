@@ -87,10 +87,34 @@ type envDisjunct struct {
 	cloneID CloseInfo
 	holeID  int
 
-	// TODO: src is set but never used. It seems like it should be used
-	// in either [nodeContext.crossProduct] or [nodeContext.collectErrors]?
-	src       Node
-	disjuncts []disjunct
+	// src is the *DisjunctionExpr or *Disjunction whose disjuncts these
+	// are.
+	src Node
+}
+
+// numDisjuncts reports the number of disjuncts of d.
+func (d *envDisjunct) numDisjuncts() int {
+	if x, ok := d.src.(*DisjunctionExpr); ok {
+		return len(x.Values)
+	}
+	return len(d.src.(*Disjunction).Values)
+}
+
+// expr returns the i'th disjunct of d.
+func (d *envDisjunct) expr(i int) Expr {
+	if x, ok := d.src.(*DisjunctionExpr); ok {
+		return x.Values[i].Val
+	}
+	return d.src.(*Disjunction).Values[i]
+}
+
+// mode returns the default mode of the i'th disjunct of d.
+func (d *envDisjunct) mode(i int) defaultMode {
+	if x, ok := d.src.(*DisjunctionExpr); ok {
+		return mode(x.HasDefaults, x.Values[i].Default)
+	}
+	x := d.src.(*Disjunction)
+	return mode(x.HasDefaults, i < x.NumDefaults)
 }
 
 func mode(hasDefault, marked bool) defaultMode {

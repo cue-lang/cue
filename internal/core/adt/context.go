@@ -164,9 +164,6 @@ type OpContext struct {
 	positionTable []token.Pos          // unique positions
 	positionIndex map[token.Pos]uint32 // reverse lookup for interning
 
-	// disjunctBuffer is reused when constructing [envDisjunct.disjuncts].
-	disjunctBuffer []disjunct
-
 	// builtinArgs is a stack of the arguments of the builtins and validators
 	// being called. A call pushes its arguments and pops them with a deferred
 	// [OpContext.popBuiltinArgs], so that a task yielding by panicking pops
@@ -783,9 +780,10 @@ func (c *OpContext) existsPossible(parent *Vertex, inlineClose, opened bool, sel
 		return true
 	}
 	if n != nil {
-		for _, d := range n.disjunctions {
-			for _, x := range d.disjuncts {
-				if mayDeclare(x.expr, sel) {
+		for i := range n.disjunctions {
+			d := &n.disjunctions[i]
+			for j := range d.numDisjuncts() {
+				if mayDeclare(d.expr(j), sel) {
 					return true
 				}
 			}

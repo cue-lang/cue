@@ -196,19 +196,17 @@ import (
 // it is processed as part of the evaluation of that disjunct.
 //
 
-// A disjunct is the expanded form of the disjuncts of either an Disjunction or
-// a DisjunctionExpr.
-//
-// TODO(perf): encode ADT structures in the correct form so that we do not have to
-// compute these each time.
-type disjunct struct {
-	expr Expr
-	err  *Bottom
+// scheduleDisjunction schedules the disjunction src, a *DisjunctionExpr or
+// *Disjunction, to be processed for n.
+func (n *nodeContext) scheduleDisjunction(env *Environment, src Node, id CloseInfo) {
+	n.ctx.holeID++
+	d := envDisjunct{
+		env:     env,
+		cloneID: id,
+		holeID:  n.ctx.holeID,
+		src:     src,
+	}
 
-	mode defaultMode
-}
-
-func (n *nodeContext) scheduleDisjunction(d envDisjunct) {
 	// A node unifies the conjuncts of an arc a second time when the arc
 	// occurs directly after an open occurrence; see
 	// [nodeContext.scheduleVertexConjuncts]. Unification is idempotent, so
@@ -247,16 +245,18 @@ func (n *nodeContext) scheduleDisjunction(d envDisjunct) {
 // disjuncts of each of its disjunctions can have, as far as those are known
 // without evaluating them.
 func (n *nodeContext) applyDisjunctionKinds() {
-	for _, d := range n.disjunctions {
-		if len(d.disjuncts) == 0 {
+	for i := range n.disjunctions {
+		d := &n.disjunctions[i]
+		num := d.numDisjuncts()
+		if num == 0 {
 			continue
 		}
 		k := BottomKind
-		for _, dj := range d.disjuncts {
-			k |= unevaluatedKind(dj.expr)
+		for j := range num {
+			k |= unevaluatedKind(d.expr(j))
 		}
 		if k != TopKind {
-			n.updateNodeType(k, d.disjuncts[0].expr, d.cloneID)
+			n.updateNodeType(k, d.expr(0), d.cloneID)
 		}
 	}
 }
@@ -380,6 +380,11 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 	cross := append(bufs[0][:0], n)
 	results := bufs[1][:0]
 
+	// errs holds the error of each disjunct of the disjunction being
+	// processed which was eliminated.
+	var errBuf [crossProductBufSize]*Bottom
+	errs := errBuf[:0]
+
 	code := EvalError // see collectErrors
 
 	// Slow path for processing all disjunctions. Do not use `range` in case
@@ -406,9 +411,11 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 			mode = finalize
 		}
 
+		errs = append(errs[:0], make([]*Bottom, d.numDisjuncts())...)
+
 		// Mark no final in nodeContext and observe later.
 		var c ErrorCode
-		results, c = n.crossProduct(results, cross, d, mode)
+		results, c = n.crossProduct(results, cross, d, errs, mode)
 		code = max(code, c)
 
 		// The disjuncts inherited any sharing of n and each kept or ended
@@ -423,7 +430,7 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 			// Empty intermediate result. Further processing will not result in
 			// any new result, so we can terminate here.
 			// TODO(errors): investigate remaining disjunctions for errors.
-			return n.collectErrors(d, code)
+			return n.collectErrors(errs, code)
 
 		case 1:
 			// TODO: consider injecting the disjuncts into the main nodeContext
@@ -510,7 +517,10 @@ const crossProductBufSize = 4
 // crossProduct computes the cross product of the disjuncts of a disjunction
 // with an existing set of results, and the highest code of the disjuncts it
 // eliminates.
-func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, mode runMode) (_ []*nodeContext, code ErrorCode) {
+//
+// errs has one element per disjunct of dn; it sets errs[j] to the error of the
+// j'th disjunct if it eliminates it.
+func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, errs []*Bottom, mode runMode) (_ []*nodeContext, code ErrorCode) {
 	// TODO: do we still need this? removing it does not break any tests.
 	defer n.unmarkDepth(n.markDepth())
 
@@ -533,11 +543,12 @@ func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, m
 		// p.completeNodeConjuncts()
 		initArcs(n.ctx, p.node)
 
-		for j, d := range dn.disjuncts {
-			ID.node.nextDisjunct(j, len(dn.disjuncts), d.expr)
+		for j := range errs {
+			expr, defMode := dn.expr(j), dn.mode(j)
+			ID.node.nextDisjunct(j, len(errs), expr)
 
-			c := MakeConjunct(dn.env, d.expr, dn.cloneID)
-			r, err := p.doDisjunct(c, d.mode, mode, n.node)
+			c := MakeConjunct(dn.env, expr, dn.cloneID)
+			r, err := p.doDisjunct(c, defMode, mode, n.node)
 
 			if err != nil {
 				if err.Code == UserError {
@@ -546,7 +557,7 @@ func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, m
 					code = max(code, err.Code)
 				}
 				// TODO: store more error context
-				dn.disjuncts[j].err = err
+				errs[j] = err
 				continue
 			}
 
@@ -561,7 +572,7 @@ func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, m
 			if p.defaultMode == isDefault || p.origDefaultMode == isDefault {
 				leftDropsDefault = false
 			}
-			if d.mode == isDefault {
+			if defMode == isDefault {
 				rightDropsDefault = false
 			}
 		}
@@ -632,14 +643,15 @@ func combineDefault2(a, b defaultMode, dropsDefaultA, dropsDefaultB bool) defaul
 	return combineDefault(a, b)
 }
 
-// collectErrors returns the error of n once dn left no disjuncts. code is the
-// highest of any disjunct eliminated so far, so that an incomplete one keeps n
-// incomplete.
+// collectErrors returns the error of n once a disjunction left no disjuncts,
+// given the errors of its disjuncts. code is the highest of any disjunct
+// eliminated so far, so that an incomplete one keeps n incomplete.
 //
-// TODO(errors): the message lists only the errors from the last operand of dn.
-func (n *nodeContext) collectErrors(dn *envDisjunct, code ErrorCode) (errs *Bottom) {
-	for _, d := range dn.disjuncts {
-		if b := d.err; b != nil && b.Code != UserError {
+// TODO(errors): the message lists only the errors from the last operand of
+// the disjunction.
+func (n *nodeContext) collectErrors(errs []*Bottom, code ErrorCode) *Bottom {
+	for _, b := range errs {
+		if b != nil && b.Code != UserError {
 			n.disjunctErrs = append(n.disjunctErrs, b)
 		}
 	}

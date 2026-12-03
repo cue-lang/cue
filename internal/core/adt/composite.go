@@ -1491,9 +1491,10 @@ func (v *Vertex) Accept(ctx *OpContext, f Feature) bool {
 	// yet known: allow f if any pending disjunct may declare it, mirroring
 	// the expanded case below.
 	if s := v.state; s != nil {
-		for _, d := range s.disjunctions {
-			for _, x := range d.disjuncts {
-				if mayDeclare(x.expr, f) {
+		for i := range s.disjunctions {
+			d := &s.disjunctions[i]
+			for j := range d.numDisjuncts() {
+				if mayDeclare(d.expr(j), f) {
 					return true
 				}
 			}

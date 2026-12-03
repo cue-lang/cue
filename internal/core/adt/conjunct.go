@@ -181,23 +181,7 @@ func (n *nodeContext) scheduleConjunct(c Conjunct, id CloseInfo) {
 		id := id
 		id.setOptional(n)
 
-		n.ctx.holeID++
-		// Reuse disjunctBuffer to avoid allocating a new slice for each disjunction.
-		n.ctx.disjunctBuffer = n.ctx.disjunctBuffer[:0]
-		for _, dv := range x.Values {
-			n.ctx.disjunctBuffer = append(n.ctx.disjunctBuffer, disjunct{
-				expr: dv.Val,
-				mode: mode(x.HasDefaults, dv.Default),
-			})
-		}
-		d := envDisjunct{
-			env:       env,
-			cloneID:   id,
-			holeID:    n.ctx.holeID,
-			src:       x,
-			disjuncts: slices.Clone(n.ctx.disjunctBuffer),
-		}
-		n.scheduleDisjunction(d)
+		n.scheduleDisjunction(env, x, id)
 		n.updateConjunctInfo(TopKind, id, 0)
 
 	case *Comprehension:
@@ -834,23 +818,7 @@ func (n *nodeContext) insertValueConjunct(env *Environment, v Value, id CloseInf
 		id := id
 		id.setOptional(n)
 
-		n.ctx.holeID++
-		// Reuse disjunctBuffer to avoid allocating a new slice for each disjunction.
-		n.ctx.disjunctBuffer = n.ctx.disjunctBuffer[:0]
-		for i, dv := range x.Values {
-			n.ctx.disjunctBuffer = append(n.ctx.disjunctBuffer, disjunct{
-				expr: dv,
-				mode: mode(x.HasDefaults, i < x.NumDefaults),
-			})
-		}
-		d := envDisjunct{
-			env:       env,
-			cloneID:   id,
-			holeID:    n.ctx.holeID,
-			src:       x,
-			disjuncts: slices.Clone(n.ctx.disjunctBuffer),
-		}
-		n.scheduleDisjunction(d)
+		n.scheduleDisjunction(env, x, id)
 
 	case *Conjunction:
 		// TODO: consider sharing: conjunct could be `ref & ref`, for instance,

@@ -1426,7 +1426,7 @@ func (n *nodeContext) ellipsisOpensAll() bool {
 		return true
 	}
 	// Mark a small copy on the stack, not the sets shared with the arcs.
-	var buf [8]reqSet
+	var buf [32]reqSet
 	required = append(buf[:0], required...)
 	n.removeEllipsisSets(required)
 	// The zero conjunctInfo stands for a field added from outside of any

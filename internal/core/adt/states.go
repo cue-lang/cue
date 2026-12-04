@@ -324,17 +324,18 @@ func stateCompletions(s *scheduler) condition {
 	}
 	if x.meets(allAncestorsProcessed) {
 		x |= conditionsUsingCounters &^ s.provided
-		// If we have a pending or constraint arc, a sub arc may still cause the
-		// arc to become a member. For instance, if 'a' is pending in the
-		// following
-		//   if x != _!_ {
-		//       a: b: 1
-		//   }
-		// it may still become not pending if 'b' becomes a regular arc.
-		// A pending arc with no active parent task has nothing left that
-		// could declare it, such as when its comprehension yielded nothing.
-		if s.counters[arcTypeKnownIdx] == 0 && (x.meets(subFieldsProcessed) ||
-			v.ArcType == ArcPending && !s.hasActiveParentTask()) {
+		// The type of an arc is set by the conjuncts of its parent, taken
+		// to be known by now, and by the parent tasks recorded on it; a
+		// comprehension declaring a: b: 1 is recorded on both 'a' and 'a.b'.
+		// With none of them active, nothing can still declare a pending arc
+		// or make a constraint a regular field.
+		//
+		// Once the fields below the arc are processed its type counts as
+		// known even with a parent task active, which breaks a cycle where
+		// that task reads the arc itself. A type which is known already
+		// needs no scan of the parent tasks.
+		if x&arcTypeKnown == 0 && s.counters[arcTypeKnownIdx] == 0 &&
+			(x.meets(subFieldsProcessed) || !s.hasActiveParentTask()) {
 			x |= arcTypeKnown
 		}
 	}

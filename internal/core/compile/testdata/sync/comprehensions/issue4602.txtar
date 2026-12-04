@@ -344,6 +344,46 @@ lengthEq: {
 
 	// The same struct, read directly rather than from a definition.
 	literalBeside: len(({b: {a: 1}, c: {z: 1, for K, V in b {a: V}}}).c) == 2
+	// The comprehension may add an optional or a required field instead,
+	// which the length does not count.
+	#O:             {b: _, c: {for K, V in b {a?: V}}}
+	#R:             {b: _, c: {for K, V in b {a!: V}}}
+	#OZ:            {b: _, c: {z: 1, for K, V in b {a?: V}}}
+	#RZ:            {b: _, c: {z: 1, for K, V in b {a!: V}}}
+	optional:       len((#O & {b: {a: 1}}).c) == 0
+	required:       len((#R & {b: {a: 1}}).c) == 0
+	optionalBeside: len((#OZ & {b: {a: 1}}).c) == 1
+	requiredBeside: len((#RZ & {b: {a: 1}}).c) == 1
+
+	// So may a comprehension with a guard, one which also adds a regular
+	// field, or one which adds a hidden field or a struct.
+	#OG:            {b: _, c: {z: 1, if b.a == 1 {a?: 1}}}
+	#OM:            {b: _, c: {for K, V in b {a?: V, y: V}}}
+	#OH:            {b: _, c: {z: 1, for K, V in b {_h?: V}}}
+	#OS:            {b: _, c: {for K, V in b {a?: {v: V}}}}
+	optionalGuard:  len((#OG & {b: {a: 1}}).c) == 1
+	optionalMixed:  len((#OM & {b: {a: 1}}).c) == 1
+	optionalHidden: len((#OH & {b: {a: 1}}).c) == 1
+	optionalStruct: len((#OS & {b: {a: 1}}).c) == 0
+
+	// The comprehension may add nothing at all, or only a hidden optional
+	// field.
+	#OHO:               {b: _, c: {for K, V in b {_h?: V}}}
+	optionalEmpty:      len((#O & {b: {}}).c) == 0
+	optionalHiddenOnly: len((#OHO & {b: {a: 1}}).c) == 0
+
+	// Another comprehension may still make such a field a regular one,
+	// whichever of the two comes first.
+	#U:           {b: _, c: {z: 1, for K, V in b {a?: V}, if b.a == 1 {a: 1}}}
+	#UL:          {b: _, c: {z: 1, if b.a == 1 {a: 1}, for K, V in b {a?: V}}}
+	upgraded:     len((#U & {b: {a: 1}}).c) == 2
+	upgradedLast: len((#UL & {b: {a: 1}}).c) == 2
+	selected:     (#U & {b: {a: 1}}).c.a
+	selectedLast: (#UL & {b: {a: 1}}).c.a
+
+	// It stays optional where the guard of the other one does not hold.
+	notUpgraded:     len((#U & {b: {a: 2}}).c) == 1
+	notUpgradedLast: len((#UL & {b: {a: 2}}).c) == 1
 }
 -- out/compile --
 --- fields.cue
@@ -1141,6 +1181,187 @@ lengthEq: {
         }
       }
     }.c) == 2)
+    #O: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          a?: 〈1;V〉
+        }
+      }
+    }
+    #R: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          a!: 〈1;V〉
+        }
+      }
+    }
+    #OZ: {
+      b: _
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          a?: 〈1;V〉
+        }
+      }
+    }
+    #RZ: {
+      b: _
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          a!: 〈1;V〉
+        }
+      }
+    }
+    optional: (len((〈0;#O〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 0)
+    required: (len((〈0;#R〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 0)
+    optionalBeside: (len((〈0;#OZ〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    requiredBeside: (len((〈0;#RZ〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    #OG: {
+      b: _
+      c: {
+        z: 1
+        if (〈1;b〉.a == 1) {
+          a?: 1
+        }
+      }
+    }
+    #OM: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          a?: 〈1;V〉
+          y: 〈1;V〉
+        }
+      }
+    }
+    #OH: {
+      b: _
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          _h?: 〈1;V〉
+        }
+      }
+    }
+    #OS: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          a?: {
+            v: 〈2;V〉
+          }
+        }
+      }
+    }
+    optionalGuard: (len((〈0;#OG〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    optionalMixed: (len((〈0;#OM〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    optionalHidden: (len((〈0;#OH〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    optionalStruct: (len((〈0;#OS〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 0)
+    #OHO: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          _h?: 〈1;V〉
+        }
+      }
+    }
+    optionalEmpty: (len((〈0;#O〉 & {
+      b: {}
+    }).c) == 0)
+    optionalHiddenOnly: (len((〈0;#OHO〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 0)
+    #U: {
+      b: _
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          a?: 〈1;V〉
+        }
+        if (〈1;b〉.a == 1) {
+          a: 1
+        }
+      }
+    }
+    #UL: {
+      b: _
+      c: {
+        z: 1
+        if (〈1;b〉.a == 1) {
+          a: 1
+        }
+        for K, V in 〈1;b〉 {
+          a?: 〈1;V〉
+        }
+      }
+    }
+    upgraded: (len((〈0;#U〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 2)
+    upgradedLast: (len((〈0;#UL〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 2)
+    selected: (〈0;#U〉 & {
+      b: {
+        a: 1
+      }
+    }).c.a
+    selectedLast: (〈0;#UL〉 & {
+      b: {
+        a: 1
+      }
+    }).c.a
+    notUpgraded: (len((〈0;#U〉 & {
+      b: {
+        a: 2
+      }
+    }).c) == 1)
+    notUpgradedLast: (len((〈0;#UL〉 & {
+      b: {
+        a: 2
+      }
+    }).c) == 1)
   }
 }
 --- in.cue

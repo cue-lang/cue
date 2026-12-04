@@ -682,6 +682,10 @@ func (n *nodeContext) runChecks(c *OpContext) {
 				n.node.status = evaluating
 				n.yieldedAfterSettling = true
 			}
+		} else if n.checks == nil {
+			// Keep the emptied buffer, unless validators were added
+			// while running these.
+			n.checks = reuse(checks)
 		}
 	}()
 	for ; i < len(checks); i++ {

@@ -344,6 +344,46 @@ lengthEq: {
 
 	// The same struct, read directly rather than from a definition.
 	literalBeside: len(({b: {a: 1}, c: {z: 1, for K, V in b {a: V}}}).c) == 2 @test(eq, true)
+	// The comprehension may add an optional or a required field instead,
+	// which the length does not count.
+	#O:             {b: _, c: {for K, V in b {a?: V}}}
+	#R:             {b: _, c: {for K, V in b {a!: V}}}
+	#OZ:            {b: _, c: {z: 1, for K, V in b {a?: V}}}
+	#RZ:            {b: _, c: {z: 1, for K, V in b {a!: V}}}
+	optional:       len((#O & {b: {a: 1}}).c) == 0  @test(eq, true)
+	required:       len((#R & {b: {a: 1}}).c) == 0  @test(eq, true)
+	optionalBeside: len((#OZ & {b: {a: 1}}).c) == 1 @test(eq, true)
+	requiredBeside: len((#RZ & {b: {a: 1}}).c) == 1 @test(eq, true)
+
+	// So may a comprehension with a guard, one which also adds a regular
+	// field, or one which adds a hidden field or a struct.
+	#OG:            {b: _, c: {z: 1, if b.a == 1 {a?: 1}}}
+	#OM:            {b: _, c: {for K, V in b {a?: V, y: V}}}
+	#OH:            {b: _, c: {z: 1, for K, V in b {_h?: V}}}
+	#OS:            {b: _, c: {for K, V in b {a?: {v: V}}}}
+	optionalGuard:  len((#OG & {b: {a: 1}}).c) == 1 @test(eq, true)
+	optionalMixed:  len((#OM & {b: {a: 1}}).c) == 1 @test(eq, true)
+	optionalHidden: len((#OH & {b: {a: 1}}).c) == 1 @test(eq, true)
+	optionalStruct: len((#OS & {b: {a: 1}}).c) == 0 @test(eq, true)
+
+	// The comprehension may add nothing at all, or only a hidden optional
+	// field.
+	#OHO:               {b: _, c: {for K, V in b {_h?: V}}}
+	optionalEmpty:      len((#O & {b: {}}).c) == 0       @test(eq, true)
+	optionalHiddenOnly: len((#OHO & {b: {a: 1}}).c) == 0 @test(err, code=incomplete) @test(eq:todo, true)
+
+	// Another comprehension may still make such a field a regular one,
+	// whichever of the two comes first.
+	#U:           {b: _, c: {z: 1, for K, V in b {a?: V}, if b.a == 1 {a: 1}}}
+	#UL:          {b: _, c: {z: 1, if b.a == 1 {a: 1}, for K, V in b {a?: V}}}
+	upgraded:     len((#U & {b: {a: 1}}).c) == 2  @test(eq, true)
+	upgradedLast: len((#UL & {b: {a: 1}}).c) == 2 @test(eq, true)
+	selected:     (#U & {b: {a: 1}}).c.a          @test(eq, 1)
+	selectedLast: (#UL & {b: {a: 1}}).c.a         @test(eq, 1)
+
+	// It stays optional where the guard of the other one does not hold.
+	notUpgraded:     len((#U & {b: {a: 2}}).c) == 1  @test(eq, true)
+	notUpgradedLast: len((#UL & {b: {a: 2}}).c) == 1 @test(eq, true)
 }
 -- out/errors.txt --
 [incomplete] fields.#M.c: cannot range over b (incomplete type _):
@@ -481,6 +521,34 @@ lengthEq: {
     ./fields.cue:277:45
 [incomplete] lengthEq.#HZ.c: cannot range over b (incomplete type _):
     ./fields.cue:278:45
+[incomplete] lengthEq.#O.c: cannot range over b (incomplete type _):
+    ./fields.cue:286:41
+[incomplete] lengthEq.#R.c: cannot range over b (incomplete type _):
+    ./fields.cue:287:41
+[incomplete] lengthEq.#OZ.c: cannot range over b (incomplete type _):
+    ./fields.cue:288:47
+[incomplete] lengthEq.#RZ.c: cannot range over b (incomplete type _):
+    ./fields.cue:289:47
+[incomplete] lengthEq.#OG.c: b.a undefined as b is incomplete (type _):
+    ./fields.cue:297:38
+[incomplete] lengthEq.#OM.c: cannot range over b (incomplete type _):
+    ./fields.cue:298:41
+[incomplete] lengthEq.#OH.c: cannot range over b (incomplete type _):
+    ./fields.cue:299:47
+[incomplete] lengthEq.#OS.c: cannot range over b (incomplete type _):
+    ./fields.cue:300:41
+[incomplete] lengthEq.#OHO.c: cannot range over b (incomplete type _):
+    ./fields.cue:308:45
+[incomplete] lengthEq.optionalHiddenOnly: error in call to len: incomplete argument _ (type _):
+    ./fields.cue:310:22
+[incomplete] lengthEq.#U.c: cannot range over b (incomplete type _):
+    ./fields.cue:314:45
+lengthEq.#U.c: b.a undefined as b is incomplete (type _):
+    ./fields.cue:314:59
+[incomplete] lengthEq.#UL.c: b.a undefined as b is incomplete (type _):
+    ./fields.cue:315:36
+lengthEq.#UL.c: cannot range over b (incomplete type _):
+    ./fields.cue:315:65
 [incomplete] dynamic.eq: non-concrete value _ in operand to ==:
     ./in.cue:3:10
     ./in.cue:2:24
@@ -514,16 +582,16 @@ lengthEq: {
     ./in.cue:51:14
     ./in.cue:49:24
 -- out/eval/stats --
-Leaks:  86
-Freed:  470
-Reused: 453
-Allocs: 103
+Leaks:  158
+Freed:  557
+Reused: 521
+Allocs: 194
 Retain: 0
 
-Unifications: 517
-Conjuncts:    667
+Unifications: 663
+Conjuncts:    882
 Disjuncts:    0
 
 GenerationMismatch: 3
 
-NumCloseIDs: 50
+NumCloseIDs: 78

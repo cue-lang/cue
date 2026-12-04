@@ -408,6 +408,7 @@ func TestFromGo(t *testing.T) {
 func TestFromAPI(t *testing.T) {
 	testCases := []struct {
 		expr ast.Expr
+		file *ast.File // built in place of expr, if set
 		out  string
 	}{{
 		expr: ast.NewCall(ast.NewIdent("close"), ast.NewStruct()),
@@ -422,13 +423,25 @@ func TestFromAPI(t *testing.T) {
 			ast.Embed(ast.NewStruct("a", ast.NewString("foo"))),
 		)),
 		out: `close({a: "foo"})`,
+	}, {
+		// A file built by hand keeps its @experiment attribute.
+		file: &ast.File{Decls: []ast.Decl{
+			&ast.Attribute{Text: "@experiment(try)"},
+			&ast.Field{Label: ast.NewIdent("a"), Value: ast.NewString("foo")},
+		}},
+		out: `@experiment(try), a: "foo"`,
 	}}
 	// Issue #1204
 	for _, tc := range testCases {
 		cuetdtest.FullMatrix.Run(t, "", func(t *testing.T, m *cuetdtest.M) {
 			ctx := m.CueContext()
 
-			v := ctx.BuildExpr(tc.expr)
+			var v cue.Value
+			if tc.file != nil {
+				v = ctx.BuildFile(tc.file)
+			} else {
+				v = ctx.BuildExpr(tc.expr)
+			}
 
 			r, x := value.ToInternal(v)
 			file, err := export.Def(r, "foo", x)

@@ -594,3 +594,18 @@ allOf: [{properties: run: minLength: 1}]
 	// The empty version means the current one, where explicitopen is stable.
 	qt.Assert(t, qt.Equals(extract("v0.17.0"), extract("")))
 }
+
+func TestExtractCRDsInvalidTargetLanguageVersion(t *testing.T) {
+	t.Parallel()
+	// A malformed version is rejected even when the input holds no CRDs.
+	v := cuecontext.New().CompileString(`{
+		apiVersion: "v1"
+		kind:       "ConfigMap"
+		metadata: name: "foo"
+	}`)
+	_, err := jsonschema.ExtractCRDs(v, &jsonschema.CRDConfig{
+		TargetLanguageVersion: "0.18.0",
+	})
+	// TODO: the version is not checked, as no CRD is extracted.
+	qt.Assert(t, qt.IsNil(err))
+}

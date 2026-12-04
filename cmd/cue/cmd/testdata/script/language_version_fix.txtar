@@ -86,12 +86,27 @@ cd newmod
 exec cue fix --language-version v0.17.0 . ../alias.cue
 cmp ../alias.cue ../expect/alias
 cmp n.cue ../expect/newmod-n
+# With an experiment already stable for the module, --force still rewrites
+# the loose file at its own version, in the module's instance or beside it.
+# TODO: the loose file is left as it was in both cases.
+! exec cue fix --language-version v0.17.0 --exp=aliasv2 --force n.cue ../alias.cue
+stderr '^fix: experiment "aliasv2" is already stable as of language version v0.18.0'
+cmp ../alias.cue ../expect/alias
+cp ../expect/alias ../alias.cue
+! exec cue fix --language-version v0.17.0 --exp=aliasv2 --force . ../alias.cue
+stderr '^fix: experiment "aliasv2" is already stable as of language version v0.18.0'
+cmp ../alias.cue ../expect/alias
 cd ..
 
 -- alias.cue --
 _alias: X={a: 1, b: X.a}
 -- expect/alias --
 _alias: X={a: 1, b: X.a}
+-- expect/alias-fixed --
+@version(v0.17.0)
+@experiment(aliasv2)
+
+_alias: {let X = self, a: 1, b: X.a}
 -- newmod/cue.mod/module.cue --
 module: "newmod.test"
 language: version: "v0.18.0"

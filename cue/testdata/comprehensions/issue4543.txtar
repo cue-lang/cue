@@ -1,0 +1,221 @@
+# Tests a guard comparing a field which does not exist to bottom, in a struct
+# read by a comprehension whose body declares a let. The guard is checked again
+# once the fields of its struct are complete, where a field which is still
+# absent reads as an error as well, rather than as a result which changed.
+# https://cuelang.org/issue/4543
+-- in.cue --
+// The reported case: the guard is in both disjuncts of job.
+reported: {
+	kv: {}
+	job: *{} | {}
+	job: {
+		enabled: "a" != "b"
+		vars: {
+			if kv.CONN != _|_ {
+			}
+		}
+	}
+	if job.enabled {
+		let p = {}
+		out: p
+	}
+} @test(err, code=incomplete, contains="incomplete bool") @test(eq:todo, {
+	kv: {}
+	job: {enabled: true, vars: {}}
+	out: {}
+})
+
+// The guard of the outer comprehension is an expression.
+reportedExpr: {
+	kv: {}
+	job: *{} | {}
+	job: {
+		enabled: "a" != "b"
+		vars: {
+			if kv.CONN != _|_ {
+			}
+		}
+	}
+	if job.enabled && "x" == "x" {
+		let p = {}
+		out: p
+	}
+} @test(err, code=incomplete, contains="non-concrete value _ in operand to &&") @test(eq:todo, {
+	kv: {}
+	job: {enabled: true, vars: {}}
+	out: {}
+})
+
+// The absent field is selected from an inline unification, without a
+// disjunction.
+merged: {
+	#Merge: {
+		env: string
+		in: {
+			global:      _
+			development: _
+		}
+		out: in.global & in[env]
+	}
+
+	#App: {
+		path:   string | *"p"
+		paths?: [...string]
+		policies?: auto: [string]: bool | *false
+		if policies != _|_ {
+			let a = (#Merge & {in: policies.auto, env: "development"}).out
+			auto: a
+		}
+	}
+
+	app: [string]~(_,X): {
+		paths: ["/\(X.path)/"]
+	} & #App
+
+	app: b~X: {
+		_values: (#Merge & {in: values, env: "development"}).out
+		policies: {
+			if X._values.auth.deploy != _|_ {}
+		} @test(err, code=cycle, contains="changed after evaluation")
+	} @test(eq:todo, {
+		_values: {auth: {}}
+		policies: {auto: {}}
+		paths: ["/p/"]
+		path: *"p" | string
+		auto: *false | bool
+	})
+
+	values: global: auth: {}
+}
+
+// The guard holds while the field is absent.
+mergedAbsent: {
+	#Merge: {
+		env: string
+		in: {
+			global:      _
+			development: _
+		}
+		out: in.global & in[env]
+	}
+
+	#App: {
+		path:   string | *"p"
+		paths?: [...string]
+		policies?: auto: [string]: bool | *false
+		if policies != _|_ {
+			let a = (#Merge & {in: policies.auto, env: "development"}).out
+			auto: a
+		}
+	}
+
+	app: [string]~(_,X): {
+		paths: ["/\(X.path)/"]
+	} & #App
+
+	app: b~X: {
+		_values: (#Merge & {in: values, env: "development"}).out
+		policies: {
+			if X._values.auth.deploy == _|_ {auto: seen: true}
+		} @test(err, code=cycle, contains="changed after evaluation")
+	} @test(eq:todo, {
+		_values: {auth: {}}
+		policies: {auto: {seen: true}}
+		paths: ["/p/"]
+		path: *"p" | string
+		auto: *false | bool
+	})
+
+	values: global: auth: {}
+}
+
+// A guard on a struct which encloses it depends on its own result, which is a
+// cycle: on the struct itself or on one between the two, from a list, from a
+// field which a comprehension adds, or through a copy of the guarded struct.
+enclosing: {
+	eq: a: b: {if a == _|_ {}} @test(err, code=cycle, contains="a changed after evaluation")
+	neq: a: b: {if a != _|_ {x: 1}} @test(err, code=cycle, contains="a changed after evaluation")
+	nested: a: b: c: {if a != _|_ {x: 1}} @test(err, code=cycle, contains="a changed after evaluation")
+	parent: a: b: c: {if a.b != _|_ {x: 1}} @test(err, code=cycle, contains="a.b changed after evaluation")
+	siblings: a: {
+		b: {if a != _|_ {x: 1}} @test(err, code=cycle, contains="a changed after evaluation")
+		c: {if a != _|_ {y: 1}} @test(err, code=cycle, contains="a changed after evaluation")
+	}
+	list: a: b: [if a != _|_ {1}] @test(err, code=cycle, contains="a changed after evaluation")
+	generated: a: {
+		for k, v in {p: 1} {(k): {if a != _|_ {x: v}}}
+		p: _ @test(err, code=cycle, contains="a changed after evaluation")
+	}
+	copied: a: {
+		b: {if a.c != _|_ {x: 1}}
+		c: d: a.b & {} @test(err, code=cycle, contains="a.c changed after evaluation")
+	}
+}
+
+// A guard whose result does change once its body is added is still reported,
+// before its struct is complete or once the guard is checked again.
+changes: {
+	added: {
+		a:   {for k, v in src {(k): v}}
+		src: {if a.p == _|_ {p: 1}} @test(err, code=cycle, contains="a.p changed after evaluation")
+	}
+	c: {
+		kv: {if c.kv.CONN == _|_ {CONN: 1}}
+		if kv.CONN != _|_ {
+			let p = {}
+			out: p
+		}
+	} @test(err, code=cycle)
+}
+-- out/errors.txt --
+[incomplete] reported: incomplete bool: _
+[incomplete] reportedExpr: non-concrete value _ in operand to &&:
+    ./in.cue:33:5
+    ./in.cue:27:12
+[incomplete] merged.#Merge.out: invalid non-ground value string (must be concrete string):
+    ./in.cue:47:8
+[cycle] merged.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
+    ./in.cue:72:7
+[cycle] merged.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
+    ./in.cue:72:7
+[incomplete] mergedAbsent.#Merge.out: invalid non-ground value string (must be concrete string):
+    ./in.cue:88:8
+[cycle] mergedAbsent.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
+    ./in.cue:113:7
+[cycle] mergedAbsent.app.b.policies: circular dependency in evaluation of conditionals: b._values.auth.deploy changed after evaluation:
+    ./in.cue:113:7
+[cycle] enclosing.eq.a.b: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:130:16
+[cycle] enclosing.neq.a.b: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:131:17
+[cycle] enclosing.nested.a.b.c: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:132:23
+[cycle] enclosing.parent.a.b.c: circular dependency in evaluation of conditionals: a.b changed after evaluation:
+    ./in.cue:133:23
+[cycle] enclosing.siblings.a.b: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:135:10
+[cycle] enclosing.siblings.a.c: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:136:10
+[cycle] enclosing.list.a.b: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:138:18
+[cycle] enclosing.generated.a.p: circular dependency in evaluation of conditionals: a changed after evaluation:
+    ./in.cue:140:32
+[cycle] enclosing.copied.a.c.d: circular dependency in evaluation of conditionals: a.c changed after evaluation:
+    ./in.cue:144:10
+[cycle] changes.added.src: circular dependency in evaluation of conditionals: a.p changed after evaluation:
+    ./in.cue:154:12
+[cycle] changes.c: undefined field: CONN:
+    ./in.cue:158:9
+    ./in.cue:157:3
+-- out/eval/stats --
+Leaks:  24
+Freed:  133
+Reused: 110
+Allocs: 47
+Retain: 0
+
+Unifications: 121
+Conjuncts:    193
+Disjuncts:    14
+
+NumCloseIDs: 30

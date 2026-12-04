@@ -606,6 +606,5 @@ func TestExtractCRDsInvalidTargetLanguageVersion(t *testing.T) {
 	_, err := jsonschema.ExtractCRDs(v, &jsonschema.CRDConfig{
 		TargetLanguageVersion: "0.18.0",
 	})
-	// TODO: the version is not checked, as no CRD is extracted.
-	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.ErrorMatches(err, `invalid CRDConfig\.TargetLanguageVersion value "0\.18\.0": not a semantic version`))
 }

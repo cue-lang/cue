@@ -76,6 +76,9 @@ func ExtractCRDs(data cue.Value, cfg *CRDConfig) ([]*ExtractedCRD, error) {
 	if cfg == nil {
 		cfg = &CRDConfig{}
 	}
+	if _, err := parseTargetLanguageVersion("CRDConfig", cfg.TargetLanguageVersion); err != nil {
+		return nil, err
+	}
 	crdInfos, crdValues, err := decodeCRDSpecs(data)
 	if err != nil {
 		return nil, fmt.Errorf("cannot decode CRD: %v", err)

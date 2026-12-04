@@ -96,12 +96,9 @@ func extract(data cue.InstanceOrValue, cfg *Config, extra []ast.Decl) (*ast.File
 	if !rootIDURI.IsAbs() {
 		return nil, fmt.Errorf("Config.ID %q is not absolute URI", cfg.ID)
 	}
-	if v := cfg.TargetLanguageVersion; v != "" && !semver.IsValid(v) {
-		return nil, fmt.Errorf("invalid Config.TargetLanguageVersion value %q: not a semantic version", v)
-	}
-	targetExp, err := cueexperiment.NewFile(cfg.TargetLanguageVersion)
+	targetExp, err := parseTargetLanguageVersion("Config", cfg.TargetLanguageVersion)
 	if err != nil {
-		return nil, fmt.Errorf("invalid Config.TargetLanguageVersion value %q: %v", cfg.TargetLanguageVersion, err)
+		return nil, err
 	}
 	d := &decoder{
 		cfg:          cfg,
@@ -125,6 +122,19 @@ func extract(data cue.InstanceOrValue, cfg *Config, extra []ast.Decl) (*ast.File
 	}
 	format.ASTStyle{Labels: true, InlineStructs: true, Ellipsis: true}.Apply(f)
 	return f, nil
+}
+
+// parseTargetLanguageVersion validates v and returns the experiments enabled
+// at that CUE language version. cfgType names the config struct in errors.
+func parseTargetLanguageVersion(cfgType, v string) (*cueexperiment.File, error) {
+	if v != "" && !semver.IsValid(v) {
+		return nil, fmt.Errorf("invalid %s.TargetLanguageVersion value %q: not a semantic version", cfgType, v)
+	}
+	targetExp, err := cueexperiment.NewFile(v)
+	if err != nil {
+		return nil, fmt.Errorf("invalid %s.TargetLanguageVersion value %q: %v", cfgType, v, err)
+	}
+	return targetExp, nil
 }
 
 // DefaultVersion defines the default schema version used when

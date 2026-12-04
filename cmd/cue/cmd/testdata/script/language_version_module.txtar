@@ -34,10 +34,14 @@ exec cue eval --language-version v0.17.0 nested/n.cue
 stdout '^n: 1$'
 cd ..
 
-# A module file that declares no version still asks for cue mod fix.
+# A module file that declares no version still asks for cue mod fix,
+# even when -e uses syntax that the current version rejects.
 cd empty
 ! exec cue eval --language-version v0.17.0 e.cue
 stderr 'no language version declared in module.cue; run ''cue mod fix'''
+# TODO: the error parsing -e at the current version masks the module's.
+! exec cue eval --language-version v0.17.0 -e '{a: X={b: 1}}' e.cue
+stderr 'old-style alias syntax \(=\) is not allowed as of language version v0.18.0'
 cd ..
 
 -- mod/cue.mod/module.cue --

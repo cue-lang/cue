@@ -26,7 +26,7 @@ import (
 //     schema case.
 //   - Definitions of y can be ignored in data mode.
 //
-// TODO(perf): use merge sort where possible.
+// TODO(perf): use merge sort where possible, rather than a lookup per arc.
 func (s *subsumer) vertices(x, y *adt.Vertex) bool {
 	if x == y {
 		return true
@@ -196,7 +196,6 @@ func (s *subsumer) vertices(x, y *adt.Vertex) bool {
 		return false
 	}
 
-outer:
 	for _, b := range y.Arcs {
 		f := b.Label
 
@@ -208,12 +207,8 @@ outer:
 			continue
 		}
 
-		for _, a := range x.Arcs {
-			g := a.Label
-			if g == f {
-				// already validated
-				continue outer
-			}
+		if x.LookupRaw(f) != nil {
+			continue // already validated
 		}
 
 		if !xOpened && !x0.Accept(ctx, f) {

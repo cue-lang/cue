@@ -135,18 +135,15 @@ func equalVertex(ctx *OpContext, x *Vertex, v Value, flags Flag) bool {
 		if skipRegular && !regular {
 			break
 		}
-	loop1:
 		for _, a := range x.Arcs {
 			if a.Label.IsRegular() != regular || a.ArcType > maxArcType {
 				continue
 			}
-			for _, b := range y.Arcs {
-				if a.Label == b.Label {
-					if a.ArcType != b.ArcType || !Equal(ctx, a, b, flags) {
-						return false
-					}
-					continue loop1
+			if b := y.LookupRaw(a.Label); b != nil {
+				if a.ArcType != b.ArcType || !Equal(ctx, a, b, flags) {
+					return false
 				}
+				continue
 			}
 			if ignoreVacuous && isVacuousArc(ctx, a, y) {
 				continue
@@ -155,20 +152,13 @@ func equalVertex(ctx *OpContext, x *Vertex, v Value, flags Flag) bool {
 		}
 	}
 
-loop2:
 	for _, b := range y.Arcs {
 		if (skipRegular && !b.Label.IsRegular()) || b.ArcType > maxArcType {
 			continue
 		}
-		for _, a := range x.Arcs {
-			if a.Label == b.Label {
-				if a.ArcType > maxArcType {
-					// No need to continue: arc with label not found.
-					break
-				}
-				// Label found. Equality was already tested in loop 1.
-				continue loop2
-			}
+		if a := x.LookupRaw(b.Label); a != nil && a.ArcType <= maxArcType {
+			// Label found. Equality was already tested above.
+			continue
 		}
 		// Arc with same label not found.
 		if ignoreVacuous && isVacuousArc(ctx, b, x) {

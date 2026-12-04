@@ -1209,11 +1209,8 @@ outer2:
 	}
 
 	for _, wa := range w.Arcs {
-		for _, va := range v.Arcs {
-			if va.Label == wa.Label {
-				mergeCloseInfo(va.state, wa.state)
-				break
-			}
+		if va := v.LookupRaw(wa.Label); va != nil {
+			mergeCloseInfo(va.state, wa.state)
 		}
 	}
 }

@@ -72,16 +72,12 @@ outer:
 		}
 		f := sel.sel.feature(v.idx)
 		deref := n.DerefValue()
-		for _, a := range deref.Arcs {
-			if a.Label == f {
-				if a.IsConstraint() && !sel.sel.isConstraint() {
-					break
-				}
-				a.Finalize(ctx)
-				parent = linkParent(parent, n, a)
-				n = a
-				continue outer
-			}
+		if a := deref.LookupRaw(f); a != nil &&
+			(!a.IsConstraint() || sel.sel.isConstraint()) {
+			a.Finalize(ctx)
+			parent = linkParent(parent, n, a)
+			n = a
+			continue outer
 		}
 		if sel.sel.isConstraint() {
 			x := &adt.Vertex{

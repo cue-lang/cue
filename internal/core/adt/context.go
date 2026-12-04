@@ -986,11 +986,8 @@ func (c *OpContext) hasPendingComp(v *Vertex, sel Feature) bool {
 		return false
 	}
 	var arcState *nodeContext
-	for _, a := range v.Arcs {
-		if a.Label == sel {
-			arcState = a.state
-			break
-		}
+	if a := v.LookupRaw(sel); a != nil {
+		arcState = a.state
 	}
 	for _, t := range v.state.tasks {
 		if t.state == taskSUCCESS {

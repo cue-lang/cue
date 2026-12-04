@@ -1583,16 +1583,13 @@ func (v *Vertex) IsList() bool {
 
 // Lookup returns the Arc with label f if it exists or nil otherwise.
 func (v *Vertex) Lookup(f Feature) *Vertex {
-	for _, a := range v.Arcs {
-		if a.Label == f {
-			// TODO(P1)/TODO(deref): this indirection should ultimately be
-			// eliminated: the original node may have useful information (like
-			// original conjuncts) that are eliminated after indirection. We
-			// should leave it up to the user of Lookup at what point an
-			// indirection is necessary.
-			a = a.DerefValue()
-			return a
-		}
+	if a := v.LookupRaw(f); a != nil {
+		// TODO(P1)/TODO(deref): this indirection should ultimately be
+		// eliminated: the original node may have useful information (like
+		// original conjuncts) that are eliminated after indirection. We
+		// should leave it up to the user of Lookup at what point an
+		// indirection is necessary.
+		return a.DerefValue()
 	}
 	return nil
 }

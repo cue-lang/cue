@@ -564,13 +564,15 @@ func parseArgs(cmd *Command, args []string, cfg *config) (p *buildPlan, err erro
 		return nil, errors.Newf(token.NoPos, "invalid args")
 	}
 
-	// CUE generated from another encoding targets the version of the load;
-	// cue import refines it per output with [buildPlan.importTarget].
+	// Report load errors first: a failed load has no target language version,
+	// so an error parsing the flags below at the current one would mask them.
 	for _, b := range builds {
-		if version := b.TargetLanguageVersion(); version != "" {
-			p.encConfig.TargetLanguageVersion = version
-			break
+		if b.Err != nil {
+			return nil, suggestModCommand(b.Err)
 		}
+		// CUE generated from another encoding targets the version of the load;
+		// cue import refines it per output with [buildPlan.importTarget].
+		p.encConfig.TargetLanguageVersion = cmp.Or(p.encConfig.TargetLanguageVersion, b.TargetLanguageVersion())
 	}
 
 	if err := p.parseExprFlags(); err != nil {
@@ -581,9 +583,6 @@ func parseArgs(cmd *Command, args []string, cfg *config) (p *buildPlan, err erro
 	}
 
 	for _, b := range builds {
-		if b.Err != nil {
-			return nil, suggestModCommand(b.Err)
-		}
 		switch {
 		case !b.User:
 			if p.importing {

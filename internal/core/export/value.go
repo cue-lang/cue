@@ -58,7 +58,7 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 
 	var attrs []*ast.Attribute
 	if e.cfg.ShowAttributes {
-		attrs = e.exportAttrs(ExtractDeclAttrs(n))
+		attrs = e.exportAttrs(vertexDeclAttrs(n, e.ownExperiments))
 	}
 
 	s, saved := e.pushFrame(n, n.Conjuncts)

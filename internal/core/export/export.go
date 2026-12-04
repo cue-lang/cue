@@ -17,6 +17,7 @@ package export
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/ast/astutil"
@@ -187,7 +188,9 @@ func isDefinitionReference(x ast.Expr) bool {
 	return false
 }
 
-func (e *exporter) toFile(v *adt.Vertex, x ast.Expr) *ast.File {
+// toFile also returns the number of experiment attributes at the top of the
+// file.
+func (e *exporter) toFile(v *adt.Vertex, x ast.Expr) (*ast.File, int) {
 	fout := &ast.File{}
 	var pkgName string
 	if e.cfg.AddPackage {
@@ -195,12 +198,27 @@ func (e *exporter) toFile(v *adt.Vertex, x ast.Expr) *ast.File {
 	}
 
 	// Experiment attributes go before the package clause, or at the top of a
-	// struct whose declarations become the file's. A bare expression gets
-	// none, as wrapping it in a struct would change its form.
+	// struct whose declarations become the file's: those the value declares
+	// itself, as they are, then one for each other experiment. A bare
+	// expression gets none unless it declares some, as wrapping it in a
+	// struct would change its form.
 	_, isStruct := x.(*ast.StructLit)
-	if isStruct || pkgName != "" {
+	if isStruct || pkgName != "" || len(e.ownExperiments) > 0 {
+		var named []string
+		for i, own := range e.ownExperiments {
+			if containsAttr(e.ownExperiments[:i], own) {
+				continue
+			}
+			fout.Decls = append(fout.Decls, ast.Clone(own))
+			_, body := own.Split()
+			for name := range strings.SplitSeq(body, ",") {
+				named = append(named, strings.TrimSpace(name))
+			}
+		}
 		for _, exp := range e.fileExperiments {
-			fout.Decls = append(fout.Decls, &ast.Attribute{Text: "@experiment(" + exp + ")"})
+			if !slices.Contains(named, exp) {
+				fout.Decls = append(fout.Decls, &ast.Attribute{Text: "@experiment(" + exp + ")"})
+			}
 		}
 	}
 	attrsEnd := len(fout.Decls)
@@ -261,7 +279,7 @@ func (e *exporter) toFile(v *adt.Vertex, x ast.Expr) *ast.File {
 		ast.SetRelPos(fout.Decls[attrsEnd], token.NewSection)
 	}
 
-	return fout
+	return fout, attrsEnd
 }
 
 // packageName returns the name of the package that v is defined in, if any.
@@ -334,11 +352,11 @@ func Value(ctx *adt.OpContext, pkgID string, n adt.Value) (ast.Expr, errors.Erro
 // within ctx, whose stats remain the caller's to add to the totals.
 func (p *Profile) Value(ctx *adt.OpContext, pkgID string, n adt.Value) (ast.Expr, errors.Error) {
 	e := newExporter(p, ctx, pkgID, n)
+	// An expression keeps the attributes it declares, and the discarded file
+	// gets none: finalize edits v in place via the shared StructLit Elts, and
+	// would set its first element apart from them.
+	e.fileExperiments, e.ownExperiments = nil, nil
 	v := e.value(n)
-	// finalize runs astutil.Sanitize, which edits v in place via the shared
-	// StructLit Elts, so leave out the attributes of the discarded file,
-	// which would set the first element of v apart from them.
-	e.fileExperiments = nil
 	if vx, ok := n.(*adt.Vertex); ok {
 		if _, err := e.finalize(vx, v); err != nil {
 			return v, errors.Append(e.errs, err)
@@ -388,9 +406,10 @@ type exporter struct {
 	experiments    *cueexperiment.File
 	experimentsErr error
 	postfixAliases bool
-	// fileExperiments are the [carriedExperiments] which the exported value
-	// does not declare itself, for [exporter.toFile] to write.
+	// fileExperiments and ownExperiments are the results of
+	// [carriedExperiments], for [exporter.toFile] to write.
 	fileExperiments []string
+	ownExperiments  []*ast.Attribute
 
 	// envFrame maps each environment created by the exporter for a struct
 	// literal to the frame exporting it, so that a reference can be linked
@@ -447,13 +466,12 @@ func newExporter(p *Profile, ctx *adt.OpContext, pkgID string, v adt.Value) *exp
 		index: ctx.Runtime,
 		pkgID: pkgID,
 
-		experiments:    exp,
-		experimentsErr: err,
-		postfixAliases: exp != nil && exp.AliasV2,
-		envFrame:       map[*adt.Environment]*frame{},
-	}
-	if !own {
-		e.fileExperiments = carried
+		experiments:     exp,
+		experimentsErr:  err,
+		postfixAliases:  exp != nil && exp.AliasV2,
+		fileExperiments: carried,
+		ownExperiments:  own,
+		envFrame:        map[*adt.Environment]*frame{},
 	}
 
 	if r, ok := ctx.Runtime.(interface{ IsInjectionKind(string) bool }); ok {
@@ -467,29 +485,41 @@ func newExporter(p *Profile, ctx *adt.OpContext, pkgID string, v adt.Value) *exp
 
 // carriedExperiments returns the sorted, deduplicated experiments enabled by
 // the files of the root of n, which an export of n carries into its output.
-// own reports whether n declares their attributes itself, as only the root of
-// a file without a package clause does. The attributes of a struct are not
-// carried, as they may stay nested in the output, such as within _#def.
-func carriedExperiments(p *Profile, n *adt.Vertex) (experiments []string, own bool) {
+// own holds the @experiment attributes which n declares itself: those leading
+// a file of the root without a preamble; see [ast.File.Preamble].
+func carriedExperiments(p *Profile, n *adt.Vertex) (experiments []string, own []*ast.Attribute) {
 	if !p.ShowAttributes || n == nil {
-		return nil, false
+		return nil, nil
 	}
 	root := n
 	for root.Parent != nil {
 		root = root.Parent
 	}
-	hasPkg := false
 	for c := range root.LeafConjuncts() {
-		if f, _ := c.Source().(*ast.File); f != nil {
-			exp := f.Experiment()
-			experiments = append(experiments, exp.Experiments()...)
-			if pkg, _ := internal.Package(f); pkg != nil {
-				hasPkg = true
+		f, _ := c.Source().(*ast.File)
+		if f == nil {
+			continue
+		}
+		exp := f.Experiment()
+		experiments = append(experiments, exp.Experiments()...)
+		if n != root || len(f.Preamble()) > 0 {
+			continue
+		}
+	leading:
+		for _, d := range f.Decls {
+			switch d := d.(type) {
+			case *ast.CommentGroup:
+			case *ast.Attribute:
+				if d.Name() == "experiment" {
+					own = append(own, d)
+				}
+			default:
+				break leading
 			}
 		}
 	}
 	slices.Sort(experiments)
-	return slices.Compact(experiments), n == root && !hasPkg
+	return slices.Compact(experiments), own
 }
 
 // initPivot initializes the pivotter to allow aligning a configuration around
@@ -507,7 +537,8 @@ func (e *exporter) initPivot(n *adt.Vertex) {
 // finalize finalizes the result of an export. It is only needed for use cases
 // that require conversion to a File, Sanitization, and self containment.
 func (e *exporter) finalize(n *adt.Vertex, v ast.Expr) (f *ast.File, err errors.Error) {
-	f = e.toFile(n, v)
+	f, numExps := e.toFile(n, v)
+	exps := slices.Clone(f.Decls[:numExps])
 
 	// The file is built rather than parsed, so nothing in it records which
 	// language version it is written for. Say so, both for the passes below
@@ -525,17 +556,12 @@ func (e *exporter) finalize(n *adt.Vertex, v ast.Expr) (f *ast.File, err errors.
 		return f, errors.Append(e.errs, err)
 	}
 
-	if f.PackageName() == "" {
+	if len(exps) > 0 && f.PackageName() == "" {
 		// Only the attributes at the very top of a file without a package
 		// clause, before any let clause or import, enable experiments.
-		var exps, rest []ast.Decl
-		for _, d := range f.Decls {
-			if a, ok := d.(*ast.Attribute); ok && a.Name() == "experiment" {
-				exps = append(exps, d)
-			} else {
-				rest = append(rest, d)
-			}
-		}
+		rest := slices.DeleteFunc(slices.Clone(f.Decls), func(d ast.Decl) bool {
+			return slices.Contains(exps, d)
+		})
 		f.Decls = append(exps, rest...)
 	}
 

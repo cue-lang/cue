@@ -195,6 +195,8 @@ out7: td()
 	out7: 2
 }
 -- out/definition-v3-noshare --
+@experiment(functions)
+
 import "strings"
 
 a: {
@@ -256,6 +258,8 @@ attached type stays in the "& type" term.
 [td]
 [out7]
 -- out/definition-v3 --
+@experiment(functions)
+
 import "strings"
 
 a: {

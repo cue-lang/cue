@@ -241,6 +241,7 @@ a: b: 1
 c: 1
 -- exp/out-def-pattern --
 @experiment(aliasv2)
+
 #x: [string]~(x,_): name: x
 y: #x & {foo: {}}
 -- exp/out-eval-pattern --
@@ -255,6 +256,7 @@ a~(X): b: 1
 c: X.b
 -- exp/out-def-let --
 @experiment(aliasv2)
+
 let L = 1
 a~(X): b: L
 c: X.b

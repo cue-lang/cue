@@ -374,7 +374,7 @@ func (e *conjuncts) addExpr(env *adt.Environment, src *adt.Vertex, x adt.Elem, i
 		e.top().upCount++
 
 		if e.cfg.ShowAttributes {
-			e.attrs = extractDeclAttrs(e.attrs, x.Src)
+			e.attrs = extractDeclAttrs(e.attrs, x.Src, e.ownExperiments)
 		}
 
 		// Only add if it only has no bulk fields or ellipsis.

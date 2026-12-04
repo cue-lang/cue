@@ -28,29 +28,24 @@ cmp stdout out-eval
 
 # Mixing a package file with a package-less file carrying @experiment emits
 # the attribute once before the package clause, not again after it.
-# TODO: it is written again after the package clause.
 exec cue def p/a.cue p/b.cue loose.cue
 cmp stdout out-def-mixed
 exec cue eval -A p/a.cue p/b.cue loose.cue
 cmp stdout out-eval-mixed
 
 # A package-less file with imports keeps its @experiment attribute.
-# TODO: it is lost, so the output does not parse.
 exec cue def import_loose.cue
 cmp stdout out-def-import
 mkdir genimp
 cp stdout genimp/out.cue
-! exec cue vet genimp/out.cue
-stderr 'else requires @experiment\(try\)'
+exec cue vet genimp/out.cue
 
 # A recursively closed root keeps @experiment at the top, not inside _#def.
-# TODO: it is buried there, so the output does not parse.
 exec cue def closed_loose.cue
 cmp stdout out-def-closed
 mkdir genclosed
 cp stdout genclosed/out.cue
-! exec cue vet genclosed/out.cue
-stderr 'else requires @experiment\(try\)'
+exec cue vet genclosed/out.cue
 
 # An @experiment attribute after the package clause is kept as well.
 exec cue def pkgattr.cue
@@ -140,12 +135,11 @@ z: {
 	if false {c: 1} else {d: 2}
 }
 -- out-def-mixed --
-@experiment(functions)
 @experiment(try)
+@experiment(functions)
 
 package p
 
-@experiment(try)
 z: {
 	if false {
 		c: 1
@@ -162,10 +156,9 @@ x: {
 }
 f: func(a: int) -> int: a
 -- out-eval-mixed --
+@experiment(try)
 @experiment(functions)
-@experiment(try)
 
-@experiment(try)
 f: func(a: int) -> int: a
 x: b: 2
 z: d: 2
@@ -178,6 +171,8 @@ x: {
 	if false {a: strings.ToUpper("a")} else {b: 2}
 }
 -- out-def-import --
+@experiment(try)
+
 import "strings"
 
 x: {
@@ -195,9 +190,10 @@ x: {
 }
 (#A & {b?: int})
 -- out-def-closed --
+@experiment(try)
+
 _#def
 _#def: {
-	@experiment(try)
 	#A & {b?: int}
 	#A: {
 		if false {
@@ -236,6 +232,7 @@ x: {
 [for x in [] {x} fallback {1}]
 -- out-def-list --
 @experiment(try)
+
 [for x in [] {
 	x
 } otherwise {
@@ -255,6 +252,7 @@ x: {
 @experiment(try)
 
 // Explanation of this file.
+
 x: {
 	if false {
 		a: 1
@@ -281,6 +279,7 @@ x: {
 
 // Open lists.
 @experiment(openlists)
+
 x: {
 	if false {
 		a: 1

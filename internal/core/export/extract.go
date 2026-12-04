@@ -155,24 +155,34 @@ func extractFieldAttrs(attrs []*ast.Attribute, n adt.Node) []*ast.Attribute {
 	return attrs
 }
 
-func ExtractDeclAttrs(v *adt.Vertex) (attrs []*ast.Attribute) {
+// ExtractDeclAttrs returns the declaration attributes of v.
+func ExtractDeclAttrs(v *adt.Vertex) []*ast.Attribute {
+	return vertexDeclAttrs(v, nil)
+}
+
+func vertexDeclAttrs(v *adt.Vertex, skip []*ast.Attribute) (attrs []*ast.Attribute) {
 	for _, st := range v.Structs {
 		if src := st.StructLit; src != nil {
-			attrs = extractDeclAttrs(attrs, src.Src)
+			attrs = extractDeclAttrs(attrs, src.Src, skip)
 		}
 	}
 	return attrs
 }
 
-func extractDeclAttrs(attrs []*ast.Attribute, n ast.Node) []*ast.Attribute {
+// extractDeclAttrs appends the declaration attributes of n to attrs,
+// leaving out those in skip.
+func extractDeclAttrs(attrs []*ast.Attribute, n ast.Node, skip []*ast.Attribute) []*ast.Attribute {
 	switch x := n.(type) {
 	case nil:
 	case *ast.File:
 		decls := x.Decls[len(x.Preamble()):]
 		// A @version attribute declares the version of the source file,
 		// not of the exported value, which targets the instance's version.
-		if v := internal.VersionAttr(x); v != nil {
-			decls = slices.DeleteFunc(slices.Clone(decls), func(d ast.Decl) bool { return d == v })
+		if v := internal.VersionAttr(x); v != nil || len(skip) > 0 {
+			decls = slices.DeleteFunc(slices.Clone(decls), func(d ast.Decl) bool {
+				a, _ := d.(*ast.Attribute)
+				return a != nil && (a == v || slices.Contains(skip, a))
+			})
 		}
 		attrs = appendDeclAttrs(attrs, decls)
 	case *ast.StructLit:

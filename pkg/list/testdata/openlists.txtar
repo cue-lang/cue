@@ -17,6 +17,8 @@ data: invalid value [1,2] (does not satisfy list.MinItems(3)): len(list) < MinIt
     ./in.cue:7:30
 
 Result:
+@experiment(openlists)
+
 import "list"
 
 // A data list has a fixed length once evaluated, so a list that is too short

@@ -88,14 +88,13 @@ cmp ../alias.cue ../expect/alias
 cmp n.cue ../expect/newmod-n
 # With an experiment already stable for the module, --force still rewrites
 # the loose file at its own version, in the module's instance or beside it.
-# TODO: the loose file is left as it was in both cases.
 ! exec cue fix --language-version v0.17.0 --exp=aliasv2 --force n.cue ../alias.cue
 stderr '^fix: experiment "aliasv2" is already stable as of language version v0.18.0'
-cmp ../alias.cue ../expect/alias
+cmp ../alias.cue ../expect/alias-fixed
 cp ../expect/alias ../alias.cue
 ! exec cue fix --language-version v0.17.0 --exp=aliasv2 --force . ../alias.cue
 stderr '^fix: experiment "aliasv2" is already stable as of language version v0.18.0'
-cmp ../alias.cue ../expect/alias
+cmp ../alias.cue ../expect/alias-fixed
 cd ..
 
 -- alias.cue --

@@ -24,7 +24,6 @@ import (
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
-	"cuelang.org/go/internal"
 	"cuelang.org/go/mod/modfile"
 )
 
@@ -32,11 +31,9 @@ import (
 //
 // It also applies the fixes from [File].
 //
-// A file that cannot be rewritten or sanitized does not stop the others:
-// every such failure is reported together, positioned in the file it
-// concerns, once all instances have been processed. A failure that applies
-// to a whole instance, such as an experiment that cannot apply at its
-// language version, is reported at once.
+// A file or instance that cannot be rewritten or sanitized does not stop
+// the others: every failure is reported together once all instances have
+// been processed. A failure updating a module file is reported at once.
 func Instances(insts []*build.Instance, o ...Option) errors.Error {
 	// Parse options to check for upgrade
 	opts := options{}
@@ -55,6 +52,8 @@ func Instances(insts []*build.Instance, o ...Option) errors.Error {
 	}
 
 	done := map[*ast.File]bool{}
+	// reported holds the language versions whose experiment error is in errs.
+	reported := map[string]bool{}
 	var errs errors.Error
 
 	for _, b := range insts {
@@ -78,11 +77,20 @@ func Instances(insts []*build.Instance, o ...Option) errors.Error {
 		// Validate the requested experiments against the instance's
 		// language version, so that an instance whose files do not even
 		// parse at that version, and so has no files, reports them too.
-		// Skip it if a file declares its own version with @version.
-		ownVersion := func(f *ast.File) bool { return internal.VersionAttr(f) != nil }
+		// Skip it if a file has its own version, such as from @version or
+		// [cuelang.org/go/cue/load.Config.LanguageVersion].
+		ownVersion := func(f *ast.File) bool {
+			exp := f.Experiment()
+			v := exp.LanguageVersion()
+			return v != "" && v != version
+		}
 		if version != "" && !slices.ContainsFunc(b.Files, ownVersion) {
 			if _, _, err := opts.resolveExperiments(version); err != nil {
-				return err
+				if !reported[version] {
+					reported[version] = true
+					errs = errors.Append(errs, err)
+				}
+				continue
 			}
 		}
 

@@ -6,6 +6,7 @@
 # Its fields are another matter: they are not known until the comprehension
 # has run, so reading them before that is incomplete.
 # https://cuelang.org/issue/4602
+# https://cuelang.org/issue/4603
 -- in.cue --
 dynamic: {
 	#M:     {b: {...}, c: {for K, V in b {(K): V}}}
@@ -325,6 +326,24 @@ scalar: {
 		a:   {[1, 2], for k, v in src if k == "never" {}}
 		src: {y: 2, if n == 6 {x: 1}}
 	}
+}
+
+// The length of such a struct read from an inline unification may be compared,
+// whether its comprehension adds a regular or a hidden field, and whether or
+// not a static field stands beside it.
+lengthEq: {
+	#S:     {b: _, c: {for K, V in b {a: V}}}
+	#H:     {b: _, c: {for K, V in b {_h: V}}}
+	static: len((#S & {b: {a: 1}}).c) == 1
+	hidden: len((#H & {b: {a: 1}}).c) == 0
+
+	#SZ:          {b: _, c: {z: 1, for K, V in b {a: V}}}
+	#HZ:          {b: _, c: {z: 1, for K, V in b {_h: V}}}
+	staticBeside: len((#SZ & {b: {a: 1}}).c) == 2
+	hiddenBeside: len((#HZ & {b: {a: 1}}).c) == 1
+
+	// The same struct, read directly rather than from a definition.
+	literalBeside: len(({b: {a: 1}, c: {z: 1, for K, V in b {a: V}}}).c) == 2
 }
 -- out/compile --
 --- fields.cue
@@ -1055,6 +1074,73 @@ scalar: {
         }
       }
     }
+  }
+  lengthEq: {
+    #S: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          a: 〈1;V〉
+        }
+      }
+    }
+    #H: {
+      b: _
+      c: {
+        for K, V in 〈1;b〉 {
+          _h: 〈1;V〉
+        }
+      }
+    }
+    static: (len((〈0;#S〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    hidden: (len((〈0;#H〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 0)
+    #SZ: {
+      b: _
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          a: 〈1;V〉
+        }
+      }
+    }
+    #HZ: {
+      b: _
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          _h: 〈1;V〉
+        }
+      }
+    }
+    staticBeside: (len((〈0;#SZ〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 2)
+    hiddenBeside: (len((〈0;#HZ〉 & {
+      b: {
+        a: 1
+      }
+    }).c) == 1)
+    literalBeside: (len({
+      b: {
+        a: 1
+      }
+      c: {
+        z: 1
+        for K, V in 〈1;b〉 {
+          a: 〈1;V〉
+        }
+      }
+    }.c) == 2)
   }
 }
 --- in.cue

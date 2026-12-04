@@ -6,6 +6,7 @@
 # Its fields are another matter: they are not known until the comprehension
 # has run, so reading them before that is incomplete.
 # https://cuelang.org/issue/4602
+# https://cuelang.org/issue/4603
 -- in.cue --
 dynamic: {
 	#M:     {b: {...}, c: {for K, V in b {(K): V}}}
@@ -326,6 +327,24 @@ scalar: {
 		src: {y: 2, if n == 6 {x: 1}}
 	}
 }
+
+// The length of such a struct read from an inline unification may be compared,
+// whether its comprehension adds a regular or a hidden field, and whether or
+// not a static field stands beside it.
+lengthEq: {
+	#S:     {b: _, c: {for K, V in b {a: V}}}
+	#H:     {b: _, c: {for K, V in b {_h: V}}}
+	static: len((#S & {b: {a: 1}}).c) == 1 @test(eq, true)
+	hidden: len((#H & {b: {a: 1}}).c) == 0 @test(err, code=incomplete) @test(eq:todo, true)
+
+	#SZ:          {b: _, c: {z: 1, for K, V in b {a: V}}}
+	#HZ:          {b: _, c: {z: 1, for K, V in b {_h: V}}}
+	staticBeside: len((#SZ & {b: {a: 1}}).c) == 2 @test(eq, true)
+	hiddenBeside: len((#HZ & {b: {a: 1}}).c) == 1 @test(eq, true)
+
+	// The same struct, read directly rather than from a definition.
+	literalBeside: len(({b: {a: 1}, c: {z: 1, for K, V in b {a: V}}}).c) == 2 @test(eq, true)
+}
 -- out/errors.txt --
 [incomplete] fields.#M.c: cannot range over b (incomplete type _):
     ./fields.cue:5:35
@@ -452,6 +471,16 @@ scalar: {
 [eval] scalar.viaRef.n: cannot use 5 (type int) as (string|bytes|list|struct) in argument 1 to len:
     ./fields.cue:256:9
     ./fields.cue:257:9
+[incomplete] lengthEq.#S.c: cannot range over b (incomplete type _):
+    ./fields.cue:272:33
+[incomplete] lengthEq.#H.c: cannot range over b (incomplete type _):
+    ./fields.cue:273:33
+[incomplete] lengthEq.hidden: error in call to len: incomplete argument _ (type _):
+    ./fields.cue:275:10
+[incomplete] lengthEq.#SZ.c: cannot range over b (incomplete type _):
+    ./fields.cue:277:45
+[incomplete] lengthEq.#HZ.c: cannot range over b (incomplete type _):
+    ./fields.cue:278:45
 [incomplete] dynamic.eq: non-concrete value _ in operand to ==:
     ./in.cue:3:10
     ./in.cue:2:24
@@ -485,16 +514,16 @@ scalar: {
     ./in.cue:51:14
     ./in.cue:49:24
 -- out/eval/stats --
-Leaks:  46
-Freed:  393
-Reused: 355
-Allocs: 84
+Leaks:  86
+Freed:  470
+Reused: 453
+Allocs: 103
 Retain: 0
 
-Unifications: 405
-Conjuncts:    524
+Unifications: 517
+Conjuncts:    667
 Disjuncts:    0
 
 GenerationMismatch: 3
 
-NumCloseIDs: 40
+NumCloseIDs: 50

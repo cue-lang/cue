@@ -459,15 +459,15 @@ func (s *scheduler) process(needs condition, mode runMode) bool {
 		s.handleParents(needs, mode)
 	}
 
-	if s.isPendingArc() {
-		if mode == finalize {
-			s.tasks = s.tasks[:0]
-			s.startedPrefix = 0
-			s.deferred = nil
-		}
-		// The parent tasks above may have been the last that could declare
-		// this field, so let stateCompletions settle it now rather than
-		// leaving its readers blocked until a finalize forces them.
+	if s.isPendingArc() && mode == finalize {
+		s.tasks = s.tasks[:0]
+		s.startedPrefix = 0
+		s.deferred = nil
+	}
+	if ranParent || s.isPendingArc() {
+		// The parent tasks above may have declared this field, or have been
+		// the last that could, so let stateCompletions settle it now rather
+		// than leaving its readers blocked until a finalize forces them.
 		if f := c.taskContext.complete; f != nil {
 			s.signal(f(s))
 		}

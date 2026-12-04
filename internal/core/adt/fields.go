@@ -199,17 +199,25 @@ func (n *nodeContext) lookupArc(f Feature) *Vertex {
 		}
 		return nil
 	}
+	// Leave room for the arcs likely to follow.
+	if i, ok := n.syncArcIndex(2 * len(v.Arcs))[f]; ok {
+		return v.Arcs[i]
+	}
+	return nil
+}
+
+// syncArcIndex returns [nodeContext.arcIndex], first rebuilding it with room
+// for size arcs if stale.
+func (n *nodeContext) syncArcIndex(size int) map[Feature]int32 {
+	v := n.node
 	if len(n.arcIndex) != len(v.Arcs) {
-		m := make(map[Feature]int32, 2*len(v.Arcs))
+		m := make(map[Feature]int32, size)
 		for i, a := range v.Arcs {
 			m[a.Label] = int32(i)
 		}
 		n.arcIndex = m
 	}
-	if i, ok := n.arcIndex[f]; ok {
-		return v.Arcs[i]
-	}
-	return nil
+	return n.arcIndex
 }
 
 func (n *nodeContext) getArc(f Feature, mode ArcType) (arc *Vertex, isNew bool) {
@@ -261,13 +269,19 @@ func (n *nodeContext) getArc(f Feature, mode ArcType) (arc *Vertex, isNew bool) 
 		// This may panic for list arithmetic. Safer to leave out for now.
 		arc.ArcType = ArcNotPresent
 	}
+	n.appendArc(arc)
+	return arc, true
+}
+
+// appendArc appends arc to the arcs of n.node, extending rather than
+// invalidating [nodeContext.arcIndex]: rebuilding it on every append would
+// restore the quadratic behavior it exists to avoid.
+func (n *nodeContext) appendArc(arc *Vertex) {
+	v := n.node
 	v.Arcs = append(v.Arcs, arc)
 	if n.arcIndex != nil {
-		// Extend rather than invalidate the index: rebuilding it on every
-		// append would restore the quadratic behavior it exists to avoid.
-		n.arcIndex[f] = int32(len(v.Arcs) - 1)
+		n.arcIndex[arc.Label] = int32(len(v.Arcs) - 1)
 	}
-	return arc, true
 }
 
 // allowedInClosed reports whether a field with label f is allowed in a closed

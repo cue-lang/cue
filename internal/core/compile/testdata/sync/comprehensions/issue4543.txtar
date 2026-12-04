@@ -1,0 +1,401 @@
+# Tests a guard comparing a field which does not exist to bottom, in a struct
+# read by a comprehension whose body declares a let. The guard is checked again
+# once the fields of its struct are complete, where a field which is still
+# absent reads as an error as well, rather than as a result which changed.
+# https://cuelang.org/issue/4543
+-- in.cue --
+// The reported case: the guard is in both disjuncts of job.
+reported: {
+	kv: {}
+	job: *{} | {}
+	job: {
+		enabled: "a" != "b"
+		vars: {
+			if kv.CONN != _|_ {
+			}
+		}
+	}
+	if job.enabled {
+		let p = {}
+		out: p
+	}
+}
+
+// The guard of the outer comprehension is an expression.
+reportedExpr: {
+	kv: {}
+	job: *{} | {}
+	job: {
+		enabled: "a" != "b"
+		vars: {
+			if kv.CONN != _|_ {
+			}
+		}
+	}
+	if job.enabled && "x" == "x" {
+		let p = {}
+		out: p
+	}
+}
+
+// The absent field is selected from an inline unification, without a
+// disjunction.
+merged: {
+	#Merge: {
+		env: string
+		in: {
+			global:      _
+			development: _
+		}
+		out: in.global & in[env]
+	}
+
+	#App: {
+		path:   string | *"p"
+		paths?: [...string]
+		policies?: auto: [string]: bool | *false
+		if policies != _|_ {
+			let a = (#Merge & {in: policies.auto, env: "development"}).out
+			auto: a
+		}
+	}
+
+	app: [string]~(_,X): {
+		paths: ["/\(X.path)/"]
+	} & #App
+
+	app: b~X: {
+		_values: (#Merge & {in: values, env: "development"}).out
+		policies: {
+			if X._values.auth.deploy != _|_ {}
+		}
+	}
+
+	values: global: auth: {}
+}
+
+// The guard holds while the field is absent.
+mergedAbsent: {
+	#Merge: {
+		env: string
+		in: {
+			global:      _
+			development: _
+		}
+		out: in.global & in[env]
+	}
+
+	#App: {
+		path:   string | *"p"
+		paths?: [...string]
+		policies?: auto: [string]: bool | *false
+		if policies != _|_ {
+			let a = (#Merge & {in: policies.auto, env: "development"}).out
+			auto: a
+		}
+	}
+
+	app: [string]~(_,X): {
+		paths: ["/\(X.path)/"]
+	} & #App
+
+	app: b~X: {
+		_values: (#Merge & {in: values, env: "development"}).out
+		policies: {
+			if X._values.auth.deploy == _|_ {auto: seen: true}
+		}
+	}
+
+	values: global: auth: {}
+}
+
+// A guard on a struct which encloses it depends on its own result, which is a
+// cycle: on the struct itself or on one between the two, from a list, from a
+// field which a comprehension adds, or through a copy of the guarded struct.
+enclosing: {
+	eq: a: b: {if a == _|_ {}}
+	neq: a: b: {if a != _|_ {x: 1}}
+	nested: a: b: c: {if a != _|_ {x: 1}}
+	parent: a: b: c: {if a.b != _|_ {x: 1}}
+	siblings: a: {
+		b: {if a != _|_ {x: 1}}
+		c: {if a != _|_ {y: 1}}
+	}
+	list: a: b: [if a != _|_ {1}]
+	generated: a: {
+		for k, v in {p: 1} {(k): {if a != _|_ {x: v}}}
+		p: _
+	}
+	copied: a: {
+		b: {if a.c != _|_ {x: 1}}
+		c: d: a.b & {}
+	}
+}
+
+// A guard whose result does change once its body is added is still reported,
+// before its struct is complete or once the guard is checked again.
+changes: {
+	added: {
+		a:   {for k, v in src {(k): v}}
+		src: {if a.p == _|_ {p: 1}}
+	}
+	c: {
+		kv: {if c.kv.CONN == _|_ {CONN: 1}}
+		if kv.CONN != _|_ {
+			let p = {}
+			out: p
+		}
+	}
+}
+-- out/compile --
+--- in.cue
+{
+  reported: {
+    kv: {}
+    job: (*{}|{})
+    job: {
+      enabled: ("a" != "b")
+      vars: {
+        if (〈2;kv〉.CONN != _|_(explicit error (_|_ literal) in source)) {}
+      }
+    }
+    if 〈0;job〉.enabled {
+      let p#1 = {}
+      out: 〈0;let p#1〉
+    }
+  }
+  reportedExpr: {
+    kv: {}
+    job: (*{}|{})
+    job: {
+      enabled: ("a" != "b")
+      vars: {
+        if (〈2;kv〉.CONN != _|_(explicit error (_|_ literal) in source)) {}
+      }
+    }
+    if (〈0;job〉.enabled && ("x" == "x")) {
+      let p#2 = {}
+      out: 〈0;let p#2〉
+    }
+  }
+  merged: {
+    #Merge: {
+      env: string
+      in: {
+        global: _
+        development: _
+      }
+      out: (〈0;in〉.global & 〈0;in〉[〈0;env〉])
+    }
+    #App: {
+      path: (string|*"p")
+      paths?: [
+        ...string,
+      ]
+      policies?: {
+        auto: {
+          [string]: (bool|*false)
+        }
+      }
+      if (〈0;policies〉 != _|_(explicit error (_|_ literal) in source)) {
+        let a#3 = (〈2;#Merge〉 & {
+          in: 〈2;policies〉.auto
+          env: "development"
+        }).out
+        auto: 〈0;let a#3〉
+      }
+    }
+    app: {
+      [string]: ({
+        paths: [
+          "/\(〈2;(〈0;-〉)〉.path)/",
+        ]
+      } & 〈1;#App〉)
+    }
+    app: {
+      b: {
+        _values: (〈2;#Merge〉 & {
+          in: 〈3;values〉
+          env: "development"
+        }).out
+        policies: {
+          if (〈2;b〉._values.auth.deploy != _|_(explicit error (_|_ literal) in source)) {}
+        }
+      }
+    }
+    values: {
+      global: {
+        auth: {}
+      }
+    }
+  }
+  mergedAbsent: {
+    #Merge: {
+      env: string
+      in: {
+        global: _
+        development: _
+      }
+      out: (〈0;in〉.global & 〈0;in〉[〈0;env〉])
+    }
+    #App: {
+      path: (string|*"p")
+      paths?: [
+        ...string,
+      ]
+      policies?: {
+        auto: {
+          [string]: (bool|*false)
+        }
+      }
+      if (〈0;policies〉 != _|_(explicit error (_|_ literal) in source)) {
+        let a#4 = (〈2;#Merge〉 & {
+          in: 〈2;policies〉.auto
+          env: "development"
+        }).out
+        auto: 〈0;let a#4〉
+      }
+    }
+    app: {
+      [string]: ({
+        paths: [
+          "/\(〈2;(〈0;-〉)〉.path)/",
+        ]
+      } & 〈1;#App〉)
+    }
+    app: {
+      b: {
+        _values: (〈2;#Merge〉 & {
+          in: 〈3;values〉
+          env: "development"
+        }).out
+        policies: {
+          if (〈2;b〉._values.auth.deploy == _|_(explicit error (_|_ literal) in source)) {
+            auto: {
+              seen: true
+            }
+          }
+        }
+      }
+    }
+    values: {
+      global: {
+        auth: {}
+      }
+    }
+  }
+  enclosing: {
+    eq: {
+      a: {
+        b: {
+          if (〈2;a〉 == _|_(explicit error (_|_ literal) in source)) {}
+        }
+      }
+    }
+    neq: {
+      a: {
+        b: {
+          if (〈2;a〉 != _|_(explicit error (_|_ literal) in source)) {
+            x: 1
+          }
+        }
+      }
+    }
+    nested: {
+      a: {
+        b: {
+          c: {
+            if (〈3;a〉 != _|_(explicit error (_|_ literal) in source)) {
+              x: 1
+            }
+          }
+        }
+      }
+    }
+    parent: {
+      a: {
+        b: {
+          c: {
+            if (〈3;a〉.b != _|_(explicit error (_|_ literal) in source)) {
+              x: 1
+            }
+          }
+        }
+      }
+    }
+    siblings: {
+      a: {
+        b: {
+          if (〈2;a〉 != _|_(explicit error (_|_ literal) in source)) {
+            x: 1
+          }
+        }
+        c: {
+          if (〈2;a〉 != _|_(explicit error (_|_ literal) in source)) {
+            y: 1
+          }
+        }
+      }
+    }
+    list: {
+      a: {
+        b: [
+          if (〈2;a〉 != _|_(explicit error (_|_ literal) in source)) {
+            1
+          },
+        ]
+      }
+    }
+    generated: {
+      a: {
+        for k, v in {
+          p: 1
+        } {
+          〈1;k〉: {
+            if (〈4;a〉 != _|_(explicit error (_|_ literal) in source)) {
+              x: 〈3;v〉
+            }
+          }
+        }
+        p: _
+      }
+    }
+    copied: {
+      a: {
+        b: {
+          if (〈2;a〉.c != _|_(explicit error (_|_ literal) in source)) {
+            x: 1
+          }
+        }
+        c: {
+          d: (〈2;a〉.b & {})
+        }
+      }
+    }
+  }
+  changes: {
+    added: {
+      a: {
+        for k, v in 〈1;src〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      src: {
+        if (〈1;a〉.p == _|_(explicit error (_|_ literal) in source)) {
+          p: 1
+        }
+      }
+    }
+    c: {
+      kv: {
+        if (〈2;c〉.kv.CONN == _|_(explicit error (_|_ literal) in source)) {
+          CONN: 1
+        }
+      }
+      if (〈0;kv〉.CONN != _|_(explicit error (_|_ literal) in source)) {
+        let p#5 = {}
+        out: 〈0;let p#5〉
+      }
+    }
+  }
+}

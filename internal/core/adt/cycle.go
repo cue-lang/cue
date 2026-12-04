@@ -1014,7 +1014,7 @@ func (c *OpContext) sameOperands(x Expr, ev, ep *Environment, v, prev *Vertex) b
 		for _, d := range x.Decls {
 			switch d := d.(type) {
 			case *Field:
-				a, b := v.LookupRaw(d.Label), prev.LookupRaw(d.Label)
+				a, b := v.lookupRaw(c, d.Label), prev.lookupRaw(c, d.Label)
 				if a == nil || b == nil || !c.sameArgument(a, b) {
 					return false
 				}
@@ -1098,18 +1098,18 @@ func (c *OpContext) refTarget(env *Environment, x Expr) *Vertex {
 	switch r := x.(type) {
 	case *FieldReference:
 		if e := env.up(c, r.UpCount); e != nil {
-			w = e.DerefVertex(c).LookupRaw(r.Label)
+			w = e.DerefVertex(c).lookupRaw(c, r.Label)
 		}
 	case *LetReference:
 		if e := env.up(c, r.UpCount); e != nil {
-			w = e.DerefVertex(c).LookupRaw(r.Label)
+			w = e.DerefVertex(c).lookupRaw(c, r.Label)
 			if w != nil && w.MultiLet {
 				return nil
 			}
 		}
 	case *SelectorExpr:
 		if w = c.refTarget(env, r.X); w != nil {
-			w = c.followReferences(w).LookupRaw(r.Sel)
+			w = c.followReferences(w).lookupRaw(c, r.Sel)
 		}
 	}
 	return w

@@ -923,7 +923,7 @@ func (c *OpContext) refutesFields(a, b *Vertex) bool {
 		if !y.Label.IsRegular() || y.ArcType == ArcNotPresent || correlated[y.Label] {
 			continue
 		}
-		x := a.LookupRaw(y.Label)
+		x := a.lookupRaw(c, y.Label)
 		if x == nil || x.ArcType == ArcNotPresent {
 			continue
 		}
@@ -2772,7 +2772,7 @@ func (c *OpContext) equalDataVertices(x, y *Vertex) bool {
 		if a.Label.IsLet() {
 			continue
 		}
-		b := y.LookupRaw(a.Label)
+		b := y.lookupRaw(c, a.Label)
 		if a.ArcType != ArcMember || !a.Label.IsRegular() || b == nil || b.ArcType != ArcMember || !c.equalData(Unwrap(a), Unwrap(b)) {
 			return false
 		}

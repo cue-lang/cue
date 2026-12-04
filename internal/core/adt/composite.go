@@ -1602,6 +1602,15 @@ func (v *Vertex) Lookup(f Feature) *Vertex {
 // information. Ultimately, this should become Lookup, or better, we should
 // have a higher-level API for accessing values.
 func (v *Vertex) LookupRaw(f Feature) *Vertex {
+	return v.lookupRaw(nil, f)
+}
+
+// lookupRaw is like [Vertex.LookupRaw], for a lookup made while evaluating
+// with c.
+//
+// TODO(perf): use c to look the arc up in the index which the state of v
+// keeps.
+func (v *Vertex) lookupRaw(c *OpContext, f Feature) *Vertex {
 	for _, a := range v.Arcs {
 		if a.Label == f {
 			return a

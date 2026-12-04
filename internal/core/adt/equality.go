@@ -139,7 +139,7 @@ func equalVertex(ctx *OpContext, x *Vertex, v Value, flags Flag) bool {
 			if a.Label.IsRegular() != regular || a.ArcType > maxArcType {
 				continue
 			}
-			if b := y.LookupRaw(a.Label); b != nil {
+			if b := y.lookupRaw(ctx, a.Label); b != nil {
 				if a.ArcType != b.ArcType || !Equal(ctx, a, b, flags) {
 					return false
 				}
@@ -156,7 +156,7 @@ func equalVertex(ctx *OpContext, x *Vertex, v Value, flags Flag) bool {
 		if (skipRegular && !b.Label.IsRegular()) || b.ArcType > maxArcType {
 			continue
 		}
-		if a := x.LookupRaw(b.Label); a != nil && a.ArcType <= maxArcType {
+		if a := x.lookupRaw(ctx, b.Label); a != nil && a.ArcType <= maxArcType {
 			// Label found. Equality was already tested above.
 			continue
 		}

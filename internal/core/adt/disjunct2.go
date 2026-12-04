@@ -985,7 +985,7 @@ func equalPartialNode(ctx *OpContext, x, y *Vertex) bool {
 
 	// TODO(perf): use merge sort
 	for _, a := range x.Arcs {
-		b := y.LookupRaw(a.Label)
+		b := y.lookupRaw(ctx, a.Label)
 		if b == nil || !equalPartialNode(ctx, a, b) {
 			return false
 		}

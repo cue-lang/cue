@@ -972,7 +972,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		// path, or keep finalize scoped to the disjunct overlay.
 		if !allTasksStarted(state) {
 			state.process(valueKnown|fieldConjunctsKnown, attemptOnly)
-			if arc := v.LookupRaw(f); arc != nil && arc.state != nil {
+			if arc := v.lookupRaw(c, f); arc != nil && arc.state != nil {
 				arc.state.runReadyParentTasks(attemptOnly)
 			}
 			state.updateScalar()
@@ -990,7 +990,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		state = v.getState(c)
 	}
 
-	arc := v.LookupRaw(f)
+	arc := v.lookupRaw(c, f)
 	// We leave further dereferencing to the caller, but we do dereference for
 	// the remainder of this function to be able to check the status.
 	arcReturn := arc

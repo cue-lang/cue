@@ -1209,7 +1209,7 @@ outer2:
 	}
 
 	for _, wa := range w.Arcs {
-		if va := v.LookupRaw(wa.Label); va != nil {
+		if va := v.lookupRaw(nv.ctx, wa.Label); va != nil {
 			mergeCloseInfo(va.state, wa.state)
 		}
 	}

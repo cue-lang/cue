@@ -26,9 +26,41 @@ guardFinalizesSource: {
 		b: 2
 	}
 }
+-- key.cue --
+// A for clause binds its key wherever it is referenced, however indirectly.
+forKey: {
+	src: {a: {x: 1, y: 2}, b: {x: 3}}
+	lst: [10, 20, 30]
+
+	unused:      [for k, v in src {v.x}]                        @test(eq, [1, 3])
+	nestedSrc:   [for k, _ in src for x in src[k] {x}]          @test(eq, [1, 2, 3])
+	guard:       [for k, v in src if k == "a" {v.x}]            @test(eq, [1])
+	viaLet:      {for k, v in src let K = k {(K): v.x}}         @test(eq, {a: 1, b: 3})
+	nestedBody:  {for k, v in src {(k): [for _ in [1, 2] {k}]}} @test(eq, {a: ["a", "a"], b: ["b", "b"]})
+	alias:       {for k, v in src {(k)~(K, _): label: K}}       @test(eq, {a: label: "a", b: label: "b"})
+	index:       [for i, x in lst {i * x}]                      @test(eq, [0, 20, 60])
+	indexUnused: [for i, x in lst {x}]                          @test(eq, [10, 20, 30])
+	// An inner key shadows an outer one of the same name.
+	shadowed: [for k, v in src for k, _ in v {k}] @test(eq, ["x", "y", "x"])
+	// The label k is not a reference to the key.
+	label: [for k, v in src {k: v.x}] @test(eq, [{k: 1}, {k: 3}])
+
+	// A required field is an error whether or not the key is used.
+	req: {a!: int, b: 2}
+	reqUnused: [for k, v in req {v}] @test(err, code=incomplete, contains="missing required field in for comprehension: a")
+	reqUsed:   [for k, v in req {k}] @test(err, code=incomplete, contains="missing required field in for comprehension: a")
+}
 -- out/errors.txt --
 [eval] k: cannot range over e (found int, want list or struct):
     ./in.cue:7:14
+[incomplete] forKey.reqUnused: missing required field in for comprehension: a:
+    ./key.cue:21:14
+    ./key.cue:20:8
+    ./key.cue:21:26
+[incomplete] forKey.reqUsed: missing required field in for comprehension: a:
+    ./key.cue:22:14
+    ./key.cue:20:8
+    ./key.cue:22:26
 -- out/eval/stats --
 Leaks:  0
 Freed:  20

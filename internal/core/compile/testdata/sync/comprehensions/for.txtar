@@ -25,6 +25,30 @@ guardFinalizesSource: {
 		b: 2
 	}
 }
+-- key.cue --
+// A for clause binds its key wherever it is referenced, however indirectly.
+forKey: {
+	src: {a: {x: 1, y: 2}, b: {x: 3}}
+	lst: [10, 20, 30]
+
+	unused:      [for k, v in src {v.x}]
+	nestedSrc:   [for k, _ in src for x in src[k] {x}]
+	guard:       [for k, v in src if k == "a" {v.x}]
+	viaLet:      {for k, v in src let K = k {(K): v.x}}
+	nestedBody:  {for k, v in src {(k): [for _ in [1, 2] {k}]}}
+	alias:       {for k, v in src {(k)~(K, _): label: K}}
+	index:       [for i, x in lst {i * x}]
+	indexUnused: [for i, x in lst {x}]
+	// An inner key shadows an outer one of the same name.
+	shadowed: [for k, v in src for k, _ in v {k}]
+	// The label k is not a reference to the key.
+	label: [for k, v in src {k: v.x}]
+
+	// A required field is an error whether or not the key is used.
+	req: {a!: int, b: 2}
+	reqUnused: [for k, v in req {v}]
+	reqUsed:   [for k, v in req {k}]
+}
 -- out/compile --
 --- guard.cue
 {
@@ -81,5 +105,97 @@ guardFinalizesSource: {
         a: _
       }
     }
+  }
+}
+--- key.cue
+{
+  forKey: {
+    src: {
+      a: {
+        x: 1
+        y: 2
+      }
+      b: {
+        x: 3
+      }
+    }
+    lst: [
+      10,
+      20,
+      30,
+    ]
+    unused: [
+      for k, v in 〈1;src〉 {
+        〈1;v〉.x
+      },
+    ]
+    nestedSrc: [
+      for k, _ in 〈1;src〉 for _, x in 〈2;src〉[〈0;k〉] {
+        〈1;x〉
+      },
+    ]
+    guard: [
+      for k, v in 〈1;src〉 if (〈0;k〉 == "a") {
+        〈1;v〉.x
+      },
+    ]
+    viaLet: {
+      for k, v in 〈1;src〉 let K = 〈0;k〉 {
+        〈1;K〉: 〈2;v〉.x
+      }
+    }
+    nestedBody: {
+      for k, v in 〈1;src〉 {
+        〈1;k〉: [
+          for _, _ in [
+            1,
+            2,
+          ] {
+            〈4;k〉
+          },
+        ]
+      }
+    }
+    alias: {
+      for k, v in 〈1;src〉 {
+        〈1;k〉: {
+          label: 〈1;-〉
+        }
+      }
+    }
+    index: [
+      for i, x in 〈1;lst〉 {
+        (〈1;i〉 * 〈1;x〉)
+      },
+    ]
+    indexUnused: [
+      for i, x in 〈1;lst〉 {
+        〈1;x〉
+      },
+    ]
+    shadowed: [
+      for k, v in 〈1;src〉 for k, _ in 〈0;v〉 {
+        〈1;k〉
+      },
+    ]
+    label: [
+      for k, v in 〈1;src〉 {
+        k: 〈1;v〉.x
+      },
+    ]
+    req: {
+      a!: int
+      b: 2
+    }
+    reqUnused: [
+      for k, v in 〈1;req〉 {
+        〈1;v〉
+      },
+    ]
+    reqUsed: [
+      for k, v in 〈1;req〉 {
+        〈1;k〉
+      },
+    ]
   }
 }

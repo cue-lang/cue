@@ -879,10 +879,9 @@ func assertStructuralCycle(n *nodeContext) bool {
 
 func (n *nodeContext) reportCycleError() {
 	b := &Bottom{
-		Code:  StructuralCycleError,
-		Err:   n.ctx.Newf("structural cycle"),
-		Value: n.node.Value(),
-		Node:  n.node,
+		Code: StructuralCycleError,
+		Err:  n.ctx.Newf("structural cycle"),
+		Node: n.node,
 		// TODO: probably, this should have the referenced arc.
 	}
 	n.setBaseValue(CombineErrors(nil, n.node.Value(), b))

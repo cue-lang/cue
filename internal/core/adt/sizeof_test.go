@@ -41,6 +41,7 @@ func TestSizeof(t *testing.T) {
 		{Vertex{}, 176},      // allocated one at a time; at its size class
 		{task{}, 104},        // allocated in chunks
 		{Environment{}, 24},  // allocated one at a time
+		{Bottom{}, 48},       // allocated one at a time; at its size class
 		{Conjunct{}, 64},     // held in slices
 		{CloseInfo{}, 40},    // embedded in conjuncts and tasks
 	}

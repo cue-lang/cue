@@ -631,14 +631,13 @@ func (c *OpContext) existsSubject(env *Environment, x, value Expr, pos token.Pos
 		peerV = forced
 	}
 	if b, isErr := peerV.(*Bottom); isErr {
-		vtx, ok := b.Value.(*Vertex)
-		if !b.ChildError || !ok {
+		if !b.ChildError || b.Node == nil {
 			return nil, false, false, b
 		}
 		// A member's broken value surfaces as its container's own bottom,
 		// but the container's field set is intact. Presence is independent
 		// of member values, so answer from the recovered container vertex.
-		peerV = vtx
+		peerV = b.Node
 	}
 	parent, ok := peerV.(*Vertex)
 	if !ok {

@@ -88,12 +88,13 @@ type Bottom struct {
 	ChildError   bool // Err is the error of a child of Node
 	NotExists    bool // This error originated from a failed lookup.
 	CloseCheck   bool // This error resulted from a close check.
-	// Value holds the computed value so far in case
-	Value Value
 
 	// Node marks the node at which an error occurred. This is used to
 	// determine the package to which an error belongs.
 	// TODO: use a more precise mechanism for tracking the package.
+	//
+	// For a ChildError, Node is also the container whose fields are read
+	// back, so it must stay that vertex.
 	Node *Vertex
 }
 
@@ -126,9 +127,6 @@ func isError(v Value) bool {
 // its descendent arcs. The resulting error records the worst error code of
 // the current error or recursive error, except that a typo takes the code of
 // recursive unless that is a structural cycle.
-//
-// If x is not already an error, the value is recorded in the error for
-// reference.
 func (n *nodeContext) AddChildError(recursive *Bottom) {
 	v := n.node
 	v.ChildErrors = CombineErrors(nil, v.ChildErrors, recursive)
@@ -146,7 +144,6 @@ func (n *nodeContext) AddChildError(recursive *Bottom) {
 		}
 		n.setBaseValue(&Bottom{
 			Code:         code,
-			Value:        v,
 			HasRecursive: true,
 			ChildError:   true,
 			CloseCheck:   recursive.CloseCheck,

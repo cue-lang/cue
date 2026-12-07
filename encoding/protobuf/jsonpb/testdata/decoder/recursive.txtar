@@ -30,10 +30,10 @@ person?: #Person @protobuf(2,Person)
 -- out/jsonpb/data.json --
 tree: {
 	value: 1
-	left:  {value: "2", left: {value: "3"}}
-	kids:  [{value: "4", kids: [{value: "5"}]}]
+	left:  {value: 2, left: {value: 3}}
+	kids:  [{value: 4, kids: [{value: 5}]}]
 }
 person: {
 	id:       6
-	employer: {id: 7, owner: {id: "8"}}
+	employer: {id: 7, owner: {id: 8}}
 }

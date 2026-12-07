@@ -364,6 +364,8 @@ func isNull(x ast.Expr) bool {
 var enumValuePath = cue.MakePath(cue.Def("#enumValue").Optional())
 
 func (r *rewriter) rewrite(schema cue.Value, expr ast.Expr) (x ast.Expr) {
+	// A field may refer back to its own message.
+	schema = pbinternal.DerefCycle(schema)
 	defer func() {
 		if expr != x && x != nil {
 			astutil.CopyMeta(x, expr)
@@ -394,7 +396,7 @@ func (r *rewriter) rewrite(schema cue.Value, expr ast.Expr) (x ast.Expr) {
 		return x
 
 	case *ast.ListLit:
-		elem := schema.LookupPath(cue.MakePath(cue.AnyIndex))
+		elem := pbinternal.DerefCycle(schema.LookupPath(cue.MakePath(cue.AnyIndex)))
 		iter, _ := schema.List()
 		for i, e := range x.Elts {
 			v := elem

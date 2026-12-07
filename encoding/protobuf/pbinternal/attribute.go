@@ -20,6 +20,8 @@ import (
 	"unicode/utf8"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/internal/core/adt"
+	"cuelang.org/go/internal/value"
 )
 
 type CompositeType int
@@ -57,6 +59,17 @@ type Info struct {
 	// For maps only
 	KeyType       ValueType // only for maps
 	KeyTypeString string
+}
+
+// DerefCycle resolves v if it refers back to its own message, which makes
+// it a structural cycle when the message it refers to is not one.
+func DerefCycle(v cue.Value) cue.Value {
+	if x := value.Vertex(v); x != nil {
+		if b := x.Bottom(); b != nil && b.Code == adt.StructuralCycleError {
+			return cue.Dereference(v)
+		}
+	}
+	return v
 }
 
 func FromIter(i *cue.Iterator) (info Info, err error) {
@@ -119,6 +132,7 @@ func FromValue(name string, v cue.Value) (info Info, err error) {
 		}
 	}
 
+	v = DerefCycle(v)
 	info.Value = v
 
 	switch v.IncompleteKind() {

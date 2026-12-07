@@ -41,9 +41,22 @@ tree {
 person { name: "a" employer { name: "b" owner { name: "c" } } }
 expr { neg { operand { neg { operand { lit: 6 } } } } }
 -- out/decode --
-textproto: expected 1 value, found 0:
-    input.textproto:3:1
-textproto: expected 1 value, found 0:
-    input.textproto:6:41
-textproto: expected 1 value, found 0:
-    input.textproto:7:13
+tree: {
+	value: 1
+	left: {
+		value: 2
+		left: value: 3
+	}
+	kids: [{
+		value: 4
+		kids:  [{value: 5}]
+	}]
+}
+person: {
+	name: "a"
+	employer: {
+		name: "b"
+		owner: name: "c"
+	}
+}
+expr: neg: operand: neg: operand: lit: 6

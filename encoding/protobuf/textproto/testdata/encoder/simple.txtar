@@ -10,7 +10,7 @@ f: false
 // Doc comment
 t: true
 
-// An empty message is encoded as a field without a value.
+// An empty message is encoded as {}.
 
 empty: {}
 nested: empty: {}
@@ -25,7 +25,7 @@ e: "\x00"
 f: false
 # Doc comment
 t: true
-empty:
+empty: {}
 nested: {
-  empty:
+  empty: {}
 }

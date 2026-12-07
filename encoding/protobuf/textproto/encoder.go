@@ -160,7 +160,11 @@ func (e *encoder) encodeValue(n *pbast.Node, v cue.Value) {
 	var value string
 	switch v.Kind() {
 	case cue.StructKind:
+		// Non-nil children print an empty message as {} rather than
+		// a field without a value.
+		n.Children = []*pbast.Node{}
 		e.encodeMsg(n, v)
+		n.ChildrenSameLine = len(n.Children) == 0
 
 	case cue.StringKind:
 		s, err := v.String()

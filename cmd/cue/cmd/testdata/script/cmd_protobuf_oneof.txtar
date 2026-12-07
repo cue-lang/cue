@@ -14,10 +14,9 @@ exec cue vet -d '#Fragment' . textproto: valid.textproto
 ! exec cue vet -d '#Fragment' . textproto: conflict.textproto
 cmp stderr want/conflict-textproto.err
 
-# Round-trip textproto -> json+pb and json+pb -> textproto. Encoding json+pb
-# from a schema definition fails, as its syntax lacks the nested definitions.
-! exec cue export --out json+pb -d '#Fragment' . textproto: valid.textproto
-cmp stderr want/export-json.err
+# Round-trip textproto -> json+pb and json+pb -> textproto.
+exec cue export --out json+pb -d '#Fragment' . textproto: valid.textproto
+cmp stdout want/export.json
 
 exec cue export --out textproto -d '#Fragment' . json+pb: valid.json
 cmp stdout want/export.textproto
@@ -161,8 +160,39 @@ entity.0.rawVpn: field not allowed:
 entity.0: 2 errors in empty disjunction:
 entity.0.ethType: field not allowed
 entity.0.rawVpn: field not allowed
--- want/export-json.err --
-_#def.entity: reference "#Entity" not found
+-- want/export.json --
+{
+    "entity": [
+        {
+            "id": "e1",
+            "seq": "100",
+            "explicitVpn": {
+                "oui": 42,
+                "idx": "9007199254740993"
+            }
+        },
+        {
+            "id": "e2",
+            "rawVpn": "AQID"
+        },
+        {
+            "id": "e3",
+            "ethType": "ETH_IPV4"
+        },
+        {
+            "id": "e4",
+            "marker": {}
+        },
+        {
+            "id": "e5",
+            "expr": {
+                "neg": {
+                    "lit": "77"
+                }
+            }
+        }
+    ]
+}
 -- want/export.textproto --
 entity: {
   id: "e1"

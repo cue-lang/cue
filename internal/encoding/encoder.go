@@ -114,7 +114,7 @@ func NewEncoder(ctx *cue.Context, f *build.File, cfg *Config) (*Encoder, error) 
 		}
 	case build.ProtobufJSON:
 		e.interpret = func(v cue.Value) (*ast.File, error) {
-			f := internal.ToFile(v.Syntax(), false)
+			f := internal.ToFile(v.Syntax(cue.Final()), false)
 			return f, jsonpb.NewEncoder(v).RewriteFile(f)
 		}
 	default:

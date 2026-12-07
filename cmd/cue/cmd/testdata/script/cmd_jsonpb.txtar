@@ -4,16 +4,14 @@ cmp stdout out/data1
 exec cue eval schemaflag.cue -d '#X' json+pb: data.json
 cmp stdout out/data1
 
-# Encoding a value of a schema definition does not quote its int64 fields:
-# the value's syntax wraps them in a hidden definition, which the encoder
-# does not look into. A nested definition is missing from that syntax.
+# Encoding a value of a schema definition quotes its int64 fields.
 exec cue export --out json+pb schemaflag.cue -d '#X' json+pb: data.json
 cmp stdout out/data1.json
-! exec cue export --out json+pb schemaflag.cue -d '#Outer' json+pb: nested.json
-cmp stderr out/nested.json
+exec cue export --out json+pb schemaflag.cue -d '#Outer' json+pb: nested.json
+cmp stdout out/nested.json
 
-# Nor does it quote an int64 field with a default or a computed value,
-# or name an enum with a default, as the syntax of none is a number.
+# So does encoding an int64 field with a default or a computed value,
+# and an enum with a default is written by name.
 exec cue export --out json+pb defaults.cue
 cmp stdout out/defaults.json
 
@@ -127,7 +125,7 @@ s: "SGVsbG8sIOS4lueVjA=="
 t: 'Hello, 世界'
 -- out/data1.json --
 {
-    "a": 10,
+    "a": "10",
     "b": 20,
     "c": 30,
     "d": 1.2,
@@ -135,12 +133,21 @@ t: 'Hello, 世界'
     "t": "SGVsbG8sIOS4lueVjA=="
 }
 -- out/nested.json --
-_#def.x: reference "#X" not found
+{
+    "x": {
+        "a": "10",
+        "b": 20,
+        "c": 30,
+        "d": 1.2,
+        "s": "",
+        "t": ""
+    }
+}
 -- out/defaults.json --
 {
-    "a": 1,
-    "b": 2,
-    "c": 1
+    "a": "1",
+    "b": "2",
+    "c": "Y"
 }
 -- out/stream --
 A: {
@@ -171,5 +178,4 @@ t: failed to decode base64: illegal base64 data at input byte 15:
     ./data-err.json:1:40
 -- out/defs.cue --
 a: int @protobuf(1,int64)
-#D: x?: int
-d: *1 | int
+d: 1

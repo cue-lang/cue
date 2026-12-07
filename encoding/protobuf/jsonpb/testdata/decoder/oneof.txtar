@@ -1,0 +1,216 @@
+# cue import proto represents oneofs as embedded disjunctions,
+# whose fields cannot be looked up, so that none are converted,
+# not even those outside the oneofs.
+-- schema.cue --
+msg?: #Msg @protobuf(1,Msg)
+list?: [...#Msg] @protobuf(2,Msg)
+self?: #Self @protobuf(3,Self)
+wrapped?: #Wrapped @protobuf(4,Msg)
+withDefault?: #WithDefault @protobuf(5,WithDefault)
+union?: [...#Union] @protobuf(6,Union)
+limited?: #Limited @protobuf(7,Limited)
+open?: #Msg & {...} @protobuf(8,Msg)
+source?: {
+	type: "inline"
+	data: bytes @protobuf(1,bytes)
+} | {
+	type: "ref"
+} @protobuf(9,Source)
+holder?: #Holder @protobuf(10,Holder)
+extended?: #Extended @protobuf(11,Extended)
+loose?: #Loose @protobuf(12,Loose)
+spread?: {#Strict...} @protobuf(13,Strict)
+
+#Msg: {
+	id?: int64 @protobuf(1,int64)
+	{} | {
+		num: int64 @protobuf(2,int64)
+	} | {
+		raw: bytes @protobuf(3,bytes)
+	} | {
+		expr: #Expr @protobuf(4,Expr)
+	}
+	{} | {
+		other: int64 @protobuf(5,int64)
+	}
+}
+
+// A recursive message with a regular field, a nested message,
+// and two oneofs.
+#Expr: {
+	id?: int64 @protobuf(1,int64)
+	{} | {
+		lit: int64 @protobuf(2,int64)
+	} | {
+		neg: #Expr @protobuf(3,Expr)
+	} | {
+		op: #Op @protobuf(4,Expr.Op)
+	}
+	{} | {
+		tag: int64 @protobuf(5,int64)
+	}
+
+	#Op: {
+		arg?: int64 @protobuf(1,int64)
+	}
+}
+
+// A message which embeds itself.
+#Self: {
+	a?: int64 @protobuf(1,int64)
+	#Self
+}
+
+// A struct with a single embedded reference to a message with oneofs.
+#Wrapped: {
+	#Msg
+}
+
+// A oneof with a non-empty default arm.
+#WithDefault: {
+	id?: int64 @protobuf(1,int64)
+	*{
+		num: int64 @protobuf(2,int64)
+	} | {
+		raw: bytes @protobuf(3,bytes)
+	}
+}
+
+// A disjunction other than a oneof, whose alternatives give a field
+// different types, so that the data chooses between them.
+#Union: {
+	kind: "num"
+	v:    int64 @protobuf(1,int64)
+	n?:   int64 @protobuf(2,int64)
+} | {
+	kind: "str"
+	v:    string @protobuf(1,string)
+}
+
+// A message with oneofs to which constraints are added.
+#Limited: {
+	sub?: #Sub @protobuf(1,Sub)
+	{} | {
+		num: int64 @protobuf(2,int64)
+	} | {
+		raw: bytes @protobuf(3,bytes)
+	}
+
+	#Sub: {
+		a?: int64 @protobuf(1,int64)
+		b?: int64 @protobuf(2,int64)
+	}
+}
+#Limited: {
+	num?: <100
+	sub?: a?: >0
+}
+
+// A message with oneofs which is closed by an enclosing definition.
+#Holder: {
+	inner?: {
+		id?: int64 @protobuf(1,int64)
+		{} | {
+			num: int64 @protobuf(2,int64)
+		}
+	} @protobuf(1,Inner)
+	shared?: _shared @protobuf(2,Shared)
+}
+
+_shared: {
+	id?: int64 @protobuf(1,int64)
+	{} | {
+		num: int64 @protobuf(2,int64)
+	}
+}
+
+// A message which embeds another and adds a field.
+#Extended: {
+	#Msg...
+	extra?: int64 @protobuf(5,int64)
+}
+
+// A definition whose ellipsis lets either alternative hold any field.
+#Loose: {
+	{
+		type: "inline"
+		data: bytes @protobuf(1,bytes)
+	} | {
+		type: "ref"
+	}
+	...
+}
+
+// A definition which is closed, unless an embedding leaves it open.
+#Strict: {
+	{
+		type: "inline"
+		data: bytes @protobuf(1,bytes)
+	} | {
+		type: "ref"
+	}
+}
+-- data.json --
+{
+	"msg": {"id": "1", "num": "2", "other": "3"},
+	"list": [
+		{"id": "4"},
+		{"raw": "SGVsbG8="},
+		{"expr": {"id": "5", "neg": {"id": "6", "neg": {"lit": "7", "tag": "8"}}}},
+		{"expr": {"op": {"arg": "9"}}},
+		{"num": "10", "raw": "SGVsbG8="},
+		{"id": null, "raw": null, "num": "13"}
+	],
+	"self": {"a": "11", "unknown": "12"},
+	"wrapped": {"id": "14", "num": "15"},
+	"withDefault": {"id": null, "num": null, "raw": "SGVsbG8="},
+	"union": [
+		{"kind": "str", "v": "16"},
+		{"kind": "num", "v": "17", "n": "18"},
+		{"kind": "str", "v": null}
+	],
+	"limited": {"sub": {"a": "19", "b": "20"}, "num": null, "raw": "SGVsbG8="},
+	"open": {"id": "21", "num": "22"},
+	"source": {"type": "ref", "data": "not base64"},
+	"holder": {"inner": {"id": "23", "num": "24"}, "shared": {"id": "25", "num": "26"}},
+	"extended": {"id": "27", "num": "28", "extra": "29"},
+	"loose": {"type": "ref", "data": "not base64"},
+	"spread": {"type": "ref", "data": "not base64"}
+}
+-- out/jsonpb/data.json --
+msg: {id: "1", num: "2", other: "3"}
+list: [
+	{id: "4"},
+	{raw: "SGVsbG8="},
+	{
+		expr: {
+			id:  "5"
+			neg: {id: "6", neg: {lit: "7", tag: "8"}}
+		}
+	},
+	{expr: {op: {arg: "9"}}},
+	{num: "10", raw: "SGVsbG8="},
+	{id: null, raw: null, num: "13"},
+]
+self:        {a: 11, unknown: "12"}
+wrapped:     {id: "14", num: "15"}
+withDefault: {id: null, num: null, raw: "SGVsbG8="}
+union: [
+	{kind: "str", v: "16"},
+	{kind: "num", v: "17", n: "18"},
+	{kind: "str", v: null},
+]
+limited: {
+	sub: {a: "19", b: "20"}
+	num: null
+	raw: "SGVsbG8="
+}
+open:   {id: "21", num: "22"}
+source: {type: "ref", data: "not base64"}
+holder: {
+	inner:  {id: "23", num: "24"}
+	shared: {id: "25", num: "26"}
+}
+extended: {id: "27", num: "28", extra: "29"}
+loose:    {type: "ref", data: "not base64"}
+spread:   {type: "ref", data: "not base64"}

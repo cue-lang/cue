@@ -79,15 +79,12 @@ cycleDefaultOr: {
     ./cycle.cue:7:9
 [cycle] cycleDefaultAnd.x: ambiguous default elimination by referencing cycleDefaultAnd.s:
     ./cycle.cue:13:5
-[incomplete] cycleDefaultAnd.y: undefined field: v:
-    ./cycle.cue:12:7
-    ./cycle.cue:13:2
+[incomplete] cycleDefaultAnd.s: incomplete bool: _
 [incomplete] cycleDefaultAnd.s: incomplete bool: _
 [cycle] cycleDefaultOr.x: ambiguous default elimination by referencing cycleDefaultOr.s:
     ./cycle.cue:18:5
-[incomplete] cycleDefaultOr.y: undefined field: v:
-    ./cycle.cue:17:7
-    ./cycle.cue:18:2
+[incomplete] cycleDefaultOr.s: operand x of '!' not concrete (was _):
+    ./cycle.cue:18:10
 [incomplete] cycleDefaultOr.s: operand x of '!' not concrete (was _):
     ./cycle.cue:18:10
 [eval] arithmetic: invalid operands false and 1 to '+' (type bool and int):

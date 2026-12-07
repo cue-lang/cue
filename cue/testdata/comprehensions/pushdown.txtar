@@ -1389,7 +1389,7 @@ issue3935: full: {
 		}
 		#SchemaSelected: {
 			spec!: {name!: string, config!: _}
-			namespace: _|_ @test(err, code=incomplete, contains="issue3935.full.#SchemaSelected.namespace: undefined field: namespace", pos=[22:27, 25:3])
+			namespace: _|_ @test(err, code=incomplete, contains="issue3935.full.#SchemaSelected._specConfig: required field missing: spec", pos=[25:16])
 			_specConfig: _|_ @test(err, code=incomplete, contains="issue3935.full.#SchemaSelected._specConfig: required field missing: spec", pos=[25:16])
 		}
 	})
@@ -2311,9 +2311,8 @@ voidEliminationSuccess.derefDisj2.E.h: operand g of '!' not concrete (was bool):
     ./issue3729.cue:18:9
 [incomplete] issue3935.reduced.#B.x: required field missing: y:
     ./issue3935.cue:12:7
-[incomplete] issue3935.full.#SchemaSelected.namespace: undefined field: namespace:
-    ./issue3935.cue:47:27
-    ./issue3935.cue:50:3
+[incomplete] issue3935.full.#SchemaSelected._specConfig: required field missing: spec:
+    ./issue3935.cue:50:16
 [incomplete] issue3935.full.#SchemaSelected._specConfig: required field missing: spec:
     ./issue3935.cue:50:16
 [incomplete] issue4422.hosts: key value of dynamic field not yet known:

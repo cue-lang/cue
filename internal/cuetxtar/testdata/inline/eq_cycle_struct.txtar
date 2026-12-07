@@ -40,9 +40,8 @@ cyclic: {
 -- out/update/out/errors.txt --
 [cycle] cyclic.a: cyclic reference to field port:
     ./test.cue:5:8
-[cycle] cyclic.b: undefined field: port:
-    ./test.cue:10:8
-    ./test.cue:4:2
+[cycle] cyclic.a: cyclic reference to field port:
+    ./test.cue:5:8
 -- out/status.txt --
 update: output passes run
 -- out/run/errors.txt --
@@ -63,12 +62,11 @@ cyclic: {
 	}
 	@test(eq, {
 		a: _|_ @test(err, code=cycle, contains="cyclic.a: cyclic reference to field port", pos=[2:8])
-		b: _|_ @test(err, code=cycle, contains="cyclic.b: undefined field: port", pos=[7:8, 1:2])
+		b: _|_ @test(err, code=cycle, contains="cyclic.a: cyclic reference to field port", pos=[2:8])
 	})
 }
 -- out/force/out/errors.txt --
 [cycle] cyclic.a: cyclic reference to field port:
     ./test.cue:5:8
-[cycle] cyclic.b: undefined field: port:
-    ./test.cue:10:8
-    ./test.cue:4:2
+[cycle] cyclic.a: cyclic reference to field port:
+    ./test.cue:5:8

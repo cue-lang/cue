@@ -249,19 +249,16 @@ nonMonotonic: {
 -- out/errors.txt --
 [cycle] isValidMutualCycle.ab.b: cyclic reference to field bar:
     ./cycle.cue:10:18
-[cycle] isValidMutualCycle.ab.a: undefined field: foo:
-    ./cycle.cue:14:18
-    ./cycle.cue:9:3
+[cycle] isValidMutualCycle.ab.b: cyclic reference to field bar:
+    ./cycle.cue:10:18
 [cycle] isValidMutualCycle.ba.a: cyclic reference to field foo:
     ./cycle.cue:20:18
-[cycle] isValidMutualCycle.ba.b: undefined field: bar:
-    ./cycle.cue:24:18
-    ./cycle.cue:19:3
+[cycle] isValidMutualCycle.ba.a: cyclic reference to field foo:
+    ./cycle.cue:20:18
 [cycle] isValidMutualCycle.permuted.b: cyclic reference to field bar:
     ./cycle.cue:31:18
-[cycle] isValidMutualCycle.permuted.a: undefined field: foo:
-    ./cycle.cue:35:18
-    ./cycle.cue:30:3
+[cycle] isValidMutualCycle.permuted.b: cyclic reference to field bar:
+    ./cycle.cue:31:18
 [cycle] nonMonotonic.predicate: circular dependency in evaluation of conditionals: v.e changed after evaluation:
     ./cycle.cue:49:15
 nonMonotonic.predicate: circular dependency in evaluation of conditionals: v.e changed after evaluation:

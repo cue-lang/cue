@@ -1957,6 +1957,19 @@ func (c *OpContext) node(orig Node, x Expr, scalar bool, state Flags) *Vertex {
 	if ok && !isCyclePlaceholder(node.BaseValue) {
 		v = node.Value()
 	}
+	// An error which a task of node has raised becomes the value of node
+	// once it is finalized, and a lookup into it then gives that error.
+	// Give it now as well, so that the result does not depend on whether
+	// node is finalized before it is read. A task which is still waiting,
+	// such as a comprehension fed by this very lookup, has raised no error.
+	//
+	// A let is evaluated as it is read, whatever the order, and a let which
+	// refers to its own struct relies on being read despite its error.
+	if ok && node.state != nil && !node.Label.IsLet() {
+		if b := node.state.errs; b != nil {
+			v = b
+		}
+	}
 
 	switch nv := v.(type) {
 	case nil:

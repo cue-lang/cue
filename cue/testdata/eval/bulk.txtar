@@ -338,7 +338,7 @@ patternIncomplete: {
 			[(q.k & string)]: int
 			a: "x"
 		}
-		@test(err, code=incomplete, at=q, contains="cyclic reference", incorrect)
+		@test(err, code=cycle, at=q, contains="cyclic reference", incorrect)
 		@test(eq:todo, p=1, {q: k: "zz", p: a: "x"},
 			hint="the label is evaluated in finalize mode rather than yielding")
 	}
@@ -451,12 +451,9 @@ patternIncomplete: {
 [cycle] patternIncomplete.cycleUnify.p: invalid pattern label: cyclic reference to field foo:
     ./incomplete.cue:79:6
     ./incomplete.cue:79:8
-[incomplete] patternIncomplete.labelDepFirst.q: cyclic reference to field k:
-    ./incomplete.cue:89:21
-    ./incomplete.cue:89:3
-patternIncomplete.labelDepFirst.q.k: cyclic reference to field k:
-    ./incomplete.cue:89:21
-    ./incomplete.cue:89:3
+[cycle] patternIncomplete.labelDepFirst.p: invalid pattern label: cyclic reference to field k:
+    ./incomplete.cue:91:6
+    ./incomplete.cue:91:8
 [cycle] patternIncomplete.labelDepFirst.p: invalid pattern label: cyclic reference to field k:
     ./incomplete.cue:91:6
     ./incomplete.cue:91:8

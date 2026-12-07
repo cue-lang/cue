@@ -174,19 +174,18 @@ issue3967: {
 	})
 }
 -- out/errors.txt --
-[cycle] issue3967.error.nested.out: undefined field: kind:
-    ./in.cue:131:17
-    ./in.cue:117:3
-    ./in.cue:121:3
+[cycle] issue3967.error.nested.out.oneOrTwo.two: circular dependency in evaluation of conditionals: X.oneOrTwo.two.optional changed after evaluation:
+    ./in.cue:124:9
+issue3967.error.nested.out.oneOrTwo: 2 errors in empty disjunction::
+    ./in.cue:131:6
+issue3967.error.nested.out.oneOrTwo.two: field not allowed:
+    ./in.cue:131:6
+    ./in.cue:117:13
 [cycle] issue3967.error.local.out.oneOrTwo: 2 errors in empty disjunction::
     ./in.cue:147:8
 issue3967.error.local.out.oneOrTwo.two: field not allowed:
     ./in.cue:147:8
     ./in.cue:143:14
-issue3967.error.local.out.oneOrTwo: undefined field: kind:
-    ./in.cue:147:10
-    ./in.cue:143:4
-    ./in.cue:146:4
 issue3967.error.local.out.oneOrTwo.two: circular dependency in evaluation of conditionals: X.two.optional changed after evaluation:
     ./in.cue:149:10
 -- out/eval/stats --

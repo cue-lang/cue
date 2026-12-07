@@ -232,9 +232,8 @@ large: {
 -- out/errors.txt --
 [cycle] minimal.a: cyclic reference to field port:
     ./in.cue:13:8
-[cycle] minimal.b: undefined field: port:
-    ./in.cue:21:8
-    ./in.cue:12:2
+[cycle] minimal.a: cyclic reference to field port:
+    ./in.cue:13:8
 [cycle] minimal.ra: undefined field: port:
     ./in.cue:29:16
     ./in.cue:20:2
@@ -243,12 +242,8 @@ large: {
     ./in.cue:12:2
 [cycle] smallA.p1a.#Y: cyclic reference to field port:
     ./in.cue:48:50
-[cycle] smallA.p1a.#X: undefined field: port:
-    ./in.cue:51:10
-    ./in.cue:48:3
-smallA.p1a.#X: undefined field: port:
-    ./in.cue:54:10
-    ./in.cue:48:3
+[cycle] smallA.p1a.#Y: cyclic reference to field port:
+    ./in.cue:48:50
 [cycle] smallA.p1b.#Y: cyclic reference to field port:
     ./in.cue:69:50
 [cycle] smallA.p1b.#X: undefined field: port:
@@ -260,9 +255,9 @@ smallA.p1b.#X: undefined field: port:
 [cycle] medium.p1a.#Y: undefined field: port:
     ./in.cue:88:50
     ./in.cue:100:3
-[cycle] medium.p1a.Y: undefined field: port:
-    ./in.cue:95:10
-    ./in.cue:88:3
+[cycle] medium.p1a.#Y: undefined field: port:
+    ./in.cue:88:50
+    ./in.cue:100:3
 [cycle] medium.p1a.#X: cyclic reference to field port:
     ./in.cue:104:9
 medium.p1a.#X: cyclic reference to field port:
@@ -277,12 +272,9 @@ medium.p1a.#X: cyclic reference to field port:
     ./in.cue:125:17
 medium.p1b.#X: cyclic reference to field port:
     ./in.cue:128:16
-[cycle] large.p1a.Y: undefined field: userinfo:
-    ./in.cue:167:10
-    ./in.cue:178:3
-large.p1a.Y: undefined field: port:
-    ./in.cue:173:10
-    ./in.cue:178:3
+[cycle] large.p1a.X: undefined field: port:
+    ./in.cue:146:33
+    ./in.cue:148:3
 [cycle] large.p1a.X: undefined field: port:
     ./in.cue:146:33
     ./in.cue:148:3

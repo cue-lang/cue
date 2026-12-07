@@ -40,7 +40,7 @@ readField: {
 	// Each kind of incomplete error.
 	forClause: {
 		readerFirst: {
-			x: y.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: y.name @test(err, code=incomplete, contains="cannot range over top")
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -56,7 +56,7 @@ readField: {
 	}
 	ifClause: {
 		readerFirst: {
-			x: y.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="incomplete bool")
+			x: y.name @test(err, code=incomplete, contains="incomplete bool")
 			y: {
 				name: "n"
 				if b {top}
@@ -72,7 +72,7 @@ readField: {
 	}
 	dynamicField: {
 		readerFirst: {
-			x: y.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="key value of dynamic field must be concrete")
+			x: y.name @test(err, code=incomplete, contains="key value of dynamic field must be concrete")
 			y: {
 				name: "n"
 				(s):  1
@@ -88,7 +88,7 @@ readField: {
 	}
 	embedding: {
 		readerFirst: {
-			x: y.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="top.foo undefined as top is incomplete")
+			x: y.name @test(err, code=incomplete, contains="top.foo undefined as top is incomplete")
 			y: {
 				name: "n"
 				top.foo
@@ -104,7 +104,7 @@ readField: {
 	}
 	list: {
 		readerFirst: {
-			x: y[0] @test(eq, 1, incorrect) @test(err:todo, code=incomplete, contains="incomplete bool")
+			x: y[0] @test(err, code=incomplete, contains="incomplete bool")
 			y: [1, if b {2}] @test(err, code=incomplete, contains="incomplete bool")
 		}
 		structFirst: {
@@ -116,7 +116,7 @@ readField: {
 	// Each way of reading.
 	index: {
 		readerFirst: {
-			x: y["name"] @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: y["name"] @test(err, code=incomplete, contains="cannot range over top")
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -132,7 +132,7 @@ readField: {
 	}
 	nested: {
 		readerFirst: {
-			x: y.sub.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: y.sub.name @test(err, code=incomplete, contains="cannot range over top")
 			y: sub: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -148,7 +148,7 @@ readField: {
 	}
 	throughParent: {
 		readerFirst: {
-			x: y.sub.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: y.sub.name @test(err, code=incomplete, contains="cannot range over top")
 			y: {
 				sub: name: "n"
 				for k, v in top {(k): v}
@@ -164,7 +164,7 @@ readField: {
 	}
 	shared: {
 		readerFirst: {
-			x: w.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: w.name @test(err, code=incomplete, contains="cannot range over top")
 			w: y      @test(err, code=incomplete)
 			y: {
 				name: "n"
@@ -182,7 +182,7 @@ readField: {
 	}
 	unshared: {
 		readerFirst: {
-			x: w.name           @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: w.name           @test(err, code=incomplete, contains="cannot range over top")
 			w: y & __no_sharing @test(err, code=incomplete)
 			y: {
 				name: "n"
@@ -200,8 +200,8 @@ readField: {
 	}
 	defAndHidden: {
 		readerFirst: {
-			d: #y.#D @test(eq, 1, incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
-			h: #y._h @test(eq, 2, incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			d: #y.#D @test(err, code=incomplete, contains="cannot range over top")
+			h: #y._h @test(err, code=incomplete, contains="cannot range over top")
 			#y: {
 				#D: 1
 				_h: 2
@@ -226,7 +226,7 @@ readField: {
 	}
 	exists: {
 		readerFirst: {
-			x: y.name != _|_ @test(eq, true, incorrect) @test(eq:todo, false)
+			x: y.name != _|_ @test(eq, false)
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -242,7 +242,7 @@ readField: {
 	}
 	missing: {
 		readerFirst: {
-			x: y.other @test(err, code=incomplete, contains="undefined field: other", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			x: y.other @test(err, code=incomplete, contains="cannot range over top")
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -261,7 +261,7 @@ readField: {
 	// both pick the same data.
 	disjunct: {
 		readerFirst: {
-			x: *{name: y.name} | {other: 1} @test(eq, *{name: "n"} | {other: 1}, incorrect) @test(eq:todo, {other: 1})
+			x: *{name: y.name} | {other: 1} @test(eq, {other: 1})
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -337,7 +337,7 @@ readField: {
 	waitingAndFailing: {
 		readerFirst: {
 			failLast: {
-				p: y.env == "prod" @test(eq, true, incorrect) @test(err:todo, code=incomplete, contains="incomplete bool")
+				p: y.env == "prod" @test(err, code=incomplete, contains="incomplete bool")
 				y: {
 					env: "prod"
 					if p {top}
@@ -345,7 +345,7 @@ readField: {
 				} @test(err, code=incomplete, contains="incomplete bool")
 			}
 			failFirst: {
-				p: y.env == "prod" @test(eq, true, incorrect) @test(err:todo, code=incomplete, contains="incomplete bool")
+				p: y.env == "prod" @test(err, code=incomplete, contains="incomplete bool")
 				y: {
 					env: "prod"
 					if b {top}
@@ -368,7 +368,7 @@ readField: {
 					if b {top}
 					if p {top}
 				} @test(err, code=incomplete, contains="incomplete bool")
-				p: y.env == "prod" @test(eq, true, incorrect) @test(err:todo, code=incomplete, contains="incomplete bool")
+				p: y.env == "prod" @test(err, code=incomplete, contains="incomplete bool")
 			}
 		}
 	}
@@ -379,7 +379,7 @@ readField: {
 		y: {
 			name: "n"
 			for k, v in top {(k): v}
-			other: y.name @test(eq, "n", incorrect) @test(err:todo, code=incomplete, contains="cannot range over top")
+			other: y.name @test(err, code=incomplete, contains="cannot range over top")
 			plain: name   @test(eq, "n")
 		} @test(err, code=incomplete, contains="cannot range over top")
 	}
@@ -406,8 +406,8 @@ readField: {
 	conflictDefAndHidden: {
 		five: 5
 		readerFirst: {
-			d: y.#D @test(eq, 1, incorrect) @test(err:todo, code=eval)
-			h: y._h @test(eq, 2, incorrect) @test(err:todo, code=eval)
+			d: y.#D @test(err, code=eval)
+			h: y._h @test(err, code=eval)
 			y: {
 				#D: 1
 				_h: 2
@@ -449,7 +449,7 @@ readField: {
 	cycleCondition: {
 		c: !c
 		readerFirst: {
-			x: y.name @test(eq, "n", incorrect) @test(err:todo, code=cycle, contains="cycle with field: c")
+			x: y.name @test(err, code=cycle, contains="cycle with field: c")
 			y: {
 				name: "n"
 				if c {top}
@@ -494,7 +494,7 @@ issue4608: {
 			list: [{name: y.name, kind: "b"}]
 			if len(list) > 0 {nonempty: true}
 			out: 1
-		} @test(eq, {list: [{name: "n", kind: "b"}], nonempty: true, out: 1}, incorrect) @test(err:todo, code=incomplete)
+		} @test(err, code=incomplete)
 		y: {
 			name: "n"
 			for k, v in z {(k): v}
@@ -532,16 +532,23 @@ issue4608: {
     ./in.cue:29:11
 [incomplete] readField.forClause.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:45:17
+[incomplete] readField.forClause.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:45:17
 [incomplete] readField.forClause.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:51:17
 [incomplete] readField.forClause.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:51:17
 [incomplete] readField.ifClause.readerFirst.y: incomplete bool: bool:
     ./in.cue:35:7
-[incomplete] readField.ifClause.structFirst.y: incomplete bool: bool:
+[incomplete] readField.ifClause.readerFirst.y: incomplete bool: bool:
     ./in.cue:35:7
 [incomplete] readField.ifClause.structFirst.y: incomplete bool: bool:
     ./in.cue:35:7
+[incomplete] readField.ifClause.structFirst.y: incomplete bool: bool:
+    ./in.cue:35:7
+[incomplete] readField.dynamicField.readerFirst.y: key value of dynamic field must be concrete, found string:
+    ./in.cue:77:6
+    ./in.cue:36:7
 [incomplete] readField.dynamicField.readerFirst.y: key value of dynamic field must be concrete, found string:
     ./in.cue:77:6
     ./in.cue:36:7
@@ -553,10 +560,14 @@ issue4608: {
     ./in.cue:36:7
 [incomplete] readField.embedding.readerFirst.y: top.foo undefined as top is incomplete (type _):
     ./in.cue:93:5
+[incomplete] readField.embedding.readerFirst.y: top.foo undefined as top is incomplete (type _):
+    ./in.cue:93:5
 [incomplete] readField.embedding.structFirst.y: top.foo undefined as top is incomplete (type _):
     ./in.cue:99:5
 [incomplete] readField.embedding.structFirst.y: top.foo undefined as top is incomplete (type _):
     ./in.cue:99:5
+[incomplete] readField.list.readerFirst.y: incomplete bool: bool:
+    ./in.cue:35:7
 [incomplete] readField.list.readerFirst.y: incomplete bool: bool:
     ./in.cue:35:7
 [incomplete] readField.list.structFirst.y: incomplete bool: bool:
@@ -565,10 +576,14 @@ issue4608: {
     ./in.cue:35:7
 [incomplete] readField.index.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:121:17
+[incomplete] readField.index.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:121:17
 [incomplete] readField.index.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:127:17
 [incomplete] readField.index.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:127:17
+[incomplete] readField.nested.readerFirst.y.sub: cannot range over top (incomplete type _):
+    ./in.cue:137:17
 [incomplete] readField.nested.readerFirst.y.sub: cannot range over top (incomplete type _):
     ./in.cue:137:17
 [incomplete] readField.nested.structFirst.y.sub: cannot range over top (incomplete type _):
@@ -577,10 +592,14 @@ issue4608: {
     ./in.cue:143:17
 [incomplete] readField.throughParent.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:153:17
+[incomplete] readField.throughParent.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:153:17
 [incomplete] readField.throughParent.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:159:17
 [incomplete] readField.throughParent.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:159:17
+[incomplete] readField.shared.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:170:17
 [incomplete] readField.shared.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:170:17
 [incomplete] readField.shared.readerFirst.y: cannot range over top (incomplete type _):
@@ -593,6 +612,8 @@ issue4608: {
     ./in.cue:176:17
 [incomplete] readField.unshared.readerFirst.w: cannot range over top (incomplete type _):
     ./in.cue:188:17
+[incomplete] readField.unshared.readerFirst.w: cannot range over top (incomplete type _):
+    ./in.cue:188:17
 [incomplete] readField.unshared.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:188:17
 [incomplete] readField.unshared.structFirst.y: cannot range over top (incomplete type _):
@@ -603,6 +624,10 @@ issue4608: {
     ./in.cue:194:17
 [incomplete] readField.defAndHidden.readerFirst.#y: cannot range over top (incomplete type _):
     ./in.cue:207:17
+[incomplete] readField.defAndHidden.readerFirst.#y: cannot range over top (incomplete type _):
+    ./in.cue:207:17
+[incomplete] readField.defAndHidden.readerFirst.#y: cannot range over top (incomplete type _):
+    ./in.cue:207:17
 [incomplete] readField.defAndHidden.structFirst.#y: cannot range over top (incomplete type _):
     ./in.cue:214:17
 [incomplete] readField.defAndHidden.structFirst.#y: cannot range over top (incomplete type _):
@@ -611,13 +636,12 @@ issue4608: {
     ./in.cue:214:17
 [incomplete] cannot range over top (incomplete type _):
     ./in.cue:223:16
-[cycle] readField.exists.readerFirst: circular dependency in evaluation of conditionals: y.name changed after evaluation:
-    ./in.cue:228:7
+[incomplete] readField.exists.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:231:17
 [incomplete] readField.exists.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:237:17
-[incomplete] readField.missing.readerFirst.x: undefined field: other:
-    ./in.cue:244:9
-    ./in.cue:245:4
+[incomplete] readField.missing.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:247:17
 [incomplete] readField.missing.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:247:17
 [incomplete] readField.missing.structFirst.y: cannot range over top (incomplete type _):
@@ -630,9 +654,15 @@ issue4608: {
     ./in.cue:272:17
 [incomplete] readField.waitingAndFailing.readerFirst.failLast.y: incomplete bool: bool:
     ./in.cue:35:7
+[incomplete] readField.waitingAndFailing.readerFirst.failLast.y: incomplete bool: bool:
+    ./in.cue:35:7
+[incomplete] readField.waitingAndFailing.readerFirst.failFirst.y: incomplete bool: bool:
+    ./in.cue:35:7
 [incomplete] readField.waitingAndFailing.readerFirst.failFirst.y: incomplete bool: bool:
     ./in.cue:35:7
 [incomplete] readField.waitingAndFailing.structFirst.failLast.y: incomplete bool: bool:
+    ./in.cue:35:7
+[incomplete] readField.waitingAndFailing.structFirst.failFirst.y: incomplete bool: bool:
     ./in.cue:35:7
 [incomplete] readField.waitingAndFailing.structFirst.failFirst.y: incomplete bool: bool:
     ./in.cue:35:7
@@ -650,6 +680,14 @@ issue4608: {
 [eval] readField.conflict.structFirst.y: conflicting values {name:"n",for k, v in top {k:v}} and [1] (mismatched types struct and list):
     ./in.cue:396:7
     ./in.cue:399:8
+[eval] readField.conflictDefAndHidden.readerFirst.y: conflicting values {#D:1,_h:2,n:3,five} and 5 (mismatched types struct and int):
+    ./in.cue:406:9
+    ./in.cue:410:7
+    ./in.cue:414:5
+[eval] readField.conflictDefAndHidden.readerFirst.y: conflicting values {#D:1,_h:2,n:3,five} and 5 (mismatched types struct and int):
+    ./in.cue:406:9
+    ./in.cue:410:7
+    ./in.cue:414:5
 [eval] readField.conflictDefAndHidden.readerFirst.y: conflicting values {#D:1,_h:2,n:3,five} and 5 (mismatched types struct and int):
     ./in.cue:406:9
     ./in.cue:410:7
@@ -674,12 +712,26 @@ issue4608: {
     ./in.cue:449:7
 [cycle] readField.cycleCondition.c: cycle with field: c:
     ./in.cue:449:7
+[cycle] readField.cycleCondition.c: cycle with field: c:
+    ./in.cue:449:7
 [incomplete] readField.pushedDown.readerFirst.y: incomplete bool: bool:
     ./in.cue:35:7
 [incomplete] readField.pushedDown.structFirst.y: incomplete bool: bool:
     ./in.cue:35:7
 [incomplete] readField.pushedDown.structFirst.y: incomplete bool: bool:
     ./in.cue:35:7
+[incomplete] issue4608.readerFirst.x.list.0.kind: conflicting values "a" and "b":
+    ./in.cue:492:37
+    ./in.cue:493:32
+issue4608.readerFirst.x.list: incompatible list lengths (0 and 1):
+    ./in.cue:492:11
+    ./in.cue:493:10
+issue4608.readerFirst.x.list: 4 errors in empty disjunction::
+    ./in.cue:494:11
+issue4608.readerFirst.x.list.0: 2 errors in empty disjunction::
+    ./in.cue:494:11
+issue4608.readerFirst.y: cannot range over z (incomplete type _):
+    ./in.cue:499:16
 [incomplete] issue4608.readerFirst.y: cannot range over z (incomplete type _):
     ./in.cue:499:16
 [incomplete] issue4608.structFirst.y: cannot range over z (incomplete type _):

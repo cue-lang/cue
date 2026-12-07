@@ -981,7 +981,7 @@ incompleteStruct: {
 		readerFirst: {
 			z: {
 				try {x: y.name?} else {x: "fallback"}
-			} @test(eq, {x: "n"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			} @test(err, at=x, code=incomplete)
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -1001,7 +1001,7 @@ incompleteStruct: {
 		readerFirst: {
 			z: {
 				try {x: y.other?} else {x: "fallback"}
-			} @test(eq, {x: "fallback"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			} @test(err, at=x, code=incomplete)
 			y: {
 				name: "n"
 				for k, v in top {(k): v}
@@ -1057,7 +1057,7 @@ incompleteStruct: {
 		readerFirst: {
 			z: {
 				try {x: y.bogus?} else {x: "fallback"}
-			} @test(err, at=x, code=eval)
+			} @test(err, at=x, code=incomplete)
 			y: close({name: "n", if b {top}}) @test(err, code=incomplete)
 		}
 		structFirst: {
@@ -1071,7 +1071,7 @@ incompleteStruct: {
 		readerFirst: {
 			z: {
 				try {x: y[0]?} else {x: "fallback"}
-			} @test(err, at=x, code=eval)
+			} @test(err, at=x, code=incomplete)
 			y: {name: "n", for k, v in top {(k): v}} @test(err, code=incomplete)
 		}
 		structFirst: {
@@ -1085,7 +1085,7 @@ incompleteStruct: {
 		readerFirst: {
 			z: {
 				try {x: y.foo?} else {x: "fallback"}
-			} @test(err, at=x, code=eval)
+			} @test(err, at=x, code=incomplete)
 			y: [1, if b {2}] @test(err, code=incomplete)
 		}
 		structFirst: {
@@ -1099,7 +1099,7 @@ incompleteStruct: {
 		readerFirst: {
 			z: {
 				try {x: y.foo?} else {x: "fallback"}
-			} @test(eq, {x: "fallback"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			} @test(err, at=x, code=incomplete)
 			y: s + "a" @test(err, code=incomplete)
 		}
 		structFirst: {
@@ -1212,10 +1212,14 @@ issue4483.guards: cannot reference optional field: b:
     ./in.cue:965:35
 [incomplete] incompleteStruct.present.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:986:17
+[incomplete] incompleteStruct.present.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:986:17
 [incomplete] incompleteStruct.present.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:992:17
 [incomplete] incompleteStruct.present.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:992:17
+[incomplete] incompleteStruct.missing.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1006:17
 [incomplete] incompleteStruct.missing.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1006:17
 [incomplete] incompleteStruct.missing.structFirst.y: cannot range over top (incomplete type _):
@@ -1228,40 +1232,41 @@ issue4483.guards: cannot reference optional field: b:
     ./in.cue:976:7
 [incomplete] incompleteStruct.missingPushedDown.structFirst.y: incomplete bool: bool:
     ./in.cue:976:7
-[incomplete] incompleteStruct.required.readerFirst.z.x: required field missing: req:
-    ./in.cue:1044:15
+[incomplete] incompleteStruct.required.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1046:31
 [incomplete] incompleteStruct.required.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1046:31
 [incomplete] incompleteStruct.required.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1049:31
 [incomplete] incompleteStruct.required.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1049:31
-[eval] incompleteStruct.closed.readerFirst.z.x: undefined field: bogus:
-    ./in.cue:1058:15
-    ./in.cue:1060:4
+[incomplete] incompleteStruct.closed.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
 [incomplete] incompleteStruct.closed.readerFirst.y: incomplete bool: bool:
     ./in.cue:976:7
 [incomplete] incompleteStruct.closed.structFirst.y: incomplete bool: bool:
     ./in.cue:976:7
 [incomplete] incompleteStruct.closed.structFirst.y: incomplete bool: bool:
     ./in.cue:976:7
-[eval] incompleteStruct.structIndex.readerFirst.z.x: invalid index 0 (found struct, want list):
-    ./in.cue:1072:15
+[incomplete] incompleteStruct.structIndex.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1074:31
 [incomplete] incompleteStruct.structIndex.readerFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1074:31
 [incomplete] incompleteStruct.structIndex.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1077:31
 [incomplete] incompleteStruct.structIndex.structFirst.y: cannot range over top (incomplete type _):
     ./in.cue:1077:31
-[eval] incompleteStruct.listSelector.readerFirst.z.x: undefined field: foo:
-    ./in.cue:1086:15
-    ./in.cue:1088:4
+[incomplete] incompleteStruct.listSelector.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
 [incomplete] incompleteStruct.listSelector.readerFirst.y: incomplete bool: bool:
     ./in.cue:976:7
 [incomplete] incompleteStruct.listSelector.structFirst.y: incomplete bool: bool:
     ./in.cue:976:7
 [incomplete] incompleteStruct.listSelector.structFirst.y: incomplete bool: bool:
     ./in.cue:976:7
+[incomplete] incompleteStruct.nonStruct.readerFirst.y: non-concrete value string in operand to +:
+    ./in.cue:1102:7
+    ./in.cue:977:7
 [incomplete] incompleteStruct.nonStruct.readerFirst.y: non-concrete value string in operand to +:
     ./in.cue:1102:7
     ./in.cue:977:7

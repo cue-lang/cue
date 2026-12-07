@@ -29,6 +29,490 @@ incompleteIndex: {
 	top: _
 	a:   [1][top]
 }
+
+// A selector or index into a struct or list which has an incomplete error of
+// its own gives that error, whether the struct or its reader comes first.
+readField: {
+	b:   bool
+	s:   string
+	top: _
+
+	// Each kind of incomplete error.
+	forClause: {
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: y.name
+		}
+	}
+	ifClause: {
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				if b {top}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				if b {top}
+			}
+			x: y.name
+		}
+	}
+	dynamicField: {
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				(s):  1
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				(s):  1
+			}
+			x: y.name
+		}
+	}
+	embedding: {
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				top.foo
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				top.foo
+			}
+			x: y.name
+		}
+	}
+	list: {
+		readerFirst: {
+			x: y[0]
+			y: [1, if b {2}]
+		}
+		structFirst: {
+			y: [1, if b {2}]
+			x: y[0]
+		}
+	}
+
+	// Each way of reading.
+	index: {
+		readerFirst: {
+			x: y["name"]
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: y["name"]
+		}
+	}
+	nested: {
+		readerFirst: {
+			x: y.sub.name
+			y: sub: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: sub: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: y.sub.name
+		}
+	}
+	throughParent: {
+		readerFirst: {
+			x: y.sub.name
+			y: {
+				sub: name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				sub: name: "n"
+				for k, v in top {(k): v}
+			}
+			x: y.sub.name
+		}
+	}
+	shared: {
+		readerFirst: {
+			x: w.name
+			w: y
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			w: y
+			x: w.name
+		}
+	}
+	unshared: {
+		readerFirst: {
+			x: w.name
+			w: y & __no_sharing
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			w: y & __no_sharing
+			x: w.name
+		}
+	}
+	defAndHidden: {
+		readerFirst: {
+			d: #y.#D
+			h: #y._h
+			#y: {
+				#D: 1
+				_h: 2
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			#y: {
+				#D: 1
+				_h: 2
+				for k, v in top {(k): v}
+			}
+			d: #y.#D
+			h: #y._h
+		}
+	}
+	inline: {
+		x: {
+			name: "n"
+			for k, v in top {(k): v}
+		}.name
+	}
+	exists: {
+		readerFirst: {
+			x: y.name != _|_
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: y.name != _|_
+		}
+	}
+	missing: {
+		readerFirst: {
+			x: y.other
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: y.other
+		}
+	}
+
+	// A disjunct which reads the field is incomplete in both orders, so
+	// both pick the same data.
+	disjunct: {
+		readerFirst: {
+			x: *{name: y.name} | {other: 1}
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: *{name: y.name} | {other: 1}
+		}
+	}
+
+	// A comprehension which waits for a reader of its own struct is not an
+	// error of that struct.
+	feedsOwnGuard: {
+		readerFirst: {
+			p:   y.env == "prod"
+			y: {
+				env: "prod"
+				if p {top}
+			}
+		}
+		structFirst: {
+			y: {
+				env: "prod"
+				if p {top}
+			}
+			p:   y.env == "prod"
+		}
+	}
+
+	// The same holds when the comprehension only declares fields, and when
+	// the reader is reached through another field.
+	feedsOwnGuardPushedDown: {
+		readerFirst: {
+			p: y.env == "prod"
+			y: {
+				env: "prod"
+				if p {replicas: 3}
+			}
+		}
+		structFirst: {
+			y: {
+				env: "prod"
+				if p {replicas: 3}
+			}
+			p: y.env == "prod"
+		}
+	}
+	feedsOwnGuardIndirect: {
+		readerFirst: {
+			p: q
+			q: y.env == "prod"
+			y: {
+				env: "prod"
+				if p {replicas: 3}
+			}
+		}
+		structFirst: {
+			y: {
+				env: "prod"
+				if p {replicas: 3}
+			}
+			q: y.env == "prod"
+			p: q
+		}
+	}
+
+	// A struct with one comprehension which waits for its reader and one
+	// which fails is an error, whichever of the two comes first.
+	waitingAndFailing: {
+		readerFirst: {
+			failLast: {
+				p: y.env == "prod"
+				y: {
+					env: "prod"
+					if p {top}
+					if b {top}
+				}
+			}
+			failFirst: {
+				p: y.env == "prod"
+				y: {
+					env: "prod"
+					if b {top}
+					if p {top}
+				}
+			}
+		}
+		structFirst: {
+			failLast: {
+				y: {
+					env: "prod"
+					if p {top}
+					if b {top}
+				}
+				p: y.env == "prod"
+			}
+			failFirst: {
+				y: {
+					env: "prod"
+					if b {top}
+					if p {top}
+				}
+				p: y.env == "prod"
+			}
+		}
+	}
+
+	// A field of the struct which reads a sibling through the struct itself
+	// selects from an error as well; a plain reference does not.
+	selfReference: {
+		y: {
+			name: "n"
+			for k, v in top {(k): v}
+			other: y.name
+			plain: name
+		}
+	}
+
+	// A permanent error is reported in both orders as well.
+	conflict: {
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			} & [1]
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			} & [1]
+			x: y.name
+		}
+	}
+
+	// Definitions and hidden fields of a struct with a permanent error.
+	conflictDefAndHidden: {
+		five: 5
+		readerFirst: {
+			d: y.#D
+			h: y._h
+			y: {
+				#D: 1
+				_h: 2
+				n:  3
+				five
+			}
+		}
+		structFirst: {
+			y: {
+				#D: 1
+				_h: 2
+				n:  3
+				five
+			}
+			d: y.#D
+			h: y._h
+		}
+	}
+
+	// A let is evaluated as it is read, so it has no error yet either.
+	letClause: {
+		readerFirst: {
+			x: Y.name
+			let Y = {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			let Y = {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			x: Y.name
+		}
+	}
+
+	// A cycle error of the struct is given to its readers as well.
+	cycleCondition: {
+		c: !c
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				if c {top}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				if c {top}
+			}
+			x: y.name
+		}
+	}
+
+	// A comprehension whose body only declares fields is pushed down to
+	// those fields, so its struct has no error yet when read first.
+	pushedDown: {
+		readerFirst: {
+			x: y.name
+			y: {
+				name: "n"
+				if b {other: 1}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				if b {other: 1}
+			}
+			x: y.name
+		}
+	}
+}
+
+// A disjunct reading a field of a struct with an incomplete error is
+// incomplete in either order of x and y.
+issue4608: {
+	z: _
+	readerFirst: {
+		x: {
+			list: *[] | [...{name: _, {kind: "a"} | {kind: "b"}}]
+			list: [{name: y.name, kind: "b"}]
+			if len(list) > 0 {nonempty: true}
+			out: 1
+		}
+		y: {
+			name: "n"
+			for k, v in z {(k): v}
+		}
+	}
+	structFirst: {
+		y: {
+			name: "n"
+			for k, v in z {(k): v}
+		}
+		x: {
+			list: *[] | [...{name: _, {kind: "a"} | {kind: "b"}}]
+			list: [{name: y.name, kind: "b"}]
+			if len(list) > 0 {nonempty: true}
+			out: 1
+		}
+	}
+}
 -- out/compile --
 --- in.cue
 {
@@ -60,5 +544,611 @@ incompleteIndex: {
     a: [
       1,
     ][〈0;top〉]
+  }
+  readField: {
+    b: bool
+    s: string
+    top: _
+    forClause: {
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: 〈0;y〉.name
+      }
+    }
+    ifClause: {
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            〈4;top〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            〈4;top〉
+          }
+        }
+        x: 〈0;y〉.name
+      }
+    }
+    dynamicField: {
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: {
+          name: "n"
+          〈3;s〉: 1
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          〈3;s〉: 1
+        }
+        x: 〈0;y〉.name
+      }
+    }
+    embedding: {
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: {
+          name: "n"
+          〈3;top〉.foo
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          〈3;top〉.foo
+        }
+        x: 〈0;y〉.name
+      }
+    }
+    list: {
+      readerFirst: {
+        x: 〈0;y〉[0]
+        y: [
+          1,
+          if 〈3;b〉 {
+            2
+          },
+        ]
+      }
+      structFirst: {
+        y: [
+          1,
+          if 〈3;b〉 {
+            2
+          },
+        ]
+        x: 〈0;y〉[0]
+      }
+    }
+    index: {
+      readerFirst: {
+        x: 〈0;y〉["name"]
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: 〈0;y〉["name"]
+      }
+    }
+    nested: {
+      readerFirst: {
+        x: 〈0;y〉.sub.name
+        y: {
+          sub: {
+            name: "n"
+            for k, v in 〈4;top〉 {
+              〈1;k〉: 〈1;v〉
+            }
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          sub: {
+            name: "n"
+            for k, v in 〈4;top〉 {
+              〈1;k〉: 〈1;v〉
+            }
+          }
+        }
+        x: 〈0;y〉.sub.name
+      }
+    }
+    throughParent: {
+      readerFirst: {
+        x: 〈0;y〉.sub.name
+        y: {
+          sub: {
+            name: "n"
+          }
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          sub: {
+            name: "n"
+          }
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: 〈0;y〉.sub.name
+      }
+    }
+    shared: {
+      readerFirst: {
+        x: 〈0;w〉.name
+        w: 〈0;y〉
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        w: 〈0;y〉
+        x: 〈0;w〉.name
+      }
+    }
+    unshared: {
+      readerFirst: {
+        x: 〈0;w〉.name
+        w: (〈0;y〉 & _|_(no sharing))
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        w: (〈0;y〉 & _|_(no sharing))
+        x: 〈0;w〉.name
+      }
+    }
+    defAndHidden: {
+      readerFirst: {
+        d: 〈0;#y〉.#D
+        h: 〈0;#y〉._h
+        #y: {
+          #D: 1
+          _h: 2
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        #y: {
+          #D: 1
+          _h: 2
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        d: 〈0;#y〉.#D
+        h: 〈0;#y〉._h
+      }
+    }
+    inline: {
+      x: {
+        name: "n"
+        for k, v in 〈2;top〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }.name
+    }
+    exists: {
+      readerFirst: {
+        x: (〈0;y〉.name != _|_(explicit error (_|_ literal) in source))
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: (〈0;y〉.name != _|_(explicit error (_|_ literal) in source))
+      }
+    }
+    missing: {
+      readerFirst: {
+        x: 〈0;y〉.other
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: 〈0;y〉.other
+      }
+    }
+    disjunct: {
+      readerFirst: {
+        x: (*{
+          name: 〈1;y〉.name
+        }|{
+          other: 1
+        })
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: (*{
+          name: 〈1;y〉.name
+        }|{
+          other: 1
+        })
+      }
+    }
+    feedsOwnGuard: {
+      readerFirst: {
+        p: (〈0;y〉.env == "prod")
+        y: {
+          env: "prod"
+          if 〈1;p〉 {
+            〈4;top〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          env: "prod"
+          if 〈1;p〉 {
+            〈4;top〉
+          }
+        }
+        p: (〈0;y〉.env == "prod")
+      }
+    }
+    feedsOwnGuardPushedDown: {
+      readerFirst: {
+        p: (〈0;y〉.env == "prod")
+        y: {
+          env: "prod"
+          if 〈1;p〉 {
+            replicas: 3
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          env: "prod"
+          if 〈1;p〉 {
+            replicas: 3
+          }
+        }
+        p: (〈0;y〉.env == "prod")
+      }
+    }
+    feedsOwnGuardIndirect: {
+      readerFirst: {
+        p: 〈0;q〉
+        q: (〈0;y〉.env == "prod")
+        y: {
+          env: "prod"
+          if 〈1;p〉 {
+            replicas: 3
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          env: "prod"
+          if 〈1;p〉 {
+            replicas: 3
+          }
+        }
+        q: (〈0;y〉.env == "prod")
+        p: 〈0;q〉
+      }
+    }
+    waitingAndFailing: {
+      readerFirst: {
+        failLast: {
+          p: (〈0;y〉.env == "prod")
+          y: {
+            env: "prod"
+            if 〈1;p〉 {
+              〈5;top〉
+            }
+            if 〈4;b〉 {
+              〈5;top〉
+            }
+          }
+        }
+        failFirst: {
+          p: (〈0;y〉.env == "prod")
+          y: {
+            env: "prod"
+            if 〈4;b〉 {
+              〈5;top〉
+            }
+            if 〈1;p〉 {
+              〈5;top〉
+            }
+          }
+        }
+      }
+      structFirst: {
+        failLast: {
+          y: {
+            env: "prod"
+            if 〈1;p〉 {
+              〈5;top〉
+            }
+            if 〈4;b〉 {
+              〈5;top〉
+            }
+          }
+          p: (〈0;y〉.env == "prod")
+        }
+        failFirst: {
+          y: {
+            env: "prod"
+            if 〈4;b〉 {
+              〈5;top〉
+            }
+            if 〈1;p〉 {
+              〈5;top〉
+            }
+          }
+          p: (〈0;y〉.env == "prod")
+        }
+      }
+    }
+    selfReference: {
+      y: {
+        name: "n"
+        for k, v in 〈2;top〉 {
+          〈1;k〉: 〈1;v〉
+        }
+        other: 〈1;y〉.name
+        plain: 〈0;name〉
+      }
+    }
+    conflict: {
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: ({
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        } & [
+          1,
+        ])
+      }
+      structFirst: {
+        y: ({
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        } & [
+          1,
+        ])
+        x: 〈0;y〉.name
+      }
+    }
+    conflictDefAndHidden: {
+      five: 5
+      readerFirst: {
+        d: 〈0;y〉.#D
+        h: 〈0;y〉._h
+        y: {
+          #D: 1
+          _h: 2
+          n: 3
+          〈2;five〉
+        }
+      }
+      structFirst: {
+        y: {
+          #D: 1
+          _h: 2
+          n: 3
+          〈2;five〉
+        }
+        d: 〈0;y〉.#D
+        h: 〈0;y〉._h
+      }
+    }
+    letClause: {
+      readerFirst: {
+        x: 〈0;let Y#1〉.name
+        let Y#1multi = {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        let Y#2multi = {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        x: 〈0;let Y#2〉.name
+      }
+    }
+    cycleCondition: {
+      c: !〈0;c〉
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: {
+          name: "n"
+          if 〈2;c〉 {
+            〈4;top〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          if 〈2;c〉 {
+            〈4;top〉
+          }
+        }
+        x: 〈0;y〉.name
+      }
+    }
+    pushedDown: {
+      readerFirst: {
+        x: 〈0;y〉.name
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        }
+        x: 〈0;y〉.name
+      }
+    }
+  }
+  issue4608: {
+    z: _
+    readerFirst: {
+      x: {
+        list: (*[]|[
+          ...{
+            name: _
+            ({
+              kind: "a"
+            }|{
+              kind: "b"
+            })
+          },
+        ])
+        list: [
+          {
+            name: 〈3;y〉.name
+            kind: "b"
+          },
+        ]
+        if (len(〈0;list〉) > 0) {
+          nonempty: true
+        }
+        out: 1
+      }
+      y: {
+        name: "n"
+        for k, v in 〈2;z〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+    }
+    structFirst: {
+      y: {
+        name: "n"
+        for k, v in 〈2;z〉 {
+          〈1;k〉: 〈1;v〉
+        }
+      }
+      x: {
+        list: (*[]|[
+          ...{
+            name: _
+            ({
+              kind: "a"
+            }|{
+              kind: "b"
+            })
+          },
+        ])
+        list: [
+          {
+            name: 〈3;y〉.name
+            kind: "b"
+          },
+        ]
+        if (len(〈0;list〉) > 0) {
+          nonempty: true
+        }
+        out: 1
+      }
+    }
   }
 }

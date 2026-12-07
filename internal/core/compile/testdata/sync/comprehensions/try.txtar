@@ -868,6 +868,181 @@ issue4483: {
 	}
 }
 
+// =============================================================================
+// Optional selector into a struct with an incomplete error
+// =============================================================================
+
+// A struct with an incomplete error may still get any field, so reading one
+// via ? is incomplete whether the struct or the try comes first.
+incompleteStruct: {
+	b:   bool
+	s:   string
+	top: _
+	present: {
+		readerFirst: {
+			z: {
+				try {x: y.name?} else {x: "fallback"}
+			}
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			z: {
+				try {x: y.name?} else {x: "fallback"}
+			}
+		}
+	}
+	missing: {
+		readerFirst: {
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			}
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			}
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			}
+		}
+	}
+	// The comprehension is pushed down to the field it declares, which the
+	// struct may thus still get.
+	missingPushedDown: {
+		readerFirst: {
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			}
+			y: {
+				name: "n"
+				if b {other: 1}
+			}
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				if b {other: 1}
+			}
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			}
+		}
+	}
+	required: {
+		readerFirst: {
+			z: {
+				try {x: y.req?} else {x: "fallback"}
+			}
+			y: {req!: int, for k, v in top {(k): v}}
+		}
+		structFirst: {
+			y: {req!: int, for k, v in top {(k): v}}
+			z: {
+				try {x: y.req?} else {x: "fallback"}
+			}
+		}
+	}
+	closed: {
+		readerFirst: {
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			}
+			y: close({name: "n", if b {top}})
+		}
+		structFirst: {
+			y: close({name: "n", if b {top}})
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			}
+		}
+	}
+	structIndex: {
+		readerFirst: {
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			}
+			y: {name: "n", for k, v in top {(k): v}}
+		}
+		structFirst: {
+			y: {name: "n", for k, v in top {(k): v}}
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			}
+		}
+	}
+	listSelector: {
+		readerFirst: {
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			}
+			y: [1, if b {2}]
+		}
+		structFirst: {
+			y: [1, if b {2}]
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			}
+		}
+	}
+	nonStruct: {
+		readerFirst: {
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			}
+			y: s + "a"
+		}
+		structFirst: {
+			y: s + "a"
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			}
+		}
+	}
+	// A lookup which can never succeed, into a struct whose comprehension is
+	// pushed down as in missingPushedDown. A permanent error would do as well
+	// as an incomplete one, but both orders must agree.
+	closedPushedDown: {
+		readerFirst: {
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			}
+			y: close({name: "n", if b {other: 1}})
+		}
+		structFirst: {
+			y: close({name: "n", if b {other: 1}})
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			}
+		}
+	}
+	structIndexPushedDown: {
+		readerFirst: {
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			}
+			y: {name: "n", if b {other: 1}}
+		}
+		structFirst: {
+			y: {name: "n", if b {other: 1}}
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			}
+		}
+	}
+}
+
 -- out/compile --
 --- in.cue
 {
@@ -1972,6 +2147,321 @@ issue4483: {
         value: 1
       } if (〈0;y〉.value > 〈1;b〉) {
         out: 〈1;y〉
+      }
+    }
+  }
+  incompleteStruct: {
+    b: bool
+    s: string
+    top: _
+    present: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.name?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        z: {
+          try {
+            x: 〈2;y〉.name?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    missing: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.other?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        z: {
+          try {
+            x: 〈2;y〉.other?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    missingPushedDown: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.other?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        }
+        z: {
+          try {
+            x: 〈2;y〉.other?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    required: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.req?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: {
+          req!: int
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          req!: int
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        z: {
+          try {
+            x: 〈2;y〉.req?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    closed: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.bogus?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: close({
+          name: "n"
+          if 〈3;b〉 {
+            〈4;top〉
+          }
+        })
+      }
+      structFirst: {
+        y: close({
+          name: "n"
+          if 〈3;b〉 {
+            〈4;top〉
+          }
+        })
+        z: {
+          try {
+            x: 〈2;y〉.bogus?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    structIndex: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉[0]?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          for k, v in 〈3;top〉 {
+            〈1;k〉: 〈1;v〉
+          }
+        }
+        z: {
+          try {
+            x: 〈2;y〉[0]?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    listSelector: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.foo?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: [
+          1,
+          if 〈3;b〉 {
+            2
+          },
+        ]
+      }
+      structFirst: {
+        y: [
+          1,
+          if 〈3;b〉 {
+            2
+          },
+        ]
+        z: {
+          try {
+            x: 〈2;y〉.foo?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    nonStruct: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.foo?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: (〈2;s〉 + "a")
+      }
+      structFirst: {
+        y: (〈2;s〉 + "a")
+        z: {
+          try {
+            x: 〈2;y〉.foo?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    closedPushedDown: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉.bogus?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: close({
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        })
+      }
+      structFirst: {
+        y: close({
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        })
+        z: {
+          try {
+            x: 〈2;y〉.bogus?
+          } else {
+            x: "fallback"
+          }
+        }
+      }
+    }
+    structIndexPushedDown: {
+      readerFirst: {
+        z: {
+          try {
+            x: 〈2;y〉[0]?
+          } else {
+            x: "fallback"
+          }
+        }
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        }
+      }
+      structFirst: {
+        y: {
+          name: "n"
+          if 〈3;b〉 {
+            other: 1
+          }
+        }
+        z: {
+          try {
+            x: 〈2;y〉[0]?
+          } else {
+            x: "fallback"
+          }
+        }
       }
     }
   }

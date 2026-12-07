@@ -967,6 +967,181 @@ issue4483: {
 	} @test(err, code=incomplete, contains="cannot reference optional field: a")
 }
 
+// =============================================================================
+// Optional selector into a struct with an incomplete error
+// =============================================================================
+
+// A struct with an incomplete error may still get any field, so reading one
+// via ? is incomplete whether the struct or the try comes first.
+incompleteStruct: {
+	b:   bool
+	s:   string
+	top: _
+	present: {
+		readerFirst: {
+			z: {
+				try {x: y.name?} else {x: "fallback"}
+			} @test(eq, {x: "n"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			} @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			} @test(err, code=incomplete)
+			z: {
+				try {x: y.name?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	missing: {
+		readerFirst: {
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			} @test(eq, {x: "fallback"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			} @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				for k, v in top {(k): v}
+			} @test(err, code=incomplete)
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	// The comprehension is pushed down to the field it declares, which the
+	// struct may thus still get.
+	missingPushedDown: {
+		readerFirst: {
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			} @test(eq, {x: "fallback"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			y: {
+				name: "n"
+				if b {other: 1}
+			} @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: {
+				name: "n"
+				if b {other: 1}
+			} @test(err, code=incomplete)
+			z: {
+				try {x: y.other?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	required: {
+		readerFirst: {
+			z: {
+				try {x: y.req?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+			y: {req!: int, for k, v in top {(k): v}} @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: {req!: int, for k, v in top {(k): v}} @test(err, code=incomplete)
+			z: {
+				try {x: y.req?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	closed: {
+		readerFirst: {
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			} @test(err, at=x, code=eval)
+			y: close({name: "n", if b {top}}) @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: close({name: "n", if b {top}}) @test(err, code=incomplete)
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	structIndex: {
+		readerFirst: {
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			} @test(err, at=x, code=eval)
+			y: {name: "n", for k, v in top {(k): v}} @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: {name: "n", for k, v in top {(k): v}} @test(err, code=incomplete)
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	listSelector: {
+		readerFirst: {
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			} @test(err, at=x, code=eval)
+			y: [1, if b {2}] @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: [1, if b {2}] @test(err, code=incomplete)
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	nonStruct: {
+		readerFirst: {
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			} @test(eq, {x: "fallback"}, incorrect) @test(err:todo, at=x, code=incomplete)
+			y: s + "a" @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: s + "a" @test(err, code=incomplete)
+			z: {
+				try {x: y.foo?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	// A lookup which can never succeed, into a struct whose comprehension is
+	// pushed down as in missingPushedDown. A permanent error would do as well
+	// as an incomplete one, but both orders must agree.
+	closedPushedDown: {
+		readerFirst: {
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			} @test(err, at=x, code=eval, incorrect) @test(err:todo, at=x, code=incomplete)
+			y: close({name: "n", if b {other: 1}}) @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: close({name: "n", if b {other: 1}}) @test(err, code=incomplete)
+			z: {
+				try {x: y.bogus?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+	structIndexPushedDown: {
+		readerFirst: {
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			} @test(err, at=x, code=eval, incorrect) @test(err:todo, at=x, code=incomplete)
+			y: {name: "n", if b {other: 1}} @test(err, code=incomplete)
+		}
+		structFirst: {
+			y: {name: "n", if b {other: 1}} @test(err, code=incomplete)
+			z: {
+				try {x: y[0]?} else {x: "fallback"}
+			} @test(err, at=x, code=incomplete)
+		}
+	}
+}
+
 -- out/errors.txt --
 [incomplete] requiredUnfilled.x: required field missing: a:
     ./in.cue:83:11
@@ -1035,6 +1210,84 @@ issue4483: {
     ./in.cue:963:35
 issue4483.guards: cannot reference optional field: b:
     ./in.cue:965:35
+[incomplete] incompleteStruct.present.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:986:17
+[incomplete] incompleteStruct.present.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:992:17
+[incomplete] incompleteStruct.present.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:992:17
+[incomplete] incompleteStruct.missing.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1006:17
+[incomplete] incompleteStruct.missing.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1012:17
+[incomplete] incompleteStruct.missing.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1012:17
+[incomplete] incompleteStruct.missingPushedDown.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.missingPushedDown.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.missingPushedDown.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.required.readerFirst.z.x: required field missing: req:
+    ./in.cue:1044:15
+[incomplete] incompleteStruct.required.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1046:31
+[incomplete] incompleteStruct.required.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1049:31
+[incomplete] incompleteStruct.required.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1049:31
+[eval] incompleteStruct.closed.readerFirst.z.x: undefined field: bogus:
+    ./in.cue:1058:15
+    ./in.cue:1060:4
+[incomplete] incompleteStruct.closed.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.closed.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.closed.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[eval] incompleteStruct.structIndex.readerFirst.z.x: invalid index 0 (found struct, want list):
+    ./in.cue:1072:15
+[incomplete] incompleteStruct.structIndex.readerFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1074:31
+[incomplete] incompleteStruct.structIndex.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1077:31
+[incomplete] incompleteStruct.structIndex.structFirst.y: cannot range over top (incomplete type _):
+    ./in.cue:1077:31
+[eval] incompleteStruct.listSelector.readerFirst.z.x: undefined field: foo:
+    ./in.cue:1086:15
+    ./in.cue:1088:4
+[incomplete] incompleteStruct.listSelector.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.listSelector.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.listSelector.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.nonStruct.readerFirst.y: non-concrete value string in operand to +:
+    ./in.cue:1102:7
+    ./in.cue:977:7
+[incomplete] incompleteStruct.nonStruct.structFirst.y: non-concrete value string in operand to +:
+    ./in.cue:1105:7
+    ./in.cue:977:7
+[incomplete] incompleteStruct.nonStruct.structFirst.y: non-concrete value string in operand to +:
+    ./in.cue:1105:7
+    ./in.cue:977:7
+[eval] incompleteStruct.closedPushedDown.readerFirst.z.x: undefined field: bogus:
+    ./in.cue:1117:15
+    ./in.cue:1119:4
+[incomplete] incompleteStruct.closedPushedDown.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.closedPushedDown.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.closedPushedDown.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[eval] incompleteStruct.structIndexPushedDown.readerFirst.z.x: invalid index 0 (found struct, want list):
+    ./in.cue:1131:15
+[incomplete] incompleteStruct.structIndexPushedDown.readerFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.structIndexPushedDown.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
+[incomplete] incompleteStruct.structIndexPushedDown.structFirst.y: incomplete bool: bool:
+    ./in.cue:976:7
 -- out/todo.txt --
 In v2, the try mechanism does not exist and many operations that succeed in v3
 produce errors in v2 (type errors, index out of range on open lists, etc.).

@@ -1,0 +1,49 @@
+# A message may refer back to itself via a field which is not repeated,
+# directly or via another message.
+-- schema.cue --
+tree?: #Tree @protobuf(1,Tree)
+person?: #Person @protobuf(2,Person)
+expr?: #Expr @protobuf(3,Expr)
+
+#Tree: {
+	value?: int64 @protobuf(1,int64)
+	left?: #Tree @protobuf(2,Tree)
+	kids?: [...#Tree] @protobuf(3,Tree)
+}
+
+#Person: {
+	name?: string @protobuf(1,string)
+	employer?: #Company @protobuf(2,Company)
+}
+
+#Company: {
+	name?: string @protobuf(1,string)
+	owner?: #Person @protobuf(2,Person)
+}
+
+#Expr: {
+	{} | {
+		lit: int64 @protobuf(1,int64)
+	} | {
+		neg: #Neg @protobuf(2,Neg)
+	}
+}
+
+#Neg: {
+	operand?: #Expr @protobuf(1,Expr)
+}
+-- input.textproto --
+tree {
+	value: 1
+	left { value: 2 left { value: 3 } }
+	kids { value: 4 kids { value: 5 } }
+}
+person { name: "a" employer { name: "b" owner { name: "c" } } }
+expr { neg { operand { neg { operand { lit: 6 } } } } }
+-- out/decode --
+textproto: expected 1 value, found 0:
+    input.textproto:3:1
+textproto: expected 1 value, found 0:
+    input.textproto:6:41
+textproto: expected 1 value, found 0:
+    input.textproto:7:13

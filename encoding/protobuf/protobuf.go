@@ -62,8 +62,7 @@
 //	                                and bytes types map likewise, while
 //	                                DoubleValue and FloatValue map to
 //	                                null | float.
-//	Empty          struct.MaxFields(0)
-//	                                See empty.proto.
+//	Empty          close({})        See empty.proto.
 //	Timestamp      time.Time        See timestamp.proto.
 //	Duration       time.Duration    See duration.proto.
 //

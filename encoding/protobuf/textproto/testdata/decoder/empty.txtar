@@ -1,13 +1,10 @@
-# cue import proto represents google.protobuf.Empty as a struct validator,
-# which has no fields of its own, so that decoding fails as its fields
-# cannot be listed. A schema may also refer to such a validator by name.
+# cue import proto represents google.protobuf.Empty as a closed empty
+# struct. A schema may also refer to one by name.
 -- schema.cue --
-import "struct"
-
-#Empty: struct.MaxFields(0)
+#Empty: close({})
 
 a?:     int32 @protobuf(1,int32)
-empty?: struct.MaxFields(0) @protobuf(2,google.protobuf.Empty)
+empty?: close({}) @protobuf(2,google.protobuf.Empty)
 ref?:   #Empty @protobuf(3,google.protobuf.Empty)
 list?: [...#Empty] @protobuf(4,google.protobuf.Empty)
 -- input.textproto --
@@ -17,9 +14,7 @@ ref {}
 list {}
 list {}
 -- out/decode --
-list.[_]: non-concrete value struct:
-    3:9
-ref: non-concrete value struct:
-    3:9
-empty: non-concrete value struct:
-    6:9
+a:     1
+empty: {}
+ref:   {}
+list:  [{}, {}]

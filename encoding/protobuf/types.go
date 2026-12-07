@@ -19,7 +19,6 @@ import (
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/parser"
-	"cuelang.org/go/cue/token"
 	"github.com/emicklei/proto"
 )
 
@@ -77,10 +76,8 @@ func (p *protoConverter) setBuiltinParse(from, to string, pkg *protoConverter) {
 }
 
 var (
-	pkgTime      = &protoConverter{cuePkgPath: "time"}
-	pkgStruct    = &protoConverter{cuePkgPath: "struct"}
-	importTime   = ast.NewImport(nil, "time")
-	importStruct = ast.NewImport(nil, "struct")
+	pkgTime    = &protoConverter{cuePkgPath: "time"}
+	importTime = ast.NewImport(nil, "time")
 )
 
 func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
@@ -109,14 +106,11 @@ func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
 		return true
 
 	case "google/protobuf/empty.proto":
-		f := func() ast.Expr {
-			time := &ast.Ident{Name: "struct", Node: importStruct}
-			return ast.NewCall(
-				ast.NewSel(time, "MaxFields"),
-				ast.NewLit(token.INT, "0"),
-			)
-		}
-		p.setBuiltin("google.protobuf.Empty", f, pkgStruct)
+		p.setBuiltin("google.protobuf.Empty", func() ast.Expr {
+			// TODO: teach encoding/openapi about closed structs;
+			// it encodes this one as any object.
+			return ast.NewCall(predeclared("close"), ast.NewStruct())
+		}, nil)
 		return true
 
 	case "google/protobuf/duration.proto":

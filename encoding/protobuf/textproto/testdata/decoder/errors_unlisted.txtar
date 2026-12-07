@@ -1,0 +1,10 @@
+# A field which may belong to an alternative whose fields cannot be
+# listed is dropped, like any field which the schema lacks.
+-- schema.cue --
+shape?: *{
+	a?: int32 @protobuf(1,int32)
+} | close({b: int32} | {c: int32}) @protobuf(1,Shape)
+-- input.textproto --
+shape { a: 1 b: 2 }
+-- out/decode --
+shape: a: 1

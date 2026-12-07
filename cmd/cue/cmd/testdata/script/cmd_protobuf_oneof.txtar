@@ -1,0 +1,191 @@
+# Decode and encode json+pb and textproto data with a schema imported from
+# protobuf messages with oneofs, including an empty message and a recursive
+# oneof. See https://cuelang.org/issue/4605.
+
+exec cue import proto -p model model.proto
+
+# Validate ProtoJSON inputs with coercions inside oneofs.
+exec cue vet -d '#Fragment' . json+pb: valid.json
+! exec cue vet -d '#Fragment' . json+pb: conflict.json
+cmp stderr want/conflict-json.err
+
+# Validate textproto inputs with oneofs. Decoding textproto fails,
+# as the fields of a message with oneofs cannot be listed.
+! exec cue vet -d '#Fragment' . textproto: valid.textproto
+cmp stderr want/textproto.err
+! exec cue vet -d '#Fragment' . textproto: conflict.textproto
+cmp stderr want/textproto.err
+
+# Round-trip textproto -> json+pb and json+pb -> textproto.
+! exec cue export --out json+pb -d '#Fragment' . textproto: valid.textproto
+cmp stderr want/textproto.err
+
+exec cue export --out textproto -d '#Fragment' . json+pb: valid.json
+cmp stdout want/export.textproto
+
+-- cue.mod/module.cue --
+module: "example.com/model"
+language: version: "v0.11.0"
+
+-- model.proto --
+syntax = "proto3";
+
+package example.model;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "example.com/model";
+
+enum Eth {
+  ETH_UNSPECIFIED = 0;
+  ETH_IPV4 = 2048;
+}
+
+message Explicit {
+  int32 oui = 1;
+  int64 idx = 2;
+}
+
+message Expr {
+  oneof kind {
+    int64 lit = 1;
+    Expr neg = 2;
+  }
+}
+
+message Entity {
+  string id = 1;
+  optional int64 seq = 2;
+
+  oneof kind {
+    Explicit explicit_vpn = 10;
+    bytes raw_vpn = 11;
+    Eth eth_type = 12;
+    google.protobuf.Empty marker = 13;
+    Expr expr = 14;
+  }
+}
+
+message Fragment {
+  repeated Entity entity = 1;
+}
+
+-- valid.json --
+{
+    "entity": [
+        {
+            "id": "e1",
+            "seq": "100",
+            "explicitVpn": {
+                "oui": 42,
+                "idx": "9007199254740993"
+            }
+        },
+        {
+            "id": "e2",
+            "rawVpn": "AQID"
+        },
+        {
+            "id": "e3",
+            "ethType": "ETH_IPV4"
+        },
+        {
+            "id": "e4",
+            "marker": {}
+        },
+        {
+            "id": "e5",
+            "expr": {
+                "neg": {
+                    "lit": "77"
+                }
+            }
+        }
+    ]
+}
+
+-- conflict.json --
+{
+    "entity": [
+        {
+            "id": "bad",
+            "rawVpn": "AQID",
+            "ethType": "ETH_IPV4"
+        }
+    ]
+}
+
+-- valid.textproto --
+entity {
+  id: "e1"
+  seq: 100
+  explicit_vpn {
+    oui: 42
+    idx: 9007199254740993
+  }
+}
+entity {
+  id: "e2"
+  raw_vpn: "\001\002\003"
+}
+entity {
+  id: "e3"
+  eth_type: ETH_IPV4
+}
+entity {
+  id: "e4"
+  marker {}
+}
+entity {
+  id: "e5"
+  expr {
+    neg {
+      lit: 77
+    }
+  }
+}
+
+-- conflict.textproto --
+entity {
+  id: "bad"
+  raw_vpn: "\001"
+  eth_type: ETH_IPV4
+}
+
+-- want/conflict-json.err --
+entity.0: 2 errors in empty disjunction:
+entity.0.ethType: field not allowed:
+    ./conflict.json:6:14
+entity.0.rawVpn: field not allowed:
+    ./conflict.json:5:14
+-- want/textproto.err --
+#Fragment.entity.[_]: non-concrete value struct
+-- want/export.textproto --
+entity: {
+  id: "e1"
+  seq: 100
+  explicit_vpn: {
+    oui: 42
+    idx: 9007199254740993
+  }
+}
+entity: {
+  id: "e2"
+  raw_vpn: "\x01\x02\x03"
+}
+entity: {
+  id: "e3"
+  eth_type: ETH_IPV4
+}
+entity: {
+  id: "e4"
+  marker: {}
+}
+entity: {
+  id: "e5"
+  expr: {
+    neg: {
+      lit: 77
+    }
+  }
+}

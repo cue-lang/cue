@@ -1,0 +1,9 @@
+# An alternative whose fields cannot be listed fails its message.
+-- schema.cue --
+shape?: {
+	a?: int32 @protobuf(1,int32)
+} | close({b: int32} | {c: int32}) @protobuf(1,Shape)
+-- input.textproto --
+shape { a: 1 }
+-- out/decode --
+shape: non-concrete value struct

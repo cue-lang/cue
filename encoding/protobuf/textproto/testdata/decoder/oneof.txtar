@@ -1,0 +1,126 @@
+# cue import proto represents oneofs as embedded disjunctions,
+# so that the fields of a message with oneofs cannot be listed.
+-- schema.cue --
+import "struct"
+
+id?: int64 @protobuf(1,int64)
+{} | {
+	rawVpn: bytes @protobuf(2,bytes,name=raw_vpn)
+} | {
+	expr: #Expr @protobuf(3,Expr)
+} | {
+	marker: close({}) @protobuf(4,google.protobuf.Empty)
+}
+list?: [...#Expr] @protobuf(5,Expr)
+withDefault?: #WithDefault @protobuf(6,WithDefault,name=with_default)
+constrained?: #Constrained @protobuf(7,Constrained)
+nonEmpty?: #NonEmpty @protobuf(8,Expr,name=non_empty)
+matched?: #Matched @protobuf(9,Expr)
+wrapped?: #Wrapped @protobuf(10,Expr)
+closedList?: [#Expr] @protobuf(11,Expr,name=closed_list)
+limited?: #Limited @protobuf(12,Limited)
+bare?: #Bare
+extended?: #Extended @protobuf(13,Extended)
+
+// A recursive message with a regular field, a nested message,
+// and two oneofs.
+#Expr: {
+	id?: int64 @protobuf(1,int64)
+	{} | {
+		lit: int64 @protobuf(2,int64)
+	} | {
+		neg: #Expr @protobuf(3,Expr)
+	} | {
+		op: #Op @protobuf(4,Expr.Op)
+	}
+	{} | {
+		tag: int64 @protobuf(5,int64)
+	}
+
+	#Op: {
+		arg?: int64 @protobuf(1,int64)
+	}
+}
+
+// A oneof with a default.
+#WithDefault: {
+	*{} | {
+		num: int64 @protobuf(1,int64)
+	}
+}
+
+// A recursive message which constrains its own recursion.
+#Constrained: {
+	{} | {
+		lit: int64 @protobuf(1,int64)
+	} | {
+		neg: #Constrained & {...} @protobuf(2,Constrained)
+	}
+}
+
+// A message with a oneof constrained by validators.
+#NonEmpty: #Expr & struct.MinFields(1)
+#Matched:  #Expr & matchN(1, [{lit!: _}, {neg!: _}])
+
+// A struct with a single embedded reference to a message with oneofs.
+#Wrapped: {
+	#Expr
+}
+
+// A message with oneofs to which constraints are added.
+#Limited: {
+	sub?: #Sub @protobuf(1,Sub)
+	{} | {
+		num: int64 @protobuf(2,int64)
+	} | {
+		raw: bytes @protobuf(3,bytes)
+	}
+
+	#Sub: {
+		a?: int64 @protobuf(1,int64)
+		b?: int64 @protobuf(2,int64)
+	}
+}
+#Limited: {
+	num?: <100
+	sub?: a?: >0
+}
+
+// A message without protobuf attributes, with a constraint added to
+// a member of its oneof.
+#Bare: {
+	{} | {
+		sub: #BareSub
+	} | {
+		raw: bytes
+	}
+}
+#Bare: sub?: a?: >0
+#BareSub: {
+	a?: int64
+	b?: int64
+}
+
+// A message which embeds another and adds a field.
+#Extended: {
+	#WithDefault...
+	extra?: int64 @protobuf(2,int64)
+}
+-- input.textproto --
+id: 1
+raw_vpn: "\001"
+expr { id: 2 neg { id: 3 neg { lit: 4 tag: 5 } } }
+marker {}
+list { lit: 6 }
+list { op { arg: 7 } }
+with_default { num: 8 }
+constrained { neg { neg { lit: 9 } } }
+non_empty { id: 21 lit: 10 }
+matched { id: 22 lit: 11 }
+wrapped { neg { lit: 12 } }
+closed_list { lit: 13 }
+limited { sub { a: 14 b: 15 } num: 16 }
+bare { sub { a: 17 b: 18 } }
+extended { num: 19 extra: 20 }
+-- out/decode --
+non-concrete value struct

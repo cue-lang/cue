@@ -1,0 +1,50 @@
+# A field may get its type from more than one declaration. A disjunction
+# which resolves to one of its alternatives, by unification or by a default,
+# decodes its fields as that alternative. A field of another alternative is
+# dropped, like any field which the schema lacks. An alternative which is
+# not a struct has no fields. The last of two fields with the same protobuf
+# name is used.
+-- schema.cue --
+narrowed?:  (#Circle | #Square) & {kind: "square"} @protobuf(1,Shape)
+preferred?: {
+	size?: string @protobuf(1,string)
+} | *{
+	size?: int32 @protobuf(1,int32)
+} @protobuf(2,Size)
+foo?: int32  @protobuf(3,int32,name=bar)
+bar?: string @protobuf(4,string)
+strict?: #Square | error("must be a square") @protobuf(5,Shape)
+lenient?: *{
+	a?: int32 @protobuf(1,int32)
+} | close({b: int32} | {c: int32}) @protobuf(6,Lenient)
+
+#Circle: {
+	kind:      "circle" @protobuf(1,string)
+	size?:     string   @protobuf(2,string)
+	diameter?: int32    @protobuf(3,int32)
+}
+
+#Square: {
+	kind:  "square" @protobuf(1,string)
+	size?: int32    @protobuf(2,int32)
+	side?: int32    @protobuf(3,int32)
+}
+-- input.textproto --
+narrowed { kind: "square" size: 5 side: 3 diameter: 4 }
+preferred { size: 6 }
+bar: "x"
+strict { kind: "square" side: 7 }
+lenient { a: 8 }
+-- out/decode --
+narrowed: {
+	kind: "square"
+	size: 5
+	side: 3
+}
+preferred: size: 6
+bar: "x"
+strict: {
+	kind: "square"
+	side: 7
+}
+lenient: a: 8

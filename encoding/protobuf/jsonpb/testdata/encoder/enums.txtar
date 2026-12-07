@@ -25,6 +25,8 @@ typeEnum: {
 
 singleEnum: #single @protobuf(3,Enum)
 
+defaultEnum: *#bar | #Enum @protobuf(4,Enum)
+
 #single: 1
 
 badEnum: {string, #enumValue: 1} | {"two", #enumValue: 2}
@@ -47,6 +49,8 @@ typeEnum: baz: 3
 // symbolEnum: baz: "baz"
 
 singleEnum: 1
+
+defaultEnum: 2
 -- out/jsonpb --
 enum: asIs:        "foo"
 enum: asIsUnknown: "foobar"
@@ -66,3 +70,5 @@ typeEnum: baz: 3
 // symbolEnum: baz: "baz"
 
 singleEnum: 1
+
+defaultEnum: "Enum"

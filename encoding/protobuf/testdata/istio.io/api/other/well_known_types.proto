@@ -4,6 +4,7 @@ package wellknown;
 
 import "google/protobuf/wrappers.proto";
 import "google/protobuf/struct.proto";
+import "google/protobuf/empty.proto";
 
 // Each well-known type maps as defined by the file declaring it,
 // even when another well-known file is imported after it.
@@ -18,4 +19,7 @@ message Types {
     google.protobuf.Value value = 5;
     google.protobuf.ListValue list_value = 6;
     google.protobuf.NullValue null_value = 7;
+
+    // Declared in empty.proto.
+    google.protobuf.Empty empty = 8;
 }

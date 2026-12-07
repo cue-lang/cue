@@ -1,5 +1,7 @@
 package wellknown
 
+import struct_1 "struct"
+
 // Each well-known type maps as defined by the file declaring it,
 // even when another well-known file is imported after it.
 #Types: {
@@ -13,4 +15,7 @@ package wellknown
 	value?:     _     @protobuf(5,google.protobuf.Value)
 	listValue?: [...] @protobuf(6,google.protobuf.ListValue,name=list_value)
 	nullValue?: null  @protobuf(7,google.protobuf.NullValue,name=null_value)
+
+	// Declared in empty.proto.
+	empty?: struct_1.MaxFields(0) @protobuf(8,google.protobuf.Empty)
 }

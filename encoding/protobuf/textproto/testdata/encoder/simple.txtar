@@ -10,6 +10,11 @@ f: false
 // Doc comment
 t: true
 
+// An empty message is encoded as a field without a value.
+
+empty: {}
+nested: empty: {}
+
 notConcrete: string
 -- out/encode --
 a: 1
@@ -20,3 +25,7 @@ e: "\x00"
 f: false
 # Doc comment
 t: true
+empty:
+nested: {
+  empty:
+}

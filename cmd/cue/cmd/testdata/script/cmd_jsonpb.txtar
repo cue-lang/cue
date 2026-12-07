@@ -4,6 +4,23 @@ cmp stdout out/data1
 exec cue eval schemaflag.cue -d '#X' json+pb: data.json
 cmp stdout out/data1
 
+# Encoding a value of a schema definition does not quote its int64 fields:
+# the value's syntax wraps them in a hidden definition, which the encoder
+# does not look into. A nested definition is missing from that syntax.
+exec cue export --out json+pb schemaflag.cue -d '#X' json+pb: data.json
+cmp stdout out/data1.json
+! exec cue export --out json+pb schemaflag.cue -d '#Outer' json+pb: nested.json
+cmp stderr out/nested.json
+
+# Nor does it quote an int64 field with a default or a computed value,
+# or name an enum with a default, as the syntax of none is a number.
+exec cue export --out json+pb defaults.cue
+cmp stdout out/defaults.json
+
+# The pb interpretation is of data, so CUE output is final.
+exec cue def --out cue+pb defs.cue
+cmp stdout out/defs.cue
+
 ! exec cue eval schema.cue json+pb: data-err.json
 cmp stderr out/data-err
 
@@ -60,10 +77,31 @@ A: #Msg
     t: bytes
 }
 
+#Outer: {
+    x: #X
+}
+
+-- defs.cue --
+a: int @protobuf(1,int64)
+#D: x?: int
+d: *1 | int
+
+-- defaults.cue --
+a: *1 | int @protobuf(1,int64)
+b: a + 1    @protobuf(2,int64)
+c: *#Y | #E @protobuf(3,E)
+
+#E: #X | #Y
+#X: 0
+#Y: 1
+
 -- data.json --
 {"a": "10", "b": "20", "c": 30, "d": "1.2",
 "s":"SGVsbG8sIOS4lueVjA==",
 "t": "SGVsbG8sIOS4lueVjA=="}
+
+-- nested.json --
+{"x": {"a": "10", "b": "20", "c": 30, "d": "1.2", "s": "", "t": ""}}
 
 -- data-err.json --
 {"a": "10", "b": "20", "c": "30", "t": "SGVsbG8sIOS4lue???VjA==" }
@@ -87,6 +125,23 @@ c: 30
 d: 1.2
 s: "SGVsbG8sIOS4lueVjA=="
 t: 'Hello, 世界'
+-- out/data1.json --
+{
+    "a": 10,
+    "b": 20,
+    "c": 30,
+    "d": 1.2,
+    "s": "SGVsbG8sIOS4lueVjA==",
+    "t": "SGVsbG8sIOS4lueVjA=="
+}
+-- out/nested.json --
+_#def.x: reference "#X" not found
+-- out/defaults.json --
+{
+    "a": 1,
+    "b": 2,
+    "c": 1
+}
 -- out/stream --
 A: {
     kind: "A"
@@ -114,3 +169,7 @@ A: {
 -- out/data-err --
 t: failed to decode base64: illegal base64 data at input byte 15:
     ./data-err.json:1:40
+-- out/defs.cue --
+a: int @protobuf(1,int64)
+#D: x?: int
+d: *1 | int

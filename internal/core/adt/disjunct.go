@@ -197,6 +197,10 @@ func (n *nodeContext) disjunctError() errors.Error {
 		return ctx.Newf("empty disjunction") // XXX: add space to sort first
 	}
 	disjuncts = errors.Sanitize(disjuncts)
+	// TODO(mem): these errors refer to vertices of the failed disjuncts,
+	// which keeps every such copy of the node reachable. Report them
+	// relative to the parent of the node instead, like an error moved to
+	// a call site.
 	k := len(errors.Errors(disjuncts))
 	if k == 1 {
 		addDisjunctPositions(disjuncts, pos)

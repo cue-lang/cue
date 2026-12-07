@@ -400,6 +400,15 @@ func (e *FieldError) Error() string {
 }
 
 // baseError contains common fields and methods for error types.
+//
+// TODO(mem): an error keeps more reachable than it needs:
+//   - v is only used for the path, yet keeps the whole tree reachable
+//     for a user who holds the error without its value.
+//   - v stays set once site is, when it is no longer used.
+//   - A vertex held as a message argument still reaches the tree it was
+//     copied from, through its conjuncts' environments and its arcs'
+//     parents.
+//   - auxposBootstrap takes 64 of the 160 bytes.
 type baseError struct {
 	r      Runtime
 	v      *Vertex

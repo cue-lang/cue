@@ -632,6 +632,9 @@ func (n *nodeContext) free() {
 // We leave it up to the caller to ensure it is safe to free the nodeContext for
 // a given status.
 func (c *OpContext) freeNodeContext(n *nodeContext) {
+	// TODO(mem): until it is reused, n still refers to the evaluation it
+	// served, such as through underlying and its errors, which keeps that
+	// evaluation reachable from a long-lived OpContext.
 	n.node.state = nil
 	c.stats.Freed++
 	n.nextFree = c.freeListNode

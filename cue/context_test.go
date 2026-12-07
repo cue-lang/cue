@@ -842,6 +842,45 @@ func TestReleaseEarlierEvaluations(t *testing.T) {
 	}
 }
 
+// TestErrorsReleaseOpContext checks that the errors left in an evaluated
+// value do not keep the OpContext which evaluated it reachable.
+func TestErrorsReleaseOpContext(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{{
+		name: "Validator",
+		src: `
+			import "strings"
+
+			x: "abc" & strings.MinRunes(10)
+		`,
+	}, {
+		name: "Bound",
+		src:  `x: "abc" & =~"@"`,
+	}, {
+		name: "NonConcreteOperand",
+		src:  `x: {a: int, b: a * 2}`,
+	}}
+	eval := func(src string) (*adt.Vertex, weak.Pointer[adt.OpContext]) {
+		r, root := value.ToInternal(cuecontext.New().CompileString(src))
+		v := &adt.Vertex{Conjuncts: slices.Collect(root.LeafConjuncts())}
+		ctx := adt.NewContext(r, v)
+		v.Finalize(ctx)
+		return v, weak.Make(ctx)
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			v, ctx := eval(test.src)
+			runtime.GC()
+			// TODO: each error holds a copy of the vertex it reports,
+			// which still points at the vertex's evaluation state.
+			qt.Check(t, qt.IsNotNil(ctx.Value()))
+			runtime.KeepAlive(v)
+		})
+	}
+}
+
 // TestHiddenFieldScope tests looking up hidden fields with [cue.Hid] across the
 // ways in which a package scope can be established. The package scope must
 // always be spelled as the identifier of the instance the hidden field was

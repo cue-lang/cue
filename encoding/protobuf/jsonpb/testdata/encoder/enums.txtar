@@ -71,4 +71,4 @@ typeEnum: baz: 3
 
 singleEnum: 1
 
-defaultEnum: "Enum"
+defaultEnum: "bar"

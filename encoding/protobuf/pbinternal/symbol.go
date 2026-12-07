@@ -92,7 +92,7 @@ func matchByInt(v cue.Value, val int64) string {
 			break
 		}
 
-		_, path := v.ReferencePath()
+		root, path := v.ReferencePath()
 		a := path.Selectors()
 		if len(a) == 0 {
 			break
@@ -100,6 +100,18 @@ func matchByInt(v cue.Value, val int64) string {
 
 		sel := a[len(a)-1]
 		if !sel.IsDefinition() {
+			break
+		}
+
+		// A field with a default may refer to the enum itself
+		// rather than to one of its values.
+		w := root.LookupPath(path)
+		if op, values := w.Expr(); op == cue.OrOp {
+			for _, v := range values {
+				if s := matchByInt(v, val); s != "" {
+					return s
+				}
+			}
 			break
 		}
 

@@ -102,12 +102,26 @@ func (d *Decoder) Parse(schema cue.Value, filename string, b []byte) (ast.Expr, 
 
 type mapping struct {
 	children map[string]*fieldInfo
+
+	// unlisted is why some fields of the schema are missing from children,
+	// if any are, in which case a field not found there is not ignored.
+	unlisted error
 }
 
 type fieldInfo struct {
 	pbinternal.Info
 	msg *mapping
 	// keytype, for now
+}
+
+// message reports the mapping of the message in f.
+// Parsing on first use bounds the parsing of a recursive message by the
+// depth of the input.
+func (d *decoder) message(f *fieldInfo) *mapping {
+	if f.msg == nil {
+		f.msg = d.parseSchema(f.Value)
+	}
+	return f.msg
 }
 
 func (d *decoder) addErr(err error) {
@@ -123,64 +137,92 @@ func (d *decoder) protoPos(p pbast.Position) token.Pos {
 	return d.file.Pos(int(p.Byte), token.NoRelPos)
 }
 
-// parseSchema walks over a CUE "type", converts it to an internal data
-// structure that is used for parsing text proto, and writes it to
+// parseSchema reports the mapping used to decode a message with the given
+// schema, or nil if its fields cannot be listed.
 func (d *decoder) parseSchema(schema cue.Value) *mapping {
-	_, v := value.ToInternal(schema)
+	// Key on the referenced message, so that each field referring to a
+	// message by name shares its mapping.
+	schema = cue.Dereference(schema)
+	v := value.Vertex(schema)
 	if v == nil {
 		return nil
 	}
 
 	if d.m == nil {
 		d.m = map[*adt.Vertex]*mapping{}
-	} else if m := d.m[v]; m != nil {
+	} else if m, ok := d.m[v]; ok {
 		return m
 	}
+	// A schema whose fields cannot be listed has no mapping.
+	d.m[v] = nil
 
 	m := &mapping{children: map[string]*fieldInfo{}}
 
-	i, err := schema.Fields(cue.Optional(true))
-	if err != nil {
+	// A message with oneofs is a disjunction, whose fields are those of
+	// all its parts. As a later field replaces an earlier one of the same
+	// name, list the regular fields, then the alternatives of the oneofs,
+	// and then the fields of the schema itself, which follow a default or
+	// a disjunction resolved by unification.
+	alternatives, regular := pbinternal.Parts(schema)
+	listed := false
+	for i, part := range append([]cue.Value{regular}, alternatives...) {
+		if !part.Exists() {
+			continue
+		}
+		// List the fields even if the part is an error, as it is with
+		// a validator which only the data can satisfy.
+		iter, err := part.Fields(cue.Optional(true))
+		if err != nil {
+			// A part which is not a struct has no fields.
+			if part.IncompleteKind()&cue.StructKind != 0 {
+				m.unlisted = err
+			}
+			continue
+		}
+		listed = true
+		var merged cue.Value
+		if i > 0 {
+			// The regular fields may constrain those of the alternative.
+			merged = pbinternal.Unify(regular, part)
+		}
+		d.parseFields(m, iter, merged, false)
+	}
+	// The fields of an unresolved disjunction cannot be listed, in which
+	// case those of its parts must be.
+	if i, err := schema.Fields(cue.Optional(true)); err == nil {
+		d.parseFields(m, i, cue.Value{}, true)
+	} else if !listed {
 		d.addErr(err)
 		return nil
 	}
 
-	for i.Next() {
-		info, err := pbinternal.FromIter(i)
-		if err != nil {
-			d.addErr(err)
-			continue
-		}
-
-		var msg *mapping
-
-		switch info.CompositeType {
-		case pbinternal.Normal:
-			switch info.ValueType {
-			case pbinternal.Message:
-				msg = d.parseSchema(i.Value())
-			}
-
-		case pbinternal.List:
-			e := i.Value().LookupPath(cue.MakePath(cue.AnyIndex))
-			if e.IncompleteKind() == cue.StructKind {
-				msg = d.parseSchema(e)
-			}
-		case pbinternal.Map:
-			e := i.Value().LookupPath(cue.MakePath(cue.AnyString))
-			if e.IncompleteKind() == cue.StructKind {
-				msg = d.parseSchema(e)
-			}
-		}
-
-		m.children[info.Name] = &fieldInfo{
-			Info: info,
-			msg:  msg,
-		}
-	}
-
 	d.m[v] = m
 	return m
+}
+
+// parseFields adds the fields of i, which may be nil, to m. A field which
+// merged holds as well takes its value from there. A field which cannot be
+// decoded is an error if own is set, as for a field of the schema itself,
+// and is otherwise left unlisted.
+func (d *decoder) parseFields(m *mapping, i *cue.Iterator, merged cue.Value, own bool) {
+	for i != nil && i.Next() {
+		v := i.Value()
+		// Fields which conflict are left to unifying with the schema.
+		w := merged.LookupPath(cue.MakePath(i.Selector().Optional()))
+		if w.Exists() && w.IncompleteKind() != cue.BottomKind {
+			v = w
+		}
+		info, err := pbinternal.FromValue(i.Selector().Unquoted(), v)
+		if err != nil {
+			if own {
+				d.addErr(err)
+			} else {
+				m.unlisted = err
+			}
+			continue
+		}
+		m.children[info.Name] = &fieldInfo{Info: info}
+	}
 }
 
 func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
@@ -201,7 +243,13 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 		}
 		f, ok := m.children[x.Name]
 		if !ok {
-			continue // ignore unknown fields
+			// Ignore unknown fields, unless the field may be one of
+			// those which could not be listed.
+			if m.unlisted != nil {
+				d.addErr(errors.Wrapf(m.unlisted, d.protoPos(x.Start),
+					"textproto: cannot decode field %q", x.Name))
+			}
+			continue
 		}
 
 		var value ast.Expr
@@ -375,7 +423,7 @@ func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
 		if k := len(n.Values); k > 0 {
 			d.addErrf(n.Start, "values not allowed for Message type; found %d", k)
 		}
-		x = d.decodeMsg(f.msg, n.Children)
+		x = d.decodeMsg(d.message(f), n.Children)
 		if cg := addComments(n.ClosingBraceComment); cg != nil {
 			cg.Line = true
 			cg.Position = 4

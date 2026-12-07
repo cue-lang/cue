@@ -1,9 +1,10 @@
 # A field may get its type from more than one declaration. A disjunction
 # which resolves to one of its alternatives, by unification or by a default,
 # decodes its fields as that alternative. A field of another alternative is
-# dropped, like any field which the schema lacks. An alternative which is
-# not a struct has no fields. The last of two fields with the same protobuf
-# name is used.
+# kept, so that unifying the result with the schema reports it. An
+# alternative which is not a struct has no fields, and neither does one
+# whose fields cannot be listed when the disjunction resolves to another.
+# The last of two fields with the same protobuf name is used.
 -- schema.cue --
 narrowed?:  (#Circle | #Square) & {kind: "square"} @protobuf(1,Shape)
 preferred?: {
@@ -37,9 +38,10 @@ strict { kind: "square" side: 7 }
 lenient { a: 8 }
 -- out/decode --
 narrowed: {
-	kind: "square"
-	size: 5
-	side: 3
+	kind:     "square"
+	size:     5
+	side:     3
+	diameter: 4
 }
 preferred: size: 6
 bar: "x"

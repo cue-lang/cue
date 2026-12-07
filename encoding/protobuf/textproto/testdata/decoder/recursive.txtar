@@ -1,0 +1,35 @@
+# Messages may refer to each other.
+-- schema.cue --
+person?: #Person @protobuf(1,Person)
+
+#Person: {
+	name?:     string   @protobuf(1,string)
+	employer?: #Company @protobuf(2,Company)
+}
+
+#Company: {
+	name?:      string @protobuf(1,string)
+	employees?: [...#Person] @protobuf(2,Person)
+}
+-- input.textproto --
+person {
+	name: "a"
+	employer {
+		name: "b"
+		employees { name: "c" }
+		employees { name: "d" employer { name: "e" } }
+	}
+}
+-- out/decode --
+person: {
+	name: "a"
+	employer: {
+		name: "b"
+		employees: [{
+			name: "c"
+		}, {
+			name: "d"
+			employer: name: "e"
+		}]
+	}
+}

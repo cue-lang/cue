@@ -1,5 +1,7 @@
 # cue import proto represents oneofs as embedded disjunctions,
-# so that the fields of a message with oneofs cannot be listed.
+# so the fields of a message are those of all its parts.
+# Decoding does not check that a oneof has at most one field set;
+# unifying the result with the schema does.
 -- schema.cue --
 import "struct"
 
@@ -123,4 +125,44 @@ limited { sub { a: 14 b: 15 } num: 16 }
 bare { sub { a: 17 b: 18 } }
 extended { num: 19 extra: 20 }
 -- out/decode --
-non-concrete value struct
+id:     1
+rawVpn: '\x01'
+expr: {
+	id: 2
+	neg: {
+		id: 3
+		neg: {
+			lit: 4
+			tag: 5
+		}
+	}
+}
+marker: {}
+list:   [{lit: 6}, {op: arg: 7}]
+withDefault: num: 8
+constrained: neg: neg: lit: 9
+nonEmpty: {
+	id:  21
+	lit: 10
+}
+matched: {
+	id:  22
+	lit: 11
+}
+wrapped: neg: lit: 12
+closedList: [{lit: 13}]
+limited: {
+	sub: {
+		a: 14
+		b: 15
+	}
+	num: 16
+}
+bare: sub: {
+	a: 17
+	b: 18
+}
+extended: {
+	num:   19
+	extra: 20
+}

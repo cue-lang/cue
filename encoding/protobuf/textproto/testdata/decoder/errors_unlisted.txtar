@@ -1,5 +1,5 @@
-# A field which may belong to an alternative whose fields cannot be
-# listed is dropped, like any field which the schema lacks.
+# A field which the schema lacks is not ignored if it may belong to
+# an alternative whose fields cannot be listed.
 -- schema.cue --
 shape?: *{
 	a?: int32 @protobuf(1,int32)
@@ -7,4 +7,5 @@ shape?: *{
 -- input.textproto --
 shape { a: 1 b: 2 }
 -- out/decode --
-shape: a: 1
+shape: textproto: cannot decode field "b": non-concrete value struct:
+    input.textproto:1:14

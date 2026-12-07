@@ -9,16 +9,15 @@ exec cue vet -d '#Fragment' . json+pb: valid.json
 ! exec cue vet -d '#Fragment' . json+pb: conflict.json
 cmp stderr want/conflict-json.err
 
-# Validate textproto inputs with oneofs. Decoding textproto fails,
-# as the fields of a message with oneofs cannot be listed.
-! exec cue vet -d '#Fragment' . textproto: valid.textproto
-cmp stderr want/textproto.err
+# Validate textproto inputs with oneofs.
+exec cue vet -d '#Fragment' . textproto: valid.textproto
 ! exec cue vet -d '#Fragment' . textproto: conflict.textproto
-cmp stderr want/textproto.err
+cmp stderr want/conflict-textproto.err
 
-# Round-trip textproto -> json+pb and json+pb -> textproto.
+# Round-trip textproto -> json+pb and json+pb -> textproto. Encoding json+pb
+# from a schema definition fails, as its syntax lacks the nested definitions.
 ! exec cue export --out json+pb -d '#Fragment' . textproto: valid.textproto
-cmp stderr want/textproto.err
+cmp stderr want/export-json.err
 
 exec cue export --out textproto -d '#Fragment' . json+pb: valid.json
 cmp stdout want/export.textproto
@@ -158,8 +157,12 @@ entity.0.ethType: field not allowed:
     ./conflict.json:6:14
 entity.0.rawVpn: field not allowed:
     ./conflict.json:5:14
--- want/textproto.err --
-#Fragment.entity.[_]: non-concrete value struct
+-- want/conflict-textproto.err --
+entity.0: 2 errors in empty disjunction:
+entity.0.ethType: field not allowed
+entity.0.rawVpn: field not allowed
+-- want/export-json.err --
+_#def.entity: reference "#Entity" not found
 -- want/export.textproto --
 entity: {
   id: "e1"

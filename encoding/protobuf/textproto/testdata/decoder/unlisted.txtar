@@ -1,4 +1,4 @@
-# An alternative whose fields cannot be listed fails its message.
+# An alternative whose fields cannot be listed is skipped.
 -- schema.cue --
 shape?: {
 	a?: int32 @protobuf(1,int32)
@@ -6,4 +6,4 @@ shape?: {
 -- input.textproto --
 shape { a: 1 }
 -- out/decode --
-shape: non-concrete value struct
+shape: a: 1

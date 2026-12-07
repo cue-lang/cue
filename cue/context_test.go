@@ -873,9 +873,7 @@ func TestErrorsReleaseOpContext(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			v, ctx := eval(test.src)
 			runtime.GC()
-			// TODO: each error holds a copy of the vertex it reports,
-			// which still points at the vertex's evaluation state.
-			qt.Check(t, qt.IsNotNil(ctx.Value()))
+			qt.Check(t, qt.IsNil(ctx.Value()))
 			runtime.KeepAlive(v)
 		})
 	}

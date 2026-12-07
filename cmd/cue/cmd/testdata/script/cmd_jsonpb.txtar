@@ -10,9 +10,9 @@ cmp stderr out/data-err
 exec cue eval .:nested yaml+pb: stream.yaml -l kind
 cmp stdout out/stream
 
-# A message with oneofs is not decoded when placing data with a label.
-! exec cue eval .:oneof json+pb: oneof.json -l kind
-cmp stderr out/oneof
+# A null member of a oneof is omitted when placing data with a label.
+exec cue eval .:oneof json+pb: oneof.json -l kind
+cmp stdout out/oneof
 
 -- schema.cue --
 a: int @protobuf(1,int64) // to string
@@ -99,14 +99,18 @@ B: {
     s:    "SGVsbG8sIOS4lueVjA=="
 }
 -- out/oneof --
-A.id: conflicting values "7" and int (mismatched types string and int):
-    ./oneof.cue:3:4
-    ./oneof.cue:7:11
-    ./oneof.json:1:44
-A.x: field not allowed:
-    ./oneof.json:1:16
-A.y: field not allowed:
-    ./oneof.json:1:27
+A: {
+    kind: "A"
+    y:    "foo"
+    id:   7
+}
+#Msg: {kind: "A"} | {
+    kind: "A"
+    x:    int
+} | {
+    kind: "A"
+    y:    string
+}
 -- out/data-err --
 t: failed to decode base64: illegal base64 data at input byte 15:
     ./data-err.json:1:40

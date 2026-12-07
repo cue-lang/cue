@@ -322,6 +322,8 @@ objsLoop:
 			if err := jsonpb.NewDecoder(v).RewriteFile(file); err != nil {
 				return nil, err
 			}
+			// The rewrite may omit fields of file.
+			expr = internal.ToExpr(file)
 		}
 
 		if b.useList {

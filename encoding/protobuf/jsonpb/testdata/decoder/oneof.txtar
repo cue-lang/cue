@@ -1,6 +1,7 @@
 # cue import proto represents oneofs as embedded disjunctions,
-# whose fields cannot be looked up, so that none are converted,
-# not even those outside the oneofs.
+# so fields are looked up in each part of a message.
+# A field of an alternative which another alternative holds or allows,
+# as an open struct does, is left as it is: the data chooses between them.
 -- schema.cue --
 msg?: #Msg @protobuf(1,Msg)
 list?: [...#Msg] @protobuf(2,Msg)
@@ -178,39 +179,38 @@ _shared: {
 	"spread": {"type": "ref", "data": "not base64"}
 }
 -- out/jsonpb/data.json --
-msg: {id: "1", num: "2", other: "3"}
+msg: {id: 1, num: 2, other: 3}
 list: [
-	{id: "4"},
-	{raw: "SGVsbG8="},
+	{id: 4},
+	{raw: 'Hello'},
 	{
 		expr: {
-			id:  "5"
-			neg: {id: "6", neg: {lit: "7", tag: "8"}}
+			id:  5
+			neg: {id: 6, neg: {lit: 7, tag: 8}}
 		}
 	},
-	{expr: {op: {arg: "9"}}},
-	{num: "10", raw: "SGVsbG8="},
-	{id: null, raw: null, num: "13"},
+	{expr: {op: {arg: 9}}},
+	{num: 10, raw: 'Hello'},
+	{id: 0, num: 13},
 ]
 self:        {a: 11, unknown: "12"}
-wrapped:     {id: "14", num: "15"}
-withDefault: {id: null, num: null, raw: "SGVsbG8="}
+wrapped:     {id: 14, num: 15}
+withDefault: {id: 0, raw: 'Hello'}
 union: [
 	{kind: "str", v: "16"},
-	{kind: "num", v: "17", n: "18"},
+	{kind: "num", v: "17", n: 18},
 	{kind: "str", v: null},
 ]
 limited: {
-	sub: {a: "19", b: "20"}
-	num: null
-	raw: "SGVsbG8="
+	sub: {a: 19, b: 20}
+	raw: 'Hello'
 }
-open:   {id: "21", num: "22"}
+open:   {id: 21, num: 22}
 source: {type: "ref", data: "not base64"}
 holder: {
-	inner:  {id: "23", num: "24"}
-	shared: {id: "25", num: "26"}
+	inner:  {id: 23, num: 24}
+	shared: {id: 25, num: 26}
 }
-extended: {id: "27", num: "28", extra: "29"}
+extended: {id: 27, num: 28, extra: 29}
 loose:    {type: "ref", data: "not base64"}
 spread:   {type: "ref", data: "not base64"}

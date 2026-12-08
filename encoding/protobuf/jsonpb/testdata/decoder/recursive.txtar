@@ -1,6 +1,5 @@
-# A message may refer back to itself, directly or via another message.
-# A constraint on the message it refers to stops the decoding one level
-# below.
+# A message may refer back to itself, directly or via another message,
+# and may constrain the message it refers to.
 -- schema.cue --
 tree?: #Tree @protobuf(1,Tree)
 person?: #Person @protobuf(2,Person)
@@ -49,5 +48,5 @@ person: {
 }
 chain: {
 	value: 9
-	next:  {value: 10, next: {value: "11"}}
+	next:  {value: 10, next: {value: 11}}
 }

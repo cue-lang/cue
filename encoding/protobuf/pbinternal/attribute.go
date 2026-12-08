@@ -66,10 +66,27 @@ type Info struct {
 func DerefCycle(v cue.Value) cue.Value {
 	if x := value.Vertex(v); x != nil {
 		if b := x.Bottom(); b != nil && b.Code == adt.StructuralCycleError {
-			return cue.Dereference(v)
+			if w := cue.Dereference(v); w != v {
+				return w
+			}
+			// The field holds more than a reference.
+			return reroot(v)
 		}
 	}
 	return v
+}
+
+// reroot evaluates the expression of v outside of the message holding it.
+func reroot(v cue.Value) cue.Value {
+	op, args := v.Expr()
+	if op == cue.AndOp {
+		var w cue.Value
+		for _, x := range args {
+			w = Unify(w, reroot(x))
+		}
+		return w
+	}
+	return deref(v, op, args)
 }
 
 func FromIter(i *cue.Iterator) (info Info, err error) {

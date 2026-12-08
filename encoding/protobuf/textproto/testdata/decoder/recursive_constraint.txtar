@@ -1,0 +1,15 @@
+# A constraint on the message which a field refers back to fails the
+# message one level below.
+-- schema.cue --
+chain?: #Chain @protobuf(1,Chain)
+
+#Chain: {
+	value?: int64 @protobuf(1,int64)
+	next?: #Chain @protobuf(2,Chain)
+}
+#Chain: next?: value?: <100
+-- input.textproto --
+chain { value: 7 next { value: 8 next { value: 9 } } }
+-- out/decode --
+textproto: expected 1 value, found 0:
+    input.textproto:1:34

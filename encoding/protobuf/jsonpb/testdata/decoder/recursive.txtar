@@ -1,7 +1,10 @@
 # A message may refer back to itself, directly or via another message.
+# A constraint on the message it refers to stops the decoding one level
+# below.
 -- schema.cue --
 tree?: #Tree @protobuf(1,Tree)
 person?: #Person @protobuf(2,Person)
+chain?: #Chain @protobuf(3,Chain)
 
 #Tree: {
 	value?: int64 @protobuf(1,int64)
@@ -18,6 +21,12 @@ person?: #Person @protobuf(2,Person)
 	id?: int64 @protobuf(1,int64)
 	owner?: #Person @protobuf(2,Person)
 }
+
+#Chain: {
+	value?: int64 @protobuf(1,int64)
+	next?: #Chain @protobuf(2,Chain)
+}
+#Chain: next?: value?: <100
 -- data.json --
 {
 	"tree": {
@@ -25,7 +34,8 @@ person?: #Person @protobuf(2,Person)
 		"left": {"value": "2", "left": {"value": "3"}},
 		"kids": [{"value": "4", "kids": [{"value": "5"}]}]
 	},
-	"person": {"id": "6", "employer": {"id": "7", "owner": {"id": "8"}}}
+	"person": {"id": "6", "employer": {"id": "7", "owner": {"id": "8"}}},
+	"chain": {"value": "9", "next": {"value": "10", "next": {"value": "11"}}}
 }
 -- out/jsonpb/data.json --
 tree: {
@@ -36,4 +46,8 @@ tree: {
 person: {
 	id:       6
 	employer: {id: 7, owner: {id: 8}}
+}
+chain: {
+	value: 9
+	next:  {value: 10, next: {value: "11"}}
 }

@@ -370,14 +370,11 @@ func (d *decoder) interfaceValue(v Value) (x any) {
 		x, err = v.Bytes()
 
 	case ListKind:
-		var a []any
 		list, err := d.list(v)
 		d.addErr(err)
+		a := make([]any, 0, len(list.arcs))
 		for list.Next() {
 			a = append(a, d.interfaceValue(list.Value()))
-		}
-		if a == nil {
-			a = []any{}
 		}
 		x = a
 

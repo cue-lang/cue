@@ -155,6 +155,10 @@ var testTokens = [...]elt{
 	{tok: token.STRING, lit: "\"\"\"\n\r\"\"\"", class: literal, want: "\"\"\"\n\"\"\""},
 	{tok: token.STRING, lit: "\"\"\"\n\r\n\r\"\"\"", class: literal, want: "\"\"\"\n\n\"\"\""},
 	{tok: token.STRING, lit: "\"\"\"\n\rfoo\n\r\"\"\"", class: literal, want: "\"\"\"\nfoo\n\"\"\""},
+	// A carriage return that is not part of a CRLF pair is not a line
+	// break, also in the middle of a line, as in single-line strings.
+	{tok: token.STRING, lit: "\"\"\"\n\ta\rb\n\t\"\"\"", class: literal, want: "\"\"\"\n\tab\n\t\"\"\""},
+	{tok: token.STRING, lit: "\"a\rb\"", class: literal},
 
 	// Operators and delimiters
 	{tok: token.ADD, lit: "+", class: operator},

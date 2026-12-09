@@ -41,6 +41,15 @@ multiInner: """
 	\(1 +
 	2)
 	"""
+
+// Lines of an interpolated expression written with less than the
+// string's indentation are valid, and formatting indents them.
+multiUnindented: """
+	a \(
+v
+) b
+	"""
+v: "V"
 -- out/format/interpolation.golden --
 package p
 
@@ -79,3 +88,12 @@ multiInner: """
 	\(1+
 		2)
 	"""
+
+// Lines of an interpolated expression written with less than the
+// string's indentation are valid, and formatting indents them.
+multiUnindented: """
+	a \(
+		v
+	) b
+	"""
+v: "V"

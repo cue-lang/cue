@@ -48,6 +48,9 @@ func TestUnquote(t *testing.T) {
 		{"'''\n\n\n\n\t\t'''", "\n\n", nil},
 		{"'''\n\t\t'''", "", nil},
 		{`"""` + "\n\raaa\n\rbbb\n\r" + `"""`, "aaa\nbbb", nil},
+		// A carriage return that is not part of a CRLF pair is not a line
+		// break in the middle of a line either.
+		{`"""` + "\n\ta\rb\n\t" + `"""`, "ab", nil},
 		{`'\a\b\f\n\r\t\v\'\\\/'`, "\a\b\f\n\r\t\v'\\/", nil},
 		{`"\a\b\f\n\r\t\v\"\\\/"`, "\a\b\f\n\r\t\v\"\\/", nil},
 		{`#"The sequence "\U0001F604" renders as \#U0001F604."#`,
@@ -83,6 +86,12 @@ func TestUnquote(t *testing.T) {
 		{"\"\xff\"", "", errInvalidUTF8},
 
 		{`"\\"`, "\\", nil},
+		// The escapes are JSON's, with fixed-width Unicode escapes; the
+		// variable-width form and \0 are not escapes, and neither is \' in
+		// a double-quoted string.
+		{`"\u00e9"`, "é", nil},
+		{`"\u{e9}"`, "", errSyntax},
+		{`"\0"`, "", errSyntax},
 		{`"\'"`, "", errSyntax},
 		{`"\q"`, "", errSyntax},
 		{"'\n'", "", errSyntax},

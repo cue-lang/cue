@@ -1,0 +1,23 @@
+# An interpolated expression may span lines, in a single-line string as
+# in a multiline one, and in a multiline string the lines of an
+# interpolated expression need not have the string's indentation. These
+# are intended differences from Swift's string literals.
+-- in.cue --
+v: "V"
+
+singleLineSpansLines: "a \(
+v
+) b"
+
+multilineExprUnindented: """
+    a \(
+v
+) b
+    """
+-- out/compile --
+--- in.cue
+{
+  v: "V"
+  singleLineSpansLines: "a \(〈0;v〉) b"
+  multilineExprUnindented: "a \(〈0;v〉) b"
+}

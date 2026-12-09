@@ -1,0 +1,75 @@
+# A backslash at the end of a line of a multiline string joins the line
+# to the next one, also when spaces or tabs come between the backslash
+# and the line break: they are left out with the line break, and the
+# next line's indentation is removed as for the plain form.
+-- in.cue --
+v: "V"
+
+oneSpace: """
+	ab\ 
+	cd
+	""" @test(eq, "abcd")
+
+twoSpaces: """
+	ab\  
+	cd
+	""" @test(eq, "abcd")
+
+tab: """
+	ab\	
+	cd
+	""" @test(eq, "abcd")
+
+spaceTab: """
+	ab\ 	
+	cd
+	""" @test(eq, "abcd")
+
+bytes: '''
+	ab\ 
+	cd
+	''' @test(eq, 'abcd')
+
+raw: #"""
+	ab\# 
+	cd
+	"""# @test(eq, "abcd")
+
+// In a raw string a backslash without the #s is text.
+rawText: #"""
+	ab\ 
+	cd
+	"""# @test(eq, "ab\\ \ncd")
+
+// An escaped backslash followed by spaces keeps both.
+escapedBackslash: """
+	ab\\  
+	cd
+	""" @test(eq, "ab\\  \ncd")
+
+afterInterpolation: """
+	a\(v)\ 
+	b
+	""" @test(eq, "aVb")
+
+// An empty line after the joined one stays a line break.
+emptyLineAfter: """
+	ab\ 
+
+	cd
+	""" @test(eq, "ab\ncd")
+
+beforeInterpolation: """
+	ab\ 
+	\(v)cd
+	""" @test(eq, "abVcd")
+-- out/eval/stats --
+Leaks:  0
+Freed:  13
+Reused: 0
+Allocs: 13
+Retain: 0
+
+Unifications: 13
+Conjuncts:    13
+Disjuncts:    0

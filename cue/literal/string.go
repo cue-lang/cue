@@ -497,6 +497,20 @@ func unquoteChar(s string, info QuoteInfo) (value rune, multibyte bool, tail str
 		value = escapedNewline
 	case '\n':
 		value = escapedNewline
+	case ' ', '\t':
+		// Spaces and tabs before an escaped line terminator are left out
+		// with it.
+		s = strings.TrimLeft(s, " \t")
+		switch {
+		case strings.HasPrefix(s, "\n"):
+			s = s[1:]
+		case strings.HasPrefix(s, "\r\n"):
+			s = s[2:]
+		default:
+			err = errSyntax
+			return
+		}
+		value = escapedNewline
 	default:
 		err = errSyntax
 		return

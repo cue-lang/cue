@@ -386,10 +386,10 @@ func (s *Scanner) scanEscape(quote quoteInfo) (ok, interpolation bool) {
 
 	offs := s.offset
 
-	// An escaped line terminator in a multiline string.
+	// An escaped line terminator in a multiline string, optionally
+	// preceded by spaces and tabs, which are left out with it.
 	// Leave it for scanString, which tracks line starts.
-	if quote.numChar == 3 && (s.ch == '\n' ||
-		s.ch == '\r' && s.rdOffset < len(s.src) && s.src[s.rdOffset] == '\n') {
+	if quote.numChar == 3 && isEscapedLineEnd(s.src[s.offset:]) {
 		return true, false
 	}
 
@@ -582,6 +582,14 @@ func (s *Scanner) scanHashes(maxHash int) int {
 		s.next()
 	}
 	return maxHash
+}
+
+// isEscapedLineEnd reports whether b, which follows a backslash in a
+// multiline string, starts with optional spaces and tabs followed by a
+// line terminator, LF or CRLF.
+func isEscapedLineEnd(b []byte) bool {
+	b = bytes.TrimLeft(b, " \t")
+	return bytes.HasPrefix(b, []byte("\n")) || bytes.HasPrefix(b, []byte("\r\n"))
 }
 
 func stripCR(b []byte) []byte {

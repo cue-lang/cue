@@ -1,0 +1,81 @@
+# A backslash at the end of a line of a multiline string joins the line
+# to the next one, also when spaces or tabs come between the backslash
+# and the line break: they are left out with the line break, and the
+# next line's indentation is removed as for the plain form.
+-- in.cue --
+v: "V"
+
+oneSpace: """
+	ab\ 
+	cd
+	"""
+
+twoSpaces: """
+	ab\  
+	cd
+	"""
+
+tab: """
+	ab\	
+	cd
+	"""
+
+spaceTab: """
+	ab\ 	
+	cd
+	"""
+
+bytes: '''
+	ab\ 
+	cd
+	'''
+
+raw: #"""
+	ab\# 
+	cd
+	"""#
+
+// In a raw string a backslash without the #s is text.
+rawText: #"""
+	ab\ 
+	cd
+	"""#
+
+// An escaped backslash followed by spaces keeps both.
+escapedBackslash: """
+	ab\\  
+	cd
+	"""
+
+afterInterpolation: """
+	a\(v)\ 
+	b
+	"""
+
+// An empty line after the joined one stays a line break.
+emptyLineAfter: """
+	ab\ 
+
+	cd
+	"""
+
+beforeInterpolation: """
+	ab\ 
+	\(v)cd
+	"""
+-- out/compile --
+--- in.cue
+{
+  v: "V"
+  oneSpace: "abcd"
+  twoSpaces: "abcd"
+  tab: "abcd"
+  spaceTab: "abcd"
+  bytes: 'abcd'
+  raw: "abcd"
+  rawText: "ab\\ \ncd"
+  escapedBackslash: "ab\\  \ncd"
+  afterInterpolation: "a\(〈0;v〉)b"
+  emptyLineAfter: "ab\ncd"
+  beforeInterpolation: "ab\(〈0;v〉)cd"
+}

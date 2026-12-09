@@ -71,6 +71,9 @@ list.Concat(["foo"], [])
 		\(these are not
 		#\(interpolations
 		"""##`)
+	// Spaces and tabs between a line-joining backslash and the line break.
+	f.Add("\"\"\"\n\tjoined \\ \n\tlines \\\t\n\tend\n\t\"\"\"")
+	f.Add("#'''\n\tjoined \\# \t\n\tbytes\n\t'''#")
 	f.Add(`{@jsonschema(id="foo"), field: string @go(Field,type=Other)}`)
 	f.Add(`out: #Schema... & data`)
 	f.Add(`@experiment(aliasv2), "-foo"~A: 42`)

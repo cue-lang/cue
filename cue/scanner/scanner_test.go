@@ -834,6 +834,31 @@ var errorTests = []struct {
 	// Escaping the final newline is rejected when unquoting, not when scanning.
 	{"\"\"\"\n\tabc\\\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\\n\t\"\"\"", ""},
 	{"\"\"\"\n\tabc\\\rdef\n\t\"\"\"", token.STRING, 9, "\"\"\"\n\tabc\\def\n\t\"\"\"", "unknown escape sequence"},
+	// Spaces and tabs may come between the backslash and the line
+	// terminator; they are left out with it.
+	{"\"\"\"\n\tabc\\ \n\tdef\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\ \n\tdef\n\t\"\"\"", ""},
+	{"\"\"\"\n\tabc\\  \n\tdef\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\  \n\tdef\n\t\"\"\"", ""},
+	{"\"\"\"\n\tabc\\\t\n\tdef\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\\t\n\tdef\n\t\"\"\"", ""},
+	{"\"\"\"\n\tabc\\ \t\n\tdef\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\ \t\n\tdef\n\t\"\"\"", ""},
+	{"\"\"\"\r\n\tabc\\ \r\n\tdef\r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\ \n\tdef\n\t\"\"\"", ""},
+	{"\"\"\"\r\n\tabc\\ \t\r\n\tdef\r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\ \t\n\tdef\n\t\"\"\"", ""},
+	{"'''\n\tabc\\ \n\tdef\n\t'''", token.STRING, 0, "'''\n\tabc\\ \n\tdef\n\t'''", ""},
+	{"'''\n\tabc\\\t\n\tdef\n\t'''", token.STRING, 0, "'''\n\tabc\\\t\n\tdef\n\t'''", ""},
+	{"#\"\"\"\n\tabc\\# \n\tdef\n\t\"\"\"#", token.STRING, 0, "#\"\"\"\n\tabc\\# \n\tdef\n\t\"\"\"#", ""},
+	{"#\"\"\"\n\tabc\\#\t\n\tdef\n\t\"\"\"#", token.STRING, 0, "#\"\"\"\n\tabc\\#\t\n\tdef\n\t\"\"\"#", ""},
+	{"\"\"\"\n\t\\(0)\\ \n\tdef\n\t\"\"\"", token.INTERPOLATION, 0, "\"\"\"\n\t\\(", ""},
+	// As for the form without spaces, escaping the final newline is
+	// rejected when unquoting.
+	{"\"\"\"\n\tabc\\ \n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\\ \n\t\"\"\"", ""},
+	// Spaces or tabs followed by anything other than a line terminator are
+	// not an escape.
+	{"\"\"\"\n\tabc\\ def\n\t\"\"\"", token.STRING, 9, "\"\"\"\n\tabc\\ def\n\t\"\"\"", "unknown escape sequence"},
+	{"\"\"\"\n\tabc\\\t \\\n\tdef\n\t\"\"\"", token.STRING, 9, "\"\"\"\n\tabc\\\t \\\n\tdef\n\t\"\"\"", "unknown escape sequence"},
+	{"\"\"\"\n\tabc\\ \rdef\n\t\"\"\"", token.STRING, 9, "\"\"\"\n\tabc\\ def\n\t\"\"\"", "unknown escape sequence"},
+	{"\"abc\\ \"", token.STRING, 5, "\"abc\\ \"", "unknown escape sequence"},
+	{"'abc\\\t'", token.STRING, 5, "'abc\\\t'", "unknown escape sequence"},
+	// In a raw string, a backslash without the #s is text.
+	{"#\"\"\"\n\tabc\\ \n\tdef\n\t\"\"\"#", token.STRING, 0, "#\"\"\"\n\tabc\\ \n\tdef\n\t\"\"\"#", ""},
 	{"\"abc\n", token.STRING, 0, `"abc`, "string literal not terminated"},
 	{"\"abc\n   ", token.STRING, 0, `"abc`, "string literal not terminated"},
 	{"\"abc\r\n   ", token.STRING, 0, "\"abc\r", "string literal not terminated"},

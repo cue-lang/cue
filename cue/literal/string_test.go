@@ -43,6 +43,28 @@ func TestUnquote(t *testing.T) {
 		{`"""` + "\nHello\\\n" + `"""`, "", errEscapedLastNewline},
 		{`"""` + "\n\tHello\\\n\t" + `"""`, "", errEscapedLastNewline},
 		{`"""` + "\r\n\tHello\\\r\n\t" + `"""`, "", errEscapedLastNewline},
+		// Spaces and tabs between the backslash and the line terminator are
+		// left out with the line terminator and the next line's indentation.
+		{`"""` + "\n\tHello \\ \n\tworld\n\t" + `"""`, "Hello world", nil},
+		{`"""` + "\n\tHello \\  \n\tworld\n\t" + `"""`, "Hello world", nil},
+		{`"""` + "\n\tHello \\\t\n\tworld\n\t" + `"""`, "Hello world", nil},
+		{`"""` + "\n\tHello \\ \t\n\tworld\n\t" + `"""`, "Hello world", nil},
+		{`"""` + "\r\n\tHello \\ \r\n\tworld\r\n\t" + `"""`, "Hello world", nil},
+		{`"""` + "\r\n\tHello \\\t \r\n\tworld\r\n\t" + `"""`, "Hello world", nil},
+		{"'''\n\tHello \\ \n\tworld\n\t'''", "Hello world", nil},
+		{`#"""` + "\n\tHello \\# \n\tworld\n\t" + `"""#`, "Hello world", nil},
+		{`"""` + "\n\tHello \\ \n\n\tworld\n\t" + `"""`, "Hello \nworld", nil},
+		{`"""` + "\n\tHello\\ \n\t" + `"""`, "", errEscapedLastNewline},
+		{`"""` + "\r\n\tHello\\\t\r\n\t" + `"""`, "", errEscapedLastNewline},
+		// They are not an escape when anything else follows them, and an
+		// escaped backslash followed by spaces keeps both.
+		{`"""` + "\n\tHello \\ world\n\t" + `"""`, "", errSyntax},
+		{`"""` + "\n\tHello \\ \rworld\n\t" + `"""`, "", errSyntax},
+		{`"Hello \ "`, "", errSyntax},
+		{`'Hello \	'`, "", errSyntax},
+		{`"""` + "\n\tHello \\\\  \n\tworld\n\t" + `"""`, "Hello \\  \nworld", nil},
+		// In a raw string, a backslash without the #s is text.
+		{`#"""` + "\n\tHello \\ \n\tworld\n\t" + `"""#`, "Hello \\ \nworld", nil},
 		{"'''\n\t\tHello\n\n\t\t'''", "Hello\n", nil},
 		{"'''\n\n\t\tHello\n\t\t'''", "\nHello", nil},
 		{"'''\n\n\n\n\t\t'''", "\n\n", nil},

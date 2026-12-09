@@ -479,7 +479,11 @@ the two bytes `0xc3 0xbf` of the UTF-8 encoding of character `U+00FF`.
 The escape `\(` is used as an escape for string interpolation.
 A `\(` must be followed by a valid CUE Expression, followed by a `)`.
 
-A backslash at the end of a line elides the line terminator that follows it.
+In a multiline string or byte sequence, an escape delimiter at the end of a
+line elides the line terminator that follows it, together with any spaces and
+horizontal tabs between the two.
+The line that follows must still start with the literal's indentation,
+which is removed from it as from every other line.
 This may not escape the final newline inside a multiline string: that
 newline is already implicitly elided.
 
@@ -494,7 +498,8 @@ little_u_value   = `\` { `#` } "u" hex_digit hex_digit hex_digit hex_digit .
 big_u_value      = `\` { `#` } "U" hex_digit hex_digit hex_digit hex_digit
                            hex_digit hex_digit hex_digit hex_digit .
 unicode_value    = unicode_char | little_u_value | big_u_value | escaped_char .
-escaped_newline  = `\` { `#` } newline .
+space_or_tab     = /* the Unicode code point U+0020 or U+0009 */ .
+escaped_newline  = `\` { `#` } { space_or_tab } newline .
 interpolation    = "\" { `#` } "(" Expression ")" .
 
 string_lit       = simple_string_lit |

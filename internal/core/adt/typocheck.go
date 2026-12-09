@@ -375,6 +375,11 @@ func (n *nodeContext) updateConjunctInfo(k Kind, id CloseInfo, flags conjunctFla
 		}
 	}
 	n.ctx.stats.ConjunctInfos++
+	if cap(n.conjunctInfo) == 0 {
+		// Most nodes collect one or two conjunct infos: start with room for
+		// two rather than growing from one.
+		n.conjunctInfo = make([]conjunctInfo, 0, 2)
+	}
 	n.conjunctInfo = append(n.conjunctInfo, conjunctInfo{
 		id:    id.defID,
 		embed: id.enclosingEmbed,
@@ -491,6 +496,11 @@ func (n *nodeContext) addResolver(p Node, v *Vertex, id CloseInfo, closes Closin
 		}
 		dstID = next
 
+		if cap(n.reqDefIDs) == 0 {
+			// Most nodes require one or two defIDs: start with room for two
+			// rather than growing from one.
+			n.reqDefIDs = make([]refInfo, 0, 2)
+		}
 		n.reqDefIDs = append(n.reqDefIDs, refInfo{
 			v:              v,
 			id:             dstID,
@@ -596,6 +606,11 @@ func (n *nodeContext) newReq(p Node, id CloseInfo, kind defIDType) CloseInfo {
 	}
 
 	// TODO: consider only adding when record || OpenGraph
+	if cap(n.reqDefIDs) == 0 {
+		// Most nodes require one or two defIDs: start with room for two
+		// rather than growing from one.
+		n.reqDefIDs = make([]refInfo, 0, 2)
+	}
 	n.reqDefIDs = append(n.reqDefIDs, refInfo{
 		v:           emptyNode,
 		id:          dstID,

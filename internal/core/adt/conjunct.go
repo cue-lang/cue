@@ -634,6 +634,11 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 		}
 		u.reunified = true
 	} else {
+		if cap(n.arcMap) == 0 {
+			// Most nodes unify one or two arcs: start with room for two
+			// rather than growing from one.
+			n.arcMap = make([]unifiedArc, 0, 2)
+		}
 		n.arcMap = append(n.arcMap, unifiedArc{arc: arc, open: open})
 	}
 

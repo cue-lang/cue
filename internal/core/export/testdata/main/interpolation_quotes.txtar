@@ -1,0 +1,150 @@
+# Export writes an interpolation whose text holds a line break as a
+# multiline string. Three quotes in a row in that text are escaped, so
+# that the output reads back to the same value.
+-- in.cue --
+a: string
+x: "\(a)\n\"\"\" b"
+y: "foo \"\"\" bar\nline2 \(a)"
+z: "\(a)\n\"\"\"\"\" and \"\"\"\"\"\" \(a)"
+b: bytes
+w: '\(b)\n\'\'\' c'
+-- out/value-v3 --
+== Simplified
+{
+	a: string
+	x: """
+		\(a)
+		\""" b
+		"""
+	y: """
+		foo \""" bar
+		line2 \(a)
+		"""
+	z: """
+		\(a)
+		""\""" and \"""\""" \(a)
+		"""
+	b: bytes
+	w: '''
+		\(b)
+		\''' c
+		'''
+}
+== Raw
+{
+	a: string
+	x: """
+		\(a)
+		\""" b
+		"""
+	y: """
+		foo \""" bar
+		line2 \(a)
+		"""
+	z: """
+		\(a)
+		""\""" and \"""\""" \(a)
+		"""
+	b: bytes
+	w: '''
+		\(b)
+		\''' c
+		'''
+}
+== Final
+{
+	a: string
+	x: _|_ // invalid interpolation: x: non-concrete value string (type string)
+	y: _|_ // invalid interpolation: y: non-concrete value string (type string)
+	z: _|_ // invalid interpolation: z: non-concrete value string (type string)
+	b: bytes
+	w: _|_ // invalid interpolation: w: non-concrete value bytes (type bytes)
+}
+== All
+{
+	a: string
+	x: """
+		\(a)
+		\""" b
+		"""
+	y: """
+		foo \""" bar
+		line2 \(a)
+		"""
+	z: """
+		\(a)
+		""\""" and \"""\""" \(a)
+		"""
+	b: bytes
+	w: '''
+		\(b)
+		\''' c
+		'''
+}
+== Eval
+{
+	a: string
+	x: """
+		\(a)
+		\""" b
+		"""
+	y: """
+		foo \""" bar
+		line2 \(a)
+		"""
+	z: """
+		\(a)
+		""\""" and \"""\""" \(a)
+		"""
+	b: bytes
+	w: '''
+		\(b)
+		\''' c
+		'''
+}
+-- out/definition-v3-noshare --
+a: string
+x: """
+	\(a)
+	\""" b
+	"""
+y: """
+	foo \""" bar
+	line2 \(a)
+	"""
+z: """
+	\(a)
+	""\""" and \"""\""" \(a)
+	"""
+b: bytes
+w: '''
+	\(b)
+	\''' c
+	'''
+-- out/doc-v3 --
+[]
+[a]
+[x]
+[y]
+[z]
+[b]
+[w]
+-- out/definition-v3 --
+a: string
+x: """
+	\(a)
+	\""" b
+	"""
+y: """
+	foo \""" bar
+	line2 \(a)
+	"""
+z: """
+	\(a)
+	""\""" and \"""\""" \(a)
+	"""
+b: bytes
+w: '''
+	\(b)
+	\''' c
+	'''

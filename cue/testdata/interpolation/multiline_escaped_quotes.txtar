@@ -1,0 +1,42 @@
+# Export writes an interpolation whose text holds a line break as a
+# multiline string, and escapes the first quote of each group of three in a
+# run of quotes in that text. Each Written field holds what export writes
+# for the field before it, and has the same value.
+-- in.cue --
+a: "A"
+
+x: "\(a)\n\"\"\" b" @test(eq, "A\n\"\"\" b")
+xWritten: """
+	\(a)
+	\""" b
+	""" @test(eq, "A\n\"\"\" b")
+
+y: "foo \"\"\" bar\nline2 \(a)" @test(eq, "foo \"\"\" bar\nline2 A")
+yWritten: """
+	foo \""" bar
+	line2 \(a)
+	""" @test(eq, "foo \"\"\" bar\nline2 A")
+
+// Longer runs: the groups of three are counted from the end of the run.
+z: "\(a)\n\"\"\"\"\" and \"\"\"\"\"\" \(a)" @test(eq, "A\n\"\"\"\"\" and \"\"\"\"\"\" A")
+zWritten: """
+	\(a)
+	""\""" and \"""\""" \(a)
+	""" @test(eq, "A\n\"\"\"\"\" and \"\"\"\"\"\" A")
+
+b: 'B'
+w: '\(b)\n\'\'\' c' @test(eq, 'B\n\'\'\' c')
+wWritten: '''
+	\(b)
+	\''' c
+	''' @test(eq, 'B\n\'\'\' c')
+-- out/eval/stats --
+Leaks:  0
+Freed:  11
+Reused: 0
+Allocs: 11
+Retain: 0
+
+Unifications: 11
+Conjuncts:    11
+Disjuncts:    0

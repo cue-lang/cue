@@ -1,0 +1,54 @@
+# Export writes an interpolation whose text holds a line break as a
+# multiline string, and escapes the first quote of each group of three in a
+# run of quotes in that text. Each Written field holds what export writes
+# for the field before it, and has the same value.
+-- in.cue --
+a: "A"
+
+x: "\(a)\n\"\"\" b"
+xWritten: """
+	\(a)
+	\""" b
+	"""
+
+y: "foo \"\"\" bar\nline2 \(a)"
+yWritten: """
+	foo \""" bar
+	line2 \(a)
+	"""
+
+// Longer runs: the groups of three are counted from the end of the run.
+z: "\(a)\n\"\"\"\"\" and \"\"\"\"\"\" \(a)"
+zWritten: """
+	\(a)
+	""\""" and \"""\""" \(a)
+	"""
+
+b: 'B'
+w: '\(b)\n\'\'\' c'
+wWritten: '''
+	\(b)
+	\''' c
+	'''
+-- out/compile --
+--- in.cue
+{
+  a: "A"
+  x: "\(〈0;a〉)
+  """ b"
+  xWritten: "\(〈0;a〉)
+  """ b"
+  y: "foo """ bar
+  line2 \(〈0;a〉)"
+  yWritten: "foo """ bar
+  line2 \(〈0;a〉)"
+  z: "\(〈0;a〉)
+  """"" and """""" \(〈0;a〉)"
+  zWritten: "\(〈0;a〉)
+  """"" and """""" \(〈0;a〉)"
+  b: 'B'
+  w: '\(〈0;b〉)
+''' c'
+  wWritten: '\(〈0;b〉)
+''' c'
+}

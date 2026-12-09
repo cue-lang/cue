@@ -170,6 +170,35 @@ func TestAppendEscaped(t *testing.T) {
 		{String.WithTabIndent(2), "\n", "\n"},
 		{String.WithTabIndent(2), "a\n", "a\n"},
 		{String.WithTabIndent(2), "a\nb", "a\n\t\tb"},
+
+		// In a multiline form, the first quote of each group of three in a
+		// run of quotes is escaped, counting the groups from the end of the
+		// run, so that the text holds no three quotes in a row.
+		{String.WithTabIndent(0), `a "" b`, `a "" b`},
+		{String.WithTabIndent(0), `a """ b`, `a \""" b`},
+		{String.WithTabIndent(0), `a """" b`, `a "\""" b`},
+		{String.WithTabIndent(0), `a """"" b`, `a ""\""" b`},
+		{String.WithTabIndent(0), `a """""" b`, `a \"""\""" b`},
+		{String.WithTabIndent(0), `a """"""" b`, `a "\"""\""" b`},
+		{String.WithTabIndent(0), `""" b`, `\""" b`},
+		{String.WithTabIndent(0), `a """`, `a \"""`},
+		{String.WithTabIndent(0), `"""`, `\"""`},
+		{String.WithTabIndent(0), `a \""" b`, `a \\\""" b`},
+		{String.WithTabIndent(1), "a\n\"\"\" b\nc \"\"\"", "a\n\t\\\"\"\" b\n\tc \\\"\"\""},
+		{String.WithTabIndent(0), `a ''' b`, `a ''' b`},
+		{Bytes.WithTabIndent(0), `a ''' b`, `a \''' b`},
+		{Bytes.WithTabIndent(0), `a ''''' b`, `a ''\''' b`},
+		{Bytes.WithTabIndent(0), `a """ b`, `a """ b`},
+		// With #s, only a run followed by at least as many #s is escaped.
+		{hashed(String.WithTabIndent(0), 1), `a """ b`, `a """ b`},
+		{hashed(String.WithTabIndent(0), 1), `a """# b`, `a \#"""# b`},
+		{hashed(String.WithTabIndent(0), 1), `a """"# b`, `a "\#"""# b`},
+		{hashed(String.WithTabIndent(0), 1), `a """"""## b`, `a \#"""\#"""## b`},
+		{hashed(String.WithTabIndent(0), 2), `a """# b`, `a """# b`},
+		{hashed(String.WithTabIndent(0), 2), `a """## b`, `a \##"""## b`},
+		// Single-line forms escape every quote of their kind, as before.
+		{String, `a """ b`, `a \"\"\" b`},
+		{Bytes, `a ''' b`, `a \'\'\' b`},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.in, func(t *testing.T) {
@@ -177,6 +206,60 @@ func TestAppendEscaped(t *testing.T) {
 			qt.Assert(t, qt.Equals(string(buf), tc.out))
 		})
 	}
+}
+
+// TestAppendEscapedInParts checks that text appended in parts holds no
+// closing delimiter either: unescaped quotes at the end of the buffer start
+// the next run of quotes. Each case appends a, then b, to an empty buffer.
+// The result can differ from appending a and b at once, as the groups of a
+// run are counted from its end, but it reads back the same.
+func TestAppendEscapedInParts(t *testing.T) {
+	testCases := []struct {
+		form Form
+		a, b string
+		out  string
+	}{
+		{String.WithTabIndent(0), `a ""`, `"" b`, `a ""\"" b`},
+		{String.WithTabIndent(0), `a "`, `" b`, `a "" b`},
+		{String.WithTabIndent(0), `a "`, `"" b`, `a "\"" b`},
+		{String.WithTabIndent(0), `a """`, `""" b`, `a \"""\""" b`},
+		// A quote after an escaped backslash starts the run; an escaped
+		// quote does not.
+		{String.WithTabIndent(0), `a \`, `""" b`, `a \\\""" b`},
+		{String.WithTabIndent(0), `a ""\`, `""" b`, `a ""\\\""" b`},
+		{String.WithTabIndent(0), `a """`, `" b`, `a \"""\" b`},
+		{Bytes.WithTabIndent(0), `a ''`, `' b`, `a ''\' b`},
+		{hashed(String.WithTabIndent(0), 1), `a ""`, `"# b`, `a ""\#"# b`},
+		{hashed(String.WithTabIndent(0), 1), `a \`, `"""# b`, `a \#\\#"""# b`},
+		{hashed(String.WithTabIndent(0), 1), `a "#`, `""# b`, `a "#""# b`},
+		// Quotes that end the first part as text, as no #s followed them
+		// there, can be completed by the #s that start the second.
+		{hashed(String.WithTabIndent(0), 1), `a """`, `"# b`, `a """\#"# b`},
+		{hashed(String.WithTabIndent(0), 1), `a """`, `# b`, `a """\#u0023 b`},
+		{hashed(String.WithTabIndent(0), 2), `a """#`, `# b`, `a """#\##u0023 b`},
+		{hashed(String.WithTabIndent(0), 2), `a """#`, `x# b`, `a """#x# b`},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.a+"+"+tc.b, func(t *testing.T) {
+			buf := tc.form.AppendEscaped(nil, tc.a)
+			buf = tc.form.AppendEscaped(buf, tc.b)
+			qt.Assert(t, qt.Equals(string(buf), tc.out))
+
+			// The result reads back as the whole text.
+			hashes := strings.Repeat("#", tc.form.hashCount)
+			lit := hashes + tc.form.tripleQuote + "\n" + string(buf) + "\n" + tc.form.tripleQuote + hashes
+			got, err := Unquote(lit)
+			qt.Assert(t, qt.IsNil(err))
+			qt.Assert(t, qt.Equals(got, tc.a+tc.b))
+		})
+	}
+}
+
+// hashed returns f with n #s, as a multiline form that Append would choose
+// for a text that needs them.
+func hashed(f Form, n int) Form {
+	f.hashCount = n
+	return f
 }
 
 func BenchmarkQuote(b *testing.B) {

@@ -541,13 +541,13 @@ forwardShared.closed.c.y: field not allowed:
     ./sharecycle.cue:11:11
 [structural_cycle] shareCycle.t3.Y.x.x: structural cycle
 -- out/eval/stats --
-Leaks:  10
+Leaks:  9
 Freed:  424
-Reused: 394
+Reused: 393
 Allocs: 40
 Retain: 0
 
-Unifications: 356
+Unifications: 355
 Conjuncts:    720
 Disjuncts:    56
 Notifications: 1

@@ -1914,13 +1914,13 @@ admission.rxC: invalid value "c" (out of bound =~"b"):
     ./in.cue:1183:9
     ./in.cue:1310:21
 -- out/eval/stats --
-Leaks:  261
+Leaks:  229
 Freed:  3573
-Reused: 3293
-Allocs: 541
+Reused: 3291
+Allocs: 511
 Retain: 0
 
-Unifications: 3520
+Unifications: 3488
 Conjuncts:    9398
 Disjuncts:    153
 

@@ -121,6 +121,8 @@ func (s *compState) bind(label Feature, x Expr) *Environment {
 	}
 	alloc.arcs[0] = &alloc.arc
 	alloc.n = Vertex{
+		// As in [ForClause.yield], so that lookups give it no nodeContext.
+		status:    finalized,
 		anonymous: true,
 		Arcs:      alloc.arcs[:],
 	}

@@ -1,5 +1,4 @@
-# A field holding a single message cannot use the list syntax,
-# yet it decodes as an empty message.
+# A field holding a single message cannot use the list syntax.
 -- schema.cue --
 #Msg: a?: int32 @protobuf(1,int32)
 
@@ -11,6 +10,9 @@ msg: [{ a: 1 }]
 empty: []
 mm { key: "a" value: [{ a: 1 }] }
 -- out/decode --
-msg:   {}
-empty: {}
-mm:    {"a": {}}
+textproto: list syntax for field "msg", which is not repeated:
+    input.textproto:1:1
+textproto: list syntax for field "empty", which is not repeated:
+    input.textproto:2:1
+textproto: list syntax for field "value", which is not repeated:
+    input.textproto:3:15

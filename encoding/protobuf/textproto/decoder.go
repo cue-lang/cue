@@ -277,7 +277,10 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 			}
 
 			if !x.ChildrenAsList && (len(x.Values) == 1 || (f.ValueType == pbinternal.Message && !x.ValuesAsList)) {
-				v := d.decodeValue(f, x)
+				// The only element, not the list holding it.
+				y := *x
+				y.ValuesAsList = false
+				v := d.decodeValue(f, &y)
 				if value == nil {
 					if cg := addComments(x.PreComments...); cg != nil {
 						cg.Doc = true
@@ -314,8 +317,7 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 						addListComment(list, last, v.PreComments...)
 						continue
 					}
-					y := *x
-					y.Values = []*pbast.Value{v}
+					y := pbast.Node{Name: x.Name, Start: x.Start, Values: []*pbast.Value{v}}
 					last = d.decodeValue(f, &y)
 					list.Elts = append(list.Elts, last)
 				}
@@ -449,6 +451,16 @@ func zeroValue(typ pbinternal.ValueType) ast.Expr {
 	return ast.NewLit(token.INT, "0")
 }
 
+// listSyntax reports whether n uses the list syntax, which is an error for
+// f, a field holding a single message.
+func (d *decoder) listSyntax(f *fieldInfo, n *pbast.Node) bool {
+	if f.ValueType != pbinternal.Message || (!n.ValuesAsList && !n.ChildrenAsList) {
+		return false
+	}
+	d.addErrf(n.Start, "list syntax for field %q, which is not repeated", n.Name)
+	return true
+}
+
 // addListComment adds comments after the last element of a list,
 // or inside the list if it has no elements yet.
 func addListComment(list *ast.ListLit, last ast.Expr, lines ...string) {
@@ -480,6 +492,9 @@ func addComments(lines ...string) (cg *ast.CommentGroup) {
 }
 
 func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
+	if d.listSyntax(f, n) {
+		return &ast.BottomLit{}
+	}
 	if f.ValueType == pbinternal.Message {
 		if k := len(n.Values); k > 0 {
 			d.addErrf(n.Start, "values not allowed for Message type; found %d", k)

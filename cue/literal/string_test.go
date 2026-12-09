@@ -73,6 +73,13 @@ func TestUnquote(t *testing.T) {
 		// A carriage return that is not part of a CRLF pair is not a line
 		// break in the middle of a line either.
 		{`"""` + "\n\ta\rb\n\t" + `"""`, "ab", nil},
+		// Three quotes in the middle or at the end of a line are text for
+		// a literal on its own, which has no language version; from v0.19.0
+		// the parser rejects them in a file.
+		{`"""` + "\n\ta \"\"\" b\n\t" + `"""`, `a """ b`, nil},
+		{`"""` + "\n\ta \"\"\"\n\t" + `"""`, `a """`, nil},
+		{`#"""` + "\n\ta \"\"\"# b\n\t" + `"""#`, `a """# b`, nil},
+		{"'''\n\ta ''' b\n\t'''", "a ''' b", nil},
 		{`'\a\b\f\n\r\t\v\'\\\/'`, "\a\b\f\n\r\t\v'\\/", nil},
 		{`"\a\b\f\n\r\t\v\"\\\/"`, "\a\b\f\n\r\t\v\"\\/", nil},
 		{`#"The sequence "\U0001F604" renders as \#U0001F604."#`,

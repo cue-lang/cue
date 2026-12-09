@@ -2514,6 +2514,140 @@ func TestVersionOption(t *testing.T) {
 	parser.Version("nope")
 }
 
+// TestMultilineQuotes checks that three or more unescaped quotes in the
+// middle or at the end of a line of a multiline string, which look like its
+// closing delimiter, are an error from language version v0.19.0, reported at
+// the first quote of each run, and text before it. The literal keeps its
+// value either way.
+func TestMultilineQuotes(t *testing.T) {
+	const (
+		msg      = `three quotes in a multiline string: closing quotes need a line of their own; escape a quote (\""") to include them`
+		msgBytes = `three quotes in a multiline string: closing quotes need a line of their own; escape a quote (\''') to include them`
+		msgRaw   = `three quotes in a multiline string: closing quotes need a line of their own; escape a quote (\#""") to include them`
+		notTerm  = "string literal not terminated"
+	)
+	testCases := []struct {
+		name string
+		lit  string   // the value of field x; field v follows
+		src  string   // the whole file, if not given by lit
+		old  []string // the errors at v0.18.0
+		new  []string // the errors at v0.19.0
+	}{{
+		name: "middle of a line", // d07
+		lit:  "\"\"\"\n\ta \"\"\" b\n\t\"\"\"",
+		new:  []string{"2:4: " + msg},
+	}, {
+		name: "end of a line", // d08
+		lit:  "\"\"\"\n\ta \"\"\"\n\t\"\"\"",
+		new:  []string{"2:4: " + msg},
+	}, {
+		name: "five quotes", // d16
+		lit:  "\"\"\"\n\ta \"\"\"\"\" b\n\t\"\"\"",
+		new:  []string{"2:4: " + msg},
+	}, {
+		name: "two runs on a line",
+		lit:  "\"\"\"\n\ta \"\"\" b \"\"\"\n\t\"\"\"",
+		new:  []string{"2:4: " + msg, "2:10: " + msg},
+	}, {
+		name: "raw literal", // r07
+		lit:  "#\"\"\"\n\ta \"\"\"# b\n\t\"\"\"#",
+		new:  []string{"2:4: " + msgRaw},
+	}, {
+		name: "bytes literal", // b02
+		lit:  "'''\n\ta ''' b\n\t'''",
+		new:  []string{"2:4: " + msgBytes},
+	}, {
+		name: "escaped",
+		lit:  "\"\"\"\n\ta \\\"\"\" b\n\t\"\"\"",
+	}, {
+		name: "five quotes escaped",
+		lit:  "\"\"\"\n\ta \"\"\\\"\"\" b\n\t\"\"\"",
+	}, {
+		name: "raw literal escaped",
+		lit:  "#\"\"\"\n\ta \\#\"\"\"# b\n\t\"\"\"#",
+	}, {
+		name: "raw literal without its #s",
+		lit:  "#\"\"\"\n\ta \"\"\" b\n\t\"\"\"#",
+	}, {
+		name: "other quote kind",
+		lit:  "\"\"\"\n\ta ''' b\n\t\"\"\"",
+	}, {
+		name: "before an interpolation",
+		lit:  "\"\"\"\n\ta \"\"\" \\(v)\n\t\"\"\"",
+		new:  []string{"2:4: " + msg},
+	}, {
+		name: "between interpolations",
+		lit:  "\"\"\"\n\t\\(v) \"\"\" \\(v)\n\t\"\"\"",
+		new:  []string{"2:7: " + msg},
+	}, {
+		name: "after an interpolation",
+		lit:  "\"\"\"\n\t\\(v) \"\"\"\n\t\"\"\"",
+		new:  []string{"2:7: " + msg},
+	}, {
+		name: "raw interpolation",
+		lit:  "#\"\"\"\n\t\\#(v) \"\"\"# \"\"\"\n\t\"\"\"#",
+		new:  []string{"2:8: " + msgRaw},
+	}, {
+		name: "unterminated",
+		lit:  "\"\"\"\n\ta \"\"\" b\n",
+		old:  []string{"1:4: " + notTerm},
+		new:  []string{"1:4: " + notTerm, "2:4: " + msg},
+	}, {
+		name: "CRLF line endings",
+		lit:  "\"\"\"\r\n\r\n\ta\r\n\tb \"\"\" c\r\n\t\"\"\"",
+		new:  []string{"4:4: " + msg},
+	}, {
+		// The scanner tries the closing delimiter only at the first quote
+		// of the line, and reads the run as text.
+		name: "raw literal, longer run at the start of a line",
+		lit:  "#\"\"\"\n\t\"\"\"\"# b\n\t\"\"\"#",
+		new:  []string{"2:2: " + msgRaw},
+	}, {
+		// The literal is scanned before the parser knows the file's version.
+		name: "first declaration of a file",
+		src:  "\"\"\"\n\ta \"\"\" b\n\t\"\"\"\n",
+		new:  []string{"2:4: " + msg},
+	}, {
+		name: "first declaration after a package clause",
+		src:  "package p\n\n\"\"\"\n\ta \"\"\" b\n\t\"\"\"\n",
+		new:  []string{"4:4: " + msg},
+	}, {
+		name: "version attribute",
+		src:  "@version(v0.19.0)\n\npackage p\n\n\"\"\"\n\ta \"\"\" b\n\t\"\"\"\n",
+		old:  []string{"6:4: " + msg},
+		new:  []string{"6:4: " + msg},
+	}}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := tc.src
+			if src == "" {
+				src = "x: " + tc.lit + "\nv: \"V\"\n"
+			}
+			parse := func(version string, want []string) *ast.File {
+				t.Helper()
+				f, err := parser.ParseFile("input", src, parser.Version(version), parser.AllErrors)
+				var got []string
+				for _, e := range cueerrors.Errors(err) {
+					pos := e.Position()
+					got = append(got, fmt.Sprintf("%d:%d: %v", pos.Line(), pos.Column(), e))
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("at %s:\ngot  %q\nwant %q", version, got, want)
+				}
+				return f
+			}
+			before := parse("v0.18.0", tc.old)
+			after := parse("v0.19.0", tc.new)
+			if before == nil || after == nil {
+				return
+			}
+			if b, a := astinternal.DebugStr(before), astinternal.DebugStr(after); b != a {
+				t.Errorf("the literal changed with the version:\n%s\n%s", b, a)
+			}
+		})
+	}
+}
+
 // TestEnd checks the End of the last declaration in each input, and that
 // of every literal.
 //

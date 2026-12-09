@@ -76,6 +76,8 @@ list.Concat(["foo"], [])
 	f.Add("#'''\n\tjoined \\# \t\n\tbytes\n\t'''#")
 	// Blank lines in a multiline string with CRLF line endings.
 	f.Add("\"\"\"\r\n\r\n\tblank\r\n\r\n\tlines\r\n\r\n\t\"\"\"")
+	// Three quotes in the middle of a line of a multiline string.
+	f.Add("\"\"\"\n\ta \"\"\" b\n\t\"\"\"")
 	f.Add(`{@jsonschema(id="foo"), field: string @go(Field,type=Other)}`)
 	f.Add(`out: #Schema... & data`)
 	f.Add(`@experiment(aliasv2), "-foo"~A: 42`)
@@ -107,7 +109,12 @@ list.Concat(["foo"], [])
 				t.Errorf("cue/parser rejects this number but cue/literal accepts it as valid: %q", s)
 			}
 			if _, err := literal.Unquote(s); err == nil {
-				t.Errorf("cue/parser rejects this string but cue/literal accepts it as valid: %q", s)
+				// From language version v0.19.0, the parser also rejects
+				// three quotes in the text of a multiline string, which
+				// cue/literal, knowing no language version, reads as text.
+				if _, err := parser.ParseFile("fuzz.cue", s, parser.Version("v0.18.0")); err != nil {
+					t.Errorf("cue/parser rejects this string but cue/literal accepts it as valid: %q", s)
+				}
 			}
 
 			// Nothing else to do for invalid syntax; stop here.

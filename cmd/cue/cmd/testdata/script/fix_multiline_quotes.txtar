@@ -20,18 +20,33 @@ exec cue fix
 cmp x.cue ../expect/x.cue
 cd ..
 
+# Outside any module, the file is read at the version of cue, at which
+# the quotes are an error.
+! exec cue export x.cue
+stderr 'three quotes in a multiline string'
+
 # A file outside any module is rewritten the same way at the version
-# --language-version chooses, and needs no @version attribute.
+# --language-version chooses, and needs no @version attribute. It then
+# exports at the version of cue.
 exec cue fix --language-version v0.18.0 x.cue
 ! stderr .
 cmp x.cue expect/x.cue
+exec cue export x.cue
+cmp stdout expect/export.json
 
-# cue mod upgrade escapes them as well, and the upgraded module exports
-# the same data.
+# In a module, raising the language version to v0.19.0 by hand, without
+# the rewrite, reports the quotes.
 cd upgrade
 exec cue export .
 cp stdout export.before
+cp cue.mod/module.cue module.before
+cp ../expect/upgrade/module.cue cue.mod/module.cue
+! exec cue export .
+stderr 'three quotes in a multiline string'
+cp module.before cue.mod/module.cue
 
+# cue mod upgrade escapes them as well, and the upgraded module exports
+# the same data.
 exec cue mod upgrade v0.19.0
 ! stderr .
 cmp x.cue ../expect/upgrade/x.cue
@@ -96,6 +111,14 @@ raw: #"""
 interpolation: """
 	a \""" \(v) \"""
 	"""
+-- expect/export.json --
+{
+    "v": "V",
+    "said": "He said \"\"\" and left.",
+    "five": "a \"\"\"\"\" b",
+    "raw": "a \"\"\"# b",
+    "interpolation": "a \"\"\" V \"\"\""
+}
 -- upgrade/cue.mod/module.cue --
 module: "mod.test"
 

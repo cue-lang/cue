@@ -756,6 +756,9 @@ func (p *parser) parseOperand() (expr ast.Expr) {
 	case token.NULL, token.TRUE, token.FALSE, token.INT, token.FLOAT, token.STRING:
 		c := p.openComments()
 		x := &ast.BasicLit{ValuePos: p.pos, ValueLen: p.litLen(), Kind: p.tok, Value: p.lit}
+		if x.Kind == token.STRING {
+			p.checkMultilineQuotes(x.Value)
+		}
 		p.next()
 		return c.closeExpr(p, x)
 
@@ -2516,6 +2519,8 @@ func (p *parser) parseInterpolation() (expr ast.Expr) {
 
 	lit := p.lit
 	pos := p.pos
+	open := lit // the opening delimiter starts the first fragment
+	p.checkMultilineQuotes(open)
 	p.next()
 	last := &ast.BasicLit{ValuePos: pos, Kind: token.STRING, Value: lit}
 	exprs := []ast.Expr{last}
@@ -2548,6 +2553,7 @@ func (p *parser) parseInterpolation() (expr ast.Expr) {
 		}
 		lit = p.scanner.ResumeInterpolation()
 		last = &ast.BasicLit{ValuePos: p.pos, Kind: token.STRING, Value: lit}
+		p.checkMultilineQuotes(open)
 		if !strings.HasSuffix(lit, "(") {
 			// The last fragment ends where the scanner stopped;
 			// the others end at the parenthesis scanned next.
@@ -2558,6 +2564,25 @@ func (p *parser) parseInterpolation() (expr ast.Expr) {
 	}
 	cc.closeExpr(p, last)
 	return &ast.Interpolation{Elts: exprs}
+}
+
+// checkMultilineQuotes reports, for a file at language version v0.19.0 or
+// later, each run of three or more unescaped quotes that the scanner read
+// as text in the multiline string or bytes literal, or fragment of one, that
+// it scanned last: such a run looks like the literal's closing delimiter,
+// which needs a line of its own. lit starts with the literal's opening
+// delimiter. The literal keeps its value, which reads such a run as text,
+// as before v0.19.0.
+func (p *parser) checkMultilineQuotes(lit string) {
+	runs := p.scanner.QuoteRuns()
+	if len(runs) == 0 || !p.versionAtLeast("v0.19.0") {
+		return
+	}
+	quotes := strings.TrimLeft(lit, "#")
+	escape := `\` + lit[:len(lit)-len(quotes)] + quotes[:3]
+	for _, pos := range runs {
+		p.errf(pos, "three quotes in a multiline string: closing quotes need a line of their own; escape a quote (%s) to include them", escape)
+	}
 }
 
 // Callers must check the result (using checkExpr), depending on context.

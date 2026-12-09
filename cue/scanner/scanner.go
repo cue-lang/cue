@@ -56,6 +56,11 @@ type Scanner struct {
 
 	quoteStack []quoteInfo
 
+	// quoteRuns holds the positions of the runs of quotes that the last
+	// scanned multiline string or bytes literal, or fragment of one, holds
+	// as text though they look like its closing delimiter.
+	quoteRuns []token.Pos
+
 	// public state - ok to modify
 	ErrorCount int // number of errors encountered
 }
@@ -473,8 +478,10 @@ func (s *Scanner) scanString(offs int, quote quoteInfo, continuation bool) (toke
 		closeAllowed = quote.numChar == 3
 	}
 	lineStart := s.offset
+	inQuotes := false // whether ch continues a run of unescaped quotes
 	for {
 		ch := s.ch
+		chOffs := s.offset
 		if (quote.numChar != 3 && ch == '\n') || ch < 0 {
 			s.errf(offs, "string literal not terminated")
 			lit := s.src[offs:s.offset]
@@ -495,6 +502,13 @@ func (s *Scanner) scanString(offs int, quote quoteInfo, continuation bool) (toke
 		if ch == '\r' && quote.numChar == 3 {
 			hasCR = true
 			continue
+		}
+		if quote.numChar == 3 {
+			isQuote := ch == quote.char
+			if isQuote && !inQuotes {
+				s.recordQuoteRun(chOffs, quote)
+			}
+			inQuotes = isQuote
 		}
 		// Track the common whitespace prefix of non-empty content lines,
 		// including lines consisting entirely of whitespace.
@@ -548,6 +562,26 @@ func (s *Scanner) scanString(offs int, quote quoteInfo, continuation bool) (toke
 		}
 	}
 	return tok, string(lit)
+}
+
+// recordQuoteRun records the run of quotes at offs, in the text of a
+// multiline literal, if it looks like the literal's closing delimiter:
+// three or more quotes followed by the literal's #s. Such a run is text
+// where the closing delimiter is not allowed, after other text on its line.
+func (s *Scanner) recordQuoteRun(offs int, quote quoteInfo) {
+	end := offs
+	for end < len(s.src) && rune(s.src[end]) == quote.char {
+		end++
+	}
+	if end-offs < 3 || len(s.src) < end+quote.numHash {
+		return
+	}
+	for _, b := range s.src[end : end+quote.numHash] {
+		if b != '#' {
+			return
+		}
+	}
+	s.quoteRuns = append(s.quoteRuns, s.file.Pos(offs, token.NoRelPos))
 }
 
 func (s *Scanner) consumeQuotes(quote rune, max int) (next rune, n int) {
@@ -714,6 +748,7 @@ func (s *Scanner) popInterpolation() quoteInfo {
 // the closing parenthesis, and possible the opening parenthesis
 // of the next interpolation expression if there is one.
 func (s *Scanner) ResumeInterpolation() string {
+	s.quoteRuns = s.quoteRuns[:0]
 	quote := s.popInterpolation()
 	_, str := s.scanString(s.offset-1, quote, true)
 	return str
@@ -735,6 +770,18 @@ type hiddenScanner = Scanner
 // attributes. Until then, no experiments are active.
 func (s *hiddenScanner) SetExperiments(experiments *cueexperiment.File) {
 	s.experiments = experiments
+}
+
+// NOTE: this is an internal API and may change at any time without notice.
+//
+// QuoteRuns returns the position of each run of three or more unescaped
+// quotes, followed by the literal's # characters, in the text of the
+// multiline string or bytes literal, or fragment of an interpolation in
+// one, that was scanned last: the quotes that look like its closing
+// delimiter but are text, as they follow other text on their line. The
+// result is valid until the next call to Scan or ResumeInterpolation.
+func (s *hiddenScanner) QuoteRuns() []token.Pos {
+	return s.quoteRuns
 }
 
 // Scan scans the next token and returns the token position, the token,
@@ -807,6 +854,7 @@ func (s *hiddenScanner) SetExperiments(experiments *cueexperiment.File) {
 //	RPAREN
 //	ResumeInterpolation -> `)"#`
 func (s *Scanner) Scan() (pos token.Pos, tok token.Token, lit string) {
+	s.quoteRuns = s.quoteRuns[:0]
 scanAgain:
 	s.skipWhitespace(1)
 

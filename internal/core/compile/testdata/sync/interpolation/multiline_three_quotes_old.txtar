@@ -1,0 +1,73 @@
+# Before language version v0.19.0, three or more unescaped quotes in the
+# middle or at the end of a line of a multiline string are text, if the
+# literal's closing delimiter would match them. From v0.19.0 they are an
+# error, which cue/parser/testdata/syntax records, as a file that does
+# not parse cannot be evaluated here. Escaping the first quote of each
+# group of three, counted from the end of the run, as cue fix and export
+# do, gives the same value under both rules: each Escaped field holds
+# that form of the field before it.
+-- cue.mod/module.cue --
+module: "test.example"
+language: version: "v0.18.0"
+-- in.cue --
+v: "V"
+
+said: """
+	He said """ and left.
+	"""
+saidEscaped: """
+	He said \""" and left.
+	"""
+
+end: """
+	a """
+	"""
+endEscaped: """
+	a \"""
+	"""
+
+five: """
+	a """"" b
+	"""
+fiveEscaped: """
+	a ""\""" b
+	"""
+
+bytes: '''
+	a ''' b
+	'''
+bytesEscaped: '''
+	a \''' b
+	'''
+
+// In a raw literal only quotes followed by its #s are affected.
+raw: #"""
+	a """# b
+	"""#
+rawEscaped: #"""
+	a \#"""# b
+	"""#
+
+interpolation: """
+	a """ \(v) """
+	"""
+interpolationEscaped: """
+	a \""" \(v) \"""
+	"""
+-- out/compile --
+--- in.cue
+{
+  v: "V"
+  said: "He said \"\"\" and left."
+  saidEscaped: "He said \"\"\" and left."
+  end: "a \"\"\""
+  endEscaped: "a \"\"\""
+  five: "a \"\"\"\"\" b"
+  fiveEscaped: "a \"\"\"\"\" b"
+  bytes: 'a \'\'\' b'
+  bytesEscaped: 'a \'\'\' b'
+  raw: "a \"\"\"# b"
+  rawEscaped: "a \"\"\"# b"
+  interpolation: "a """ \(〈0;v〉) """"
+  interpolationEscaped: "a """ \(〈0;v〉) """"
+}

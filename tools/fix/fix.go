@@ -215,8 +215,10 @@ func file(f *ast.File, version string, outsideModule bool, pkgNames []map[string
 
 	removeStableExperiments(f, targetVersion)
 
-	// The escape keeps the value of a string at every language version, so
-	// it is added whatever the version.
+	// Three unescaped quotes in the text of a multiline string are an error
+	// from language version v0.19.0. The escape keeps the value of the
+	// string at every version, so it is added whatever the version, and an
+	// upgrade to v0.19.0 or later leaves no such quotes behind.
 	escapeMultilineQuotes(f)
 
 	// Make sure we use the "after" function, and not the "before",

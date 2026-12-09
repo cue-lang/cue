@@ -5,10 +5,10 @@
 
 exec cue import proto -p model model.proto
 
-# A duration or timestamp is not decoded as a message,
-# and is encoded as a string, which is not valid textproto.
-! exec cue export --out json+pb -d '#Times' . textproto: times.textproto
-cmp stderr want/times.err
+exec cue export --out json+pb -d '#Times' . textproto: times.textproto
+cmp stdout times.json
+# A duration or timestamp is encoded as a string,
+# which is not valid textproto.
 exec cue export --out textproto -d '#Times' . json+pb: times.json
 cmp stdout want/times.textproto
 
@@ -58,15 +58,6 @@ deadline: { seconds: 1700000001 }
     },
     "deadline": "2023-11-14T22:13:21Z"
 }
--- want/times.err --
-textproto: expected 1 value, found 0:
-    ./times.textproto:1:1
-textproto: expected 1 value, found 0:
-    ./times.textproto:2:1
-textproto: expected 1 value, found 0:
-    ./times.textproto:7:1
-textproto: expected 1 value, found 0:
-    ./times.textproto:9:1
 -- want/times.textproto --
 latency: "1.500s"
 at: "2023-11-14T22:13:20Z"

@@ -23,7 +23,33 @@ t { nanos: -1 }
 t { seconds: [1, 2] }
 single: []
 -- out/decode --
+textproto: invalid google.protobuf.Duration:
+    input.textproto:1:1
+textproto: invalid google.protobuf.Duration:
+    input.textproto:2:1
+textproto: invalid google.protobuf.Duration:
+    input.textproto:3:1
+textproto: invalid integer "1":
+    input.textproto:4:4
+textproto: invalid integer 1.5:
+    input.textproto:5:4
+textproto: invalid integer 0b1:
+    input.textproto:6:4
+textproto: invalid integer 1_0:
+    input.textproto:7:4
+textproto: field "seconds" of google.protobuf.Duration set more than once:
+    input.textproto:8:16
+textproto: unknown field "secs" in google.protobuf.Duration:
+    input.textproto:9:4
+textproto: expected 1 value, found 0:
+    input.textproto:10:4
 textproto: invalid string or bytes: not a quoted string:
     input.textproto:11:1
-textproto: expected 1 value, found 0:
+textproto: invalid google.protobuf.Timestamp:
+    input.textproto:12:1
+textproto: invalid google.protobuf.Timestamp:
+    input.textproto:13:1
+textproto: expected 1 value, found 2:
+    input.textproto:14:4
+textproto: list syntax for field "single", which is not repeated:
     input.textproto:15:1

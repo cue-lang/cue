@@ -49,25 +49,25 @@ zero {}
 epoch {}
 spelled { seconds: 1 nanos: 5 }
 -- out/decode --
-textproto: expected 1 value, found 0:
-    input.textproto:1:1
-textproto: expected 1 value, found 0:
-    input.textproto:3:1
-textproto: expected 1 value, found 0:
-    input.textproto:7:3
-textproto: expected 1 value, found 0:
-    input.textproto:8:1
-textproto: expected 1 value, found 0:
-    input.textproto:14:1
-textproto: expected 1 value, found 0:
-    input.textproto:18:15
-textproto: expected 1 value, found 0:
-    input.textproto:19:15
-textproto: expected 1 value, found 0:
-    input.textproto:20:1
-textproto: expected 1 value, found 0:
-    input.textproto:25:1
-textproto: expected 1 value, found 0:
-    input.textproto:26:1
-textproto: expected 1 value, found 0:
-    input.textproto:27:1
+// A duration.
+latency: "1.500s"
+at:      "2023-11-14T22:13:20Z"
+ds: [
+	"3600s",
+	"0.000001s",
+	"-1.000000001s",
+	"-0.500s", // half a second ago
+]
+ats: ["1970-01-01T00:00:01.000000001Z", "1969-12-31T23:59:59.999Z"]
+dm:  {"a": "16s"}
+// A missing value is zero, and the last entry with a key wins.
+dm:        {"b": "0s"}
+dm:        {"c": "2s"}
+oat:       "9999-12-31T23:59:59.999999999Z"
+snakeCase: "315576000000s"
+zero:      "0s"
+epoch:     "1970-01-01T00:00:00Z"
+spelled: {
+	seconds: 1
+	nanos:   5
+}

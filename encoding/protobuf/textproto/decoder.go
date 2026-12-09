@@ -62,8 +62,10 @@ type decoder struct {
 //   - the @protobuf attribute is optional, but is necessary for:
 //   - interpreting protobuf maps
 //   - using a name different from the CUE name
+//   - interpreting the well-known types which CUE represents by their
+//     JSON mapping, such as a string for google.protobuf.Duration
 //   - fields in the textproto that have no corresponding field in
-//     schema are ignored
+//     schema are ignored, unless they are within such a well-known type
 //
 // NOTE: the filename is used for associating position information. However,
 // currently no position information is associated with the text proto because
@@ -113,6 +115,15 @@ type fieldInfo struct {
 	pbinternal.Info
 	msg *mapping
 	// keytype, for now
+
+	// wellKnown is the well-known type of the field, if it has one.
+	wellKnown string
+}
+
+// isMessage reports whether f holds a message or a well-known type,
+// which is decoded like one.
+func (f *fieldInfo) isMessage() bool {
+	return f.wellKnown != "" || f.ValueType == pbinternal.Message
 }
 
 // message reports the mapping of the message in f.
@@ -222,7 +233,7 @@ func (d *decoder) parseFields(m *mapping, i *cue.Iterator, merged cue.Value, own
 			}
 			continue
 		}
-		m.children[info.Name] = &fieldInfo{Info: info}
+		m.children[info.Name] = &fieldInfo{Info: info, wellKnown: wellKnownField(&info)}
 	}
 }
 
@@ -276,7 +287,7 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 				value = list
 			}
 
-			if !x.ChildrenAsList && (len(x.Values) == 1 || (f.ValueType == pbinternal.Message && !x.ValuesAsList)) {
+			if !x.ChildrenAsList && (len(x.Values) == 1 || (f.isMessage() && !x.ValuesAsList)) {
 				// The only element, not the list holding it.
 				y := *x
 				y.ValuesAsList = false
@@ -395,7 +406,7 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 			}
 			if val == nil {
 				switch {
-				case f.ValueType == pbinternal.Message:
+				case f.isMessage():
 					val = d.decodeValue(f, &pbast.Node{Start: x.Start})
 				default:
 					val = zeroValue(f.ValueType)
@@ -454,7 +465,7 @@ func zeroValue(typ pbinternal.ValueType) ast.Expr {
 // listSyntax reports whether n uses the list syntax, which is an error for
 // f, a field holding a single message.
 func (d *decoder) listSyntax(f *fieldInfo, n *pbast.Node) bool {
-	if f.ValueType != pbinternal.Message || (!n.ValuesAsList && !n.ChildrenAsList) {
+	if !f.isMessage() || (!n.ValuesAsList && !n.ChildrenAsList) {
 		return false
 	}
 	d.addErrf(n.Start, "list syntax for field %q, which is not repeated", n.Name)
@@ -495,11 +506,15 @@ func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
 	if d.listSyntax(f, n) {
 		return &ast.BottomLit{}
 	}
-	if f.ValueType == pbinternal.Message {
-		if k := len(n.Values); k > 0 {
-			d.addErrf(n.Start, "values not allowed for Message type; found %d", k)
+	if f.isMessage() {
+		if f.wellKnown != "" {
+			x = d.decodeWellKnown(f.wellKnown, n)
+		} else {
+			if k := len(n.Values); k > 0 {
+				d.addErrf(n.Start, "values not allowed for Message type; found %d", k)
+			}
+			x = d.decodeMsg(d.message(f), n.Children)
 		}
-		x = d.decodeMsg(d.message(f), n.Children)
 		if cg := addComments(n.ClosingBraceComment); cg != nil {
 			cg.Line = true
 			cg.Position = 4

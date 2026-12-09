@@ -336,14 +336,16 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 			)
 
 			for _, c := range x.Children {
-				if len(c.Values) != 1 {
-					d.addErrf(x.Start, "expected 1 value, found %d", len(c.Values))
+				if c.IsCommentOnly() {
 					continue
 				}
-				s := c.Values[0].Value
-
 				switch c.Name {
 				case "key":
+					if len(c.Values) != 1 {
+						d.addErrf(x.Start, "expected 1 value, found %d", len(c.Values))
+						continue
+					}
+					s := c.Values[0].Value
 					if strings.HasPrefix(s, `"`) {
 						key = &ast.BasicLit{Kind: token.STRING, Value: s}
 					} else {

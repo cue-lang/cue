@@ -19,9 +19,6 @@ mm {
   value {}
 }
 -- out/decode --
-textproto: expected 1 value, found 0:
-    input.textproto:1:1
-textproto: expected 1 value, found 0:
-    input.textproto:5:1
-textproto: expected 1 value, found 0:
-    input.textproto:10:1
+mm: {"x": a: 1}
+mm: {"y": a: 2}
+mm: {"z": {}}

@@ -1,0 +1,27 @@
+# The value of a map entry may be a message.
+-- schema.cue --
+#Msg: {
+	a?: int32 @protobuf(1,int32)
+}
+mm?: {[string]: #Msg} @protobuf(1,map[string]Msg)
+-- input.textproto --
+mm {
+  key: "x"
+  value { a: 1 }
+}
+mm {
+  # A comment between the fields of an entry.
+  key: "y"
+  value: { a: 2 }
+}
+mm {
+  key: "z"
+  value {}
+}
+-- out/decode --
+textproto: expected 1 value, found 0:
+    input.textproto:1:1
+textproto: expected 1 value, found 0:
+    input.textproto:5:1
+textproto: expected 1 value, found 0:
+    input.textproto:10:1

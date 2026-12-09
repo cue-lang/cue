@@ -126,6 +126,8 @@ func (e *encoder) rewrite(schema cue.Value, expr ast.Expr) (x ast.Expr) {
 			break
 		}
 
+		// TODO: quote the integer of a 64-bit wrapper message too,
+		// such as google.protobuf.Int64Value.
 		switch info.Type {
 		case "int64", "fixed64", "sfixed64", "uint64":
 			b, ok := expr.(*ast.BasicLit)

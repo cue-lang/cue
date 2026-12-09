@@ -346,6 +346,9 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 						continue
 					}
 					s := c.Values[0].Value
+					// TODO: unquote a string key. Its escapes are not
+					// all valid in CUE, such as the octal ones which
+					// protoc writes for text which is not ASCII.
 					if strings.HasPrefix(s, `"`) {
 						key = &ast.BasicLit{Kind: token.STRING, Value: s}
 					} else {
@@ -434,6 +437,7 @@ func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
 		return x
 	}
 
+	// TODO: adjacent string literals are one string, not many values.
 	if len(n.Values) != 1 {
 		d.addErrf(n.Start, "expected 1 value, found %d", len(n.Values))
 		return &ast.BottomLit{}

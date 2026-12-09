@@ -412,6 +412,9 @@ func (r *rewriter) rewrite(schema cue.Value, expr ast.Expr) (x ast.Expr) {
 		return x
 	}
 
+	// TODO: a wrapper message such as google.protobuf.Int64Value is null
+	// or a scalar, a kind which matches no case, so a 64-bit integer
+	// or bytes in a string is left as that string.
 	switch schema.IncompleteKind() {
 	case cue.IntKind, cue.FloatKind, cue.NumberKind:
 		x, q, str := stringValue(expr)

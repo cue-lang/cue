@@ -76,6 +76,8 @@ func (e *encoder) encodeMsg(parent *pbast.Node, v cue.Value) {
 	}
 	for i.Next() {
 		v := i.Value()
+		// TODO: write a field with a default as that default;
+		// it is not concrete, so it is skipped.
 		if !v.IsConcrete() {
 			continue
 		}

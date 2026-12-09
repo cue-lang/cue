@@ -1,0 +1,12 @@
+# Comments on values which fail to decode.
+-- schema.cue --
+ints?: [...int32] @protobuf(1,int32)
+m?: {[string]: int32} @protobuf(2,map[string]int32)
+-- input.textproto --
+ints: [
+  # A comment on an element without a value.
+  {}
+]
+m { key: "a" value: [] } # A comment after an entry without a value.
+-- out/decode --
+test: panic: runtime error: invalid memory address or nil pointer dereference

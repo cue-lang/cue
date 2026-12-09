@@ -71,6 +71,8 @@ list.Concat(["foo"], [])
 		\(these are not
 		#\(interpolations
 		"""##`)
+	// Blank lines in a multiline string with CRLF line endings.
+	f.Add("\"\"\"\r\n\r\n\tblank\r\n\r\n\tlines\r\n\r\n\t\"\"\"")
 	f.Add(`{@jsonschema(id="foo"), field: string @go(Field,type=Other)}`)
 	f.Add(`out: #Schema... & data`)
 	f.Add(`@experiment(aliasv2), "-foo"~A: 42`)

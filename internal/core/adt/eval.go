@@ -255,6 +255,13 @@ type unifiedArc struct {
 // order has relevance when performing checks of non-monotic properties. Such
 // checks should only be performed once the full value is known.
 type nodeContext struct {
+	nodeTransient
+	nodeBuffers
+}
+
+// nodeTransient holds the fields of a [nodeContext] which a recycled one
+// starts over with at zero.
+type nodeTransient struct {
 	nextFree *nodeContext
 
 	// refCount keeps track of the number points in the code where this
@@ -284,13 +291,6 @@ type nodeContext struct {
 
 	nodeContextState
 
-	scheduler
-
-	// toFree keeps track of inlined vertices that potentially need to be freed
-	// after processing the node. This is used to avoid memory leaks when an
-	// inlined node is only partially processed to obtain a result.
-	toFree []*Vertex
-
 	// arcIndex indexes node.Arcs by label, mapping a label to its position.
 	// It is a cache, maintained only for nodes with enough arcs for the
 	// linear scan in [nodeContext.lookupArc] to matter, and is rebuilt
@@ -306,15 +306,49 @@ type nodeContext struct {
 	// arcs were removed and as many appended without extending it.
 	arcIndexLast *Vertex
 
+	// vertexMap is used to map vertices in disjunctions.
+	vertexMap vertexMap
+
+	// See [nodeContext.ancestorDefIDCache].
+	containsDefIDCache map[uint64]bool
+
+	// hasDisjunction marks wither any disjunct was added. It is listed here
+	// instead of in nodeContextState as it should be cleared when a disjunction
+	// is split off. TODO: find something more principled.
+	hasDisjunction bool
+
+	// computedCloseInfo reports whether reqSets was computed. Neither is part
+	// of nodeContextState, as a cloned disjunct computes its own sets.
+	computedCloseInfo bool
+
+	// isDisjunct indicates whether this nodeContext is used in a disjunction.
+	// Disjunction cross products may call mergeCloseInfo, which assumes all
+	// closedness information, which is stored in the nodeContext, is still
+	// valid. This means that we need to follow a different approach for freeing
+	// disjunctions.
+	isDisjunct bool
+
+	// minFlatReplaceIDTo is the minimum 'to' value in flatReplaceIDs, 0 if empty.
+	// It is listed here to pack with the fields above.
+	minFlatReplaceIDTo defID
+}
+
+// nodeBuffers holds what a recycled [nodeContext] keeps: the scheduler and
+// buffers, which [nodeBuffers.reuse] must clear.
+type nodeBuffers struct {
+	scheduler
+
+	// toFree keeps track of inlined vertices that potentially need to be freed
+	// after processing the node. This is used to avoid memory leaks when an
+	// inlined node is only partially processed to obtain a result.
+	toFree []*Vertex
+
 	// Below are slices that need to be managed when cloning and reclaiming
 	// nodeContexts for reuse. We want to ensure that, instead of setting
 	// slices to nil, we truncate the existing buffers so that they do not
 	// need to be reallocated upon reuse of the nodeContext.
 
 	arcMap []unifiedArc // not copied for cloning
-
-	// vertexMap is used to map vertices in disjunctions.
-	vertexMap vertexMap
 
 	// notify is used to communicate errors in cyclic dependencies.
 	// TODO: also use this to communicate increasingly more concrete values.
@@ -333,10 +367,8 @@ type nodeContext struct {
 	reqDefIDs      []refInfo
 	replaceIDs     []replaceID
 	flatReplaceIDs []replaceID // including all parents, and sorted by 'to' in descending order
-	// See [nodeContext.ancestorDefIDCache].
-	containsDefIDCache map[uint64]bool
-	conjunctInfo       []conjunctInfo
-	reqSets            reqSets
+	conjunctInfo   []conjunctInfo
+	reqSets        reqSets
 
 	// Checks is a list of conjuncts, as we need to preserve the context in
 	// which it was evaluated. The conjunct is always a validator (and thus
@@ -361,26 +393,6 @@ type nodeContext struct {
 	disjuncts    []*nodeContext
 	disjunctErrs []*Bottom
 	userErrs     []*Bottom
-
-	// hasDisjunction marks wither any disjunct was added. It is listed here
-	// instead of in nodeContextState as it should be cleared when a disjunction
-	// is split off. TODO: find something more principled.
-	hasDisjunction bool
-
-	// computedCloseInfo reports whether reqSets was computed. Neither is part
-	// of nodeContextState, as a cloned disjunct computes its own sets.
-	computedCloseInfo bool
-
-	// isDisjunct indicates whether this nodeContext is used in a disjunction.
-	// Disjunction cross products may call mergeCloseInfo, which assumes all
-	// closedness information, which is stored in the nodeContext, is still
-	// valid. This means that we need to follow a different approach for freeing
-	// disjunctions.
-	isDisjunct bool
-
-	// minFlatReplaceIDTo is the minimum 'to' value in flatReplaceIDs, 0 if empty.
-	// It is listed here to pack with the fields above.
-	minFlatReplaceIDTo defID
 }
 
 type nodeContextState struct {
@@ -558,55 +570,44 @@ func (c *OpContext) newNodeContext(node *Vertex) *nodeContext {
 		c.stats.Reused++
 		c.freeListNode = n.nextFree
 
-		n.scheduler.clear()
-		n.scheduler.ctx = c
-
-		*n = nodeContext{
-			scheduler: n.scheduler,
-			node:      node,
-			nodeContextState: nodeContextState{
-				kind: TopKind,
-			},
-			toFree:            reuse(n.toFree),
-			arcMap:            reuse(n.arcMap),
-			cyclicConjuncts:   reuse(n.cyclicConjuncts),
-			notify:            reuse(n.notify),
-			shared:            reuse(n.shared),
-			checks:            reuse(n.checks),
-			postChecks:        reuse(n.postChecks),
-			funcDefaultChecks: reuse(n.funcDefaultChecks),
-			reqDefIDs:         reuse(n.reqDefIDs),
-			replaceIDs:        reuse(n.replaceIDs),
-			flatReplaceIDs:    reuse(n.flatReplaceIDs),
-			conjunctInfo:      reuse(n.conjunctInfo),
-			reqSets:           reuse(n.reqSets),
-			disjunctions:      reuse(n.disjunctions),
-			disjunctErrs:      reuse(n.disjunctErrs),
-			userErrs:          reuse(n.userErrs),
-			disjuncts:         reuse(n.disjuncts),
-		}
-		n.scheduler.clear()
+		n.nodeBuffers.reuse()
+		n.nodeTransient = nodeTransient{}
 	} else {
 		c.stats.Allocs++
-
-		n = &nodeContext{
-			scheduler: scheduler{
-				ctx: c,
-			},
-			node: node,
-
-			nodeContextState: nodeContextState{
-				kind: TopKind,
-			},
-		}
+		n = new(nodeContext)
 	}
 
+	n.scheduler.ctx = c
 	n.scheduler.node = n
+	n.node = node
+	n.kind = TopKind
 	n.underlying = node
 	if p := node.Parent; p != nil && p.state != nil {
 		n.isDisjunct = p.state.isDisjunct
 	}
 	return n
+}
+
+// reuse clears the scheduler and truncates every buffer.
+func (b *nodeBuffers) reuse() {
+	b.scheduler.clear()
+	b.toFree = reuse(b.toFree)
+	b.arcMap = reuse(b.arcMap)
+	b.cyclicConjuncts = reuse(b.cyclicConjuncts)
+	b.notify = reuse(b.notify)
+	b.shared = reuse(b.shared)
+	b.checks = reuse(b.checks)
+	b.postChecks = reuse(b.postChecks)
+	b.funcDefaultChecks = reuse(b.funcDefaultChecks)
+	b.reqDefIDs = reuse(b.reqDefIDs)
+	b.replaceIDs = reuse(b.replaceIDs)
+	b.flatReplaceIDs = reuse(b.flatReplaceIDs)
+	b.conjunctInfo = reuse(b.conjunctInfo)
+	b.reqSets = reuse(b.reqSets)
+	b.disjunctions = reuse(b.disjunctions)
+	b.disjunctErrs = reuse(b.disjunctErrs)
+	b.userErrs = reuse(b.userErrs)
+	b.disjuncts = reuse(b.disjuncts)
 }
 
 // reuse clears the whole backing array of s and returns it empty, so that a

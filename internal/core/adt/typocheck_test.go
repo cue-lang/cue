@@ -28,76 +28,96 @@ func TestMergeCloseInfo(t *testing.T) {
 	}{{
 		name: "merge with no conflicts",
 		nv: &nodeContext{
-			node: &Vertex{
-				Arcs: []*Vertex{
-					{Label: 1, state: &nodeContext{}},
+			nodeTransient: nodeTransient{
+				node: &Vertex{
+					Arcs: []*Vertex{
+						{Label: 1, state: &nodeContext{}},
+					},
 				},
 			},
-			conjunctInfo: []conjunctInfo{
-				{id: 1},
-			},
-			replaceIDs: []replaceID{
-				{from: 1, to: 2},
+			nodeBuffers: nodeBuffers{
+				conjunctInfo: []conjunctInfo{
+					{id: 1},
+				},
+				replaceIDs: []replaceID{
+					{from: 1, to: 2},
+				},
 			},
 		},
 		nw: &nodeContext{
-			node: &Vertex{
-				Arcs: []*Vertex{
-					{Label: 1, state: &nodeContext{}},
+			nodeTransient: nodeTransient{
+				node: &Vertex{
+					Arcs: []*Vertex{
+						{Label: 1, state: &nodeContext{}},
+					},
 				},
 			},
-			conjunctInfo: []conjunctInfo{
-				{id: 2},
-			},
-			replaceIDs: []replaceID{
-				{from: 2, to: 3},
+			nodeBuffers: nodeBuffers{
+				conjunctInfo: []conjunctInfo{
+					{id: 2},
+				},
+				replaceIDs: []replaceID{
+					{from: 2, to: 3},
+				},
 			},
 		},
 		expected: &nodeContext{
-			conjunctInfo: []conjunctInfo{
-				{id: 1},
-				{id: 2},
-			},
-			replaceIDs: []replaceID{
-				{from: 1, to: 2},
-				{from: 2, to: 3},
+			nodeBuffers: nodeBuffers{
+				conjunctInfo: []conjunctInfo{
+					{id: 1},
+					{id: 2},
+				},
+				replaceIDs: []replaceID{
+					{from: 1, to: 2},
+					{from: 2, to: 3},
+				},
 			},
 		},
 	}, {
 		name: "merge with conflicts",
 		nv: &nodeContext{
-			node: &Vertex{
-				Arcs: []*Vertex{
-					{Label: 1, state: &nodeContext{}},
+			nodeTransient: nodeTransient{
+				node: &Vertex{
+					Arcs: []*Vertex{
+						{Label: 1, state: &nodeContext{}},
+					},
 				},
 			},
-			conjunctInfo: []conjunctInfo{
-				{id: 1},
-			},
-			replaceIDs: []replaceID{
-				{from: 1, to: 2},
+			nodeBuffers: nodeBuffers{
+				conjunctInfo: []conjunctInfo{
+					{id: 1},
+				},
+				replaceIDs: []replaceID{
+					{from: 1, to: 2},
+				},
 			},
 		},
 		nw: &nodeContext{
-			node: &Vertex{
-				Arcs: []*Vertex{
-					{Label: 2, state: &nodeContext{}},
+			nodeTransient: nodeTransient{
+				node: &Vertex{
+					Arcs: []*Vertex{
+						{Label: 2, state: &nodeContext{}},
+					},
 				},
 			},
-			conjunctInfo: []conjunctInfo{
-				{id: 1},
-			},
-			replaceIDs: []replaceID{
-				{from: 1, to: 3},
+			nodeBuffers: nodeBuffers{
+				conjunctInfo: []conjunctInfo{
+					{id: 1},
+				},
+				replaceIDs: []replaceID{
+					{from: 1, to: 3},
+				},
 			},
 		},
 		expected: &nodeContext{
-			conjunctInfo: []conjunctInfo{
-				{id: 1},
-			},
-			replaceIDs: []replaceID{
-				{from: 1, to: 2},
-				{from: 1, to: 3},
+			nodeBuffers: nodeBuffers{
+				conjunctInfo: []conjunctInfo{
+					{id: 1},
+				},
+				replaceIDs: []replaceID{
+					{from: 1, to: 2},
+					{from: 1, to: 3},
+				},
 			},
 		},
 	},
@@ -126,7 +146,7 @@ func TestLookupRawState(t *testing.T) {
 		f := MakeIntLabel(StringLabel, int64(i))
 		v.Arcs = append(v.Arcs, &Vertex{Parent: v, Label: f})
 	}
-	n := &nodeContext{node: v}
+	n := &nodeContext{nodeTransient: nodeTransient{node: v}}
 	n.ctx = owner
 	v.state = n
 	last := v.Arcs[len(v.Arcs)-1]

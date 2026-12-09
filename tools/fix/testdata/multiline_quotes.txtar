@@ -1,0 +1,137 @@
+Three or more unescaped quotes in the text of a multiline string are
+escaped by cue fix, at any language version: the first quote of each
+group of three, counted from the end of the run, gets the literal's
+escape. The values stay the same.
+
+-- cue.mod/module.cue --
+module: "test.example"
+language: version: "v0.17.0"
+
+-- a.cue --
+package a
+
+v: "V"
+
+// Three quotes in the middle and at the end of a line.
+middle: """
+	a """ b
+	""" @test(eq, "a \"\"\" b")
+end: """
+	a """
+	""" @test(eq, "a \"\"\"")
+
+// Longer runs.
+four: """
+	a """" b
+	""" @test(eq, "a \"\"\"\" b")
+five: """
+	a """"" b
+	""" @test(eq, "a \"\"\"\"\" b")
+six: """
+	a """""" b
+	""" @test(eq, "a \"\"\"\"\"\" b")
+seven: """
+	a """"""" b
+	""" @test(eq, "a \"\"\"\"\"\"\" b")
+twoRuns: """
+	a """ b """
+	c """
+	""" @test(eq, "a \"\"\" b \"\"\"\nc \"\"\"")
+
+// A bytes literal.
+bytes: '''
+	a ''' b
+	''' @test(eq, 'a \'\'\' b')
+
+// A raw literal: only quotes followed by its #s are affected, and a
+// backslash without the #s is text.
+raw: #"""
+	a """# b
+	"""# @test(eq, "a \"\"\"# b")
+rawWithoutHashes: #"""
+	a """ b
+	"""# @test(eq, "a \"\"\" b")
+rawBackslash: #"""
+	a \"""# b
+	"""# @test(eq, "a \\\"\"\"# b")
+
+// Quotes before, between and after interpolated values.
+interpolation: """
+	a """ \(v) """ \(v) """
+	""" @test(eq, "a \"\"\" V \"\"\" V \"\"\"")
+
+// Already escaped, of the other kind, or in a single-line string:
+// unchanged.
+escaped: """
+	a \""" b
+	""" @test(eq, "a \"\"\" b")
+otherKind: """
+	a ''' b
+	""" @test(eq, "a ''' b")
+singleLine: "a \"\"\" b" @test(eq, "a \"\"\" b")
+-- out/fixmod --
+--- cue.mod/module.cue
+module: "test.example"
+language: version: "v0.17.0"
+--- a.cue
+package a
+
+v: "V"
+
+// Three quotes in the middle and at the end of a line.
+middle: """
+	a \""" b
+	""" @test(eq, "a \"\"\" b")
+end: """
+	a \"""
+	""" @test(eq, "a \"\"\"")
+
+// Longer runs.
+four: """
+	a "\""" b
+	""" @test(eq, "a \"\"\"\" b")
+five: """
+	a ""\""" b
+	""" @test(eq, "a \"\"\"\"\" b")
+six: """
+	a \"""\""" b
+	""" @test(eq, "a \"\"\"\"\"\" b")
+seven: """
+	a "\"""\""" b
+	""" @test(eq, "a \"\"\"\"\"\"\" b")
+twoRuns: """
+	a \""" b \"""
+	c \"""
+	""" @test(eq, "a \"\"\" b \"\"\"\nc \"\"\"")
+
+// A bytes literal.
+bytes: '''
+	a \''' b
+	''' @test(eq, 'a \'\'\' b')
+
+// A raw literal: only quotes followed by its #s are affected, and a
+// backslash without the #s is text.
+raw: #"""
+	a \#"""# b
+	"""# @test(eq, "a \"\"\"# b")
+rawWithoutHashes: #"""
+	a """ b
+	"""# @test(eq, "a \"\"\" b")
+rawBackslash: #"""
+	a \\#"""# b
+	"""# @test(eq, "a \\\"\"\"# b")
+
+// Quotes before, between and after interpolated values.
+interpolation: """
+	a \""" \(v) \""" \(v) \"""
+	""" @test(eq, "a \"\"\" V \"\"\" V \"\"\"")
+
+// Already escaped, of the other kind, or in a single-line string:
+// unchanged.
+escaped: """
+	a \""" b
+	""" @test(eq, "a \"\"\" b")
+otherKind: """
+	a ''' b
+	""" @test(eq, "a ''' b")
+singleLine: "a \"\"\" b" @test(eq, "a \"\"\" b")

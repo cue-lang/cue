@@ -1,0 +1,118 @@
+# cue fix escapes three unescaped quotes in the text of a multiline string,
+# at any language version: the first quote of each group of three, counted
+# from the end of the run, gets the literal's escape. The data stays the
+# same, and no attribute is added. cue mod upgrade does the same.
+
+cd mod
+exec cue export .
+cp stdout export.before
+
+exec cue fix
+! stderr .
+cmp x.cue ../expect/x.cue
+
+exec cue export .
+cmp stdout export.before
+
+# A second run changes nothing.
+exec cue fix
+! stderr .
+cmp x.cue ../expect/x.cue
+cd ..
+
+# A file outside any module is rewritten the same way at the version
+# --language-version chooses, and needs no @version attribute.
+exec cue fix --language-version v0.18.0 x.cue
+! stderr .
+cmp x.cue expect/x.cue
+
+# cue mod upgrade escapes them as well, and the upgraded module exports
+# the same data.
+cd upgrade
+exec cue export .
+cp stdout export.before
+
+exec cue mod upgrade v0.19.0
+! stderr .
+cmp x.cue ../expect/upgrade/x.cue
+cmp cue.mod/module.cue ../expect/upgrade/module.cue
+
+exec cue export .
+cmp stdout export.before
+
+-- mod/cue.mod/module.cue --
+module: "mod.test"
+
+language: version: "v0.18.0"
+
+-- mod/x.cue --
+package x
+
+v: "V"
+
+said: """
+	He said """ and left.
+	"""
+five: """
+	a """"" b
+	"""
+raw: #"""
+	a """# b
+	"""#
+interpolation: """
+	a """ \(v) """
+	"""
+-- x.cue --
+package x
+
+v: "V"
+
+said: """
+	He said """ and left.
+	"""
+five: """
+	a """"" b
+	"""
+raw: #"""
+	a """# b
+	"""#
+interpolation: """
+	a """ \(v) """
+	"""
+-- expect/x.cue --
+package x
+
+v: "V"
+
+said: """
+	He said \""" and left.
+	"""
+five: """
+	a ""\""" b
+	"""
+raw: #"""
+	a \#"""# b
+	"""#
+interpolation: """
+	a \""" \(v) \"""
+	"""
+-- upgrade/cue.mod/module.cue --
+module: "mod.test"
+
+language: version: "v0.18.0"
+
+-- upgrade/x.cue --
+package x
+
+said: """
+	He said """ and left.
+	"""
+-- expect/upgrade/x.cue --
+package x
+
+said: """
+	He said \""" and left.
+	"""
+-- expect/upgrade/module.cue --
+module: "mod.test"
+language: version: "v0.19.0"

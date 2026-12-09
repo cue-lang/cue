@@ -340,3 +340,26 @@ func TestInstancesSharedModuleFile(t *testing.T) {
 		qt.Assert(t, qt.StringContains(string(out), "~("), qt.Commentf("%s", out))
 	}
 }
+
+// TestInstancesMultilineQuotesStable checks that escaping three quotes in
+// the text of a multiline string changes the file of
+// testdata/multiline_quotes.txtar and that fixing the result again leaves
+// it as it is.
+func TestInstancesMultilineQuotesStable(t *testing.T) {
+	a, err := txtar.ParseFile("testdata/multiline_quotes.txtar")
+	qt.Assert(t, qt.IsNil(err))
+	i := slices.IndexFunc(a.Files, func(f txtar.File) bool { return f.Name == "a.cue" })
+	qt.Assert(t, qt.Not(qt.Equals(i, -1)))
+	src := a.Files[i].Data
+
+	fix := func(src []byte) []byte {
+		f, err := parser.ParseFile("a.cue", src, parser.ParseComments, parser.Version("v0.17.0"))
+		qt.Assert(t, qt.IsNil(err))
+		out, err := format.Node(File(f))
+		qt.Assert(t, qt.IsNil(err))
+		return out
+	}
+	once := fix(src)
+	qt.Assert(t, qt.Not(qt.Equals(string(once), string(src))))
+	qt.Assert(t, qt.Equals(string(fix(once)), string(once)))
+}

@@ -215,6 +215,10 @@ func file(f *ast.File, version string, outsideModule bool, pkgNames []map[string
 
 	removeStableExperiments(f, targetVersion)
 
+	// The escape keeps the value of a string at every language version, so
+	// it is added whatever the version.
+	escapeMultilineQuotes(f)
+
 	// Make sure we use the "after" function, and not the "before",
 	// because "before" will stop recursion early which creates
 	// problems with nested expressions.
@@ -308,6 +312,69 @@ func fixListCommas(f *ast.File) {
 		}
 		return true
 	}, nil)
+}
+
+// escapeMultilineQuotes escapes the quotes in the text of the multiline
+// string and bytes literals within n that look like the literal's closing
+// delimiter: runs of three or more quotes followed by the literal's #s, which
+// [multilineQuoteRuns] reports. The first quote of each group of three,
+// counted from the end of a run, gets the literal's escape, as cue/literal
+// writes it, so that the run is no longer read as a delimiter and its value
+// stays the same: three quotes become \""", five become ""\""", and in a raw
+// literal with one # the three quotes of """# become \#"""#.
+func escapeMultilineQuotes(n ast.Node) {
+	ast.Walk(n, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.BasicLit:
+			if quote, numHash, ok := multilineDelimiter(n.Value); ok && n.Kind == token.STRING {
+				n.Value = escapeQuoteRuns(n.Value, quote, numHash)
+			}
+		case *ast.Interpolation:
+			// The fragments take the quote and #s of the first; their
+			// interpolated expressions may hold literals of their own.
+			var quote byte
+			var numHash int
+			ok := false
+			if len(n.Elts) > 0 {
+				if first, isLit := n.Elts[0].(*ast.BasicLit); isLit {
+					quote, numHash, ok = multilineDelimiter(first.Value)
+				}
+			}
+			for i, elt := range n.Elts {
+				if lit, isLit := elt.(*ast.BasicLit); isLit && i%2 == 0 {
+					if ok {
+						lit.Value = escapeQuoteRuns(lit.Value, quote, numHash)
+					}
+					continue
+				}
+				escapeMultilineQuotes(elt)
+			}
+			return false
+		}
+		return true
+	}, nil)
+}
+
+// escapeQuoteRuns returns lit with the escape of a literal with quote and
+// numHash #s inserted before the first quote of each group of three, counted
+// from the end of each run that [multilineQuoteRuns] reports.
+func escapeQuoteRuns(lit string, quote byte, numHash int) string {
+	runs := multilineQuoteRuns(lit, quote, numHash)
+	if len(runs) == 0 {
+		return lit
+	}
+	escape := `\` + strings.Repeat("#", numHash)
+	var b strings.Builder
+	last := 0
+	for _, r := range runs {
+		for i := r.Len % 3; i < r.Len; i += 3 {
+			b.WriteString(lit[last : r.Offset+i])
+			b.WriteString(escape)
+			last = r.Offset + i
+		}
+	}
+	b.WriteString(lit[last:])
+	return b.String()
 }
 
 func expandConcats(exprs ...ast.Expr) (result []ast.Expr) {

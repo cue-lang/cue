@@ -1,0 +1,17 @@
+# Strings which are not the JSON mapping of a google.protobuf.Duration
+# or Timestamp.
+-- schema.cue --
+d?: string @protobuf(1,google.protobuf.Duration)
+t?: [...string] @protobuf(2,google.protobuf.Timestamp)
+precise?: string @protobuf(3,google.protobuf.Duration)
+-- value.cue --
+d: "soon"
+t: ["today", "10000-01-01T00:00:00Z", "0000-12-31T23:59:59Z", "1970-01-01T00:00:00.0000000001Z"]
+precise: "1.0000000001s"
+-- out/encode --
+d: "soon"
+t: "today"
+t: "10000-01-01T00:00:00Z"
+t: "0000-12-31T23:59:59Z"
+t: "1970-01-01T00:00:00.0000000001Z"
+precise: "1.0000000001s"

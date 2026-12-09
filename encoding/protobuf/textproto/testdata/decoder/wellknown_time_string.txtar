@@ -1,0 +1,23 @@
+# A google.protobuf.Duration or Timestamp may also be given in its JSON
+# form, a string, even though that is not valid textproto.
+-- schema.cue --
+import "time"
+
+latency?: time.Duration @protobuf(1,google.protobuf.Duration)
+at?:      time.Time @protobuf(2,google.protobuf.Timestamp)
+ds?: [...time.Duration] @protobuf(3,google.protobuf.Duration)
+dm?: {[string]: time.Duration} @protobuf(4,map[string]google.protobuf.Duration)
+-- input.textproto --
+latency: "1.5s"
+at: "2023-11-14T22:13:20Z"
+ds: "1h"
+ds: ["1m", "1s"] # A comment after a list.
+dm {
+  key: "a"
+  value: "16s"
+}
+-- out/decode --
+latency: "1.5s"
+at:      "2023-11-14T22:13:20Z"
+ds:      ["1h", "1m", "1s"] // A comment after a list.
+dm:      {"a": "16s"}

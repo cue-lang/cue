@@ -1,0 +1,29 @@
+# A google.protobuf.Duration or Timestamp which has no JSON mapping,
+# or which is not such a message at all.
+-- schema.cue --
+import "time"
+
+d?: [...time.Duration] @protobuf(1,google.protobuf.Duration)
+t?: [...time.Time] @protobuf(2,google.protobuf.Timestamp)
+single?: time.Duration @protobuf(3,google.protobuf.Duration)
+-- input.textproto --
+d { seconds: 1 nanos: -1 }
+d { seconds: 315576000001 }
+d { nanos: 1000000000 }
+d { seconds: "1" }
+d { seconds: 1.5 }
+d { seconds: 0b1 }
+d { nanos: 1_0 }
+d { seconds: 1 seconds: 2 }
+d { secs: 1 }
+d { seconds { nanos: 1 } }
+d: 1
+t { seconds: 253402300800 }
+t { nanos: -1 }
+t { seconds: [1, 2] }
+single: []
+-- out/decode --
+textproto: invalid string or bytes: not a quoted string:
+    input.textproto:11:1
+textproto: expected 1 value, found 0:
+    input.textproto:15:1

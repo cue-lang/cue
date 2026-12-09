@@ -1,0 +1,79 @@
+# Convert between textproto and json+pb with a schema imported from protobuf
+# messages using well-known types. cue import proto represents these by
+# their JSON mapping, whereas in textproto they are messages.
+# See https://cuelang.org/issue/4606.
+
+exec cue import proto -p model model.proto
+
+# A duration or timestamp is not decoded as a message,
+# and is encoded as a string, which is not valid textproto.
+! exec cue export --out json+pb -d '#Times' . textproto: times.textproto
+cmp stderr want/times.err
+exec cue export --out textproto -d '#Times' . json+pb: times.json
+cmp stdout want/times.textproto
+
+-- cue.mod/module.cue --
+module: "example.com/model"
+language: version: "v0.17.0"
+-- model.proto --
+syntax = "proto3";
+
+package example.model;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "example.com/model";
+
+message Times {
+  google.protobuf.Duration latency = 1;
+  google.protobuf.Timestamp at = 2;
+  repeated google.protobuf.Duration retries = 3;
+  map<string, google.protobuf.Timestamp> seen = 4;
+  oneof limit {
+    google.protobuf.Duration timeout = 5;
+    google.protobuf.Timestamp deadline = 6;
+  }
+}
+-- times.textproto --
+latency: { seconds: 1 nanos: 500000000 }
+at: { seconds: 1700000000 }
+retries: { seconds: 1 }
+retries: { seconds: 60 }
+seen: {
+  key: "a"
+  value: { seconds: 1700000000 nanos: 1000 }
+}
+deadline: { seconds: 1700000001 }
+-- times.json --
+{
+    "latency": "1.500s",
+    "at": "2023-11-14T22:13:20Z",
+    "retries": [
+        "1s",
+        "60s"
+    ],
+    "seen": {
+        "a": "2023-11-14T22:13:20.000001Z"
+    },
+    "deadline": "2023-11-14T22:13:21Z"
+}
+-- want/times.err --
+textproto: expected 1 value, found 0:
+    ./times.textproto:1:1
+textproto: expected 1 value, found 0:
+    ./times.textproto:2:1
+textproto: expected 1 value, found 0:
+    ./times.textproto:7:1
+textproto: expected 1 value, found 0:
+    ./times.textproto:9:1
+-- want/times.textproto --
+latency: "1.500s"
+at: "2023-11-14T22:13:20Z"
+retries: "1s"
+retries: "60s"
+seen: {
+  key: "a"
+  value: "2023-11-14T22:13:20.000001Z"
+}
+deadline: "2023-11-14T22:13:21Z"

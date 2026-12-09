@@ -1,0 +1,73 @@
+# cue import proto represents google.protobuf.Duration and Timestamp by
+# their JSON mapping, a string, whereas in textproto they are messages.
+-- schema.cue --
+import "time"
+
+latency?: time.Duration @protobuf(1,google.protobuf.Duration)
+at?:      time.Time @protobuf(2,.google.protobuf.Timestamp)
+ds?: [...time.Duration] @protobuf(3,google.protobuf.Duration)
+ats?: [...time.Time] @protobuf(4,google.protobuf.Timestamp)
+dm?: {[string]: time.Duration} @protobuf(5,map[string]google.protobuf.Duration)
+{} | {
+	od: time.Duration @protobuf(6,google.protobuf.Duration)
+} | {
+	oat: time.Time @protobuf(7,google.protobuf.Timestamp)
+}
+snakeCase?: time.Duration @protobuf(8,google.protobuf.Duration,name=snake_case)
+zero?:      time.Duration @protobuf(9,google.protobuf.Duration)
+epoch?:     time.Time @protobuf(10,google.protobuf.Timestamp)
+
+// A schema which spells out the message is decoded as any other message.
+spelled?: {seconds?: int64, nanos?: int32} @protobuf(11,google.protobuf.Duration)
+-- input.textproto --
+# A duration.
+latency: { seconds: 1 nanos: 500000000 }
+at { seconds: 1700000000 }
+ds { seconds: 3600 }
+ds < nanos: 1000 >
+ds: [
+  { seconds: -1 nanos: -1 },
+  { nanos: -500000000 } # half a second ago
+]
+ats: { seconds: 1 nanos: 1 }
+ats: { seconds: -1 nanos: 999000000 }
+dm {
+  key: "a"
+  value { seconds: 0x10 }
+}
+# A missing value is zero, and the last entry with a key wins.
+dm { key: "b" }
+dm { key: "c" value { seconds: 1 } }
+dm { key: "c" value { seconds: 2 } }
+oat {
+  # The last second of year 9999.
+  seconds: 253402300799
+  nanos: 999999999
+}
+snake_case { seconds: 315576000000 }
+zero {}
+epoch {}
+spelled { seconds: 1 nanos: 5 }
+-- out/decode --
+textproto: expected 1 value, found 0:
+    input.textproto:1:1
+textproto: expected 1 value, found 0:
+    input.textproto:3:1
+textproto: expected 1 value, found 0:
+    input.textproto:7:3
+textproto: expected 1 value, found 0:
+    input.textproto:8:1
+textproto: expected 1 value, found 0:
+    input.textproto:14:1
+textproto: expected 1 value, found 0:
+    input.textproto:18:15
+textproto: expected 1 value, found 0:
+    input.textproto:19:15
+textproto: expected 1 value, found 0:
+    input.textproto:20:1
+textproto: expected 1 value, found 0:
+    input.textproto:25:1
+textproto: expected 1 value, found 0:
+    input.textproto:26:1
+textproto: expected 1 value, found 0:
+    input.textproto:27:1

@@ -1,0 +1,56 @@
+# cue import proto represents google.protobuf.Duration and Timestamp by
+# their JSON mapping, a string, whereas in textproto they are messages.
+-- schema.cue --
+import "time"
+
+latency?: time.Duration @protobuf(1,google.protobuf.Duration)
+at?:      time.Time @protobuf(2,.google.protobuf.Timestamp)
+ds?: [...time.Duration] @protobuf(3,google.protobuf.Duration)
+ats?: [...time.Time] @protobuf(4,google.protobuf.Timestamp)
+dm?: {[string]: time.Duration} @protobuf(5,map[string]google.protobuf.Duration)
+snakeCase?: time.Duration @protobuf(8,google.protobuf.Duration,name=snake_case)
+zero?:      time.Duration @protobuf(9,google.protobuf.Duration)
+epoch?:     time.Time @protobuf(10,google.protobuf.Timestamp)
+unset?:     time.Duration @protobuf(11,google.protobuf.Duration)
+
+// A field without an attribute is a string.
+plain?: time.Duration
+
+// A value which spells out the message is encoded as any other message.
+spelled?: {seconds?: int64, nanos?: int32} @protobuf(12,google.protobuf.Duration)
+-- value.cue --
+// A duration.
+latency: "1.5s"
+at:      "2023-11-14T22:13:20Z"
+ds: ["1h", "1µs", "-1.000000001s", "-500ms"]
+ats: ["1970-01-01T00:00:01.000000001Z", "1970-01-01T00:59:59.999+01:00"]
+dm: a: "16s"
+snakeCase: "2540400h"
+zero:      "0s"
+epoch:     "1970-01-01T00:00:00Z"
+plain:     "1s"
+spelled: {seconds: 1, nanos: 5}
+-- out/encode --
+# A duration.
+latency: "1.5s"
+at: "2023-11-14T22:13:20Z"
+ds: "1h"
+ds: "1µs"
+ds: "-1.000000001s"
+ds: "-500ms"
+ats: "1970-01-01T00:00:01.000000001Z"
+ats: "1970-01-01T00:59:59.999+01:00"
+dm: {
+  key: "a"
+  value: "16s"
+}
+snake_case: "2540400h"
+zero: "0s"
+epoch: "1970-01-01T00:00:00Z"
+# A field without an attribute is a string.
+plain: "1s"
+# A value which spells out the message is encoded as any other message.
+spelled: {
+  seconds: 1
+  nanos: 5
+}

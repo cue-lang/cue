@@ -511,11 +511,11 @@ string_lit       = simple_string_lit |
 simple_string_lit    = `"` { unicode_value | interpolation } `"` .
 simple_bytes_lit     = `'` { unicode_value | interpolation | byte_value } `'` .
 multiline_string_lit = `"""` newline
-                             { unicode_value | interpolation | escaped_newline | newline }
-                             newline `"""` .
+                             [ { unicode_value | interpolation | escaped_newline | newline }
+                               newline ] `"""` .
 multiline_bytes_lit  = "'''" newline
-                             { unicode_value | interpolation | byte_value | escaped_newline | newline }
-                             newline "'''" .
+                             [ { unicode_value | interpolation | byte_value | escaped_newline | newline }
+                               newline ] "'''" .
 ```
 
 Carriage return characters (`\r`) inside string literals are discarded from
@@ -571,11 +571,13 @@ immediately followed by a newline, which is discarded from the string contents.
 The string is closed by a matching triple quote, which must be by itself
 on a new line, preceded by optional whitespace.
 The newline preceding the closing quote is discarded from the string contents.
+If the closing quote directly follows the line of the opening quote,
+the string is empty.
 The whitespace before a closing triple quote must appear before every non-empty
 line after the opening quote and will be removed from each of these
 lines in the string literal.
-A closing triple quote may not appear in the string.
-To include it is suffices to escape one of the quotes.
+A closing triple quote, with the hash symbols of a padded literal, may not
+appear in the string: to include one, escape one quote of every three.
 
 ```cue vet
 """

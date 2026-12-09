@@ -9,4 +9,7 @@ ints: [
 ]
 m { key: "a" value: [] } # A comment after an entry without a value.
 -- out/decode --
-test: panic: runtime error: invalid memory address or nil pointer dereference
+textproto: expected 1 value, found 0:
+    input.textproto:3:3
+textproto: expected 1 value, found 0:
+    input.textproto:5:1

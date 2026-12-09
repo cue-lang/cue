@@ -434,7 +434,7 @@ func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
 
 	if len(n.Values) != 1 {
 		d.addErrf(n.Start, "expected 1 value, found %d", len(n.Values))
-		return nil
+		return &ast.BottomLit{}
 	}
 	v := n.Values[0]
 

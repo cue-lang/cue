@@ -16,7 +16,6 @@ package textproto_test
 
 import (
 	"bytes"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -58,12 +57,7 @@ func TestParse(t *testing.T) {
 			}
 		}
 
-		decode := func() (_ []byte, err error) {
-			defer func() {
-				if r := recover(); r != nil {
-					err = fmt.Errorf("panic: %v", r)
-				}
-			}()
+		decode := func() ([]byte, error) {
 			x, err := d.Parse(schema, filename, b)
 			if err != nil {
 				return nil, err

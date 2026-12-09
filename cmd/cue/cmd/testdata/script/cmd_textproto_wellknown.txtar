@@ -15,11 +15,10 @@ cmp stdout wrappers.json
 exec cue export --out textproto -d '#Wrappers' . json+pb: wrappers.json
 cmp stdout wrappers.textproto
 
-# A message of google/protobuf/struct.proto is neither decoded nor encoded.
-! exec cue export --out json+pb -d '#Structs' . textproto: structs.textproto
-cmp stderr want/structs-decode.err
-! exec cue export --out textproto -d '#Structs' . json+pb: structs.json
-cmp stderr want/structs-encode.err
+exec cue export --out json+pb -d '#Structs' . textproto: structs.textproto
+cmp stdout structs.json
+exec cue export --out textproto -d '#Structs' . json+pb: structs.json
+cmp stdout structs.textproto
 
 -- cue.mod/module.cue --
 module: "example.com/model"
@@ -156,17 +155,3 @@ labels: {
         "k": 1.5
     }
 }
--- want/structs-decode.err --
-textproto: expected 1 value, found 0:
-    ./structs.textproto:12:1
-textproto: unsupported type for field nothing:
-    ./structs.textproto:16:1
-textproto: expected 1 value, found 0:
-    ./structs.textproto:25:1
--- want/structs-encode.err --
-textproto: unknown type list:
-    ./model_proto_gen.cue:30:16
-textproto: unknown type null:
-    ./structs.json:10:9
-textproto: unknown type null:
-    ./structs.json:12:16

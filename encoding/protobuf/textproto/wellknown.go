@@ -30,6 +30,7 @@ import (
 	"cuelang.org/go/encoding/protobuf/pbinternal"
 
 	pbast "github.com/protocolbuffers/txtpbfmt/ast"
+	"github.com/protocolbuffers/txtpbfmt/unquote"
 )
 
 // Well-known types are those which cue import proto represents by their
@@ -38,6 +39,50 @@ import (
 // converted to and from their messages. Only the type in a @protobuf
 // attribute tells such a field apart. A field whose schema is a struct
 // spells out the message instead, and is converted like any other.
+//
+// TODO: convert google.protobuf.Any, which needs a schema for the message
+// it holds, found by its type URL. As it is, decoding drops that message
+// and encoding writes an "@type" field, which is not valid textproto.
+
+// wellKnownField reports the well-known type of a field with value v
+// and the given info, like [wellKnownType]. A field whose schema is a
+// struct has none, as it spells out the message, unless a struct may be
+// the JSON mapping of its type. It also resets the composite type of a
+// field whose list is a single message rather than a repeated field,
+// as lists are the JSON mapping of some well-known types.
+func wellKnownField(info *pbinternal.Info, v cue.Value) string {
+	typ := wellKnownType(info.Type)
+	mayBeStruct := typ == "Struct" || typ == "Value" || typ == "ListValue"
+	if info.ValueType == pbinternal.Message && !mayBeStruct {
+		return ""
+	}
+	if info.CompositeType == pbinternal.List && !isRepeated(typ, v) {
+		info.CompositeType = pbinternal.Normal
+	}
+	return typ
+}
+
+// isRepeated reports whether v, the list of a field of the given type,
+// is a repeated field. A google.protobuf.ListValue or Value field is one
+// only if its schema is a list of them; the elements of v cannot tell,
+// as a single message may hold any list.
+func isRepeated(typ string, v cue.Value) bool {
+	if typ != "ListValue" && typ != "Value" {
+		return true
+	}
+	// The conjuncts of v with the attribute are its schema; any others
+	// are data.
+	conjuncts := []cue.Value{v}
+	if op, args := v.Expr(); op == cue.AndOp {
+		conjuncts = args
+	}
+	return slices.ContainsFunc(conjuncts, func(c cue.Value) bool {
+		attr := c.Attribute("protobuf")
+		elem := c.LookupPath(cue.MakePath(cue.AnyIndex))
+		return attr.Err() == nil && elem.Exists() &&
+			(typ == "Value" || elem.IncompleteKind() == cue.ListKind)
+	})
+}
 
 // wellKnownType reports the name within google.protobuf of the well-known
 // type that a field with the given type in its @protobuf attribute holds,
@@ -52,7 +97,7 @@ func wellKnownType(typ string) string {
 		return ""
 	}
 	switch name {
-	case "Duration", "Timestamp":
+	case "Duration", "Timestamp", "Struct", "Value", "ListValue", "NullValue":
 		return name
 	}
 	if wrapperType(name) != pbinternal.Unknown {
@@ -77,16 +122,6 @@ func wrapperType(name string) pbinternal.ValueType {
 		return pbinternal.Bytes
 	}
 	return pbinternal.Unknown
-}
-
-// wellKnownField reports the well-known type of a field with the given
-// info, like [wellKnownType]. A field whose schema is a struct has none,
-// as it spells out the message rather than its JSON mapping.
-func wellKnownField(info *pbinternal.Info) string {
-	if info.ValueType == pbinternal.Message {
-		return ""
-	}
-	return wellKnownType(info.Type)
 }
 
 // The ranges of the seconds of a google.protobuf.Duration and Timestamp.
@@ -138,6 +173,18 @@ func fraction(nanos int64) string {
 // to the JSON mapping of that type.
 func (d *decoder) decodeWellKnown(typ string, n *pbast.Node) ast.Expr {
 	switch k := len(n.Values); {
+	case typ == "NullValue":
+		// An open enum with a single name, whose every number is null.
+		if k == 1 {
+			s := n.Values[0].Value
+			if _, err := parseInt(s, 32); s == "NULL_VALUE" || err == nil {
+				x := ast.NewNull()
+				addValueComments(x, n.Values[0])
+				return x
+			}
+		}
+		d.addErrf(n.Start, "invalid google.protobuf.NullValue")
+		return &ast.BottomLit{}
 	case k > 0 && (typ == "Duration" || typ == "Timestamp"):
 		// The JSON mapping, a string, is decoded too, even though it is
 		// not valid textproto.
@@ -161,17 +208,81 @@ func (d *decoder) decodeWellKnown(typ string, n *pbast.Node) ast.Expr {
 		return x
 	}
 
-	fields := d.singular(typ, n, "seconds", "nanos")
-	sec, nanos := d.decodeInt(fields["seconds"]), d.decodeInt(fields["nanos"])
-	format := durationString
-	if typ == "Timestamp" {
-		format = timestampString
+	switch typ {
+	case "Duration", "Timestamp":
+		fields := d.singular(typ, n, "seconds", "nanos")
+		sec, nanos := d.decodeInt(fields["seconds"]), d.decodeInt(fields["nanos"])
+		format := durationString
+		if typ == "Timestamp" {
+			format = timestampString
+		}
+		s, ok := format(sec, nanos)
+		if !ok {
+			d.addErrf(n.Start, "invalid google.protobuf.%s", typ)
+		}
+		return ast.NewString(s)
+
+	case "Struct":
+		st := &ast.StructLit{}
+		byKey := map[string]*ast.Field{}
+		for _, entry := range d.repeated(typ, n, "fields") {
+			fields := d.singular(typ, entry, "key", "value")
+			key := ""
+			if k := fields["key"]; k != nil {
+				var err error
+				key, _, err = unquote.Unquote(k)
+				if err != nil || len(k.Values) != 1 {
+					d.addErrf(k.Start, "invalid key of google.protobuf.Struct")
+				}
+			}
+			value := fields["value"]
+			if value == nil {
+				d.addErrf(entry.Start, "no value for key %q of google.protobuf.Struct", key)
+				continue
+			}
+			// The last entry with a key replaces any other, as in a map.
+			field := byKey[key]
+			if field == nil {
+				field = &ast.Field{Label: ast.NewStringLabel(key)}
+				byKey[key] = field
+				st.Elts = append(st.Elts, field)
+			}
+			field.Value = d.decodeWellKnown("Value", value)
+		}
+		return st
+
+	case "Value":
+		fields := d.singular(typ, n, "null_value", "number_value",
+			"string_value", "bool_value", "struct_value", "list_value")
+		if len(fields) != 1 {
+			d.addErrf(n.Start, "google.protobuf.Value needs 1 field, found %d", len(fields))
+			return &ast.BottomLit{}
+		}
+		for name, value := range fields {
+			switch name {
+			case "null_value":
+				return d.decodeWellKnown("NullValue", value)
+			case "number_value":
+				return d.decodeScalar(pbinternal.Float, value)
+			case "string_value":
+				return d.decodeScalar(pbinternal.String, value)
+			case "bool_value":
+				return d.decodeScalar(pbinternal.Bool, value)
+			case "struct_value":
+				return d.decodeWellKnown("Struct", value)
+			case "list_value":
+				return d.decodeWellKnown("ListValue", value)
+			}
+		}
+
+	case "ListValue":
+		list := &ast.ListLit{}
+		for _, value := range d.repeated(typ, n, "values") {
+			list.Elts = append(list.Elts, d.decodeWellKnown("Value", value))
+		}
+		return list
 	}
-	s, ok := format(sec, nanos)
-	if !ok {
-		d.addErrf(n.Start, "invalid google.protobuf.%s", typ)
-	}
-	return ast.NewString(s)
+	panic("unreachable")
 }
 
 // singular returns the fields of n by name. It is a message of the given
@@ -191,6 +302,28 @@ func (d *decoder) singular(typ string, n *pbast.Node, names ...string) map[strin
 		}
 	}
 	return fields
+}
+
+// repeated returns the messages of the only field of n, a message of the
+// given well-known type. The field is repeated and has the given name.
+func (d *decoder) repeated(typ string, n *pbast.Node, name string) []*pbast.Node {
+	var elems []*pbast.Node
+	for _, c := range n.Children {
+		switch {
+		case c.IsCommentOnly():
+		case c.Name != name:
+			d.addErrf(c.Start, "unknown field %q in google.protobuf.%s", c.Name, typ)
+		case c.ChildrenAsList || (c.ValuesAsList && len(c.Values) == 0):
+			for _, elem := range c.Children {
+				if !elem.IsCommentOnly() {
+					elems = append(elems, elem)
+				}
+			}
+		default:
+			elems = append(elems, c)
+		}
+	}
+	return elems
 }
 
 // decodeScalar decodes n, a field of a well-known message, as a scalar
@@ -237,6 +370,13 @@ var subNanosecond = sync.OnceValue(func() *regexp.Regexp {
 // encodeWellKnown encodes v, the JSON mapping of a value of the given
 // well-known type, as that type.
 func (e *encoder) encodeWellKnown(n *pbast.Node, v cue.Value, typ string) {
+	if typ == "NullValue" {
+		if v.Kind() != cue.NullKind {
+			e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.NullValue must be null"))
+		}
+		n.Values = append(n.Values, &pbast.Value{Value: "NULL_VALUE"})
+		return
+	}
 	// Non-nil children print an empty message as {} rather than
 	// a field without a value.
 	n.Children = []*pbast.Node{}
@@ -249,38 +389,100 @@ func (e *encoder) encodeWellKnown(n *pbast.Node, v cue.Value, typ string) {
 		return
 	}
 
-	s, err := v.String()
-	if err != nil {
-		e.addErr(err)
-		return
-	}
-	if subNanosecond().MatchString(s) {
-		e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.%s more precise than a nanosecond: %s", typ, s))
-	}
-	var sec, nanos int64
-	if typ == "Duration" {
-		d, err := time.ParseDuration(s)
+	switch typ {
+	case "Duration", "Timestamp":
+		s, err := v.String()
 		if err != nil {
-			e.addErr(errors.Newf(v.Pos(), "textproto: invalid google.protobuf.Duration: %v", err))
+			e.addErr(err)
+			return
 		}
-		sec, nanos = int64(d/time.Second), int64(d%time.Second)
-	} else {
-		t, err := time.Parse(time.RFC3339Nano, s)
+		if subNanosecond().MatchString(s) {
+			e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.%s more precise than a nanosecond: %s", typ, s))
+		}
+		var sec, nanos int64
+		if typ == "Duration" {
+			d, err := time.ParseDuration(s)
+			if err != nil {
+				e.addErr(errors.Newf(v.Pos(), "textproto: invalid google.protobuf.Duration: %v", err))
+			}
+			sec, nanos = int64(d/time.Second), int64(d%time.Second)
+		} else {
+			t, err := time.Parse(time.RFC3339Nano, s)
+			if err != nil {
+				e.addErr(errors.Newf(v.Pos(), "textproto: invalid google.protobuf.Timestamp: %v", err))
+			}
+			sec, nanos = t.Unix(), int64(t.Nanosecond())
+			if sec < minTimestampSeconds || sec > maxTimestampSeconds {
+				e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.Timestamp out of range: %s", s))
+			}
+		}
+		if sec != 0 {
+			n.Children = append(n.Children, intNode("seconds", sec))
+		}
+		if nanos != 0 {
+			n.Children = append(n.Children, intNode("nanos", nanos))
+		}
+		n.ChildrenSameLine = true
+
+	case "Struct":
+		iter, err := v.Fields()
 		if err != nil {
-			e.addErr(errors.Newf(v.Pos(), "textproto: invalid google.protobuf.Timestamp: %v", err))
+			e.addErr(err)
+			return
 		}
-		sec, nanos = t.Unix(), int64(t.Nanosecond())
-		if sec < minTimestampSeconds || sec > maxTimestampSeconds {
-			e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.Timestamp out of range: %s", s))
+		for iter.Next() {
+			if !iter.Value().IsConcrete() {
+				continue
+			}
+			value := &pbast.Node{Name: "value"}
+			e.encodeWellKnown(value, iter.Value(), "Value")
+			n.Children = append(n.Children, &pbast.Node{
+				Name: "fields",
+				Children: []*pbast.Node{
+					pbast.StringNode("key", iter.Selector().Unquoted()),
+					value,
+				},
+			})
 		}
+		n.ChildrenSameLine = len(n.Children) == 0
+
+	case "Value":
+		value := &pbast.Node{}
+		wellKnown := "" // none for a scalar
+		switch v.Kind() {
+		case cue.NullKind:
+			value.Name, wellKnown = "null_value", "NullValue"
+		case cue.IntKind, cue.FloatKind:
+			value.Name = "number_value"
+		case cue.StringKind:
+			value.Name = "string_value"
+		case cue.BoolKind:
+			value.Name = "bool_value"
+		case cue.StructKind:
+			value.Name, wellKnown = "struct_value", "Struct"
+		case cue.ListKind:
+			value.Name, wellKnown = "list_value", "ListValue"
+		default:
+			e.addErr(errors.Newf(v.Pos(), "textproto: cannot encode %v as google.protobuf.Value", v.Kind()))
+			return
+		}
+		e.encodeValue(value, v, wellKnown)
+		n.Children = append(n.Children, value)
+		n.ChildrenSameLine = len(value.Children) == 0
+
+	case "ListValue":
+		iter, err := v.List()
+		if err != nil {
+			e.addErr(err)
+			return
+		}
+		for iter.Next() {
+			value := &pbast.Node{Name: "values"}
+			e.encodeWellKnown(value, iter.Value(), "Value")
+			n.Children = append(n.Children, value)
+		}
+		n.ChildrenSameLine = len(n.Children) == 0
 	}
-	if sec != 0 {
-		n.Children = append(n.Children, intNode("seconds", sec))
-	}
-	if nanos != 0 {
-		n.Children = append(n.Children, intNode("nanos", nanos))
-	}
-	n.ChildrenSameLine = true
 }
 
 // intNode returns a field with the given name and integer value.

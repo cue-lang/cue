@@ -233,7 +233,8 @@ func (d *decoder) parseFields(m *mapping, i *cue.Iterator, merged cue.Value, own
 			}
 			continue
 		}
-		m.children[info.Name] = &fieldInfo{Info: info, wellKnown: wellKnownField(&info)}
+		wellKnown := wellKnownField(&info, v)
+		m.children[info.Name] = &fieldInfo{Info: info, wellKnown: wellKnown}
 	}
 }
 
@@ -406,6 +407,8 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 			}
 			if val == nil {
 				switch {
+				case f.wellKnown == "NullValue":
+					val = ast.NewNull()
 				case f.isMessage():
 					val = d.decodeValue(f, &pbast.Node{Start: x.Start})
 				default:
@@ -530,17 +533,7 @@ func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
 	}
 	v := n.Values[0]
 
-	defer func() {
-		if cg := addComments(v.PreComments...); cg != nil {
-			cg.Doc = true
-			ast.AddComment(x, cg)
-		}
-		if cg := addComments(v.InlineComment); cg != nil {
-			cg.Line = true
-			cg.Position = 2
-			ast.AddComment(x, cg)
-		}
-	}()
+	defer func() { addValueComments(x, v) }()
 
 	switch f.ValueType {
 	case pbinternal.String, pbinternal.Bytes:
@@ -591,5 +584,18 @@ func (d *decoder) decodeValue(f *fieldInfo, n *pbast.Node) (x ast.Expr) {
 	default:
 		d.addErrf(n.Start, "unsupported type for field %s", f.Name)
 		return &ast.BottomLit{}
+	}
+}
+
+// addValueComments attaches the comments of the scalar v to x.
+func addValueComments(x ast.Expr, v *pbast.Value) {
+	if cg := addComments(v.PreComments...); cg != nil {
+		cg.Doc = true
+		ast.AddComment(x, cg)
+	}
+	if cg := addComments(v.InlineComment); cg != nil {
+		cg.Line = true
+		cg.Position = 2
+		ast.AddComment(x, cg)
 	}
 }

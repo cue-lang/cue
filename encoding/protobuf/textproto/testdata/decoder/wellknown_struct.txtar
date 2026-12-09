@@ -91,23 +91,30 @@ dupSt {
 }
 nvm { key: "a" }
 -- out/decode --
-textproto: expected 1 value, found 0:
-    input.textproto:31:1
-textproto: unsupported type for field nv:
-    input.textproto:36:1
-textproto: expected 1 value, found 0:
-    input.textproto:40:8
-textproto: expected 1 value, found 0:
-    input.textproto:40:30
-textproto: unsupported type for field nvs:
-    input.textproto:43:1
-textproto: unsupported type for field nvs:
-    input.textproto:44:1
-textproto: expected 1 value, found 0:
-    input.textproto:47:1
-textproto: expected 1 value, found 0:
-    input.textproto:51:1
-textproto: expected 1 value, found 0:
-    input.textproto:56:1
-textproto: expected 1 value, found 0:
-    input.textproto:57:1
+st: {
+	num:                 1.5
+	"not an identifier": "x"
+	nested: list: [true, null, [], {}]
+}
+val:  1
+lv:   [1, "two", null]
+nv:   null // A comment on a null.
+sts:  [{a: false}, {}]
+vals: ["a", -2, [3]]
+lvs:  [[1], []]
+nvs:  [null, null, null, null] // A comment after a list of nulls.
+vm:   {"a": 1}
+lvm:  {"a": [1]}
+ost: a: "b"
+emptySt: {}
+emptyLv: []
+valList: [1, [2]]
+valSt: a: 1
+emptyFields: {}
+emptyValues: []
+// The last of the entries with the same key replaces the others.
+dupSt: {
+	a: 2
+	b: new: true
+}
+nvm: {"a": null}

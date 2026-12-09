@@ -20,9 +20,29 @@ lv: [1, 2]
 nv: 2147483648
 nv {}
 -- out/decode --
-textproto: unsupported type for field val:
+textproto: unknown field "a" in google.protobuf.Struct:
+    input.textproto:1:5
+textproto: no value for key "a" of google.protobuf.Struct:
+    input.textproto:2:5
+textproto: invalid key of google.protobuf.Struct:
+    input.textproto:4:14
+textproto: google.protobuf.Value needs 1 field, found 0:
+    input.textproto:5:1
+textproto: google.protobuf.Value needs 1 field, found 2:
+    input.textproto:6:1
+textproto: invalid number "\"x\"":
+    input.textproto:7:6
+textproto: google.protobuf.Value needs 1 field, found 0:
+    input.textproto:8:1
+textproto: unknown field "int_value" in google.protobuf.Value:
+    input.textproto:8:6
+textproto: values not allowed for Message type; found 1:
     input.textproto:9:1
-textproto: unsupported type for field lv:
+textproto: invalid google.protobuf.NullValue:
+    input.textproto:10:6
+textproto: list syntax for field "lv", which is not repeated:
     input.textproto:11:1
-textproto: unsupported type for field nv:
+textproto: invalid google.protobuf.NullValue:
     input.textproto:12:1
+textproto: invalid google.protobuf.NullValue:
+    input.textproto:13:1

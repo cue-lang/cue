@@ -11,7 +11,11 @@ nv: 0
 st: 1
 lv: "x"
 -- out/encode --
-val: "bytes"
-nv: 0
-st: 1
-lv: "x"
+textproto: cannot encode bytes as google.protobuf.Value:
+    1:7
+textproto: google.protobuf.NullValue must be null:
+    2:5
+st: cannot use value 1 (type int) as struct:
+    3:5
+lv: cannot use value "x" (type string) as list:
+    4:5

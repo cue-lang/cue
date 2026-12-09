@@ -48,29 +48,126 @@ typedVal: [...number] & [1, 2]
 typedLv: [...[...number]] & [[1, 2], [3]]
 openVal: [1, ...]
 -- out/encode --
-textproto: unknown type null:
-    4:23
-textproto: unknown type list:
-    4:29
-textproto: unknown type null:
-    7:16
-textproto: unknown type null:
-    4:6
-textproto: unknown type null:
-    12:7
-textproto: unknown type null:
-    12:13
-textproto: unknown type list:
-    6:12
-textproto: unknown type list:
-    17:10
-textproto: unknown type list:
-    17:18
-textproto: unknown type list:
-    7:11
-textproto: unknown type list:
-    19:14
-textproto: unknown type list:
-    22:14
-textproto: unknown type list:
-    10:18
+st: {
+  fields: {
+    key: "num"
+    value: { number_value: 1.5 }
+  }
+  fields: {
+    key: "not an identifier"
+    value: { string_value: "x" }
+  }
+  fields: {
+    key: "nested"
+    value: {
+      struct_value: {
+        fields: {
+          key: "list"
+          value: {
+            list_value: {
+              values: { bool_value: true }
+              values: { null_value: NULL_VALUE }
+              values: { list_value: {} }
+              values: { struct_value: {} }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+val: { number_value: 1 }
+lv: {
+  values: { number_value: 1 }
+  values: { string_value: "two" }
+  values: { null_value: NULL_VALUE }
+}
+nv: NULL_VALUE
+sts: {
+  fields: {
+    key: "a"
+    value: { bool_value: false }
+  }
+}
+sts: {}
+vals: { string_value: "a" }
+vals: { number_value: -2 }
+vals: {
+  list_value: {
+    values: { number_value: 3 }
+  }
+}
+lvs: {
+  values: { number_value: 1 }
+}
+lvs: {}
+nvs: NULL_VALUE
+nvs: NULL_VALUE
+vm: {
+  key: "a"
+  value: { number_value: 1 }
+}
+lvm: {
+  key: "a"
+  value: {
+    values: { number_value: 1 }
+  }
+}
+emptySt: {}
+emptyLv: {}
+matrix: {
+  values: {
+    list_value: {
+      values: { number_value: 1 }
+      values: { number_value: 2 }
+    }
+  }
+  values: {
+    list_value: {
+      values: { number_value: 3 }
+      values: { number_value: 4 }
+    }
+  }
+}
+valList: {
+  list_value: {
+    values: { number_value: 1 }
+    values: {
+      list_value: {
+        values: { number_value: 2 }
+      }
+    }
+  }
+}
+valSt: {
+  struct_value: {
+    fields: {
+      key: "a"
+      value: { number_value: 1 }
+    }
+  }
+}
+typedVal: {
+  list_value: {
+    values: { number_value: 1 }
+    values: { number_value: 2 }
+  }
+}
+typedLv: {
+  values: {
+    list_value: {
+      values: { number_value: 1 }
+      values: { number_value: 2 }
+    }
+  }
+  values: {
+    list_value: {
+      values: { number_value: 3 }
+    }
+  }
+}
+openVal: {
+  list_value: {
+    values: { number_value: 1 }
+  }
+}

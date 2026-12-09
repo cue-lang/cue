@@ -179,6 +179,15 @@ func ToBuiltin(b *Builtin) *adt.Builtin {
 				return b
 			}
 			return nil
+		case bool:
+			// Only whether a validator holds is read, so its result
+			// need not carry the position of the call.
+			if ctx.IsValidator() && !ctx.HasErr() {
+				if v {
+					return adt.StaticBoolTrue
+				}
+				return adt.StaticBoolFalse
+			}
 		}
 		return convert.FromGoValue(ctx, result, true)
 	}

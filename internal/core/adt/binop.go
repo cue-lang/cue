@@ -51,6 +51,9 @@ func BinOpBool(c *OpContext, node Node, op Op, left, right Value) bool {
 // is used to determine the source position of the operation, which in turn is
 // used to determine the experiment context.
 //
+// A boolean result for a [BoundValue] node has no source, as its callers,
+// [BoundValue.validate] and [BinOpBool], only read whether it is true.
+//
 // BinOp returns nil if not both left and right are concrete.
 func BinOp(c *OpContext, node Node, op Op, left, right Value) Value {
 	p := Pos(node)

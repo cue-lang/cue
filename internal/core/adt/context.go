@@ -2262,6 +2262,14 @@ func (c *OpContext) opBool(node Node, b bool) Value {
 		p = &x.bools
 	case *UnaryExpr:
 		p = &x.bools
+	case *BoundValue:
+		// Only the truth of a bound's result is read; see [BinOp].
+		if !c.HasErr() {
+			if b {
+				return StaticBoolTrue
+			}
+			return StaticBoolFalse
+		}
 	}
 	if p == nil || p[0].Src == nil || c.src != p[0].Src || c.HasErr() {
 		return c.NewBool(b)

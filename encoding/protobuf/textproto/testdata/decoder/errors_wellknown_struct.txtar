@@ -1,0 +1,28 @@
+# A message of google/protobuf/struct.proto which has no JSON mapping,
+# or which is not such a message at all.
+-- schema.cue --
+st?: [...{...}] @protobuf(1,google.protobuf.Struct)
+val?: [..._] @protobuf(2,google.protobuf.Value)
+lv?: [...] @protobuf(3,google.protobuf.ListValue)
+nv?: [...null] @protobuf(4,google.protobuf.NullValue)
+-- input.textproto --
+st { a: 1 }
+st { fields { key: "a" } }
+st { fields { value { number_value: 1 } } }
+st { fields { key: 1 value { number_value: 1 } } }
+val {}
+val { number_value: 1 string_value: "x" }
+val { number_value: "x" }
+val { int_value: 1 }
+val: "x"
+val { null_value: NULL }
+lv: [1, 2]
+nv: 2147483648
+nv {}
+-- out/decode --
+textproto: unsupported type for field val:
+    input.textproto:9:1
+textproto: unsupported type for field lv:
+    input.textproto:11:1
+textproto: unsupported type for field nv:
+    input.textproto:12:1

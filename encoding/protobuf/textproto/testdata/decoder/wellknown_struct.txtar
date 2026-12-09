@@ -1,0 +1,113 @@
+# cue import proto represents the messages of google/protobuf/struct.proto
+# by their JSON mapping: any struct, value, or list, and null.
+-- schema.cue --
+st?: {...} @protobuf(1,google.protobuf.Struct)
+val?: _ @protobuf(2,google.protobuf.Value)
+lv?: [...] @protobuf(3,google.protobuf.ListValue)
+nv?: null @protobuf(4,google.protobuf.NullValue)
+sts?: [...{...}] @protobuf(5,google.protobuf.Struct)
+vals?: [..._] @protobuf(6,google.protobuf.Value)
+lvs?: [...[...]] @protobuf(7,google.protobuf.ListValue)
+nvs?: [...null] @protobuf(8,google.protobuf.NullValue)
+vm?: {...} @protobuf(9,map[string]google.protobuf.Value)
+lvm?: {[string]: [...]} @protobuf(10,map[string]google.protobuf.ListValue)
+{} | {
+	ost: {...} @protobuf(11,google.protobuf.Struct)
+}
+emptySt?: {...} @protobuf(12,google.protobuf.Struct)
+emptyLv?: [...] @protobuf(13,google.protobuf.ListValue)
+valList?: _ @protobuf(14,google.protobuf.Value)
+valSt?: _ @protobuf(15,google.protobuf.Value)
+emptyFields?: {...} @protobuf(16,google.protobuf.Struct)
+emptyValues?: [...] @protobuf(17,google.protobuf.ListValue)
+dupSt?: {...} @protobuf(18,google.protobuf.Struct)
+nvm?: {[string]: null} @protobuf(19,map[string]google.protobuf.NullValue)
+-- input.textproto --
+st {
+  fields {
+    key: "num"
+    value { number_value: 1.5 }
+  }
+  fields {
+    key: "not an identifier"
+    value { string_value: "x" }
+  }
+  fields: [
+    {
+      key: "nested"
+      value {
+        struct_value {
+          fields {
+            key: "list"
+            value {
+              list_value {
+                values { bool_value: true }
+                values { null_value: NULL_VALUE }
+                values { list_value {} }
+                values { struct_value {} }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+val { number_value: 1 }
+lv {
+  values { number_value: 1 }
+  values: [{ string_value: "two" }, { null_value: 0 }]
+}
+nv: NULL_VALUE # A comment on a null.
+sts { fields { key: "a" value { bool_value: false } } }
+sts {}
+vals { string_value: "a" }
+vals: [{ number_value: -2 }, { list_value { values { number_value: 3 } } }]
+lvs { values { number_value: 1 } }
+lvs {}
+nvs: NULL_VALUE
+nvs: [0, 1, NULL_VALUE] # A comment after a list of nulls.
+vm {
+  key: "a"
+  value { number_value: 1 }
+}
+lvm {
+  key: "a"
+  value { values { number_value: 1 } }
+}
+ost { fields { key: "a" value { string_value: "b" } } }
+emptySt {}
+emptyLv {}
+valList { list_value { values { number_value: 1 } values { list_value { values { number_value: 2 } } } } }
+valSt { struct_value { fields { key: "a" value { number_value: 1 } } } }
+emptyFields { fields: [] }
+emptyValues { values: [] }
+# The last of the entries with the same key replaces the others.
+dupSt {
+  fields { key: "a" value { number_value: 1 } }
+  fields { key: "b" value { struct_value { fields { key: "old" value { bool_value: true } } } } }
+  fields { key: "a" value { number_value: 2 } }
+  fields { key: "b" value { struct_value { fields { key: "new" value { bool_value: true } } } } }
+}
+nvm { key: "a" }
+-- out/decode --
+textproto: expected 1 value, found 0:
+    input.textproto:31:1
+textproto: unsupported type for field nv:
+    input.textproto:36:1
+textproto: expected 1 value, found 0:
+    input.textproto:40:8
+textproto: expected 1 value, found 0:
+    input.textproto:40:30
+textproto: unsupported type for field nvs:
+    input.textproto:43:1
+textproto: unsupported type for field nvs:
+    input.textproto:44:1
+textproto: expected 1 value, found 0:
+    input.textproto:47:1
+textproto: expected 1 value, found 0:
+    input.textproto:51:1
+textproto: expected 1 value, found 0:
+    input.textproto:56:1
+textproto: expected 1 value, found 0:
+    input.textproto:57:1

@@ -15,6 +15,12 @@ cmp stdout wrappers.json
 exec cue export --out textproto -d '#Wrappers' . json+pb: wrappers.json
 cmp stdout wrappers.textproto
 
+# A message of google/protobuf/struct.proto is neither decoded nor encoded.
+! exec cue export --out json+pb -d '#Structs' . textproto: structs.textproto
+cmp stderr want/structs-decode.err
+! exec cue export --out textproto -d '#Structs' . json+pb: structs.json
+cmp stderr want/structs-encode.err
+
 -- cue.mod/module.cue --
 module: "example.com/model"
 language: version: "v0.17.0"
@@ -24,6 +30,7 @@ syntax = "proto3";
 package example.model;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/wrappers.proto";
 
@@ -46,6 +53,15 @@ message Wrappers {
   google.protobuf.StringValue name = 3;
   google.protobuf.BoolValue on = 4;
   repeated google.protobuf.Int32Value ids = 5;
+}
+
+message Structs {
+  google.protobuf.Struct config = 1;
+  google.protobuf.Value any = 2;
+  google.protobuf.ListValue items = 3;
+  google.protobuf.NullValue nothing = 4;
+  repeated google.protobuf.ListValue rows = 5;
+  map<string, google.protobuf.Value> labels = 6;
 }
 -- times.textproto --
 latency: { seconds: 1 nanos: 500000000 }
@@ -88,3 +104,69 @@ ids: { value: 2 }
         2
     ]
 }
+-- structs.textproto --
+config: {
+  fields: {
+    key: "a"
+    value: {
+      list_value: {
+        values: { number_value: 1 }
+        values: { bool_value: true }
+      }
+    }
+  }
+}
+any: { string_value: "x" }
+items: {
+  values: { null_value: NULL_VALUE }
+}
+nothing: NULL_VALUE
+rows: {
+  values: { number_value: 1 }
+}
+rows: {
+  values: { number_value: 2 }
+}
+labels: {
+  key: "k"
+  value: { number_value: 1.5 }
+}
+-- structs.json --
+{
+    "config": {
+        "a": [
+            1,
+            true
+        ]
+    },
+    "any": "x",
+    "items": [
+        null
+    ],
+    "nothing": null,
+    "rows": [
+        [
+            1
+        ],
+        [
+            2
+        ]
+    ],
+    "labels": {
+        "k": 1.5
+    }
+}
+-- want/structs-decode.err --
+textproto: expected 1 value, found 0:
+    ./structs.textproto:12:1
+textproto: unsupported type for field nothing:
+    ./structs.textproto:16:1
+textproto: expected 1 value, found 0:
+    ./structs.textproto:25:1
+-- want/structs-encode.err --
+textproto: unknown type list:
+    ./model_proto_gen.cue:30:16
+textproto: unknown type null:
+    ./structs.json:10:9
+textproto: unknown type null:
+    ./structs.json:12:16

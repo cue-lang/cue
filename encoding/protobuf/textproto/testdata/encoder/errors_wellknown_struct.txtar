@@ -1,0 +1,17 @@
+# Values which are not the JSON mapping of their message
+# of google/protobuf/struct.proto.
+-- schema.cue --
+val?: _ @protobuf(1,google.protobuf.Value)
+nv?: _ @protobuf(2,google.protobuf.NullValue)
+st?: _ @protobuf(3,google.protobuf.Struct)
+lv?: _ @protobuf(4,google.protobuf.ListValue)
+-- value.cue --
+val: ['bytes']
+nv: 0
+st: 1
+lv: "x"
+-- out/encode --
+val: "bytes"
+nv: 0
+st: 1
+lv: "x"

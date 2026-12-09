@@ -16,12 +16,16 @@ package textproto
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/encoding/protobuf/pbinternal"
 
 	pbast "github.com/protocolbuffers/txtpbfmt/ast"
@@ -182,4 +186,59 @@ func parseInt(s string, bits int) (int64, error) {
 		return 0, strconv.ErrSyntax
 	}
 	return strconv.ParseInt(s, 0, bits)
+}
+
+// subNanosecond matches a fraction of a second with more digits than
+// a nanosecond holds, which package time truncates.
+var subNanosecond = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`\.\d{10,}[sZz+-]`)
+})
+
+// encodeWellKnown encodes v, the JSON mapping of a value of the given
+// well-known type, as that type.
+func (e *encoder) encodeWellKnown(n *pbast.Node, v cue.Value, typ string) {
+	// Non-nil children print an empty message as {} rather than
+	// a field without a value.
+	n.Children = []*pbast.Node{}
+
+	s, err := v.String()
+	if err != nil {
+		e.addErr(err)
+		return
+	}
+	if subNanosecond().MatchString(s) {
+		e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.%s more precise than a nanosecond: %s", typ, s))
+	}
+	var sec, nanos int64
+	if typ == "Duration" {
+		d, err := time.ParseDuration(s)
+		if err != nil {
+			e.addErr(errors.Newf(v.Pos(), "textproto: invalid google.protobuf.Duration: %v", err))
+		}
+		sec, nanos = int64(d/time.Second), int64(d%time.Second)
+	} else {
+		t, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			e.addErr(errors.Newf(v.Pos(), "textproto: invalid google.protobuf.Timestamp: %v", err))
+		}
+		sec, nanos = t.Unix(), int64(t.Nanosecond())
+		if sec < minTimestampSeconds || sec > maxTimestampSeconds {
+			e.addErr(errors.Newf(v.Pos(), "textproto: google.protobuf.Timestamp out of range: %s", s))
+		}
+	}
+	if sec != 0 {
+		n.Children = append(n.Children, intNode("seconds", sec))
+	}
+	if nanos != 0 {
+		n.Children = append(n.Children, intNode("nanos", nanos))
+	}
+	n.ChildrenSameLine = true
+}
+
+// intNode returns a field with the given name and integer value.
+func intNode(name string, i int64) *pbast.Node {
+	return &pbast.Node{
+		Name:   name,
+		Values: []*pbast.Value{{Value: strconv.FormatInt(i, 10)}},
+	}
 }

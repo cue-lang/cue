@@ -7,10 +7,8 @@ exec cue import proto -p model model.proto
 
 exec cue export --out json+pb -d '#Times' . textproto: times.textproto
 cmp stdout times.json
-# A duration or timestamp is encoded as a string,
-# which is not valid textproto.
 exec cue export --out textproto -d '#Times' . json+pb: times.json
-cmp stdout want/times.textproto
+cmp stdout times.textproto
 
 -- cue.mod/module.cue --
 module: "example.com/model"
@@ -58,13 +56,3 @@ deadline: { seconds: 1700000001 }
     },
     "deadline": "2023-11-14T22:13:21Z"
 }
--- want/times.textproto --
-latency: "1.500s"
-at: "2023-11-14T22:13:20Z"
-retries: "1s"
-retries: "60s"
-seen: {
-  key: "a"
-  value: "2023-11-14T22:13:20.000001Z"
-}
-deadline: "2023-11-14T22:13:21Z"

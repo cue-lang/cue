@@ -32,21 +32,21 @@ plain:     "1s"
 spelled: {seconds: 1, nanos: 5}
 -- out/encode --
 # A duration.
-latency: "1.5s"
-at: "2023-11-14T22:13:20Z"
-ds: "1h"
-ds: "1µs"
-ds: "-1.000000001s"
-ds: "-500ms"
-ats: "1970-01-01T00:00:01.000000001Z"
-ats: "1970-01-01T00:59:59.999+01:00"
+latency: { seconds: 1 nanos: 500000000 }
+at: { seconds: 1700000000 }
+ds: { seconds: 3600 }
+ds: { nanos: 1000 }
+ds: { seconds: -1 nanos: -1 }
+ds: { nanos: -500000000 }
+ats: { seconds: 1 nanos: 1 }
+ats: { seconds: -1 nanos: 999000000 }
 dm: {
   key: "a"
-  value: "16s"
+  value: { seconds: 16 }
 }
-snake_case: "2540400h"
-zero: "0s"
-epoch: "1970-01-01T00:00:00Z"
+snake_case: { seconds: 9145440000 }
+zero: {}
+epoch: {}
 # A field without an attribute is a string.
 plain: "1s"
 # A value which spells out the message is encoded as any other message.

@@ -9,9 +9,15 @@ d: "soon"
 t: ["today", "10000-01-01T00:00:00Z", "0000-12-31T23:59:59Z", "1970-01-01T00:00:00.0000000001Z"]
 precise: "1.0000000001s"
 -- out/encode --
-d: "soon"
-t: "today"
-t: "10000-01-01T00:00:00Z"
-t: "0000-12-31T23:59:59Z"
-t: "1970-01-01T00:00:00.0000000001Z"
-precise: "1.0000000001s"
+textproto: invalid google.protobuf.Duration: time: invalid duration "soon":
+    1:4
+textproto: invalid google.protobuf.Timestamp: parsing time "today" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "today" as "2006":
+    2:5
+textproto: invalid google.protobuf.Timestamp: parsing time "10000-01-01T00:00:00Z" as "2006-01-02T15:04:05.999999999Z07:00": cannot parse "0-01-01T00:00:00Z" as "-":
+    2:14
+textproto: google.protobuf.Timestamp out of range: 0000-12-31T23:59:59Z:
+    2:39
+textproto: google.protobuf.Timestamp more precise than a nanosecond: 1970-01-01T00:00:00.0000000001Z:
+    2:63
+textproto: google.protobuf.Duration more precise than a nanosecond: 1.0000000001s:
+    3:10

@@ -45,6 +45,8 @@ func NewEncoder(options ...Option) *Encoder {
 //   - it is explicitly required that only fields with an attribute are exported
 //   - a struct represents a Protobuf map
 //   - custom naming
+//   - a value is the JSON mapping of a well-known type, such as a string
+//     for google.protobuf.Duration
 func (e *Encoder) Encode(v cue.Value, options ...Option) ([]byte, error) {
 	n := &pbast.Node{}
 	enc := &encoder{}
@@ -86,6 +88,7 @@ func (e *encoder) encodeMsg(parent *pbast.Node, v cue.Value) {
 		if err != nil {
 			e.addErr(err)
 		}
+		wellKnown := wellKnownField(&info)
 
 		switch info.CompositeType {
 		case pbinternal.List:
@@ -102,7 +105,7 @@ func (e *encoder) encodeMsg(parent *pbast.Node, v cue.Value) {
 				elem := elems.Value()
 				copyMeta(n, elem)
 				parent.Children = append(parent.Children, n)
-				e.encodeValue(n, elem)
+				e.encodeValue(n, elem, wellKnown)
 			}
 
 		case pbinternal.Map:
@@ -130,14 +133,14 @@ func (e *encoder) encodeMsg(parent *pbast.Node, v cue.Value) {
 				n.Children = append(n.Children, key)
 
 				value := &pbast.Node{Name: "value"}
-				e.encodeValue(value, i.Value())
+				e.encodeValue(value, i.Value(), wellKnown)
 				n.Children = append(n.Children, value)
 			}
 
 		default:
 			n := &pbast.Node{Name: info.Name}
 			copyMeta(n, v)
-			e.encodeValue(n, v)
+			e.encodeValue(n, v, wellKnown)
 			// Don't add if there are no values or children.
 			parent.Children = append(parent.Children, n)
 		}
@@ -158,7 +161,13 @@ func copyMeta(x *pbast.Node, v cue.Value) {
 	}
 }
 
-func (e *encoder) encodeValue(n *pbast.Node, v cue.Value) {
+// encodeValue encodes v as the value of n. If wellKnown is not empty,
+// v is the JSON mapping of a value of that well-known type.
+func (e *encoder) encodeValue(n *pbast.Node, v cue.Value, wellKnown string) {
+	if wellKnown != "" {
+		e.encodeWellKnown(n, v, wellKnown)
+		return
+	}
 	var value string
 	switch v.Kind() {
 	case cue.StructKind:

@@ -1,0 +1,16 @@
+# A wrapper message is not given as the value which it holds.
+-- schema.cue --
+i64?: [...null | int64] @protobuf(1,google.protobuf.Int64Value)
+s?: [...null | string] @protobuf(2,google.protobuf.StringValue)
+-- input.textproto --
+i64: 5
+i64 { value: "5" }
+i64 { value: 1 value: 2 }
+i64 { val: 1 }
+i64 { value {} } # A comment after a message which fails to decode.
+s: "x"
+-- out/decode --
+textproto: unsupported type for field i64:
+    input.textproto:1:1
+textproto: unsupported type for field s:
+    input.textproto:6:1

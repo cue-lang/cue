@@ -1,0 +1,9 @@
+# A repeated wrapper message cannot hold null,
+# as only a field can be left unset.
+-- schema.cue --
+i64?: [...null | int64] @protobuf(1,google.protobuf.Int64Value)
+-- value.cue --
+i64: [1, null]
+-- out/encode --
+textproto: unknown type null:
+    1:10

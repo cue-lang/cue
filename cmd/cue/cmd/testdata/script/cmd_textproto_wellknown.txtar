@@ -10,6 +10,13 @@ cmp stdout times.json
 exec cue export --out textproto -d '#Times' . json+pb: times.json
 cmp stdout times.textproto
 
+# A wrapper message is not decoded, and is encoded as the value which
+# it holds, which is not valid textproto.
+! exec cue export --out json+pb -d '#Wrappers' . textproto: wrappers.textproto
+cmp stderr want/wrappers.err
+exec cue export --out textproto -d '#Wrappers' . json+pb: wrappers.json
+cmp stdout want/wrappers.textproto
+
 -- cue.mod/module.cue --
 module: "example.com/model"
 language: version: "v0.17.0"
@@ -20,6 +27,7 @@ package example.model;
 
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
 
 option go_package = "example.com/model";
 
@@ -32,6 +40,14 @@ message Times {
     google.protobuf.Duration timeout = 5;
     google.protobuf.Timestamp deadline = 6;
   }
+}
+
+message Wrappers {
+  google.protobuf.Int64Value count = 1;
+  google.protobuf.DoubleValue ratio = 2;
+  google.protobuf.StringValue name = 3;
+  google.protobuf.BoolValue on = 4;
+  repeated google.protobuf.Int32Value ids = 5;
 }
 -- times.textproto --
 latency: { seconds: 1 nanos: 500000000 }
@@ -56,3 +72,37 @@ deadline: { seconds: 1700000001 }
     },
     "deadline": "2023-11-14T22:13:21Z"
 }
+-- wrappers.textproto --
+count: { value: 5 }
+ratio: { value: 2.5 }
+name: { value: "x" }
+on: { value: false }
+ids: { value: 1 }
+ids: { value: 2 }
+-- wrappers.json --
+{
+    "count": 5,
+    "ratio": 2.5,
+    "name": "x",
+    "on": false,
+    "ids": [
+        1,
+        2
+    ]
+}
+-- want/wrappers.err --
+textproto: expected 1 value, found 0:
+    ./wrappers.textproto:1:1
+textproto: expected 1 value, found 0:
+    ./wrappers.textproto:2:1
+textproto: expected 1 value, found 0:
+    ./wrappers.textproto:3:1
+textproto: expected 1 value, found 0:
+    ./wrappers.textproto:4:1
+-- want/wrappers.textproto --
+count: 5
+ratio: 2.5
+name: "x"
+on: false
+ids: 1
+ids: 2

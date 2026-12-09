@@ -1,0 +1,40 @@
+# cue import proto represents the wrapper messages of
+# google/protobuf/wrappers.proto by the value which they hold.
+-- schema.cue --
+d?:   null | float @protobuf(1,google.protobuf.DoubleValue)
+f?:   null | float @protobuf(2,google.protobuf.FloatValue)
+i64?: null | int64 @protobuf(3,google.protobuf.Int64Value)
+u64?: null | uint64 @protobuf(4,google.protobuf.UInt64Value)
+i32?: null | int32 @protobuf(5,google.protobuf.Int32Value)
+u32?: null | uint32 @protobuf(6,google.protobuf.UInt32Value)
+b?:   null | bool @protobuf(7,google.protobuf.BoolValue)
+s?:   null | string @protobuf(8,google.protobuf.StringValue)
+by?:  null | bytes @protobuf(9,google.protobuf.BytesValue)
+list?: [...null | int64] @protobuf(10,google.protobuf.Int64Value)
+m?: {[string]: null | string} @protobuf(11,map[string]google.protobuf.StringValue)
+zero?: null | int64 @protobuf(13,google.protobuf.Int64Value)
+
+// A null wrapper is a field which is not set.
+unset?: null | int64 @protobuf(14,google.protobuf.Int64Value)
+
+// A value which spells out the message is encoded as any other message.
+spelled?: {value?: int64} @protobuf(15,google.protobuf.Int64Value)
+-- value.cue --
+d:   1.5
+f:   2.0
+i64: -5
+u64: 5
+i32: 6
+u32: 7
+b:   true
+// A string.
+s:  "x"
+by: '\x01'
+list: [1, 2]
+m: a: "b"
+zero:  0
+unset: null
+spelled: value: 7
+-- out/encode --
+textproto: unknown type null:
+    14:8

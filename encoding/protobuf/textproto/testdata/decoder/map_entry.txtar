@@ -1,0 +1,46 @@
+# An entry of a map which leaves out its key or its value is dropped,
+# although each is then the zero value of its type. Entries with the same
+# key are all kept, although the last replaces the others.
+# An empty list holds no entries.
+-- schema.cue --
+#Msg: a?: int32 @protobuf(1,int32)
+
+sm?: {[string]: string} @protobuf(1,map[string]string)
+im?: {[string]: int32} @protobuf(2,map[int32]int32)
+bm?: {[string]: bool} @protobuf(3,map[bool]bool)
+mm?: {[string]: #Msg} @protobuf(4,map[string]Msg)
+
+dupSm?: {[string]: string} @protobuf(7,map[string]string)
+dupMm?: {[string]: #Msg} @protobuf(8,map[string]Msg)
+noneSm?: {[string]: string} @protobuf(10,map[string]string)
+emptySm?: {[string]: string} @protobuf(11,map[string]string)
+-- input.textproto --
+sm { key: "a" }
+sm { value: "b" }
+im { key: 1 }
+im { value: 2 }
+bm { key: true }
+bm {}
+mm { key: "a" }
+mm { value { a: 1 } }
+
+dupSm { key: "a" value: "old" }
+dupSm { key: "b" value: "kept" }
+# The last entry for a.
+dupSm { key: "a" value: "new" }
+dupSm { value: "old" }
+dupSm { key: "" value: "new" }
+dupMm { key: "a" value { a: 1 } }
+dupMm { key: "a" value {} }
+noneSm: []
+emptySm { key: "" value: "keep" }
+emptySm: []
+-- out/decode --
+dupSm: {"a": "old"}
+dupSm: {"b": "kept"}
+// The last entry for a.
+dupSm:   {"a": "new"}
+dupSm:   {"": "new"}
+dupMm:   {"a": a: 1}
+dupMm:   {"a": {}}
+emptySm: {"": "keep"}

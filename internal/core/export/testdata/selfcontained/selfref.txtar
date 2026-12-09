@@ -31,13 +31,17 @@ hidden:       "\(S.c)"
 hiddenStruct: S
 def:          "\(D.#x_1.c)"
 defStruct:    D.#x_1
-viaLet: "\({
-	s: {
-		a: Y
-		b: "\(a)!"
-		c: s.b
-	}
-}.s.c)"
+viaLet: """
+	\(
+		{
+			s: {
+				a: Y
+				b: "\(a)!"
+				c: s.b
+			}
+		}.s.c
+	)
+	"""
 viaLetStruct: {
 	s: {
 		a: Y
@@ -93,13 +97,17 @@ hidden:       "\(S.c)"
 hiddenStruct: S
 def:          "\(D.#x_1.c)"
 defStruct:    D.#x_1
-viaLet: "\({
-	s: {
-		a: Y
-		b: "\(a)!"
-		c: s.b
-	}
-}.s.c)"
+viaLet: """
+	\(
+		{
+			s: {
+				a: Y
+				b: "\(a)!"
+				c: s.b
+			}
+		}.s.c
+	)
+	"""
 viaLetStruct: {
 	s: {
 		a: Y

@@ -286,14 +286,15 @@ func TestCommentPlacement(t *testing.T) {
 	}, {
 		// The parser attaches a comment beside a `\(` or `)` delimiter to
 		// the string fragment ending or starting with it, so the comment
-		// forces a line break inside a single-line string.
+		// forces a line break inside the string, which is therefore
+		// written as a multiline one.
 		name: "interpolation open",
 		in:   "a: \"\\( // c\n\tx)\"\n",
-		want: "a: \"\\( // c\n\tx)\"\n",
+		want: "a: \"\"\"\n\t\\( // c\n\t\tx\n\t)\n\t\"\"\"\n",
 	}, {
 		name: "interpolation close",
 		in:   "a: \"\\(x // c\n\t)\"\n",
-		want: "a: \"\\(x // c\n)\"\n",
+		want: "a: \"\"\"\n\t\\(\n\t\tx // c\n\t)\n\t\"\"\"\n",
 	}, {
 		name: "interpolation label",
 		in:   "a: {\n\t\"\\( // c\n\t\tk)\": 1\n}\n",
@@ -301,7 +302,7 @@ func TestCommentPlacement(t *testing.T) {
 	}, {
 		name: "interpolation doc",
 		in:   "a: \"x\\(\n// c\ny)z\"\n",
-		want: "a: \"x\\(\n\t// c\n\ty)z\"\n",
+		want: "a: \"\"\"\n\tx\\(\n\t\t// c\n\t\ty\n\t)z\n\t\"\"\"\n",
 	}, {
 		// A line comment after the expression of a pattern label puts
 		// the closing bracket on the next line.
@@ -850,14 +851,16 @@ func TestNodes(t *testing.T) {
 		out:  "[\n\ta[\n\t\ti // c\n\t],\n\tz,\n]",
 	}, {
 		// The closing parenthesis follows the comment ending the
-		// interpolated expression, on the next line.
+		// interpolated expression, on the next line, so the string is
+		// written as a multiline one, with the expression on lines of its
+		// own.
 		name: "interpolation ending in a comment",
 		in: &ast.Field{Label: ast.NewIdent("x"), Value: &ast.Interpolation{Elts: []ast.Expr{
 			&ast.BasicLit{Kind: token.STRING, Value: `"a\(`},
 			ast.NewBinExpr(token.ADD, ast.NewIdent("b"), withComment(ast.NewIdent("c"), "c")),
 			&ast.BasicLit{Kind: token.STRING, Value: `)"`},
 		}}},
-		out: "x: \"a\\(b+c // c\n)\"",
+		out: "x: \"\"\"\n\ta\\(\n\t\tb+c // c\n\t)\n\t\"\"\"",
 	}, {
 		// The closing bracket of a list whose sole element ends in a
 		// comment goes on its own line, as it does with more elements.

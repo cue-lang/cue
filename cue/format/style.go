@@ -15,11 +15,13 @@
 package format
 
 import (
+	"bytes"
 	"reflect"
 	"slices"
 	"strings"
 
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/pretty"
@@ -96,6 +98,18 @@ import (
 // The strongest applicable rule wins. We never weaken an existing
 // RelPos: if curr's leading position already carries NewSection, a
 // Newline-targeting rule leaves it alone.
+//
+// # Interpolations that span lines
+//
+// Once the other RelPos rules have run, the RelPos pass rewrites a
+// single-line string or bytes interpolation whose interpolated
+// expressions still span lines as a multiline literal with the same
+// value: its opening quote becomes three quotes and a line break, its
+// closing quote a line break and three quotes, and any #s stay. This is
+// the one change the pass makes to a literal; its text is left as is.
+// Each interpolated expression that spans lines then goes on lines of
+// its own, between the `\(` and the `)`. An interpolation in a field
+// label is left as written.
 //
 // # Order
 //
@@ -236,6 +250,9 @@ func (cfg ASTStyle) apply(n ast.Node, allowChanges bool) bool {
 	}
 
 	ast.Walk(n, w.visit, nil)
+	if cfg.RelPos && !w.stopped {
+		w.multilineInterpolations(n)
+	}
 	return w.changed
 }
 
@@ -496,6 +513,101 @@ func (w *walker) annotateInterpolation(x *ast.Interpolation) {
 			ast.SetRelPos(closer, token.Newline)
 		}
 	}
+}
+
+// multilineInterpolations rewrites, in n, each single-line interpolation
+// whose expressions span lines as a multiline one; see "Interpolations
+// that span lines" in [ASTStyle]. It visits inner interpolations first,
+// as an inner one that becomes multiline makes the outer one span lines.
+func (w *walker) multilineInterpolations(n ast.Node) {
+	var before func(ast.Node) bool
+	before = func(n ast.Node) bool {
+		if w.stopped {
+			return false
+		}
+		if f, ok := n.(*ast.Field); ok {
+			// Skip the label, which may not be a multiline literal.
+			ast.Walk(f.Value, before, w.multilineInterpolation)
+			return false
+		}
+		return true
+	}
+	ast.Walk(n, before, w.multilineInterpolation)
+}
+
+// multilineInterpolation rewrites n as a multiline literal if it is a
+// single-line interpolation whose expressions span lines.
+func (w *walker) multilineInterpolation(n ast.Node) {
+	x, ok := n.(*ast.Interpolation)
+	if !ok || w.stopped || len(x.Elts) < 3 {
+		return
+	}
+	first, ok1 := x.Elts[0].(*ast.BasicLit)
+	last, ok2 := x.Elts[len(x.Elts)-1].(*ast.BasicLit)
+	if !ok1 || !ok2 {
+		return
+	}
+	q, nStart, nEnd, err := literal.ParseQuotes(first.Value, last.Value)
+	if err != nil || q.IsMulti() {
+		return
+	}
+
+	// The expressions at the odd indices that span lines.
+	var spanning []int
+	for i := 1; i < len(x.Elts)-1; i += 2 {
+		if interpolationSpansLines(x.Elts[i-1], x.Elts[i], x.Elts[i+1]) {
+			spanning = append(spanning, i)
+		}
+	}
+	if len(spanning) == 0 || !w.tryMutate() {
+		return
+	}
+
+	// The opening is the #s and one quote, the closing one quote and the
+	// #s. The indentation is replaced by the printer's own.
+	const indent = "\t"
+	hashes := first.Value[:nStart-1]
+	triple := strings.Repeat(first.Value[nStart-1:nStart], 3)
+	first.Value = hashes + triple + "\n" + indent + first.Value[nStart:]
+	last.Value = last.Value[:len(last.Value)-nEnd] + "\n" + indent + triple + hashes
+
+	// Put each expression that spans lines on lines of its own, as the
+	// RelPos pass balances them in a multiline literal.
+	for _, i := range spanning {
+		for _, e := range x.Elts[i : i+2] {
+			if e.Pos().RelPos() < token.Newline {
+				ast.SetRelPos(e, token.Newline)
+			}
+		}
+	}
+}
+
+// interpolationSpansLines reports whether the interpolated expression
+// expr, between the string fragments before and after it, is printed
+// across lines in a single-line literal. A comment beside the `\(` or the
+// `)` around expr puts a line break next to it. The parser attaches such
+// a comment to the fragment that holds the delimiter, the `\(` ending
+// before and the `)` starting after, and the printer places a fragment's
+// comments up to [pretty.PosPrefix] before its `)`, the others after its
+// `\(`.
+func interpolationSpansLines(before, expr, after ast.Expr) bool {
+	for _, cg := range ast.Comments(before) {
+		if cg.Position > pretty.PosPrefix {
+			return true
+		}
+	}
+	for _, cg := range ast.Comments(after) {
+		if cg.Position <= pretty.PosPrefix {
+			return true
+		}
+	}
+	x := &ast.Interpolation{Elts: []ast.Expr{
+		&ast.BasicLit{Kind: token.STRING, Value: `"\(`},
+		expr,
+		&ast.BasicLit{Kind: token.STRING, Value: `)"`},
+	}}
+	b, _ := (&pretty.Config{}).Node(x)
+	return bytes.IndexByte(b, '\n') >= 0
 }
 
 // breakComprehensionBody applies the comprehension-body house style to

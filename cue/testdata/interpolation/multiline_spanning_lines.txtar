@@ -1,0 +1,51 @@
+# An interpolated expression may span lines, also in a single-line string.
+# Where it still spans lines after formatting, cue fmt writes the string
+# as a multiline string, with the expression on lines of its own. Each
+# Formatted field holds what cue fmt writes for the field before it, and
+# has the same value.
+-- in.cue --
+s: {a: "A", b: "B"}
+
+x: "  one \(s.a // a comment
+) two \(s.b) three" @test(eq, "  one A two B three")
+xFormatted: """
+	  one \(
+		s.a // a comment
+	) two \(s.b) three
+	""" @test(eq, "  one A two B three")
+
+y: 'bytes \({
+	a: "A"
+	b: "B"
+}.a)' @test(eq, 'bytes A')
+yFormatted: '''
+	bytes \(
+		{
+			a: "A"
+			b: "B"
+		}.a
+	)
+	''' @test(eq, 'bytes A')
+
+z: #"a \#({
+	a: "A"
+	b: "B"
+}.a) "b""# @test(eq, "a A \"b\"")
+zFormatted: #"""
+	a \#(
+		{
+			a: "A"
+			b: "B"
+		}.a
+	) "b"
+	"""# @test(eq, "a A \"b\"")
+-- out/eval/stats --
+Leaks:  0
+Freed:  22
+Reused: 11
+Allocs: 11
+Retain: 0
+
+Unifications: 18
+Conjuncts:    18
+Disjuncts:    0

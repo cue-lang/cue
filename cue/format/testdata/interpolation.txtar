@@ -59,6 +59,71 @@ v
 	"""
 v: "V"
 f: _
+-- spanning.input --
+package p
+
+v: "V"
+
+// A single-line string whose interpolation still spans lines after
+// formatting becomes a multiline string with the same value. The
+// interpolated expression goes on lines of its own.
+spanStruct: "a \({
+	x: 1
+	y: 2
+}.x) b"
+spanComment: "a \(
+	v // a comment
+) b"
+spanNested: "a \(
+	"""
+	inner
+	"""
+) b"
+spanBytes: 'a \({
+	x: 1
+	y: 2
+}.x) b'
+spanRaw: #"a "" \#({
+	x: 1
+	y: 2
+}.x) \(not) b"#
+spanTwo: "a \({
+	x: 1
+	y: 2
+}.x) and \(v) and \(v // a comment
+) b"
+spanSpaces: "  a \({
+	x: 1
+	y: 2
+}.x) b  "
+spanOnly: "\({
+	x: 1
+	y: 2
+}.x)"
+spanEscapes: "a\tb \"c\" \\ \({
+	x: 1
+	y: 2
+}.x)\n"
+nestedField: {
+	spanIndented: "a \({
+		x: 1
+		y: 2
+	}.x) b"
+}
+
+// An expression that formatting puts on one line leaves the string
+// single-line.
+fits: "a \(
+	v
+) b"
+fitsStruct: "a \({x: 1
+}.x) b"
+
+// An interpolation in a field label is left as written.
+"\({
+	x: 1
+	y: 2
+}.x)": 1
 -- out/format/interpolation.golden --
 package p
 
@@ -111,3 +176,102 @@ multiUnindented: """
 	"""
 v: "V"
 f: _
+-- out/format/spanning.golden --
+package p
+
+v: "V"
+
+// A single-line string whose interpolation still spans lines after
+// formatting becomes a multiline string with the same value. The
+// interpolated expression goes on lines of its own.
+spanStruct: """
+	a \(
+		{
+			x: 1
+			y: 2
+		}.x
+	) b
+	"""
+spanComment: """
+	a \(
+		v // a comment
+	) b
+	"""
+spanNested: """
+	a \(
+	"""
+	inner
+	"""
+	) b
+	"""
+spanBytes: '''
+	a \(
+		{
+			x: 1
+			y: 2
+		}.x
+	) b
+	'''
+spanRaw: #"""
+	a "" \#(
+		{
+			x: 1
+			y: 2
+		}.x
+	) \(not) b
+	"""#
+spanTwo: """
+	a \(
+		{
+			x: 1
+			y: 2
+		}.x
+	) and \(v) and \(
+		v // a comment
+	) b
+	"""
+spanSpaces: """
+	  a \(
+		{
+			x: 1
+			y: 2
+		}.x
+	) b  
+	"""
+spanOnly: """
+	\(
+		{
+			x: 1
+			y: 2
+		}.x
+	)
+	"""
+spanEscapes: """
+	a\tb \"c\" \\ \(
+		{
+			x: 1
+			y: 2
+		}.x
+	)\n
+	"""
+nestedField: {
+	spanIndented: """
+		a \(
+			{
+				x: 1
+				y: 2
+			}.x
+		) b
+		"""
+}
+
+// An expression that formatting puts on one line leaves the string
+// single-line.
+fits:       "a \(v) b"
+fitsStruct: "a \({x: 1}.x) b"
+
+// An interpolation in a field label is left as written.
+"\({
+	x: 1
+	y: 2
+}.x)": 1

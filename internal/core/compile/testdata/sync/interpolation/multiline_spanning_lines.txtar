@@ -1,0 +1,67 @@
+# An interpolated expression may span lines, also in a single-line string.
+# Where it still spans lines after formatting, cue fmt writes the string
+# as a multiline string, with the expression on lines of its own. Each
+# Formatted field holds what cue fmt writes for the field before it, and
+# has the same value.
+-- in.cue --
+s: {a: "A", b: "B"}
+
+x: "  one \(s.a // a comment
+) two \(s.b) three"
+xFormatted: """
+	  one \(
+		s.a // a comment
+	) two \(s.b) three
+	"""
+
+y: 'bytes \({
+	a: "A"
+	b: "B"
+}.a)'
+yFormatted: '''
+	bytes \(
+		{
+			a: "A"
+			b: "B"
+		}.a
+	)
+	'''
+
+z: #"a \#({
+	a: "A"
+	b: "B"
+}.a) "b""#
+zFormatted: #"""
+	a \#(
+		{
+			a: "A"
+			b: "B"
+		}.a
+	) "b"
+	"""#
+-- out/compile --
+--- in.cue
+{
+  s: {
+    a: "A"
+    b: "B"
+  }
+  x: "  one \(〈0;s〉.a) two \(〈0;s〉.b) three"
+  xFormatted: "  one \(〈0;s〉.a) two \(〈0;s〉.b) three"
+  y: 'bytes \({
+    a: "A"
+    b: "B"
+  }.a)'
+  yFormatted: 'bytes \({
+    a: "A"
+    b: "B"
+  }.a)'
+  z: "a \({
+    a: "A"
+    b: "B"
+  }.a) "b""
+  zFormatted: "a \({
+    a: "A"
+    b: "B"
+  }.a) "b""
+}

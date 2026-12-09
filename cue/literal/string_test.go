@@ -152,6 +152,11 @@ func TestUnquote(t *testing.T) {
 		{"#\"\"\"\r\n \r\n a\r\n \r\n \"\"\"#", "\na\n", nil},
 		{"#\"\"\"\r\na\r\n\"\"\"#", `a`, nil},
 		{"#\"\"\"\r\n\ra\r\n\r\"\"\"#", `a`, nil},
+		// A first line that holds only its CRLF terminator is blank, also
+		// in an indented literal.
+		{`"""` + "\r\n\r\n\tHello\r\n\t" + `"""`, "\nHello", nil},
+		{"'''\r\n\r\n\r\n\tHello\r\n\r\n\tworld\r\n\r\n\t'''", "\n\nHello\n\nworld\n", nil},
+		{"'''\r\n \r\n\t'''", "", invalidWhitespaceError("\t", " ")},
 		{`####"   \"####`, `   \`, nil},
 
 		{"```", "", errSyntax},
@@ -211,6 +216,32 @@ func TestInterpolation(t *testing.T) {
 				t.Errorf("error: got %q; want %q", err, tc.err)
 			} else if got != tc.out {
 				t.Errorf("value: got %q; want %q", got, tc.out)
+			}
+		})
+	}
+}
+
+func TestParseQuotes(t *testing.T) {
+	testCases := []struct {
+		in     string
+		nStart int
+	}{
+		// The opening quotes and line terminator, then the indentation of
+		// the first line, unless that line is blank.
+		{`"""` + "\n\tHello\n\t" + `"""`, 5},
+		{`"""` + "\r\n\tHello\r\n\t" + `"""`, 6},
+		{`"""` + "\n\n\tHello\n\t" + `"""`, 4},
+		{`"""` + "\r\n\r\n\tHello\r\n\t" + `"""`, 5},
+		{`#'''` + "\r\n\r\n\tHello\r\n\t" + `'''#`, 6},
+	}
+	for i, tc := range testCases {
+		t.Run(fmt.Sprintf("%d/%s", i, tc.in), func(t *testing.T) {
+			_, nStart, _, err := ParseQuotes(tc.in, tc.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if nStart != tc.nStart {
+				t.Errorf("nStart: got %d; want %d", nStart, tc.nStart)
 			}
 		})
 	}

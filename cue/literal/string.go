@@ -141,9 +141,11 @@ func ParseQuotes(start, end string) (q QuoteInfo, nStart, nEnd int, err error) {
 		}
 		q.whitespace = end[i : len(end)-len(quote)]
 
-		if len(start) > nStart && start[nStart] != '\n' {
-			if !strings.HasPrefix(start[nStart:], q.whitespace) {
-				actual := start[nStart:]
+		// A blank first line, ending in LF or CRLF, need not be indented.
+		if first := start[nStart:]; first != "" &&
+			!strings.HasPrefix(first, "\n") && !strings.HasPrefix(first, "\r\n") {
+			if !strings.HasPrefix(first, q.whitespace) {
+				actual := first
 				// Trim to only the whitespace prefix of the first line.
 				actual = actual[:len(actual)-len(strings.TrimLeft(actual, " \t"))]
 				return q, 0, 0, invalidWhitespaceError(q.whitespace, actual)

@@ -23,6 +23,7 @@ import (
 	"github.com/go-quicktest/qt"
 
 	"cuelang.org/go/cue/errors"
+	cueliteral "cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/cueexperiment"
 )
@@ -820,6 +821,18 @@ var errorTests = []struct {
 	{"'''\n \n\t'''", token.STRING, 0, "'''\n \n\t'''", `non-matching whitespace for multiline string (expected "\t", got " ")`},
 	{"\"\"\"\n \n\t\"\"\"", token.STRING, 0, "\"\"\"\n \n\t\"\"\"", `non-matching whitespace for multiline string (expected "\t", got " ")`},
 	{"'''\n\t\n '''", token.STRING, 0, "'''\n\t\n '''", `non-matching whitespace for multiline string (expected " ", got "\t")`},
+	// A line that holds only its CRLF terminator is blank, as a line that
+	// holds only LF is, wherever it is and however many there are.
+	{"\"\"\"\r\n\r\n\tabc\r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\n\tabc\n\t\"\"\"", ""},
+	{"\"\"\"\r\n\tabc\r\n\r\n\tdef\r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\n\n\tdef\n\t\"\"\"", ""},
+	{"\"\"\"\r\n\tabc\r\n\r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\n\n\t\"\"\"", ""},
+	{"\"\"\"\r\n\r\n\r\n\tabc\r\n\r\n\r\n\tdef\r\n\r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\n\n\tabc\n\n\n\tdef\n\n\t\"\"\"", ""},
+	{"'''\r\n\tabc\r\n\r\n\tdef\r\n\t'''", token.STRING, 0, "'''\n\tabc\n\n\tdef\n\t'''", ""},
+	{"#\"\"\"\r\n\tabc\r\n\r\n\tdef\r\n\t\"\"\"#", token.STRING, 0, "#\"\"\"\n\tabc\n\n\tdef\n\t\"\"\"#", ""},
+	{"\"\"\"\r\n\t\\(0)\r\n\r\n\tdef\r\n\t\"\"\"", token.INTERPOLATION, 0, "\"\"\"\r\n\t\\(", ""},
+	// A line that holds only whitespace is not blank, with CRLF as with LF.
+	{"'''\r\n \r\n\t'''", token.STRING, 0, "'''\n \n\t'''", `non-matching whitespace for multiline string (expected "\t", got " ")`},
+	{"\"\"\"\r\n\tabc\r\n \r\n\t\"\"\"", token.STRING, 0, "\"\"\"\n\tabc\n \n\t\"\"\"", `non-matching whitespace for multiline string (expected "\t", got "")`},
 	// Content lines with same-length but incompatible whitespace prefixes.
 	{"'''\n\t\n 0\n\t'''", token.STRING, 0, "'''\n\t\n 0\n\t'''", `non-matching whitespace for multiline string (expected "\t", got "")`},
 	{"'''\n \n\t0\n '''", token.STRING, 0, "'''\n \n\t0\n '''", `non-matching whitespace for multiline string (expected " ", got "")`},
@@ -920,6 +933,75 @@ func TestScanErrors(t *testing.T) {
 		t.Run(e.src, func(t *testing.T) {
 			checkError(t, e.src, e.tok, e.pos, e.lit, e.err)
 		})
+	}
+}
+
+// TestMultilineLineEndings checks that a valid multiline literal is valid
+// with CRLF line endings too, and has the same value as with LF.
+func TestMultilineLineEndings(t *testing.T) {
+	testCases := []string{
+		"\"\"\"\n\tabc\n\t\"\"\"",
+		"\"\"\"\n\n\tabc\n\t\"\"\"",
+		"\"\"\"\n\tabc\n\n\tdef\n\t\"\"\"",
+		"\"\"\"\n\tabc\n\n\n\t\"\"\"",
+		"\"\"\"\n\n\n\tabc\n\n\n\tdef\n\n\n\t\"\"\"",
+		"\"\"\"\n\tabc \\\n\tdef\n\t\"\"\"",
+		"\"\"\"\n\tabc \\ \t\n\n\tdef\n\t\"\"\"",
+		"\"\"\"\n\t\tabc\n\n\t def\n\t\"\"\"",
+		"'''\n\tabc\n\n\tdef\n\t'''",
+		"#\"\"\"\n\tabc\n\n\tdef \\#\n\tghi\n\t\"\"\"#",
+		"\"\"\"\n\t\\(1)\n\n\tdef\n\t\"\"\"",
+		"\"\"\"\n\n\tabc \\(1) def\n\n\t\\(2)\n\n\t\"\"\"",
+		"'''\n\n\tabc \\(1)\n\n\t'''",
+	}
+	for _, lf := range testCases {
+		crlf := strings.ReplaceAll(lf, "\n", "\r\n")
+		t.Run(lf, func(t *testing.T) {
+			lfLits := scanStringLiterals(t, lf)
+			crlfLits := scanStringLiterals(t, crlf)
+			// The first fragment of an interpolation keeps the carriage
+			// return of the line terminator after the opening quotes.
+			for i, lit := range crlfLits {
+				crlfLits[i] = strings.ReplaceAll(lit, "\r", "")
+			}
+			qt.Assert(t, qt.DeepEquals(crlfLits, lfLits))
+			if strings.Contains(lf, `\(`) {
+				return
+			}
+			lfValue, err := cueliteral.Unquote(lf)
+			qt.Assert(t, qt.IsNil(err))
+			crlfValue, err := cueliteral.Unquote(crlf)
+			qt.Assert(t, qt.IsNil(err))
+			qt.Assert(t, qt.Equals(crlfValue, lfValue))
+		})
+	}
+}
+
+// scanStringLiterals scans src, which must scan without errors, and
+// returns the literals of its string and interpolation tokens.
+func scanStringLiterals(t *testing.T, src string) []string {
+	t.Helper()
+	var s Scanner
+	eh := func(pos token.Pos, msg string, args []any) {
+		t.Errorf("%q: %v: %s", src, pos, fmt.Sprintf(msg, args...))
+	}
+	s.Init(token.NewFile("", -1, len(src)), []byte(src), eh, DontInsertCommas)
+	var lits []string
+	depth := 0
+	for {
+		_, tok, lit := s.Scan()
+		switch tok {
+		case token.EOF:
+			return lits
+		case token.STRING, token.INTERPOLATION:
+			lits = append(lits, lit)
+		case token.LPAREN:
+			depth++
+		case token.RPAREN:
+			if depth--; depth == 0 {
+				lits = append(lits, s.ResumeInterpolation())
+			}
+		}
 	}
 }
 

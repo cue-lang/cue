@@ -500,7 +500,13 @@ func (s *Scanner) scanString(offs int, quote quoteInfo, continuation bool) (toke
 		// including lines consisting entirely of whitespace.
 		// For newlines, len(ws) > 0 skips truly empty lines.
 		if closeAllowed && ch != ' ' && ch != '\t' {
-			if ws := s.src[lineStart : s.offset-1]; ch != '\n' || len(ws) > 0 {
+			ws := s.src[lineStart : s.offset-1]
+			if ch == '\n' {
+				// The carriage return of a CRLF line terminator is not
+				// part of the line, so a line holding only CRLF is empty.
+				ws = bytes.TrimSuffix(ws, []byte("\r"))
+			}
+			if ch != '\n' || len(ws) > 0 {
 				if quote.minLineWS == nil {
 					quote.minLineWS = ws
 				} else {

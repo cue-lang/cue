@@ -4107,16 +4107,32 @@ func (x *ForClause) yield(s *compState) {
 			v.escapes = true
 		}
 
-		// "for" clauses tend to yield many values;
-		// group allocations with the same lifetime here
-		// for the sake of reducing the runtime overhead.
-		alloc := struct {
-			v0, v1, v2 Vertex
-			arcs       [2]*Vertex
-			env        Environment
-		}{}
+		// "for" clauses tend to yield many values, so allocate together
+		// what has the same lifetime: the key's vertex and its conjunct
+		// only if the key is bound.
+		var n, b, v *Vertex
+		var sub *Environment
+		var conjuncts []Conjunct
+		if x.Key != InvalidLabel && !x.KeyUnused {
+			alloc := &struct {
+				v0, v1, v2 Vertex
+				arcs       [2]*Vertex
+				env        Environment
+				conjuncts  [1]Conjunct
+			}{}
+			n, b, v, sub = &alloc.v0, &alloc.v1, &alloc.v2, &alloc.env
+			n.Arcs = alloc.arcs[:0]
+			conjuncts = alloc.conjuncts[:0]
+		} else {
+			alloc := &struct {
+				v0, v1 Vertex
+				arcs   [1]*Vertex
+				env    Environment
+			}{}
+			n, b, sub = &alloc.v0, &alloc.v1, &alloc.env
+			n.Arcs = alloc.arcs[:0]
+		}
 
-		n := &alloc.v0
 		*n = Vertex{
 			Parent: env.DerefVertex(c),
 
@@ -4128,11 +4144,10 @@ func (x *ForClause) yield(s *compState) {
 			anonymous: true,
 			ArcType:   ArcMember,
 
-			Arcs: alloc.arcs[:0],
+			Arcs: n.Arcs,
 		}
 
 		if x.Value != InvalidLabel {
-			b := &alloc.v1
 			*b = Vertex{
 				Label:     x.Value,
 				BaseValue: a,
@@ -4143,12 +4158,12 @@ func (x *ForClause) yield(s *compState) {
 			n.Arcs = append(n.Arcs, b)
 		}
 
-		if x.Key != InvalidLabel && !x.KeyUnused {
-			v := &alloc.v2
+		if v != nil {
 			*v = Vertex{
 				Label:     x.Key,
 				IsDynamic: true,
 				anonymous: true,
+				Conjuncts: conjuncts,
 			}
 			var key Value
 			if a.Label.IsString() {
@@ -4163,7 +4178,6 @@ func (x *ForClause) yield(s *compState) {
 			n.Arcs = append(n.Arcs, v)
 		}
 
-		sub := &alloc.env
 		*sub = Environment{
 			Up:     env,
 			Vertex: n,

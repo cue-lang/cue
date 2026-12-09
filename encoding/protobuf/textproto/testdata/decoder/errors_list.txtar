@@ -1,0 +1,16 @@
+# A field holding a single message cannot use the list syntax,
+# yet it decodes as an empty message.
+-- schema.cue --
+#Msg: a?: int32 @protobuf(1,int32)
+
+msg?:     #Msg          @protobuf(1,Msg)
+empty?:   #Msg          @protobuf(2,Msg)
+mm?: {[string]: #Msg} @protobuf(4,map[string]Msg)
+-- input.textproto --
+msg: [{ a: 1 }]
+empty: []
+mm { key: "a" value: [{ a: 1 }] }
+-- out/decode --
+msg:   {}
+empty: {}
+mm:    {"a": {}}

@@ -79,89 +79,89 @@ func BinOp(c *OpContext, node Node, op Op, left, right Value) Value {
 	case EqualOp:
 		switch {
 		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
-			return cmpTonode(c, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
+			return cmpTonode(c, node, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
 
 		case leftKind != rightKind:
 			if p.Experiment().StructCmp ||
 				// compatibility with !structCmp:
 				leftKind == NullKind || rightKind == NullKind {
-				return c.NewBool(false)
+				return c.opBool(node, false)
 			}
 
 		case leftKind == NullKind:
-			return c.NewBool(true)
+			return c.opBool(node, true)
 
 		case leftKind == BoolKind:
-			return c.NewBool(c.BoolValue(left) == c.BoolValue(right))
+			return c.opBool(node, c.BoolValue(left) == c.BoolValue(right))
 
 		case leftKind == StringKind:
 			// normalize?
-			return cmpTonode(c, op, strings.Compare(c.StringValue(left), c.StringValue(right)))
+			return cmpTonode(c, node, op, strings.Compare(c.StringValue(left), c.StringValue(right)))
 
 		case leftKind == BytesKind:
-			return cmpTonode(c, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
+			return cmpTonode(c, node, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
 
 		case leftKind == ListKind:
-			return c.NewBool(Equal(c, left, right, RegularOnly|IgnoreOptional))
+			return c.opBool(node, Equal(c, left, right, RegularOnly|IgnoreOptional))
 
 		case !p.Experiment().StructCmp:
 		case leftKind == StructKind:
-			return c.NewBool(Equal(c, left, right, RegularOnly|IgnoreOptional))
+			return c.opBool(node, Equal(c, left, right, RegularOnly|IgnoreOptional))
 		}
 
 	case NotEqualOp:
 		switch {
 		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
-			return cmpTonode(c, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
+			return cmpTonode(c, node, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
 
 		case leftKind != rightKind:
 			if p.Experiment().StructCmp ||
 				// compatibility with !structCmp:
 				leftKind == NullKind ||
 				rightKind == NullKind {
-				return c.NewBool(true)
+				return c.opBool(node, true)
 			}
 
 		case leftKind == NullKind:
-			return c.NewBool(false)
+			return c.opBool(node, false)
 
 		case leftKind == BoolKind:
-			return c.NewBool(c.boolValue(left, op) != c.boolValue(right, op))
+			return c.opBool(node, c.boolValue(left, op) != c.boolValue(right, op))
 
 		case leftKind == StringKind:
 			// normalize?
-			return cmpTonode(c, op, strings.Compare(c.StringValue(left), c.StringValue(right)))
+			return cmpTonode(c, node, op, strings.Compare(c.StringValue(left), c.StringValue(right)))
 
 		case leftKind == BytesKind:
-			return cmpTonode(c, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
+			return cmpTonode(c, node, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
 
 		case leftKind == ListKind:
-			return c.NewBool(!Equal(c, left, right, RegularOnly|IgnoreOptional))
+			return c.opBool(node, !Equal(c, left, right, RegularOnly|IgnoreOptional))
 
 		case !p.Experiment().StructCmp:
 		case leftKind == StructKind:
-			return c.NewBool(!Equal(c, left, right, RegularOnly|IgnoreOptional))
+			return c.opBool(node, !Equal(c, left, right, RegularOnly|IgnoreOptional))
 		}
 
 	case LessThanOp, LessEqualOp, GreaterEqualOp, GreaterThanOp:
 		switch {
 		case leftKind == StringKind && rightKind == StringKind:
 			// normalize?
-			return cmpTonode(c, op, strings.Compare(c.stringValue(left, op), c.stringValue(right, op)))
+			return cmpTonode(c, node, op, strings.Compare(c.stringValue(left, op), c.stringValue(right, op)))
 
 		case leftKind == BytesKind && rightKind == BytesKind:
-			return cmpTonode(c, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
+			return cmpTonode(c, node, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
 
 		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
 			// n := c.newNum(left, right)
-			return cmpTonode(c, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
+			return cmpTonode(c, node, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
 		}
 
 	case BoolAndOp:
-		return c.NewBool(c.boolValue(left, op) && c.boolValue(right, op))
+		return c.opBool(node, c.boolValue(left, op) && c.boolValue(right, op))
 
 	case BoolOrOp:
-		return c.NewBool(c.boolValue(left, op) || c.boolValue(right, op))
+		return c.opBool(node, c.boolValue(left, op) || c.boolValue(right, op))
 
 	case MatchOp:
 		// if y.re == nil {
@@ -172,10 +172,10 @@ func BinOp(c *OpContext, node Node, op Op, left, right Value) Value {
 		// 	}
 		// 	return boolTonode(Src, b)
 		// }
-		return c.NewBool(c.regexp(right).MatchString(c.stringValue(left, op)))
+		return c.opBool(node, c.regexp(right).MatchString(c.stringValue(left, op)))
 
 	case NotMatchOp:
-		return c.NewBool(!c.regexp(right).MatchString(c.stringValue(left, op)))
+		return c.opBool(node, !c.regexp(right).MatchString(c.stringValue(left, op)))
 
 	case AddOp:
 		switch {
@@ -257,7 +257,7 @@ func (c *OpContext) repeatCount(v Value, as string) int {
 	return int(n)
 }
 
-func cmpTonode(c *OpContext, op Op, r int) Value {
+func cmpTonode(c *OpContext, node Node, op Op, r int) Value {
 	result := false
 	switch op {
 	case LessThanOp:
@@ -273,5 +273,5 @@ func cmpTonode(c *OpContext, op Op, r int) Value {
 	case GreaterThanOp:
 		result = r == 1
 	}
-	return c.NewBool(result)
+	return c.opBool(node, result)
 }

@@ -1495,11 +1495,7 @@ func (c *compiler) expr(expr ast.Expr) adt.Expr {
 	case *ast.UnaryExpr:
 		switch n.Op {
 		case token.NOT, token.ADD, token.SUB:
-			return &adt.UnaryExpr{
-				Src: n,
-				Op:  adt.OpFromToken(n.Op),
-				X:   c.expr(n.X),
-			}
+			return adt.NewUnaryExpr(n, adt.OpFromToken(n.Op), c.expr(n.X))
 		case token.EQL:
 			if !c.experiments.StructCmp {
 				return c.errf(n, "unsupported unary operator %q", n.Op)
@@ -1536,7 +1532,7 @@ func (c *compiler) expr(expr ast.Expr) adt.Expr {
 				c.assertConcreteIsPossible(n.Y, op, y)
 			}
 			// return updateBin(c,
-			return &adt.BinaryExpr{Src: n, Op: op, X: x, Y: y} // )
+			return adt.NewBinaryExpr(n, op, x, y) // )
 		}
 
 	case *ast.PostfixExpr:

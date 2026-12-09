@@ -1408,6 +1408,25 @@ type UnaryExpr struct {
 	Src *ast.UnaryExpr
 	Op  Op
 	X   Expr
+
+	bools [2]Bool // set by [NewUnaryExpr]
+}
+
+// NewUnaryExpr returns a UnaryExpr which holds the results of a boolean
+// operator, so that evaluating it need not allocate them.
+func NewUnaryExpr(src *ast.UnaryExpr, op Op, x Expr) *UnaryExpr {
+	e := &UnaryExpr{Src: src, Op: op, X: x}
+	e.bools = newExprBools(op, e.Source())
+	return e
+}
+
+// newExprBools returns the false and true results of the boolean operator
+// op in an expression with source src, or zero Bools if it has neither.
+func newExprBools(op Op, src ast.Node) (p [2]Bool) {
+	if src != nil && op >= BoolAndOp && op <= NotMatchOp {
+		p = [2]Bool{{Src: src, B: false}, {Src: src, B: true}}
+	}
+	return p
 }
 
 func (x *UnaryExpr) Source() ast.Node {
@@ -1452,7 +1471,7 @@ func (x *UnaryExpr) evaluate(c *OpContext, state Flags) Value {
 
 	case NotOp:
 		if v, ok := v.(*Bool); ok {
-			return c.NewBool(!v.B)
+			return c.opBool(x, !v.B)
 		}
 		expectedKind = BoolKind
 	}
@@ -1473,6 +1492,16 @@ type BinaryExpr struct {
 	Op  Op
 	X   Expr
 	Y   Expr
+
+	bools [2]Bool // set by [NewBinaryExpr]
+}
+
+// NewBinaryExpr returns a BinaryExpr which holds the results of a boolean
+// operator, so that evaluating it need not allocate them.
+func NewBinaryExpr(src *ast.BinaryExpr, op Op, x, y Expr) *BinaryExpr {
+	e := &BinaryExpr{Src: src, Op: op, X: x, Y: y}
+	e.bools = newExprBools(op, e.Source())
+	return e
 }
 
 func (x *BinaryExpr) Source() ast.Node {
@@ -1514,14 +1543,14 @@ func (x *BinaryExpr) evaluate(c *OpContext, state Flags) Value {
 			if c.concreteIsPossible(x.Op, x.X) {
 				left, _ := c.concrete(env, x.X, x.Op)
 				if b, ok := left.(*Bool); ok && !b.B {
-					return c.NewBool(false)
+					return c.opBool(x, false)
 				}
 			}
 		case BoolOrOp:
 			if c.concreteIsPossible(x.Op, x.X) {
 				left, _ := c.concrete(env, x.X, x.Op)
 				if b, ok := left.(*Bool); ok && b.B {
-					return c.NewBool(true)
+					return c.opBool(x, true)
 				}
 			}
 		}
@@ -1537,10 +1566,10 @@ func (x *BinaryExpr) evaluate(c *OpContext, state Flags) Value {
 	// Bottom here and require that one of the values be a Bottom literal.
 	if x.Op == EqualOp || x.Op == NotEqualOp {
 		if isLiteralBottom(x.X) {
-			return c.validate(env, x.Src, x.Y, x.Op, state)
+			return c.validate(env, x, x.Y, state)
 		}
 		if isLiteralBottom(x.Y) {
-			return c.validate(env, x.Src, x.X, x.Op, state)
+			return c.validate(env, x, x.X, state)
 		}
 	}
 
@@ -2564,10 +2593,13 @@ func (c *OpContext) funcCallRef(call *CallExpr, anchor *Vertex, x *FuncValue) *F
 	return r
 }
 
-func (c *OpContext) validate(env *Environment, src ast.Node, x Expr, op Op, flags Flags) (r Value) {
+// validate reports the result of b, a comparison of its operand x with a
+// literal bottom.
+func (c *OpContext) validate(env *Environment, b *BinaryExpr, x Expr, flags Flags) (r Value) {
 	state := flags.status
+	op := b.Op
 
-	s := c.PushState(env, src)
+	s := c.PushState(env, b.Src)
 
 	match := op != EqualOp // non-error case
 
@@ -2684,7 +2716,7 @@ func (c *OpContext) validate(env *Environment, src ast.Node, x Expr, op Op, flag
 	}
 
 	c.PopState(s)
-	return c.NewBool(match)
+	return c.opBool(b, match)
 }
 
 func isFinalError(n *Vertex) bool {

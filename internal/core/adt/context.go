@@ -2252,6 +2252,26 @@ func (c *OpContext) NewBool(b bool) Value {
 	return &Bool{Src: c.src, B: b}
 }
 
+// opBool is like [OpContext.NewBool] for a result of node. When node is a
+// [BinaryExpr] or [UnaryExpr] holding its results and its source is the
+// context's, the Bool that NewBool would build is one of them.
+func (c *OpContext) opBool(node Node, b bool) Value {
+	var p *[2]Bool
+	switch x := node.(type) {
+	case *BinaryExpr:
+		p = &x.bools
+	case *UnaryExpr:
+		p = &x.bools
+	}
+	if p == nil || p[0].Src == nil || c.src != p[0].Src || c.HasErr() {
+		return c.NewBool(b)
+	}
+	if b {
+		return &p[1]
+	}
+	return &p[0]
+}
+
 // String reports a string of x, for use in errors or debugging.
 // Use [OpContext.Str] instead for %s format arguments, as it delays the work.
 func (c *OpContext) String(x Node) string {

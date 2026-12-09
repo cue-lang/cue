@@ -10,12 +10,10 @@ cmp stdout times.json
 exec cue export --out textproto -d '#Times' . json+pb: times.json
 cmp stdout times.textproto
 
-# A wrapper message is not decoded, and is encoded as the value which
-# it holds, which is not valid textproto.
-! exec cue export --out json+pb -d '#Wrappers' . textproto: wrappers.textproto
-cmp stderr want/wrappers.err
+exec cue export --out json+pb -d '#Wrappers' . textproto: wrappers.textproto
+cmp stdout wrappers.json
 exec cue export --out textproto -d '#Wrappers' . json+pb: wrappers.json
-cmp stdout want/wrappers.textproto
+cmp stdout wrappers.textproto
 
 -- cue.mod/module.cue --
 module: "example.com/model"
@@ -90,19 +88,3 @@ ids: { value: 2 }
         2
     ]
 }
--- want/wrappers.err --
-textproto: expected 1 value, found 0:
-    ./wrappers.textproto:1:1
-textproto: expected 1 value, found 0:
-    ./wrappers.textproto:2:1
-textproto: expected 1 value, found 0:
-    ./wrappers.textproto:3:1
-textproto: expected 1 value, found 0:
-    ./wrappers.textproto:4:1
--- want/wrappers.textproto --
-count: 5
-ratio: 2.5
-name: "x"
-on: false
-ids: 1
-ids: 2

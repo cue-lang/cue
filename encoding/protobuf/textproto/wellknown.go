@@ -26,6 +26,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/token"
 	"cuelang.org/go/encoding/protobuf/pbinternal"
 
 	pbast "github.com/protocolbuffers/txtpbfmt/ast"
@@ -54,7 +55,28 @@ func wellKnownType(typ string) string {
 	case "Duration", "Timestamp":
 		return name
 	}
+	if wrapperType(name) != pbinternal.Unknown {
+		return name
+	}
 	return ""
+}
+
+// wrapperType reports the type of the value held by the named wrapper
+// message of google/protobuf/wrappers.proto, if it is one.
+func wrapperType(name string) pbinternal.ValueType {
+	switch name {
+	case "DoubleValue", "FloatValue":
+		return pbinternal.Float
+	case "Int64Value", "UInt64Value", "Int32Value", "UInt32Value":
+		return pbinternal.Int
+	case "BoolValue":
+		return pbinternal.Bool
+	case "StringValue":
+		return pbinternal.String
+	case "BytesValue":
+		return pbinternal.Bytes
+	}
+	return pbinternal.Unknown
 }
 
 // wellKnownField reports the well-known type of a field with the given
@@ -115,10 +137,28 @@ func fraction(nanos int64) string {
 // decodeWellKnown decodes n, a value of the given well-known type,
 // to the JSON mapping of that type.
 func (d *decoder) decodeWellKnown(typ string, n *pbast.Node) ast.Expr {
-	if len(n.Values) > 0 {
+	switch k := len(n.Values); {
+	case k > 0 && (typ == "Duration" || typ == "Timestamp"):
 		// The JSON mapping, a string, is decoded too, even though it is
 		// not valid textproto.
 		return d.decodeScalar(pbinternal.String, n)
+	case k > 0:
+		d.addErrf(n.Start, "values not allowed for Message type; found %d", k)
+		return &ast.BottomLit{}
+	}
+
+	if scalar := wrapperType(typ); scalar != pbinternal.Unknown {
+		value := d.singular(typ, n, "value")["value"]
+		if value == nil {
+			return zeroValue(scalar)
+		}
+		x := d.decodeScalar(scalar, value)
+		// The JSON mapping of a float wrapper is a float in CUE,
+		// which an integer literal is not.
+		if lit, ok := x.(*ast.BasicLit); ok && scalar == pbinternal.Float && lit.Kind == token.INT {
+			lit.Kind, lit.Value = token.FLOAT, lit.Value+".0"
+		}
+		return x
 	}
 
 	fields := d.singular(typ, n, "seconds", "nanos")
@@ -200,6 +240,14 @@ func (e *encoder) encodeWellKnown(n *pbast.Node, v cue.Value, typ string) {
 	// Non-nil children print an empty message as {} rather than
 	// a field without a value.
 	n.Children = []*pbast.Node{}
+
+	if wrapperType(typ) != pbinternal.Unknown {
+		value := &pbast.Node{Name: "value"}
+		e.encodeValue(value, v, "")
+		n.Children = append(n.Children, value)
+		n.ChildrenSameLine = true
+		return
+	}
 
 	s, err := v.String()
 	if err != nil {

@@ -89,6 +89,10 @@ func (e *encoder) encodeMsg(parent *pbast.Node, v cue.Value) {
 			e.addErr(err)
 		}
 		wellKnown := wellKnownField(&info)
+		// A wrapper message which is null is a field which is not set.
+		if v.Kind() == cue.NullKind && wrapperType(wellKnown) != pbinternal.Unknown {
+			continue
+		}
 
 		switch info.CompositeType {
 		case pbinternal.List:

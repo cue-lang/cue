@@ -10,7 +10,15 @@ i64 { val: 1 }
 i64 { value {} } # A comment after a message which fails to decode.
 s: "x"
 -- out/decode --
-textproto: unsupported type for field i64:
+textproto: values not allowed for Message type; found 1:
     input.textproto:1:1
-textproto: unsupported type for field s:
+textproto: invalid number "\"5\"":
+    input.textproto:2:6
+textproto: field "value" of google.protobuf.Int64Value set more than once:
+    input.textproto:3:16
+textproto: unknown field "val" in google.protobuf.Int64Value:
+    input.textproto:4:6
+textproto: expected 1 value, found 0:
+    input.textproto:5:6
+textproto: values not allowed for Message type; found 1:
     input.textproto:6:1

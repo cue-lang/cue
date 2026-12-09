@@ -49,39 +49,21 @@ zeroS {}
 zeroBy {}
 spelled { value: 7 }
 -- out/decode --
-textproto: expected 1 value, found 0:
-    input.textproto:1:1
-textproto: expected 1 value, found 0:
-    input.textproto:2:1
-textproto: expected 1 value, found 0:
-    input.textproto:3:1
-textproto: expected 1 value, found 0:
-    input.textproto:4:1
-textproto: expected 1 value, found 0:
-    input.textproto:5:1
-textproto: expected 1 value, found 0:
-    input.textproto:6:1
-textproto: expected 1 value, found 0:
-    input.textproto:7:1
-textproto: expected 1 value, found 0:
-    input.textproto:8:1
-textproto: expected 1 value, found 0:
-    input.textproto:9:1
-textproto: expected 1 value, found 0:
-    input.textproto:11:8
-textproto: expected 1 value, found 0:
-    input.textproto:11:22
-textproto: expected 1 value, found 0:
-    input.textproto:14:1
-textproto: expected 1 value, found 0:
-    input.textproto:16:1
-textproto: expected 1 value, found 0:
-    input.textproto:17:1
-textproto: expected 1 value, found 0:
-    input.textproto:18:1
-textproto: expected 1 value, found 0:
-    input.textproto:19:1
-textproto: expected 1 value, found 0:
-    input.textproto:20:1
-textproto: expected 1 value, found 0:
-    input.textproto:21:1
+d:      1.5
+f:      2.0
+i64:    -5
+u64:    5
+i32:    6
+u32:    7
+b:      true
+s:      "x" // a string
+by:     '\x01'
+list:   [1, 2, 0]
+m:      {"a": "b"}
+os:     "y"
+zeroD:  0.0
+zeroI:  0
+zeroB:  false
+zeroS:  ""
+zeroBy: ''
+spelled: value: 7

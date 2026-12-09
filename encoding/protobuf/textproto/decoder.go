@@ -15,6 +15,7 @@
 package textproto
 
 import (
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -230,6 +231,11 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 
 	var listMap map[string]*ast.ListLit
 
+	// The struct of each map entry decoded so far, by field and key,
+	// and those which a later entry with the same key replaced.
+	entries := map[[2]string]ast.Expr{}
+	replaced := map[ast.Expr]bool{}
+
 	for _, x := range n {
 		if x.IsCommentOnly() {
 			if cg := addComments(x.PreComments...); cg != nil {
@@ -329,9 +335,14 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 			if k := len(x.Values); k > 0 {
 				d.addErrf(x.Start, "values not allowed for Message type; found %d", k)
 			}
+			// An empty list holds no entries.
+			if (x.ValuesAsList || x.ChildrenAsList) &&
+				!slices.ContainsFunc(x.Children, func(c *pbast.Node) bool { return !c.IsCommentOnly() }) {
+				continue
+			}
 
 			var (
-				key ast.Label
+				key *ast.BasicLit
 				val ast.Expr
 			)
 
@@ -369,9 +380,33 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 				}
 			}
 
-			if key != nil && val != nil {
-				value = ast.NewStruct(key, val)
+			// A key or value left out is the zero value of its type.
+			if key == nil {
+				switch f.KeyType {
+				case pbinternal.String:
+					key = ast.NewString("")
+				case pbinternal.Bool:
+					key = ast.NewString("false")
+				default:
+					key = ast.NewString("0")
+				}
 			}
+			if val == nil {
+				switch {
+				case f.ValueType == pbinternal.Message:
+					val = d.decodeValue(f, &pbast.Node{Start: x.Start})
+				default:
+					val = zeroValue(f.ValueType)
+				}
+			}
+			value = ast.NewStruct(key, val)
+
+			// Only the last entry with a key is kept.
+			id := [2]string{f.CUEName, key.Value}
+			if prev, ok := entries[id]; ok {
+				replaced[prev] = true
+			}
+			entries[id] = value
 		}
 
 		if value != nil {
@@ -390,7 +425,28 @@ func (d *decoder) decodeMsg(m *mapping, n []*pbast.Node) ast.Expr {
 		}
 	}
 
+	if len(replaced) > 0 {
+		st.Elts = slices.DeleteFunc(st.Elts, func(e ast.Decl) bool {
+			field, ok := e.(*ast.Field)
+			return ok && replaced[field.Value]
+		})
+	}
 	return st
+}
+
+// zeroValue returns the zero value of a scalar type.
+func zeroValue(typ pbinternal.ValueType) ast.Expr {
+	switch typ {
+	case pbinternal.Float:
+		return ast.NewLit(token.FLOAT, "0.0")
+	case pbinternal.Bool:
+		return ast.NewBool(false)
+	case pbinternal.String:
+		return ast.NewString("")
+	case pbinternal.Bytes:
+		return ast.NewLit(token.STRING, "''")
+	}
+	return ast.NewLit(token.INT, "0")
 }
 
 // addListComment adds comments after the last element of a list,

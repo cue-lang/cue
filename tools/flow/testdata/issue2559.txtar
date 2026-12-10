@@ -70,7 +70,7 @@ Conjuncts:    1607
 Disjuncts:    174
 ResolveDep:   123
 
-GenerationMismatch: 2
+GenerationMismatch: 1
 
 NumCloseIDs: 301
 -- diff/-out/run-v3/t1/stats<==>+out/run/t1/stats --
@@ -100,7 +100,7 @@ diff old new
 +Disjuncts:    174
 +ResolveDep:   123
 +
-+GenerationMismatch: 2
++GenerationMismatch: 1
 +
 +NumCloseIDs: 301
 -- out/run/t1/stats --
@@ -127,7 +127,7 @@ Conjuncts:    1607
 Disjuncts:    174
 ResolveDep:   123
 
-GenerationMismatch: 2
+GenerationMismatch: 1
 
 NumCloseIDs: 301
 -- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
@@ -157,7 +157,7 @@ diff old new
 +Disjuncts:    174
 +ResolveDep:   123
 +
-+GenerationMismatch: 2
++GenerationMismatch: 1
 +
 +NumCloseIDs: 301
 -- out/run/stats/totals --

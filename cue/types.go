@@ -215,7 +215,7 @@ func unwrapJSONError(err error) errors.Error {
 type Iterator struct {
 	val       Value
 	idx       *runtime.Runtime
-	ctx       *adt.OpContext
+	ctx       *adt.OpContext // nil until needed; see [Value.List]
 	arcs      []*adt.Vertex
 	obj       *adt.Vertex // holds patterns; val.v or its default
 	patterns  []adt.PatternConstraint
@@ -251,7 +251,12 @@ func (i *Iterator) Next() bool {
 
 	default:
 		arc := i.arcs[i.p-len(i.patterns)]
-		arc.Finalize(i.ctx)
+		if !arc.IsDone() {
+			if i.ctx == nil {
+				i.ctx = newContext(i.idx)
+			}
+			arc.Finalize(i.ctx)
+		}
 		i.isPattern = false
 		i.f = arc.Label
 		i.arcType = arc.ArcType
@@ -1294,6 +1299,10 @@ func (v hiddenValue) Elem() (Value, bool) {
 // List creates an iterator over the values of a list or reports an error if
 // v is not a list.
 func (v Value) List() (Iterator, error) {
+	if d, _ := v.Default(); d.v != nil && d.v.IsDone() && d.v.DerefValue().IsList() {
+		// In the happy path, avoid creating a new [OpContext], which is wasteful.
+		return d.mustList(nil), nil
+	}
 	return v.listWith(v.ctx())
 }
 

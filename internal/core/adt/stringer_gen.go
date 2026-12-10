@@ -20,10 +20,10 @@ const _ArcType_name = "MemberRequiredOptionalPendingNotPresent"
 var _ArcType_index = [...]uint8{0, 6, 14, 22, 29, 39}
 
 func (i ArcType) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_ArcType_index)-1 {
+	if i < 0 || i > 4 {
 		return "ArcType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := uint64(i) - 0
 	return _ArcType_name[_ArcType_index[idx]:_ArcType_index[idx+1]]
 }
 func _() {
@@ -42,10 +42,10 @@ const _vertexStatus_name = "unprocessedevaluatingpartialconjunctsfinalized"
 var _vertexStatus_index = [...]uint8{0, 11, 21, 28, 37, 46}
 
 func (i vertexStatus) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_vertexStatus_index)-1 {
+	if i < 0 || i > 4 {
 		return "vertexStatus(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _vertexStatus_name[_vertexStatus_index[idx]:_vertexStatus_index[idx+1]]
 }
 func _() {
@@ -65,10 +65,10 @@ const _ErrorCode_name = "evaluseruserstructural_cycleincompletecycle"
 var _ErrorCode_index = [...]uint8{0, 4, 8, 12, 28, 38, 43}
 
 func (i ErrorCode) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_ErrorCode_index)-1 {
+	if i < 0 || i > 5 {
 		return "ErrorCode(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _ErrorCode_name[_ErrorCode_index[idx]:_ErrorCode_index[idx+1]]
 }
 func _() {
@@ -106,10 +106,10 @@ const _Op_name = "NoOp&|.[][:]()&&||==!!=<<=>>==~!~+-*/\\()..."
 var _Op_index = [...]uint8{0, 4, 5, 6, 7, 9, 12, 14, 16, 18, 20, 21, 23, 24, 26, 27, 29, 31, 33, 34, 35, 36, 37, 40, 43}
 
 func (i Op) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_Op_index)-1 {
+	if i < 0 || i > 23 {
 		return "Op(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _Op_name[_Op_index[idx]:_Op_index[idx+1]]
 }
 func _() {
@@ -127,10 +127,10 @@ const _runMode_name = "ignoreattemptOnlyyieldfinalize"
 var _runMode_index = [...]uint8{0, 6, 17, 22, 30}
 
 func (i runMode) String() string {
-	idx := int(i) - 1
-	if i < 1 || idx >= len(_runMode_index)-1 {
+	if i < 1 || i > 4 {
 		return "runMode(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := uint64(i) - 1
 	return _runMode_name[_runMode_index[idx]:_runMode_index[idx+1]]
 }
 func _() {
@@ -148,10 +148,10 @@ const _defIDType_name = "*EDS"
 var _defIDType_index = [...]uint8{0, 1, 2, 3, 4}
 
 func (i defIDType) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_defIDType_index)-1 {
+	if i < 0 || i > 3 {
 		return "defIDType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _defIDType_name[_defIDType_index[idx]:_defIDType_index[idx+1]]
 }
 func _() {
@@ -171,9 +171,9 @@ const _taskState_name = "READYRUNNINGWAITINGSUCCESSFAILEDCANCELLED"
 var _taskState_index = [...]uint8{0, 5, 12, 19, 26, 32, 41}
 
 func (i taskState) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_taskState_index)-1 {
+	if i < 0 || i > 5 {
 		return "taskState(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := uint64(i) - 0
 	return _taskState_name[_taskState_index[idx]:_taskState_index[idx+1]]
 }

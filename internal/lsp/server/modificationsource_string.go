@@ -22,9 +22,9 @@ const _ModificationSource_name = "opened fileschanged filesfiles changed on disk
 var _ModificationSource_index = [...]uint8{0, 12, 25, 46, 57, 68, 89, 111}
 
 func (i ModificationSource) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_ModificationSource_index)-1 {
+	if i < 0 || i > 6 {
 		return "ModificationSource(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _ModificationSource_name[_ModificationSource_index[idx]:_ModificationSource_index[idx+1]]
 }

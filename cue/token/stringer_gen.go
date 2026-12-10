@@ -77,10 +77,10 @@ const _Token_name = "ILLEGALEOFCOMMENTATTRIBUTEliteralBegIDENTINTFLOATSTRINGINTE
 var _Token_index = [...]uint8{0, 7, 10, 17, 26, 36, 41, 44, 49, 55, 68, 71, 81, 92, 93, 94, 95, 96, 97, 98, 99, 101, 103, 104, 106, 107, 108, 109, 111, 113, 115, 117, 119, 121, 123, 124, 125, 126, 127, 128, 131, 132, 133, 134, 135, 136, 137, 138, 149, 159, 161, 165, 168, 170, 173, 176, 184, 193, 197, 201, 206, 210, 220}
 
 func (i Token) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_Token_index)-1 {
+	if i < 0 || i > 61 {
 		return "Token(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _Token_name[_Token_index[idx]:_Token_index[idx+1]]
 }
 func _() {
@@ -100,9 +100,9 @@ const _RelPos_name = "invalidelidednospaceblanknewlinesection"
 var _RelPos_index = [...]uint8{0, 7, 13, 20, 25, 32, 39}
 
 func (i RelPos) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_RelPos_index)-1 {
+	if i < 0 || i > 5 {
 		return "RelPos(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _RelPos_name[_RelPos_index[idx]:_RelPos_index[idx+1]]
 }

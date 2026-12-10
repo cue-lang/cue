@@ -5,6 +5,12 @@ f: false
 f: !t
 e: true
 e: !true
+c: 1 < 2
+c: false
+v: 1 != _|_
+v: false
+let D = {a: int, b: a > 1}
+d: (D & {a: 2}).b & (D & {a: 0}).b
 -- out/compile --
 --- in.cue
 {
@@ -14,4 +20,17 @@ e: !true
   f: !〈0;t〉
   e: true
   e: !true
+  c: (1 < 2)
+  c: false
+  v: (1 != _|_(explicit error (_|_ literal) in source))
+  v: false
+  let D#1 = {
+    a: int
+    b: (〈0;a〉 > 1)
+  }
+  d: ((〈0;let D#1〉 & {
+    a: 2
+  }).b & (〈0;let D#1〉 & {
+    a: 0
+  }).b)
 }

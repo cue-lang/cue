@@ -5,10 +5,26 @@ f: false @test(eq, false)
 f: !t
 e: true @test(err, code=eval, pos=[0:4, 1:4], contains="conflicting values")
 e: !true
+c: 1 < 2 @test(err, code=eval, pos=[0:4, 1:4], contains="conflicting values")
+c: false
+v: 1 != _|_ @test(err, code=eval, pos=[0:4, 1:4], contains="conflicting values")
+v: false
+let D = {a: int, b: a > 1}
+d: (D & {a: 2}).b & (D & {a: 0}).b @test(err, code=eval, pos=[-1:21, 0:4, 0:21], contains="conflicting values")
 -- out/errors.txt --
 [eval] e: conflicting values false and true:
     ./in.cue:5:4
     ./in.cue:6:4
+[eval] c: conflicting values true and false:
+    ./in.cue:7:4
+    ./in.cue:8:4
+[eval] v: conflicting values true and false:
+    ./in.cue:9:4
+    ./in.cue:10:4
+[eval] d: conflicting values false and true:
+    ./in.cue:11:21
+    ./in.cue:12:4
+    ./in.cue:12:21
 -- out/eval/stats --
 Leaks:  0
 Freed:  4

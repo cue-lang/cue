@@ -1737,8 +1737,7 @@ lateConjunct: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
 		}
-		@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-		@test(eq:todo, {
+		@test(eq, {
 			trig: r: 3
 			p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
 			T: src: {y: z: 3, w: {z: 4, late: 1}}
@@ -1853,8 +1852,7 @@ lateConjunct: {
 				if trig.r > 0 {src: late: 1}
 				src: {y: z: 3, w: z: 4}
 			}
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-			@test(eq:todo, {
+			@test(eq, {
 				trig: r: 3
 				p: {late: 1, y: z: 3, w: z: 4, e: 1}
 				T: src: {late: 1, y: z: 3, w: z: 4}
@@ -1884,8 +1882,7 @@ lateConjunct: {
 				if trig.r > 0 {src: w: late: 1}
 				src: {y: z: 3, w: z: 4}
 			}
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-			@test(eq:todo, {
+			@test(eq, {
 				trig: r: 3
 				p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
 				T: src: {y: z: 3, w: {z: 4, late: 1}}
@@ -1912,8 +1909,7 @@ lateConjunct: {
 				if trig.r > 0 {src: late: 1}
 				src: {y: z: 3, w: z: 4}
 			}
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-			@test(eq:todo, {
+			@test(eq, {
 				trig: r: 3
 				T: src: {late: 1, y: z: 3, w: z: 4}
 			})
@@ -2141,7 +2137,12 @@ lateConjunct: {
 				src: {y: z: 3, w: z: 4}
 			}
 			X: w: late: 1
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
+			@test(eq, {
+				trig: r: 4
+				p: {z: 4, e: 1}
+				T: src: {y: z: 3, w: {z: 4, late: 1}}
+				X: w: late: 1
+			}, incorrect)
 			@test(eq:todo, {
 				trig: r: 4
 				p: {z: 4, late: 1, e: 1}
@@ -2334,63 +2335,37 @@ voidEliminationSuccess.derefDisj2.E.h: operand g of '!' not concrete (was bool):
     ./issue4595.cue:161:31
 [cycle] lateConjunct.referrerFirst.T: cycle with field: trig.r:
     ./lateconjunct.cue:31:7
-[cycle] lateConjunct.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:45:7
-[cycle] lateConjunct.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:45:7
-[cycle] lateConjunct.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:45:7
 [cycle] lateConjunct.noSharing.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:76:8
+    ./lateconjunct.cue:75:8
 [cycle] lateConjunct.noSharing.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:76:8
+    ./lateconjunct.cue:75:8
 [cycle] lateConjunct.newField.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:147:8
-[cycle] lateConjunct.newField.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:161:8
-[cycle] lateConjunct.newField.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:161:8
-[cycle] lateConjunct.newField.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:161:8
-[cycle] lateConjunct.directRead.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:192:8
-[cycle] lateConjunct.directRead.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:192:8
-[cycle] lateConjunct.noReferrer.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:220:8
-[cycle] lateConjunct.noReferrer.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:220:8
+    ./lateconjunct.cue:146:8
 [eval] lateConjunct.conflict.T.src.w.z: conflicting values 5 and 4:
-    ./lateconjunct.cue:334:30
-    ./lateconjunct.cue:335:25
+    ./lateconjunct.cue:330:30
+    ./lateconjunct.cue:331:25
 [eval] lateConjunct.conflict.p.w.z: conflicting values 5 and 4:
-    ./lateconjunct.cue:334:30
-    ./lateconjunct.cue:335:25
-    ./lateconjunct.cue:337:6
+    ./lateconjunct.cue:330:30
+    ./lateconjunct.cue:331:25
+    ./lateconjunct.cue:333:6
 [eval] lateConjunct.fieldSetCycle.T.src: adding field late not allowed as field set was already referenced:
-    ./lateconjunct.cue:348:18
+    ./lateconjunct.cue:344:18
 [eval] lateConjunct.fieldSetCycleReferenceValue.p: adding field late not allowed as field set was already referenced:
-    ./lateconjunct.cue:357:24
+    ./lateconjunct.cue:353:24
 [eval] lateConjunct.iterationCycle.sourceFirst.T.src: adding field late not allowed as field set was already iterated over by comprehension:
-    ./lateconjunct.cue:368:19
-    ./lateconjunct.cue:372:18
+    ./lateconjunct.cue:364:19
+    ./lateconjunct.cue:368:18
 [incomplete] lateConjunct.valueCycle.T: non-concrete value int in operand to >:
-    ./lateconjunct.cue:393:7
-    ./lateconjunct.cue:394:35
+    ./lateconjunct.cue:389:7
+    ./lateconjunct.cue:390:35
 [cycle] lateConjunct.belowReference.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:431:8
-[cycle] lateConjunct.belowReference.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:448:8
-[cycle] lateConjunct.belowReference.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:448:8
-[cycle] lateConjunct.belowReference.guardFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:448:8
+    ./lateconjunct.cue:427:8
 [cycle] lateConjunct.siblingRead.T: cycle with field: trig.r:
-    ./lateconjunct.cue:465:7
+    ./lateconjunct.cue:466:7
 [incomplete] lateConjunct.definitionNoSharing.#T: non-concrete value int in operand to >:
-    ./lateconjunct.cue:479:7
-    ./lateconjunct.cue:477:22
-    ./lateconjunct.cue:482:12
+    ./lateconjunct.cue:480:7
+    ./lateconjunct.cue:478:22
+    ./lateconjunct.cue:483:12
 [incomplete] regression1.#Primary: undefined field: spec:
     ./rework.cue:5:13
     ./rework.cue:3:3
@@ -2418,17 +2393,17 @@ issue3729.withoutDisjunctionWithEmbed, withEmbed.incomplete: v3 leaks the embedd
 embed.fail1/fail4: errors have different position annotations in v3 vs v2.
 -- out/eval/stats --
 Leaks:  60
-Freed:  1524
-Reused: 1455
+Freed:  1528
+Reused: 1459
 Allocs: 129
 Retain: 0
 
-Unifications: 1460
-Conjuncts:    2104
+Unifications: 1464
+Conjuncts:    2131
 Disjuncts:    48
 Notifications: 25
 
 GenerationMismatch: 2
 SkippedNotification: 1
 
-NumCloseIDs: 126
+NumCloseIDs: 127

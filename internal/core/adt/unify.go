@@ -268,6 +268,19 @@ func (v *Vertex) unifyState(c *OpContext, n *nodeContext, flags Flags, foreign b
 	}
 	n.updateScalar()
 	if nodeOnlyNeeds == (scalarKnown|arcTypeKnown) && n.meets(nodeOnlyNeeds) {
+		// A node that shares a vertex holds no value of its own: a reader
+		// sees that of the shared vertex. The node meets these conditions
+		// once its reference is resolved. The shared vertex may then know
+		// its scalar without having stored it: its BaseValue remains the
+		// cycle placeholder until unify calls updateScalar for it, and a
+		// reader such as evalStateRef takes that placeholder for a cycle.
+		// So have the shared vertex meet the conditions too, as is done
+		// below when v is processed in full. A vertex that is being unified
+		// further up the stack is left as it is.
+		if w, ok := v.BaseValue.(*Vertex); ok && n.isShared &&
+			n.shareCycleType == NoCycle && !c.hasDepthCycle(w) {
+			w.unify(c, Flags{condition: needs, mode: mode, checkTypos: checkTypos})
+		}
 		return true
 	}
 

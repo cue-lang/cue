@@ -15,6 +15,14 @@ singleBoth: "\(
 )"
 singleTwo: "\(1) is \(
 	2)"
+singleStruct: "\({x: 1
+}.x)"
+singleList: "\(["x", "y",
+][0])"
+singleCall: "\(f(1,
+	2,
+))"
+singleCommas: "\({x: 1, y: 2}.x)"
 
 // Multi-line strings: surrounding newlines around each interpolation are
 // balanced so they are either both present or both absent. When the
@@ -50,6 +58,7 @@ v
 ) b
 	"""
 v: "V"
+f: _
 -- out/format/interpolation.golden --
 package p
 
@@ -60,6 +69,10 @@ singleTrailing: "\(1)"
 singleInner:    "\(1+2)"
 singleBoth:     "\(1)"
 singleTwo:      "\(1) is \(2)"
+singleStruct:   "\({x: 1}.x)"
+singleList:     "\(["x", "y"][0])"
+singleCall:     "\(f(1, 2))"
+singleCommas:   "\({x: 1, y: 2}.x)"
 
 // Multi-line strings: surrounding newlines around each interpolation are
 // balanced so they are either both present or both absent. When the
@@ -97,3 +110,4 @@ multiUnindented: """
 	) b
 	"""
 v: "V"
+f: _

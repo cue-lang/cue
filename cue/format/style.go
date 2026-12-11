@@ -349,6 +349,39 @@ func (w *walker) visit(n ast.Node) bool {
 	return !w.stopped
 }
 
+// joinLines discards the line breaks before n and before every
+// [token.Pos] it embeds, such as a closing brace or bracket, keeping their
+// other layout hints, such as the commas between the fields of a struct.
+func (w *walker) joinLines(n ast.Node) {
+	if n.Pos().RelPos() >= token.Newline {
+		if !w.tryMutate() {
+			return
+		}
+		ast.SetRelPos(n, token.NoRelPos)
+	}
+	v := reflect.ValueOf(n)
+	if v.Kind() == reflect.Pointer {
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return
+	}
+	for i := range v.NumField() {
+		f := v.Field(i)
+		if f.Type() != posType || !f.CanSet() {
+			continue
+		}
+		pos := f.Interface().(token.Pos)
+		if pos.RelPos() < token.Newline {
+			continue
+		}
+		if !w.tryMutate() {
+			return
+		}
+		f.Set(reflect.ValueOf(pos.WithRel(token.NoRelPos)))
+	}
+}
+
 // clearPositions discards the relative-position layout hints on n itself
 // and on every [token.Pos] it embeds (struct braces, list brackets,
 // commas, and so on).
@@ -405,7 +438,9 @@ func isCommentDecl(d ast.Decl) bool {
 // `"""..."""` body) contains a newline.
 //
 // In a single-line string, a newline inside the `\(...)` expressions is
-// removed so the string stays on one line (`"\(1 +\n\t2)"` -> `"\(1 + 2)"`).
+// removed so the string stays on one line (`"\(1 +\n\t2)"` -> `"\(1 + 2)"`),
+// also before a closing brace, bracket or parenthesis
+// (`"\({x: 1\n}.x)"` -> `"\({x: 1}.x)"`).
 //
 // In a multi-line string, the newlines surrounding each `\(...)` are
 // balanced: if either the `\(` or the `)` sits on its own line, both do,
@@ -430,8 +465,8 @@ func (w *walker) annotateInterpolation(x *ast.Interpolation) {
 				if w.stopped {
 					return false
 				}
-				if n != nil && n.Pos().RelPos() >= token.Newline && w.tryMutate() {
-					ast.SetRelPos(n, token.NoRelPos)
+				if n != nil {
+					w.joinLines(n)
 				}
 				return !w.stopped
 			}, nil)

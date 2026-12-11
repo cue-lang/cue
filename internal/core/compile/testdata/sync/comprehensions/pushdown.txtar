@@ -1327,6 +1327,349 @@ issue4595: {
 		}
 	}
 }
+-- lateconjunct.cue --
+// A field that unifies a reference with content, as p does below, takes over
+// the conjuncts of the field it refers to. A conjunct that a comprehension
+// adds to that field afterwards must reach p too: p is T.src & {e: 1} in
+// every order of the fields, and with or without structure sharing.
+//
+// The guard of the comprehension reads p in most cases. The comprehension can
+// then only run once p has taken over the conjuncts of T.src. Which of T, p
+// and trig comes first decides how evaluation proceeds, so the main
+// configuration comes in these three orders.
+lateConjunct: {
+	// T comes first.
+	sourceFirst: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		trig: r: p.y.z
+	}
+	// p comes first. In T the field comes before the comprehension.
+	referrerFirst: {
+		p: T.src & {e: 1}
+		trig: r: p.y.z
+		T: {
+			src: {y: z: 3, w: z: 4}
+			if trig.r > 0 {src: w: late: 1}
+		}
+	}
+	// trig, which the guard reads, comes first.
+	guardFirst: {
+		trig: r: p.y.z
+		p: T.src & {e: 1}
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+	}
+
+	// The same three orders with trig.r not sharing p.y.z.
+	noSharing: {
+		sourceFirst: {
+			T: {
+				if trig.r > 0 {src: w: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+			p: T.src & {e: 1}
+			trig: r: p.y.z & __no_sharing
+		}
+		referrerFirst: {
+			p: T.src & {e: 1}
+			trig: r: p.y.z & __no_sharing
+			T: {
+				src: {y: z: 3, w: z: 4}
+				if trig.r > 0 {src: w: late: 1}
+			}
+		}
+		guardFirst: {
+			trig: r: p.y.z & __no_sharing
+			p: T.src & {e: 1}
+			T: {
+				if trig.r > 0 {src: w: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+		}
+	}
+
+	// p adds no content, so that it shares T.src.
+	plainReference: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src
+		trig: r: p.y.z
+	}
+	plainReferenceNoSharing: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & __no_sharing
+		trig: r: p.y.z & __no_sharing
+	}
+
+	// The comprehension adds a field to T.src itself.
+	newField: {
+		sourceFirst: {
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+			p: T.src & {e: 1}
+			trig: r: p.y.z
+		}
+		referrerFirst: {
+			p: T.src & {e: 1}
+			trig: r: p.y.z
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+		}
+		guardFirst: {
+			trig: r: p.y.z
+			p: T.src & {e: 1}
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+		}
+	}
+
+	// The guard reads through T instead of through p.
+	directRead: {
+		sourceFirst: {
+			T: {
+				if trig.r > 0 {src: w: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+			p: T.src & {e: 1}
+			trig: r: T.src.y.z
+		}
+		guardFirst: {
+			trig: r: T.src.y.z
+			p: T.src & {e: 1}
+			T: {
+				if trig.r > 0 {src: w: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+		}
+	}
+
+	// No field takes over the conjuncts of T.src: only the guard reads from it.
+	noReferrer: {
+		sourceFirst: {
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+			trig: r: T.src.y.z
+		}
+		guardFirst: {
+			trig: r: T.src.y.z
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+		}
+	}
+
+	// The comprehension gives the field a reference as its value.
+	referenceValue: {
+		T: {
+			if trig.r > 0 {src: X}
+			src: {y: z: 3, w: z: 4}
+		}
+		X: w: late: 1
+		p: T.src & {e: 1}
+		trig: r: p.y.z
+	}
+	nestedComprehension: {
+		T: {
+			if trig.r > 0 {src: {if true {w: late: 1}}}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		trig: r: p.y.z
+	}
+	embeddedReference: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: {T.src, e: 1}
+		trig: r: p.y.z
+	}
+	// q takes over the conjuncts of p, among them the reference to T.src.
+	chain: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		q: p & {f: 2}
+		trig: r: q.y.z
+	}
+	forGuard: {
+		T: {
+			for k, v in trig if v > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		trig: r: p.y.z
+	}
+	definition: {
+		#T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: #T.src & {y: z: int}
+		trig: r: p.y.z
+	}
+	// The guard reads the field set of p, which the comprehension leaves as
+	// it is: it adds a field below w only.
+	fieldSetRead: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		trig: r: len(p)
+	}
+
+	// A conjunct that conflicts is an error in p as it is in T.src.
+	conflict: {
+		T: {
+			if trig.r > 0 {src: w: z: 5}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		trig: r: p.y.z
+	}
+
+	// The guard reads the field set of p, to which the comprehension then
+	// adds a field. This is a cycle, so it is an error: the value that the
+	// guard read no longer holds.
+	fieldSetCycle: {
+		T: {
+			if trig.r > 0 {src: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: T.src & {e: 1}
+		trig: r: len(p)
+	}
+	fieldSetCycleReferenceValue: {
+		T: {
+			if trig.r > 0 {src: X}
+			src: {y: z: 3, w: z: 4}
+		}
+		X: late: 1
+		p: T.src & {e: 1}
+		trig: r: len(p)
+	}
+	iterationCycle: {
+		sourceFirst: {
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+			p: T.src & {e: 1}
+			trig: r: len([for k, _ in p {k}])
+		}
+		referrerFirst: {
+			p: T.src & {e: 1}
+			T: {
+				if trig.r > 0 {src: late: 1}
+				src: {y: z: 3, w: z: 4}
+			}
+			trig: r: len([for k, _ in p {k}])
+		}
+	}
+	// The guard reads the field that the comprehension makes concrete.
+	valueCycle: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: {z: 4, late: int}}
+		}
+		p: T.src & {e: 1}
+		trig: r: p.w.late
+	}
+
+	// TODO: the cases below are known gaps.
+
+	// The comprehension gives src a reference as its value. It is then not
+	// known up front which fields below src it adds to, and a conjunct that
+	// it adds to T.src.w does not reach a field that refers to T.src.w.
+	belowReference: {
+		sourceFirst: {
+			T: {
+				if trig.r > 0 {src: X}
+				src: {y: z: 3, w: z: 4}
+			}
+			X: w: late: 1
+			p: T.src.w & {e: 1}
+			trig: r: p.z
+		}
+		referrerFirst: {
+			p: T.src.w & {e: 1}
+			T: {
+				if trig.r > 0 {src: X}
+				src: {y: z: 3, w: z: 4}
+			}
+			X: w: late: 1
+			trig: r: p.z
+		}
+		guardFirst: {
+			trig: r: p.z
+			p: T.src.w & {e: 1}
+			T: {
+				if trig.r > 0 {src: X}
+				src: {y: z: 3, w: z: 4}
+			}
+			X: w: late: 1
+		}
+	}
+	// The guard reads a field of the struct that gets the new field.
+	siblingRead: {
+		p: T.src & {e: 1}
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		trig: r: p.w.z
+	}
+	definitionNoSharing: {
+		p: #T.src & {y: z: int}
+		#T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		trig: r: p.y.z & __no_sharing
+	}
+	disjunction: {
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
+		}
+		p: *(T.src & {e: 1}) | {y: z: 5}
+		trig: r: p.y.z
+	}
+	// No field takes over conjuncts here. The guard reads the field set of
+	// T.src, to which the comprehension then adds a field through X. This is
+	// a cycle, as in fieldSetCycle.
+	directFieldSetRead: {
+		T: {
+			if trig.r > 0 {src: X}
+			src: {y: z: 3, w: z: 4}
+		}
+		X: late: 1
+		trig: r: len(T.src)
+	}
+}
 -- out/compile --
 --- in.cue
 {
@@ -3002,6 +3345,894 @@ issue4595: {
             〈1;v〉.k
           },
         ]
+      }
+    }
+  }
+}
+--- lateconjunct.cue
+{
+  lateConjunct: {
+    sourceFirst: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    referrerFirst: {
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+      T: {
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+      }
+    }
+    guardFirst: {
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+    }
+    noSharing: {
+      sourceFirst: {
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              w: {
+                late: 1
+              }
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        trig: {
+          r: (〈1;p〉.y.z & _|_(no sharing))
+        }
+      }
+      referrerFirst: {
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        trig: {
+          r: (〈1;p〉.y.z & _|_(no sharing))
+        }
+        T: {
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+          if (〈1;trig〉.r > 0) {
+            src: {
+              w: {
+                late: 1
+              }
+            }
+          }
+        }
+      }
+      guardFirst: {
+        trig: {
+          r: (〈1;p〉.y.z & _|_(no sharing))
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              w: {
+                late: 1
+              }
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+      }
+    }
+    plainReference: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: 〈0;T〉.src
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    plainReferenceNoSharing: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & _|_(no sharing))
+      trig: {
+        r: (〈1;p〉.y.z & _|_(no sharing))
+      }
+    }
+    newField: {
+      sourceFirst: {
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        trig: {
+          r: 〈1;p〉.y.z
+        }
+      }
+      referrerFirst: {
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        trig: {
+          r: 〈1;p〉.y.z
+        }
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+      }
+      guardFirst: {
+        trig: {
+          r: 〈1;p〉.y.z
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+      }
+    }
+    directRead: {
+      sourceFirst: {
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              w: {
+                late: 1
+              }
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        trig: {
+          r: 〈1;T〉.src.y.z
+        }
+      }
+      guardFirst: {
+        trig: {
+          r: 〈1;T〉.src.y.z
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              w: {
+                late: 1
+              }
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+      }
+    }
+    noReferrer: {
+      sourceFirst: {
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        trig: {
+          r: 〈1;T〉.src.y.z
+        }
+      }
+      guardFirst: {
+        trig: {
+          r: 〈1;T〉.src.y.z
+        }
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+      }
+    }
+    referenceValue: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: 〈2;X〉
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      X: {
+        w: {
+          late: 1
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    nestedComprehension: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            if true {
+              w: {
+                late: 1
+              }
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    embeddedReference: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: {
+        〈1;T〉.src
+        e: 1
+      }
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    chain: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      q: (〈0;p〉 & {
+        f: 2
+      })
+      trig: {
+        r: 〈1;q〉.y.z
+      }
+    }
+    forGuard: {
+      T: {
+        for k, v in 〈1;trig〉 if (〈0;v〉 > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    definition: {
+      #T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;#T〉.src & {
+        y: {
+          z: int
+        }
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    fieldSetRead: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: len(〈1;p〉)
+      }
+    }
+    conflict: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              z: 5
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    fieldSetCycle: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            late: 1
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: len(〈1;p〉)
+      }
+    }
+    fieldSetCycleReferenceValue: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: 〈2;X〉
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      X: {
+        late: 1
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: len(〈1;p〉)
+      }
+    }
+    iterationCycle: {
+      sourceFirst: {
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        trig: {
+          r: len([
+            for k, _ in 〈2;p〉 {
+              〈1;k〉
+            },
+          ])
+        }
+      }
+      referrerFirst: {
+        p: (〈0;T〉.src & {
+          e: 1
+        })
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: {
+              late: 1
+            }
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        trig: {
+          r: len([
+            for k, _ in 〈2;p〉 {
+              〈1;k〉
+            },
+          ])
+        }
+      }
+    }
+    valueCycle: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+            late: int
+          }
+        }
+      }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.w.late
+      }
+    }
+    belowReference: {
+      sourceFirst: {
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: 〈2;X〉
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        X: {
+          w: {
+            late: 1
+          }
+        }
+        p: (〈0;T〉.src.w & {
+          e: 1
+        })
+        trig: {
+          r: 〈1;p〉.z
+        }
+      }
+      referrerFirst: {
+        p: (〈0;T〉.src.w & {
+          e: 1
+        })
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: 〈2;X〉
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        X: {
+          w: {
+            late: 1
+          }
+        }
+        trig: {
+          r: 〈1;p〉.z
+        }
+      }
+      guardFirst: {
+        trig: {
+          r: 〈1;p〉.z
+        }
+        p: (〈0;T〉.src.w & {
+          e: 1
+        })
+        T: {
+          if (〈1;trig〉.r > 0) {
+            src: 〈2;X〉
+          }
+          src: {
+            y: {
+              z: 3
+            }
+            w: {
+              z: 4
+            }
+          }
+        }
+        X: {
+          w: {
+            late: 1
+          }
+        }
+      }
+    }
+    siblingRead: {
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      trig: {
+        r: 〈1;p〉.w.z
+      }
+    }
+    definitionNoSharing: {
+      p: (〈0;#T〉.src & {
+        y: {
+          z: int
+        }
+      })
+      #T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      trig: {
+        r: (〈1;p〉.y.z & _|_(no sharing))
+      }
+    }
+    disjunction: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: {
+            w: {
+              late: 1
+            }
+          }
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      p: (*(〈0;T〉.src & {
+        e: 1
+      })|{
+        y: {
+          z: 5
+        }
+      })
+      trig: {
+        r: 〈1;p〉.y.z
+      }
+    }
+    directFieldSetRead: {
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: 〈2;X〉
+        }
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
+        }
+      }
+      X: {
+        late: 1
+      }
+      trig: {
+        r: len(〈1;T〉.src)
       }
     }
   }

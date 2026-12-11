@@ -1921,9 +1921,11 @@ Allocs: 511
 Retain: 0
 
 Unifications: 3488
-Conjuncts:    9398
+Conjuncts:    9403
 Disjuncts:    153
+Notifications: 8
 
 GenerationMismatch: 5
+SkippedNotification: 3
 
 NumCloseIDs: 1503

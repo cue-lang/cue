@@ -649,10 +649,24 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 		// fully known yet, we may not have collected all conjuncts yet. In that
 		// case we need ot add n to the notification list of arc to ensure
 		// we will get the notifications in the future.
+		//
+		// The same holds while a parent task of arc is pending. A pushed-down
+		// comprehension adds conjuncts to the arcs it declared when it was
+		// scheduled, without holding back fieldConjunctsKnown for their
+		// parent.
+		//
+		// TODO(pushdown): a comprehension that gives a field a value other
+		// than a struct literal, as in
+		//
+		//	if c {a: X}
+		//
+		// is a parent task of a only. A conjunct that it adds to an arc below
+		// a does not reach a node which unifies that arc, as n does here.
 		pState := arc.Parent.getState(n.ctx)
 		state := arc.getBareState(n.ctx)
 		if pState != nil && state != nil &&
-			!pState.meets(allAncestorsProcessed|fieldConjunctsKnown) {
+			(!pState.meets(allAncestorsProcessed|fieldConjunctsKnown) ||
+				state.hasActiveParentTask()) {
 			state.addNotify2(n.node, closeInfo)
 		}
 	}
@@ -670,11 +684,12 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 
 func (n *nodeContext) addNotify2(v *Vertex, c CloseInfo) {
 	// No need to do the notification mechanism if we are already complete.
+	// A node is not complete while a parent task may still add to it.
 	switch {
 	case n.node.IsFinal():
 		return
 	case !n.node.isInProgress():
-	case n.meets(allAncestorsProcessed):
+	case n.meets(allAncestorsProcessed) && !n.hasActiveParentTask():
 		return
 	}
 

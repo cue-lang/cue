@@ -636,9 +636,10 @@ func (s *scheduler) addBlocking(t *task) {
 
 // unblockTasks takes ownership of each batch before running any tasks. Nested
 // finalizers can only take newly queued waits, never mutate an enclosing batch.
-// Each batch passes through all three unblocking stages. Waits deferred by this
-// scheduler are appended to deferred, which [scheduler.releaseDeferred] returns
-// to the context once this finalize is done running tasks.
+// Each batch is settled first and then passes through all three unblocking
+// stages. Waits deferred by this scheduler are appended to deferred, which
+// [scheduler.releaseDeferred] returns to the context once this finalize is
+// done running tasks.
 func (s *scheduler) unblockTasks(deferred []taskBlock) []taskBlock {
 	c := s.ctx
 	if len(c.blocking) == 0 {
@@ -655,6 +656,19 @@ func (s *scheduler) unblockTasks(deferred []taskBlock) []taskBlock {
 	for len(c.blocking) > 0 {
 		blocking := c.blocking
 		c.blocking = nil
+
+		// A node signals the conditions it has come to meet when it is next
+		// processed, which may be after this point: the arcs of the node
+		// being finalized, for one, are only processed once its own tasks
+		// are done. A wait for such a condition is not part of a cycle, so
+		// let these waits proceed before forcing any. Forcing them along
+		// with the rest would also run the tasks that wait for their
+		// results before those results exist.
+		for _, b := range blocking {
+			if canUnblock(b) {
+				b.task.blockedOn.settle()
+			}
+		}
 
 		// The types of the node can no longer be altered. Unblock tasks
 		// waiting for types, such as lists, before freezing other conditions.
@@ -713,6 +727,25 @@ func (s *scheduler) unblockTasks(deferred []taskBlock) []taskBlock {
 		}
 	}
 	return deferred
+}
+
+// settle signals the conditions which s meets by now without having signaled
+// them, as [scheduler.process] does before it runs the tasks of s. Unlike
+// process, it neither processes the ancestors of s nor runs or forces its
+// tasks, other than those that wait for the conditions signaled.
+func (s *scheduler) settle() {
+	n := s.node
+	if n == nil || n.node == nil || !n.node.isInitialized() || n.node.status == finalized {
+		return
+	}
+	v := n.node
+	// As in [nodeContext.processAncestors].
+	if v.IsDynamic || v.Label.IsLet() || v.Parent.allChildConjunctsKnown(s.ctx) {
+		s.signal(allAncestorsProcessed)
+	}
+	if f := s.ctx.taskContext.complete; f != nil {
+		s.signal(f(s))
+	}
 }
 
 // isPendingArc reports whether s evaluates an arc whose type is ArcPending.

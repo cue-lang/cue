@@ -1335,11 +1335,13 @@ issue4595: {
 //
 // The guard of the comprehension reads p in most cases. The comprehension can
 // then only run once p has taken over the conjuncts of T.src. Which of T, p
-// and trig comes first decides how evaluation proceeds, so the main
-// configuration comes in these three orders.
+// and trig comes first decides how evaluation proceeds, so a case that gives
+// the same result in every order of its fields asserts that with permute. A
+// case whose result still depends on the order spells out each order instead,
+// as permute asserts one result for all of them.
 lateConjunct: {
-	// T comes first.
-	sourceFirst: {
+	// In T the comprehension comes before the field it adds to.
+	comprehensionFirst: {
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1347,28 +1349,19 @@ lateConjunct: {
 		p: T.src & {e: 1}
 		trig: r: p.y.z
 	}
-	// p comes first. In T the field comes before the comprehension.
-	referrerFirst: {
-		p: T.src & {e: 1}
-		trig: r: p.y.z
+	// In T the field comes before the comprehension.
+	fieldFirst: {
 		T: {
 			src: {y: z: 3, w: z: 4}
 			if trig.r > 0 {src: w: late: 1}
 		}
-	}
-	// trig, which the guard reads, comes first.
-	guardFirst: {
-		trig: r: p.y.z
 		p: T.src & {e: 1}
-		T: {
-			if trig.r > 0 {src: w: late: 1}
-			src: {y: z: 3, w: z: 4}
-		}
+		trig: r: p.y.z
 	}
 
-	// The same three orders with trig.r not sharing p.y.z.
+	// The same with trig.r not sharing p.y.z.
 	noSharing: {
-		sourceFirst: {
+		comprehensionFirst: {
 			T: {
 				if trig.r > 0 {src: w: late: 1}
 				src: {y: z: 3, w: z: 4}
@@ -1376,21 +1369,13 @@ lateConjunct: {
 			p: T.src & {e: 1}
 			trig: r: p.y.z & __no_sharing
 		}
-		referrerFirst: {
-			p: T.src & {e: 1}
-			trig: r: p.y.z & __no_sharing
+		fieldFirst: {
 			T: {
 				src: {y: z: 3, w: z: 4}
 				if trig.r > 0 {src: w: late: 1}
 			}
-		}
-		guardFirst: {
-			trig: r: p.y.z & __no_sharing
 			p: T.src & {e: 1}
-			T: {
-				if trig.r > 0 {src: w: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
+			trig: r: p.y.z & __no_sharing
 		}
 	}
 
@@ -1412,7 +1397,8 @@ lateConjunct: {
 		trig: r: p.y.z & __no_sharing
 	}
 
-	// The comprehension adds a field to T.src itself.
+	// The comprehension adds a field to T.src itself. With p first, p is closed
+	// by the time the comprehension runs, so the orders are spelled out.
 	newField: {
 		sourceFirst: {
 			T: {
@@ -1552,6 +1538,8 @@ lateConjunct: {
 		p: T.src & {e: 1}
 		trig: r: len(p)
 	}
+	// The guard iterates over the fields of p. With p first, the loop runs over
+	// p before it has all its fields, so the orders are spelled out.
 	iterationCycle: {
 		sourceFirst: {
 			T: {
@@ -1586,33 +1574,13 @@ lateConjunct: {
 	// known up front which fields below src it adds to, and a conjunct that
 	// it adds to T.src.w does not reach a field that refers to T.src.w.
 	belowReference: {
-		sourceFirst: {
-			T: {
-				if trig.r > 0 {src: X}
-				src: {y: z: 3, w: z: 4}
-			}
-			X: w: late: 1
-			p: T.src.w & {e: 1}
-			trig: r: p.z
+		T: {
+			if trig.r > 0 {src: X}
+			src: {y: z: 3, w: z: 4}
 		}
-		referrerFirst: {
-			p: T.src.w & {e: 1}
-			T: {
-				if trig.r > 0 {src: X}
-				src: {y: z: 3, w: z: 4}
-			}
-			X: w: late: 1
-			trig: r: p.z
-		}
-		guardFirst: {
-			trig: r: p.z
-			p: T.src.w & {e: 1}
-			T: {
-				if trig.r > 0 {src: X}
-				src: {y: z: 3, w: z: 4}
-			}
-			X: w: late: 1
-		}
+		X: w: late: 1
+		p: T.src.w & {e: 1}
+		trig: r: p.z
 	}
 	// The guard reads a field of the struct that gets the new field.
 	siblingRead: {
@@ -3333,7 +3301,7 @@ lateConjunct: {
 --- lateconjunct.cue
 {
   lateConjunct: {
-    sourceFirst: {
+    comprehensionFirst: {
       T: {
         if (〈1;trig〉.r > 0) {
           src: {
@@ -3358,13 +3326,7 @@ lateConjunct: {
         r: 〈1;p〉.y.z
       }
     }
-    referrerFirst: {
-      p: (〈0;T〉.src & {
-        e: 1
-      })
-      trig: {
-        r: 〈1;p〉.y.z
-      }
+    fieldFirst: {
       T: {
         src: {
           y: {
@@ -3382,34 +3344,15 @@ lateConjunct: {
           }
         }
       }
-    }
-    guardFirst: {
-      trig: {
-        r: 〈1;p〉.y.z
-      }
       p: (〈0;T〉.src & {
         e: 1
       })
-      T: {
-        if (〈1;trig〉.r > 0) {
-          src: {
-            w: {
-              late: 1
-            }
-          }
-        }
-        src: {
-          y: {
-            z: 3
-          }
-          w: {
-            z: 4
-          }
-        }
+      trig: {
+        r: 〈1;p〉.y.z
       }
     }
     noSharing: {
-      sourceFirst: {
+      comprehensionFirst: {
         T: {
           if (〈1;trig〉.r > 0) {
             src: {
@@ -3434,13 +3377,7 @@ lateConjunct: {
           r: (〈1;p〉.y.z & _|_(no sharing))
         }
       }
-      referrerFirst: {
-        p: (〈0;T〉.src & {
-          e: 1
-        })
-        trig: {
-          r: (〈1;p〉.y.z & _|_(no sharing))
-        }
+      fieldFirst: {
         T: {
           src: {
             y: {
@@ -3458,30 +3395,11 @@ lateConjunct: {
             }
           }
         }
-      }
-      guardFirst: {
-        trig: {
-          r: (〈1;p〉.y.z & _|_(no sharing))
-        }
         p: (〈0;T〉.src & {
           e: 1
         })
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: {
-              w: {
-                late: 1
-              }
-            }
-          }
-          src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
-          }
+        trig: {
+          r: (〈1;p〉.y.z & _|_(no sharing))
         }
       }
     }
@@ -3986,83 +3904,29 @@ lateConjunct: {
       }
     }
     belowReference: {
-      sourceFirst: {
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: 〈2;X〉
-          }
-          src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
-          }
+      T: {
+        if (〈1;trig〉.r > 0) {
+          src: 〈2;X〉
         }
-        X: {
+        src: {
+          y: {
+            z: 3
+          }
           w: {
-            late: 1
+            z: 4
           }
-        }
-        p: (〈0;T〉.src.w & {
-          e: 1
-        })
-        trig: {
-          r: 〈1;p〉.z
         }
       }
-      referrerFirst: {
-        p: (〈0;T〉.src.w & {
-          e: 1
-        })
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: 〈2;X〉
-          }
-          src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
-          }
-        }
-        X: {
-          w: {
-            late: 1
-          }
-        }
-        trig: {
-          r: 〈1;p〉.z
+      X: {
+        w: {
+          late: 1
         }
       }
-      guardFirst: {
-        trig: {
-          r: 〈1;p〉.z
-        }
-        p: (〈0;T〉.src.w & {
-          e: 1
-        })
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: 〈2;X〉
-          }
-          src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
-          }
-        }
-        X: {
-          w: {
-            late: 1
-          }
-        }
+      p: (〈0;T〉.src.w & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;p〉.z
       }
     }
     siblingRead: {

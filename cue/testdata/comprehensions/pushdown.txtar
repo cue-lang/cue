@@ -1697,11 +1697,14 @@ issue4595: {
 //
 // The guard of the comprehension reads p in most cases. The comprehension can
 // then only run once p has taken over the conjuncts of T.src. Which of T, p
-// and trig comes first decides how evaluation proceeds, so the main
-// configuration comes in these three orders.
+// and trig comes first decides how evaluation proceeds, so a case that gives
+// the same result in every order of its fields asserts that with permute. A
+// case whose result still depends on the order spells out each order instead,
+// as permute asserts one result for all of them.
 lateConjunct: {
-	// T comes first.
-	sourceFirst: {
+	// In T the comprehension comes before the field it adds to.
+	comprehensionFirst: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1714,39 +1717,26 @@ lateConjunct: {
 			trig: r: 3
 		})
 	}
-	// p comes first. In T the field comes before the comprehension.
-	referrerFirst: {
-		p: T.src & {e: 1}
-		trig: r: p.y.z
+	// In T the field comes before the comprehension.
+	fieldFirst: {
+		@test(permute, count=6)
 		T: {
 			src: {y: z: 3, w: z: 4}
 			if trig.r > 0 {src: w: late: 1}
 		}
-		@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-		@test(eq:todo, {
-			p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
-			trig: r: 3
-			T: src: {y: z: 3, w: {z: 4, late: 1}}
-		})
-	}
-	// trig, which the guard reads, comes first.
-	guardFirst: {
-		trig: r: p.y.z
 		p: T.src & {e: 1}
-		T: {
-			if trig.r > 0 {src: w: late: 1}
-			src: {y: z: 3, w: z: 4}
-		}
+		trig: r: p.y.z
 		@test(eq, {
-			trig: r: 3
-			p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
 			T: src: {y: z: 3, w: {z: 4, late: 1}}
+			p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
+			trig: r: 3
 		})
 	}
 
-	// The same three orders with trig.r not sharing p.y.z.
+	// The same with trig.r not sharing p.y.z.
 	noSharing: {
-		sourceFirst: {
+		comprehensionFirst: {
+			@test(permute, count=6)
 			T: {
 				if trig.r > 0 {src: w: late: 1}
 				src: {y: z: 3, w: z: 4}
@@ -1759,37 +1749,25 @@ lateConjunct: {
 				trig: r: 3
 			})
 		}
-		referrerFirst: {
-			p: T.src & {e: 1}
-			trig: r: p.y.z & __no_sharing
+		fieldFirst: {
+			@test(permute, count=6)
 			T: {
 				src: {y: z: 3, w: z: 4}
 				if trig.r > 0 {src: w: late: 1}
 			}
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-			@test(eq:todo, {
-				p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
-				trig: r: 3
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-			})
-		}
-		guardFirst: {
-			trig: r: p.y.z & __no_sharing
 			p: T.src & {e: 1}
-			T: {
-				if trig.r > 0 {src: w: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
+			trig: r: p.y.z & __no_sharing
 			@test(eq, {
-				trig: r: 3
-				p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
 				T: src: {y: z: 3, w: {z: 4, late: 1}}
+				p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
+				trig: r: 3
 			})
 		}
 	}
 
 	// p adds no content, so that it shares T.src.
 	plainReference: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1803,6 +1781,7 @@ lateConjunct: {
 		})
 	}
 	plainReferenceNoSharing: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1816,7 +1795,8 @@ lateConjunct: {
 		})
 	}
 
-	// The comprehension adds a field to T.src itself.
+	// The comprehension adds a field to T.src itself. With p first, p is closed
+	// by the time the comprehension runs, so the orders are spelled out.
 	newField: {
 		sourceFirst: {
 			T: {
@@ -1838,7 +1818,7 @@ lateConjunct: {
 				if trig.r > 0 {src: late: 1}
 				src: {y: z: 3, w: z: 4}
 			}
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
+			@test(err, at=T, code=eval, contains="field set was already referenced", incorrect)
 			@test(eq:todo, {
 				p: {late: 1, y: z: 3, w: z: 4, e: 1}
 				trig: r: 3
@@ -1892,6 +1872,7 @@ lateConjunct: {
 
 	// The comprehension gives the field a reference as its value.
 	referenceValue: {
+		@test(permute, count=24)
 		T: {
 			if trig.r > 0 {src: X}
 			src: {y: z: 3, w: z: 4}
@@ -1907,6 +1888,7 @@ lateConjunct: {
 		})
 	}
 	nestedComprehension: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: {if true {w: late: 1}}}
 			src: {y: z: 3, w: z: 4}
@@ -1920,6 +1902,7 @@ lateConjunct: {
 		})
 	}
 	embeddedReference: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1934,6 +1917,7 @@ lateConjunct: {
 	}
 	// q takes over the conjuncts of p, among them the reference to T.src.
 	chain: {
+		@test(permute, count=24)
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1949,6 +1933,7 @@ lateConjunct: {
 		})
 	}
 	forGuard: {
+		@test(permute, count=6)
 		T: {
 			for k, v in trig if v > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -1994,6 +1979,7 @@ lateConjunct: {
 
 	// A conjunct that conflicts is an error in p as it is in T.src.
 	conflict: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: w: z: 5}
 			src: {y: z: 3, w: z: 4}
@@ -2028,6 +2014,8 @@ lateConjunct: {
 		trig: r: len(p)
 		@test(err, at=p, code=eval, contains="field set was already referenced")
 	}
+	// The guard iterates over the fields of p. With p first, the loop runs over
+	// p before it has all its fields, so the orders are spelled out.
 	iterationCycle: {
 		sourceFirst: {
 			T: {
@@ -2070,64 +2058,26 @@ lateConjunct: {
 	// known up front which fields below src it adds to, and a conjunct that
 	// it adds to T.src.w does not reach a field that refers to T.src.w.
 	belowReference: {
-		sourceFirst: {
-			T: {
-				if trig.r > 0 {src: X}
-				src: {y: z: 3, w: z: 4}
-			}
-			X: w: late: 1
-			p: T.src.w & {e: 1}
-			trig: r: p.z
-			@test(eq, {
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-				X: w: late: 1
-				p: {z: 4, e: 1}
-				trig: r: 4
-			}, incorrect)
-			@test(eq:todo, {
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-				X: w: late: 1
-				p: {z: 4, late: 1, e: 1}
-				trig: r: 4
-			}, p=1)
+		@test(permute, count=24)
+		T: {
+			if trig.r > 0 {src: X}
+			src: {y: z: 3, w: z: 4}
 		}
-		referrerFirst: {
-			p: T.src.w & {e: 1}
-			T: {
-				if trig.r > 0 {src: X}
-				src: {y: z: 3, w: z: 4}
-			}
+		X: w: late: 1
+		p: T.src.w & {e: 1}
+		trig: r: p.z
+		@test(eq, {
+			T: src: {y: z: 3, w: {z: 4, late: 1}}
 			X: w: late: 1
-			trig: r: p.z
-			@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
-			@test(eq:todo, {
-				p: {z: 4, late: 1, e: 1}
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-				X: w: late: 1
-				trig: r: 4
-			}, p=1)
-		}
-		guardFirst: {
-			trig: r: p.z
-			p: T.src.w & {e: 1}
-			T: {
-				if trig.r > 0 {src: X}
-				src: {y: z: 3, w: z: 4}
-			}
+			p: {z: 4, e: 1}
+			trig: r: 4
+		}, incorrect)
+		@test(eq:todo, {
+			T: src: {y: z: 3, w: {z: 4, late: 1}}
 			X: w: late: 1
-			@test(eq, {
-				trig: r: 4
-				p: {z: 4, e: 1}
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-				X: w: late: 1
-			}, incorrect)
-			@test(eq:todo, {
-				trig: r: 4
-				p: {z: 4, late: 1, e: 1}
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-				X: w: late: 1
-			}, p=1)
-		}
+			p: {z: 4, late: 1, e: 1}
+			trig: r: 4
+		}, p=1)
 	}
 	// The guard reads a field of the struct that gets the new field.
 	siblingRead: {
@@ -2137,7 +2087,7 @@ lateConjunct: {
 			src: {y: z: 3, w: z: 4}
 		}
 		trig: r: p.w.z
-		@test(err, at=T, code=cycle, contains="cycle with field", incorrect)
+		@test(err, at=T, code=eval, contains="field set was already referenced", incorrect)
 		@test(eq:todo, {
 			p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
 			T: src: {y: z: 3, w: {z: 4, late: 1}}
@@ -2311,39 +2261,31 @@ voidEliminationSuccess.derefDisj2.E.h: operand g of '!' not concrete (was bool):
     ./issue4595.cue:158:12
     ./issue4595.cue:160:35
     ./issue4595.cue:161:31
-[cycle] lateConjunct.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:31:7
-[cycle] lateConjunct.noSharing.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:75:8
-[cycle] lateConjunct.noSharing.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:75:8
-[cycle] lateConjunct.newField.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:146:8
+[eval] lateConjunct.newField.referrerFirst.T.src: adding field late not allowed as field set was already referenced:
+    ./lateconjunct.cue:126:19
 [eval] lateConjunct.conflict.T.src.w.z: conflicting values 5 and 4:
-    ./lateconjunct.cue:306:30
-    ./lateconjunct.cue:307:25
+    ./lateconjunct.cue:292:30
+    ./lateconjunct.cue:293:25
 [eval] lateConjunct.conflict.p.w.z: conflicting values 5 and 4:
-    ./lateconjunct.cue:306:30
-    ./lateconjunct.cue:307:25
-    ./lateconjunct.cue:309:6
+    ./lateconjunct.cue:292:30
+    ./lateconjunct.cue:293:25
+    ./lateconjunct.cue:295:6
 [eval] lateConjunct.fieldSetCycle.T.src: adding field late not allowed as field set was already referenced:
-    ./lateconjunct.cue:321:18
+    ./lateconjunct.cue:307:18
 [eval] lateConjunct.fieldSetCycleReferenceValue.p: adding field late not allowed as field set was already referenced:
-    ./lateconjunct.cue:331:24
+    ./lateconjunct.cue:317:24
 [eval] lateConjunct.iterationCycle.sourceFirst.T.src: adding field late not allowed as field set was already iterated over by comprehension:
-    ./lateconjunct.cue:342:19
-    ./lateconjunct.cue:346:18
+    ./lateconjunct.cue:330:19
+    ./lateconjunct.cue:334:18
 [incomplete] lateConjunct.valueCycle.T: non-concrete value int in operand to >:
-    ./lateconjunct.cue:367:7
-    ./lateconjunct.cue:368:35
-[cycle] lateConjunct.belowReference.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:405:8
-[cycle] lateConjunct.siblingRead.T: cycle with field: trig.r:
-    ./lateconjunct.cue:444:7
+    ./lateconjunct.cue:355:7
+    ./lateconjunct.cue:356:35
+[eval] lateConjunct.siblingRead.p.w: adding field late not allowed as field set was already referenced:
+    ./lateconjunct.cue:394:18
 [incomplete] lateConjunct.definitionNoSharing.#T: non-concrete value int in operand to >:
-    ./lateconjunct.cue:458:7
-    ./lateconjunct.cue:456:22
-    ./lateconjunct.cue:461:12
+    ./lateconjunct.cue:408:7
+    ./lateconjunct.cue:406:22
+    ./lateconjunct.cue:411:12
 [incomplete] regression1.#Primary: undefined field: spec:
     ./rework.cue:5:13
     ./rework.cue:3:3
@@ -2371,17 +2313,17 @@ issue3729.withoutDisjunctionWithEmbed, withEmbed.incomplete: v3 leaks the embedd
 embed.fail1/fail4: errors have different position annotations in v3 vs v2.
 -- out/eval/stats --
 Leaks:  60
-Freed:  1499
-Reused: 1430
-Allocs: 129
+Freed:  1437
+Reused: 1369
+Allocs: 128
 Retain: 0
 
-Unifications: 1435
-Conjuncts:    2093
+Unifications: 1373
+Conjuncts:    2029
 Disjuncts:    48
-Notifications: 25
+Notifications: 23
 
 GenerationMismatch: 2
 SkippedNotification: 1
 
-NumCloseIDs: 126
+NumCloseIDs: 120

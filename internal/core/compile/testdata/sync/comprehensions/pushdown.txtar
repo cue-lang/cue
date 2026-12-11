@@ -1442,40 +1442,21 @@ lateConjunct: {
 
 	// The guard reads through T instead of through p.
 	directRead: {
-		sourceFirst: {
-			T: {
-				if trig.r > 0 {src: w: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-			p: T.src & {e: 1}
-			trig: r: T.src.y.z
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
 		}
-		guardFirst: {
-			trig: r: T.src.y.z
-			p: T.src & {e: 1}
-			T: {
-				if trig.r > 0 {src: w: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-		}
+		p: T.src & {e: 1}
+		trig: r: T.src.y.z
 	}
 
 	// No field takes over the conjuncts of T.src: only the guard reads from it.
 	noReferrer: {
-		sourceFirst: {
-			T: {
-				if trig.r > 0 {src: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-			trig: r: T.src.y.z
+		T: {
+			if trig.r > 0 {src: late: 1}
+			src: {y: z: 3, w: z: 4}
 		}
-		guardFirst: {
-			trig: r: T.src.y.z
-			T: {
-				if trig.r > 0 {src: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-		}
+		trig: r: T.src.y.z
 	}
 
 	// The comprehension gives the field a reference as its value.
@@ -3622,97 +3603,48 @@ lateConjunct: {
       }
     }
     directRead: {
-      sourceFirst: {
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: {
-              w: {
-                late: 1
-              }
-            }
-          }
+      T: {
+        if (〈1;trig〉.r > 0) {
           src: {
-            y: {
-              z: 3
-            }
             w: {
-              z: 4
+              late: 1
             }
           }
         }
-        p: (〈0;T〉.src & {
-          e: 1
-        })
-        trig: {
-          r: 〈1;T〉.src.y.z
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
         }
       }
-      guardFirst: {
-        trig: {
-          r: 〈1;T〉.src.y.z
-        }
-        p: (〈0;T〉.src & {
-          e: 1
-        })
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: {
-              w: {
-                late: 1
-              }
-            }
-          }
-          src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
-          }
-        }
+      p: (〈0;T〉.src & {
+        e: 1
+      })
+      trig: {
+        r: 〈1;T〉.src.y.z
       }
     }
     noReferrer: {
-      sourceFirst: {
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: {
-              late: 1
-            }
-          }
+      T: {
+        if (〈1;trig〉.r > 0) {
           src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
+            late: 1
           }
         }
-        trig: {
-          r: 〈1;T〉.src.y.z
+        src: {
+          y: {
+            z: 3
+          }
+          w: {
+            z: 4
+          }
         }
       }
-      guardFirst: {
-        trig: {
-          r: 〈1;T〉.src.y.z
-        }
-        T: {
-          if (〈1;trig〉.r > 0) {
-            src: {
-              late: 1
-            }
-          }
-          src: {
-            y: {
-              z: 3
-            }
-            w: {
-              z: 4
-            }
-          }
-        }
+      trig: {
+        r: 〈1;T〉.src.y.z
       }
     }
     referenceValue: {

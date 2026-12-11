@@ -1862,58 +1862,32 @@ lateConjunct: {
 
 	// The guard reads through T instead of through p.
 	directRead: {
-		sourceFirst: {
-			T: {
-				if trig.r > 0 {src: w: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-			p: T.src & {e: 1}
-			trig: r: T.src.y.z
-			@test(eq, {
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-				p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
-				trig: r: 3
-			})
+		@test(permute, count=6)
+		T: {
+			if trig.r > 0 {src: w: late: 1}
+			src: {y: z: 3, w: z: 4}
 		}
-		guardFirst: {
-			trig: r: T.src.y.z
-			p: T.src & {e: 1}
-			T: {
-				if trig.r > 0 {src: w: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-			@test(eq, {
-				trig: r: 3
-				p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
-				T: src: {y: z: 3, w: {z: 4, late: 1}}
-			})
-		}
+		p: T.src & {e: 1}
+		trig: r: T.src.y.z
+		@test(eq, {
+			T: src: {y: z: 3, w: {z: 4, late: 1}}
+			p: {y: z: 3, w: {z: 4, late: 1}, e: 1}
+			trig: r: 3
+		})
 	}
 
 	// No field takes over the conjuncts of T.src: only the guard reads from it.
 	noReferrer: {
-		sourceFirst: {
-			T: {
-				if trig.r > 0 {src: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-			trig: r: T.src.y.z
-			@test(eq, {
-				T: src: {late: 1, y: z: 3, w: z: 4}
-				trig: r: 3
-			})
+		@test(permute, count=2)
+		T: {
+			if trig.r > 0 {src: late: 1}
+			src: {y: z: 3, w: z: 4}
 		}
-		guardFirst: {
-			trig: r: T.src.y.z
-			T: {
-				if trig.r > 0 {src: late: 1}
-				src: {y: z: 3, w: z: 4}
-			}
-			@test(eq, {
-				trig: r: 3
-				T: src: {late: 1, y: z: 3, w: z: 4}
-			})
-		}
+		trig: r: T.src.y.z
+		@test(eq, {
+			T: src: {late: 1, y: z: 3, w: z: 4}
+			trig: r: 3
+		})
 	}
 
 	// The comprehension gives the field a reference as its value.
@@ -1988,6 +1962,7 @@ lateConjunct: {
 		})
 	}
 	definition: {
+		@test(permute, count=6)
 		#T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -2003,6 +1978,7 @@ lateConjunct: {
 	// The guard reads the field set of p, which the comprehension leaves as
 	// it is: it adds a field below w only.
 	fieldSetRead: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: w: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -2032,6 +2008,7 @@ lateConjunct: {
 	// adds a field. This is a cycle, so it is an error: the value that the
 	// guard read no longer holds.
 	fieldSetCycle: {
+		@test(permute, count=6)
 		T: {
 			if trig.r > 0 {src: late: 1}
 			src: {y: z: 3, w: z: 4}
@@ -2041,6 +2018,7 @@ lateConjunct: {
 		@test(err, at=T, code=eval, contains="field set was already referenced")
 	}
 	fieldSetCycleReferenceValue: {
+		@test(permute, count=24)
 		T: {
 			if trig.r > 0 {src: X}
 			src: {y: z: 3, w: z: 4}
@@ -2342,30 +2320,30 @@ voidEliminationSuccess.derefDisj2.E.h: operand g of '!' not concrete (was bool):
 [cycle] lateConjunct.newField.referrerFirst.T: cycle with field: trig.r:
     ./lateconjunct.cue:146:8
 [eval] lateConjunct.conflict.T.src.w.z: conflicting values 5 and 4:
-    ./lateconjunct.cue:330:30
-    ./lateconjunct.cue:331:25
+    ./lateconjunct.cue:306:30
+    ./lateconjunct.cue:307:25
 [eval] lateConjunct.conflict.p.w.z: conflicting values 5 and 4:
-    ./lateconjunct.cue:330:30
-    ./lateconjunct.cue:331:25
-    ./lateconjunct.cue:333:6
+    ./lateconjunct.cue:306:30
+    ./lateconjunct.cue:307:25
+    ./lateconjunct.cue:309:6
 [eval] lateConjunct.fieldSetCycle.T.src: adding field late not allowed as field set was already referenced:
-    ./lateconjunct.cue:344:18
+    ./lateconjunct.cue:321:18
 [eval] lateConjunct.fieldSetCycleReferenceValue.p: adding field late not allowed as field set was already referenced:
-    ./lateconjunct.cue:353:24
+    ./lateconjunct.cue:331:24
 [eval] lateConjunct.iterationCycle.sourceFirst.T.src: adding field late not allowed as field set was already iterated over by comprehension:
-    ./lateconjunct.cue:364:19
-    ./lateconjunct.cue:368:18
+    ./lateconjunct.cue:342:19
+    ./lateconjunct.cue:346:18
 [incomplete] lateConjunct.valueCycle.T: non-concrete value int in operand to >:
-    ./lateconjunct.cue:389:7
-    ./lateconjunct.cue:390:35
+    ./lateconjunct.cue:367:7
+    ./lateconjunct.cue:368:35
 [cycle] lateConjunct.belowReference.referrerFirst.T: cycle with field: trig.r:
-    ./lateconjunct.cue:427:8
+    ./lateconjunct.cue:405:8
 [cycle] lateConjunct.siblingRead.T: cycle with field: trig.r:
-    ./lateconjunct.cue:466:7
+    ./lateconjunct.cue:444:7
 [incomplete] lateConjunct.definitionNoSharing.#T: non-concrete value int in operand to >:
-    ./lateconjunct.cue:480:7
-    ./lateconjunct.cue:478:22
-    ./lateconjunct.cue:483:12
+    ./lateconjunct.cue:458:7
+    ./lateconjunct.cue:456:22
+    ./lateconjunct.cue:461:12
 [incomplete] regression1.#Primary: undefined field: spec:
     ./rework.cue:5:13
     ./rework.cue:3:3
@@ -2393,17 +2371,17 @@ issue3729.withoutDisjunctionWithEmbed, withEmbed.incomplete: v3 leaks the embedd
 embed.fail1/fail4: errors have different position annotations in v3 vs v2.
 -- out/eval/stats --
 Leaks:  60
-Freed:  1528
-Reused: 1459
+Freed:  1499
+Reused: 1430
 Allocs: 129
 Retain: 0
 
-Unifications: 1464
-Conjuncts:    2131
+Unifications: 1435
+Conjuncts:    2093
 Disjuncts:    48
 Notifications: 25
 
 GenerationMismatch: 2
 SkippedNotification: 1
 
-NumCloseIDs: 127
+NumCloseIDs: 126

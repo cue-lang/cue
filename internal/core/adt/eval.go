@@ -264,11 +264,6 @@ type nodeContext struct {
 type nodeTransient struct {
 	nextFree *nodeContext
 
-	// refCount keeps track of the number points in the code where this
-	// nodeContext is used for processing. A nodeContext that is being
-	// processed may not be freed yet.
-	refCount int
-
 	// Keep node out of the nodeContextState to make them more accessible
 	// for source-level debuggers.
 	node *Vertex
@@ -327,6 +322,12 @@ type nodeTransient struct {
 	// valid. This means that we need to follow a different approach for freeing
 	// disjunctions.
 	isDisjunct bool
+
+	// refCount keeps track of the number points in the code where this
+	// nodeContext is used for processing. A nodeContext that is being
+	// processed may not be freed yet. It is listed here to pack with the
+	// fields above.
+	refCount int32
 }
 
 // nodeBuffers holds what a recycled [nodeContext] keeps: the scheduler and

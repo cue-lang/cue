@@ -43,7 +43,7 @@ func (r *Runtime) Settings() (internal.EvaluatorVersion, cuedebug.Config) {
 }
 
 func (r *Runtime) ConfigureOpCtx(ctx *adt.OpContext) {
-	ctx.Version = r.version
+	ctx.Stats().EvalVersion = r.version
 	ctx.Config = r.flags
 }
 

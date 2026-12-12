@@ -18,8 +18,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-
-	"cuelang.org/go/internal"
 )
 
 // schedTest builds scheduler nodes and tasks directly, so that the tests below
@@ -30,7 +28,6 @@ type schedTest struct {
 
 func newSchedTest() *schedTest {
 	return &schedTest{ctx: &OpContext{
-		Version: internal.EvalV3,
 		taskContext: taskContext{
 			complete: func(*scheduler) condition { return 0 },
 		},

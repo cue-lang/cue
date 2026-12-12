@@ -31,7 +31,6 @@ import (
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/stats"
 	"cuelang.org/go/cue/token"
-	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cuedebug"
 )
 
@@ -81,7 +80,6 @@ func NewContext(r Runtime, v *Vertex) *OpContext {
 		taskContext: schedConfig,
 	}
 	r.ConfigureOpCtx(ctx)
-	ctx.stats.EvalVersion = ctx.Version
 	if v != nil {
 		ctx.e = &Environment{Up: nil, Vertex: v}
 	}
@@ -131,7 +129,6 @@ type OpContext struct {
 	Runtime
 
 	cuedebug.Config
-	Version internal.EvaluatorVersion // Copied from Runtime
 
 	taskContext
 

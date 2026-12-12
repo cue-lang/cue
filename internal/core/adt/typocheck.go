@@ -195,7 +195,6 @@ type containment struct {
 
 func (c *OpContext) getNextDefID(n Node) defID {
 	c.stats.NumCloseIDs++
-	c.nextDefID++
 
 	if len(c.containments) == 0 {
 		// Our ID starts at 1. Create an extra element for the zero value.
@@ -209,7 +208,7 @@ func (c *OpContext) getNextDefID(n Node) defID {
 	posIdx := c.internPosition(Pos(n))
 	c.containments = append(c.containments, containment{id: 0, posIndex: posIdx})
 
-	return c.nextDefID
+	return defID(len(c.containments) - 1)
 }
 
 // internPosition returns an index into [OpContext.positionTable],

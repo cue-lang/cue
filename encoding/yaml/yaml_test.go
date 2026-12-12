@@ -318,20 +318,15 @@ list:
 	}, {
 		name: "lone CR line breaks",
 		yaml: "\r\r1",
-		// TODO: the yaml.v3 decoder panics.
-		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
-		goccyWant: []string{`1`},
+		want: []string{`1`},
 	}, {
 		name: "lone CR line breaks in a mapping",
 		yaml: "a: 1\rs:\r  - x\r",
-		// TODO: the yaml.v3 decoder panics.
-		want: []string{"panic: runtime error: index out of range [2] with length 2"},
-		goccyWant: []string{`{
+		want: []string{`{
 	a: 1
 	s: ["x"]
 }`},
-		// TODO: labels after a lone CR past the last LF have wrong positions.
-		pos: map[string]string{"a": "1:1", "s": "1:15"},
+		pos: map[string]string{"a": "1:1", "s": "2:1"},
 	}, {
 		name: "mixed line breaks",
 		yaml: "a: 1\r\nb: 2\rc: 3\n",
@@ -340,27 +335,32 @@ list:
 	b: 2
 	c: 3
 }`},
-		// TODO: labels after a lone CR past the last LF have wrong positions.
-		pos: map[string]string{"a": "1:1", "b": "2:1", "c": "2:11"},
+		pos: map[string]string{"a": "1:1", "b": "2:1", "c": "3:1"},
 	}, {
 		// yaml.v3 reads NEL, LS, and PS as line breaks, as YAML 1.1 did,
 		// and goccy reads them as content, as YAML 1.2 does.
 		name: "NEL line breaks",
 		yaml: "a: 1\u0085s:\u0085  - x\n",
-		// TODO: the yaml.v3 decoder panics.
-		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		want: []string{`{
+	a: 1
+	s: ["x"]
+}`},
 		goccyWant: []string{`{a: "1\u0085s:\u0085  - x"}`},
 	}, {
 		name: "LS line breaks",
 		yaml: "a: 1\u2028s:\u2028  - x\n",
-		// TODO: the yaml.v3 decoder panics.
-		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		want: []string{`{
+	a: 1
+	s: ["x"]
+}`},
 		goccyWant: []string{`{a: "1\u2028s:\u2028  - x"}`},
 	}, {
 		name: "PS line breaks",
 		yaml: "a: 1\u2029s:\u2029  - x\n",
-		// TODO: the yaml.v3 decoder panics.
-		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		want: []string{`{
+	a: 1
+	s: ["x"]
+}`},
 		goccyWant: []string{`{a: "1\u2029s:\u2029  - x"}`},
 	}}
 
@@ -376,20 +376,7 @@ list:
 
 				var results []string
 				for {
-					var expr ast.Expr
-					var err error
-					r := func() (r any) {
-						defer func() { r = recover() }()
-						expr, err = d.Extract()
-						return nil
-					}()
-					if r != nil {
-						got := fmt.Sprint("panic: ", r)
-						if len(want) != 1 || got != want[0] {
-							t.Errorf("got %q\nwant %q", got, want)
-						}
-						return
-					}
+					expr, err := d.Extract()
 					if err == io.EOF {
 						break
 					}

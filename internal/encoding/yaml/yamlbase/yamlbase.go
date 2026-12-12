@@ -24,6 +24,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/literal"
@@ -236,4 +237,31 @@ func LabelStr(l ast.Label) string {
 		return s
 	}
 	return ""
+}
+
+// LineStarts returns the start offset of each line in src, for
+// [token.File.SetLines]. Lines end at LF, CR, or CRLF, and with
+// yaml11Breaks also at NEL, LS, or PS, so that a decoder can count
+// lines as its parser does.
+func LineStarts(src []byte, yaml11Breaks bool) []int {
+	var lines []int
+	next := 0 // the start of the line to add, or -1
+	for i := 0; i < len(src); {
+		if next >= 0 {
+			lines = append(lines, next)
+			next = -1
+		}
+		r, size := utf8.DecodeRune(src[i:])
+		i += size
+		switch {
+		case r == '\r' && i < len(src) && src[i] == '\n':
+			i++
+			next = i
+		case r == '\r', r == '\n':
+			next = i
+		case yaml11Breaks && (r == '\u0085' || r == '\u2028' || r == '\u2029'):
+			next = i
+		}
+	}
+	return lines
 }

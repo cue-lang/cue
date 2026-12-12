@@ -727,8 +727,6 @@ func (n *nodeContext) doDisjunct(c Conjunct, m defaultMode, mode runMode, orig *
 	}
 	d.scheduleConjunct(c, c.CloseInfo)
 
-	oc.unlinkOverlay()
-
 	// Disjunctions nested in d must not inherit the default mode of n, which
 	// crossProduct combines with theirs once d is evaluated.
 	d.defaultMode = maybeDefault

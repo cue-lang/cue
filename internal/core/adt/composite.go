@@ -209,8 +209,6 @@ type Vertex struct {
 	//   eval: *,   BaseValue: *   -- finalized
 	//
 	state *nodeContext
-	// TODO: move to nodeContext.
-	overlay *Vertex
 
 	// origin, for the root of an instance and its copies, records what the
 	// root was made from; see [Vertex.ImportTemplate] and [Vertex.RootInfo].

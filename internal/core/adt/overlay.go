@@ -62,8 +62,21 @@ type overlayContext struct {
 
 	// vertexMap maps original Vertex values to their cloned counterparts.
 	// This is used to update the Vertex values in Environment values.
-	// The overlay for a vertex v can be obtained by looking up v.overlay.
+	// Use [overlayContext.cloneOf] for the clone made by this context.
 	vertexMap vertexMap
+
+	// seed holds the entries vertexMap started with, which map to clones
+	// made by earlier overlay contexts.
+	seed vertexMap
+}
+
+// cloneOf returns the clone of v made by ctx, or nil if it made none.
+func (ctx *overlayContext) cloneOf(v *Vertex) *Vertex {
+	c := ctx.vertexMap.get(v)
+	if c == nil || c == ctx.seed.get(v) {
+		return nil
+	}
+	return c
 }
 
 // A vertexMap maps original Vertex values to their clones. Nearly all
@@ -206,6 +219,7 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 	// clone below, where it seeds the vertexMap of any later disjunct that
 	// uses the clone as its basis. Cloning is much cheaper than inserting
 	// each entry into a new map.
+	ctx.seed = root.vertexMap
 	ctx.vertexMap = root.vertexMap
 	ctx.vertexMap.more = maps.Clone(ctx.vertexMap.more)
 
@@ -216,7 +230,7 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 	ctx.root = v
 
 	for v := range ctx.vertexMap.origs() {
-		v = v.overlay
+		v = ctx.cloneOf(v)
 		if v == nil {
 			// Skip vertices copied from root.vertexMap that weren't cloned.
 			continue
@@ -246,21 +260,6 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 	return v.state
 }
 
-// unlinkOverlay unlinks helper pointers. This should be done after the
-// evaluation of a disjunct is complete. Keeping the linked pointers around
-// will allow for dereferencing a vertex to its overlay, which, in turn,
-// allows a disjunct to refer to parents vertices of the disjunct that
-// recurse into the disjunct.
-//
-// TODO(perf): consider using generation counters.
-func (ctx *overlayContext) unlinkOverlay() {
-	for orig := range ctx.vertexMap.origs() {
-		if orig.overlay != nil {
-			orig.overlay = nil
-		}
-	}
-}
-
 // cloneVertex copies the contents of x into a new Vertex.
 //
 // It copies all Arcs, Conjuncts, and Structs, recursively.
@@ -271,15 +270,14 @@ func (ctx *overlayContext) unlinkOverlay() {
 // to eliminate disjunctions pre-copy based on discriminator fields and what
 // have you. This is not unlikely to eliminate
 func (ctx *overlayContext) cloneVertex(x *Vertex) *Vertex {
-	if x.overlay != nil {
-		return x.overlay
+	if v := ctx.cloneOf(x); v != nil {
+		return v
 	}
 
 	// TODO(mem-mgmt): use free list for Vertex allocation.
 	v := &Vertex{}
 	*v = *x
 	ctx.vertexMap.set(x, v)
-	x.overlay = v
 
 	v.Conjuncts = slices.Clip(v.Conjuncts)
 	v.arcIndex = nil // v gets its own arcs below

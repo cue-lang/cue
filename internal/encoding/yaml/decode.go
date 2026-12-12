@@ -113,11 +113,12 @@ func newDecoder(filename string, b []byte) *decoder {
 	// in some edge cases, so we pretend that there's an extra newline
 	// so that we don't panic when handling such a position.
 	tokFile := token.NewFile(filename, 0, len(b)+1)
-	tokFile.SetLinesForContent(b)
+	lines := yamlbase.LineStarts(b, true)
+	tokFile.SetLines(lines)
 	return &decoder{
 		src:         b,
 		tokFile:     tokFile,
-		tokLines:    append(tokFile.Lines(), len(b)),
+		tokLines:    append(lines, len(b)),
 		yamlDecoder: *yaml.NewDecoder(bytes.NewReader(b)),
 		lastOffset:  -1,
 		// TODO: for a streaming decoder we'll need to remove this

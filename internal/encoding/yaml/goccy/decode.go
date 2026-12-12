@@ -150,8 +150,9 @@ func NewDecoder(filename string, b []byte) *decoder {
 	// Note that we add an extra byte to the file size as some positions
 	// may point just past the end of the input in edge cases.
 	tokFile := token.NewFile(filename, 0, len(b)+1)
-	tokFile.SetLinesForContent(b)
-	lines := append(tokFile.Lines(), len(b))
+	lines := yamlbase.LineStarts(b, false)
+	tokFile.SetLines(lines)
+	lines = append(lines, len(b))
 	tokens := normalizeMergeKeys(fixCommentCRLFLines(ylexer.Tokenize(string(b)), b, lines))
 	return &decoder{
 		src:        b,

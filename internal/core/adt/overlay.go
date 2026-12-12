@@ -385,7 +385,6 @@ func (ctx *overlayContext) cloneScheduler(dst, src *nodeContext) {
 
 	ds.running = ss.running
 	ds.completed = ss.completed
-	ds.needs = ss.needs
 	ds.provided = ss.provided
 	ds.counters = ss.counters
 	// deferred is not carried over: a disjunct scheduling one more

@@ -263,12 +263,9 @@ type scheduler struct {
 	// completed is bit set of completed states.
 	completed condition
 
-	// needs specifies all the states needed to complete tasks in this scheduler.
-	needs condition
-
 	// provided specifies all the states that are provided by tasks added
 	// to this scheduler.
-	provided condition // TODO: rename to "provides"? To be consistent with "needs".
+	provided condition // TODO: rename to "provides"?
 
 	// frozen indicates all states that are frozen. These bits should be checked
 	// before making a node more specific.
@@ -628,11 +625,6 @@ func (b taskBlock) pending() bool { return b.current() && b.task.blockedOn != ni
 // addBlocking registers t as blocked on s for the conditions in
 // t.blockCondition, both on s itself and on the context-wide queue.
 func (s *scheduler) addBlocking(t *task) {
-	// TODO: this line causes the scheduler state to fail if tasks are blocking
-	// on it. Is this desirable? At the very least we should then ensure that
-	// the scheduler where the tasks originate from will fail in that case.
-	s.needs |= t.blockCondition
-
 	t.blockedOn = s
 	s.blocking = append(s.blocking, t)
 

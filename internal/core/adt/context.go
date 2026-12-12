@@ -138,10 +138,6 @@ type OpContext struct {
 	// defID; see [OpContext.getNextDefID]. Index 0 is unused.
 	containments []containment
 
-	// sawOpened is set once a reference opened with the postfix ... operator
-	// was added to any node; see [nodeContext.underOpened].
-	sawOpened bool
-
 	// containsDefIDVisited is scratch space for [nodeContext.containsDefIDRec]:
 	// the replacement sources it has already explored within a single
 	// [nodeContext.containsDefID] call. The buffer is reused across calls.
@@ -264,13 +260,6 @@ type OpContext struct {
 	// structural cycle errors.
 	vertex *Vertex
 
-	// lookupPendingParent is set by [Vertex.lookup] in attemptOnly mode when
-	// a field was not found but a parent task may still produce it.
-	// [processResolver] clears it before resolving and uses it to requeue,
-	// saving and restoring the previous value as resolving may recursively
-	// run other resolver tasks.
-	lookupPendingParent bool
-
 	// finalizeDepth counts the evaluations in progress which were started
 	// via [Vertex.Finalize], [Vertex.Unify], or the CompleteArcs methods.
 	finalizeDepth int
@@ -335,6 +324,17 @@ type OpContext struct {
 	// as an error if this is true.
 	// TODO: strictly separate validators and functions.
 	isValidator bool
+
+	// sawOpened is set once a reference opened with the postfix ... operator
+	// was added to any node; see [nodeContext.underOpened].
+	sawOpened bool
+
+	// lookupPendingParent is set by [Vertex.lookup] in attemptOnly mode when
+	// a field was not found but a parent task may still produce it.
+	// [processResolver] clears it before resolving and uses it to requeue,
+	// saving and restoring the previous value as resolving may recursively
+	// run other resolver tasks.
+	lookupPendingParent bool
 
 	overlays []overlayFrame
 

@@ -1747,37 +1747,50 @@ func (x *Function) scheduleDefaultCheck(c *OpContext, env *Environment) *Bottom 
 	return x.checkDefaults(c, env)
 }
 
+// checkingDefaults marks an entry of [OpContext.funcDefaults] whose check is
+// running.
+var checkingDefaults = &Bottom{}
+
 // checkDefaults checks each declared parameter default against its
 // parameter's constraint, evaluated in the closure environment, where a call
-// evaluates them too. The check runs once per literal and closure. A default
-// that is not resolvable — an incomplete value, or a cycle, as for a default
-// that calls its own function — leaves the check undone: the call that omits
-// the parameter reports the incompleteness or the cycle. A default that is
-// itself an error, or that conflicts with the constraint, is reported at the
-// default's position.
+// evaluates them too. The check runs once per literal and closure, and later
+// calls return its outcome, so that every holder of the literal reports it. A
+// default that is not resolvable — an incomplete value, or a cycle, as for a
+// default that calls its own function — leaves the check undone: the call that
+// omits the parameter reports the incompleteness or the cycle. A default that
+// is itself an error, or that conflicts with the constraint, is reported at
+// the default's position.
 func (x *Function) checkDefaults(c *OpContext, env *Environment) *Bottom {
 	key := funcAnchorKey{fn: x, funcEnvKey: env.funcKey(c)}
-	if c.checkingDefaults[key] || c.funcDefaultsChecked[key] {
-		return nil
+	if b, ok := c.funcDefaults[key]; ok {
+		if b == checkingDefaults {
+			return nil
+		}
+		return b
 	}
-	if c.checkingDefaults == nil {
-		c.checkingDefaults = map[funcAnchorKey]bool{}
-		c.funcDefaultsChecked = map[funcAnchorKey]bool{}
+	if c.funcDefaults == nil {
+		c.funcDefaults = map[funcAnchorKey]*Bottom{}
 	}
-	c.checkingDefaults[key] = true
-	defer delete(c.checkingDefaults, key)
-	c.funcDefaultsChecked[key] = true
+	c.funcDefaults[key] = checkingDefaults
+	defer func() {
+		// A check that does not complete, as when it yields, is not recorded.
+		if c.funcDefaults[key] == checkingDefaults {
+			delete(c.funcDefaults, key)
+		}
+	}()
 
+	var b *Bottom
 	for i := range x.Params {
 		p := &x.Params[i]
 		if p.Default == nil || p.Value == nil {
 			continue
 		}
-		if b := c.checkFuncParamDefault(env, i, p); b != nil {
-			return b
+		if b = c.checkFuncParamDefault(env, i, p); b != nil {
+			break
 		}
 	}
-	return nil
+	c.funcDefaults[key] = b
+	return b
 }
 
 // uncheckableDefault reports whether b leaves a default check undone rather

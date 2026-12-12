@@ -251,18 +251,9 @@ type OpContext struct {
 	funcTypePairs  map[[2]FuncType]bool
 	funcTypeActive map[[2]*Function]bool
 
-	// checkingDefaults tracks the function literals, per closure, whose
-	// declared parameter defaults are being checked against their constraints
-	// (see [Function.checkDefaults]). The check runs outside any call, so a
-	// default that calls the function itself would re-enter it; re-entry for
-	// a closure already on this set leaves the check undone, and the call
-	// that omits the parameter reports the cycle.
-	checkingDefaults map[funcAnchorKey]bool
-
-	// funcDefaultsChecked records the closures whose parameter defaults have
-	// been checked (see [Function.checkDefaults]), so that the check runs
-	// once per closure.
-	funcDefaultsChecked map[funcAnchorKey]bool
+	// funcDefaults records the outcome of [Function.checkDefaults] per
+	// function literal and closure, or [checkingDefaults] while it runs.
+	funcDefaults map[funcAnchorKey]*Bottom
 
 	// Source node associated with the CUE operation, if any.
 	// When nil, created nodes like [Bool] may use sentinels to avoid allocations.

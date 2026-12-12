@@ -888,8 +888,10 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 	// nothing a default refers to is still in flight; see
 	// [Function.scheduleDefaultCheck]. An error is placed on the vertex that
 	// holds the literal, making the function value itself the error, and
-	// recorded on this node like any other child error.
-	for _, chk := range n.funcDefaultChecks {
+	// recorded on this node like any other child error. Evaluating a default
+	// may append checks for other holders, so the length is read each time.
+	for i := 0; i < len(n.funcDefaultChecks); i++ {
+		chk := n.funcDefaultChecks[i]
 		b := chk.fn.checkDefaults(n.ctx, chk.env)
 		if b == nil {
 			continue

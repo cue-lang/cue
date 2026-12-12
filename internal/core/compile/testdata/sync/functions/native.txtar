@@ -246,29 +246,24 @@ declarationCheck: {
 		}
 		unsharedBefore: {
 			g: f & __no_sharing
-			// The literal evaluated after the unshared copy is not an error.
 			f: func(a: int = "x") -> int: 1
 		}
 		unsharedAfter: {
 			f: func(a: int = "x") -> int: 1
-			// The unshared copy of an already checked literal is not an error.
 			g: f & __no_sharing
 		}
 		// Evaluating a default reaches another holder of the same literal.
 		viaDefaultBefore: {
 			a: f: func(x: _ = b, y: int = "x") -> int: 1
-			// The unshared copy reached while checking the literal is not an error.
 			b: g: a.f & __no_sharing
 		}
 		viaDefaultAfter: {
 			b: g: a.f & __no_sharing
-			// The literal reached while checking its unshared copy is not an error.
 			a: f: func(x: _ = b, y: int = "x") -> int: 1
 		}
 		// The erroneous disjunct is eliminated, leaving null.
 		disjunctionBefore: {
 			g: f | null
-			// The literal evaluated after the disjunct is not an error.
 			f: func(a: int = "x") -> int: 1
 		}
 		disjunctionAfter: {
@@ -277,7 +272,6 @@ declarationCheck: {
 		}
 		defaultDisjunctionBefore: {
 			g: *f | null
-			// The literal evaluated after the default disjunct is not an error.
 			f: func(a: int = "x") -> int: 1
 		}
 		defaultDisjunctionAfter: {

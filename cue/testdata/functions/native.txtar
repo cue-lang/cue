@@ -252,40 +252,41 @@ declarationCheck: {
 		}
 		unsharedBefore: {
 			g: f & __no_sharing @test(err, code=eval, contains="invalid default for parameter a")
-			// The literal evaluated after the unshared copy is not an error.
-			f: func(a: int = "x") -> int: 1 @test(debugCheck, "(func){ func(a: int = \"x\") -> int: 1 }", incorrect) @test(err:todo, code=eval, contains="invalid default for parameter a")
+			f: func(a: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter a")
 		}
 		unsharedAfter: {
 			f: func(a: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter a")
-			// The unshared copy of an already checked literal is not an error.
-			g: f & __no_sharing @test(debugCheck, "(func){ func(a: int = \"x\") -> int: 1 }", incorrect) @test(err:todo, code=eval, contains="invalid default for parameter a")
+			g: f & __no_sharing @test(err, code=eval, contains="invalid default for parameter a")
 		}
 		// Evaluating a default reaches another holder of the same literal.
 		viaDefaultBefore: {
 			a: f: func(x: _ = b, y: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter y")
-			// The unshared copy reached while checking the literal is not an error.
-			b: g: a.f & __no_sharing @test(debugCheck, "(func){ func(x: _ = 〈1;b〉, y: int = \"x\") -> int: 1 }", incorrect) @test(err:todo, code=eval, contains="invalid default for parameter y")
+			b: g: a.f & __no_sharing @test(err, code=eval, contains="invalid default for parameter y")
 		}
 		viaDefaultAfter: {
 			b: g: a.f & __no_sharing @test(err, code=eval, contains="invalid default for parameter y")
-			// The literal reached while checking its unshared copy is not an error.
-			a: f: func(x: _ = b, y: int = "x") -> int: 1 @test(debugCheck, "(func){ func(x: _ = 〈1;b〉, y: int = \"x\") -> int: 1 }", incorrect) @test(err:todo, code=eval, contains="invalid default for parameter y")
+			a: f: func(x: _ = b, y: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter y")
 		}
 		// The erroneous disjunct is eliminated, leaving null.
 		disjunctionBefore: {
 			g: f | null @test(eq:todo, null) @test(debug, """
 				(null){ |((_|_){
 				    // [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
-				    //     in.cue:283:21
-				    //     in.cue:283:15
+				    //     in.cue:278:21
+				    //     in.cue:278:15
 				  }, (null){ null }) }
 				""")
-			// The literal evaluated after the disjunct is not an error.
-			f: func(a: int = "x") -> int: 1 @test(debugCheck, "(func){ func(a: int = \"x\") -> int: 1 }", incorrect) @test(err:todo, code=eval, contains="invalid default for parameter a")
+			f: func(a: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter a")
 		}
 		disjunctionAfter: {
 			f: func(a: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter a")
-			g: f | null @test(eq:todo, null) @test(debug, "((null|func)){ |((func){ func(a: int = \"x\") -> int: 1 }, (null){ null }) }")
+			g: f | null @test(eq:todo, null) @test(debug, """
+				(null){ |((_|_){
+				    // [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
+				    //     in.cue:281:21
+				    //     in.cue:281:15
+				  }, (null){ null }) }
+				""")
 		}
 		defaultDisjunctionBefore: {
 			g: *f | null @test(eq:todo, null) @test(debug, """
@@ -295,12 +296,17 @@ declarationCheck: {
 				    //     in.cue:298:15
 				  }, (null){ null }) }
 				""")
-			// The literal evaluated after the default disjunct is not an error.
-			f: func(a: int = "x") -> int: 1 @test(debugCheck, "(func){ func(a: int = \"x\") -> int: 1 }", incorrect) @test(err:todo, code=eval, contains="invalid default for parameter a")
+			f: func(a: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter a")
 		}
 		defaultDisjunctionAfter: {
 			f: func(a: int = "x") -> int: 1 @test(err, code=eval, contains="invalid default for parameter a")
-			g: *f | null @test(eq:todo, null) @test(debug, "((null|func)){ |(*(func){ func(a: int = \"x\") -> int: 1 }, (null){ null }) }")
+			g: *f | null @test(eq:todo, null) @test(debug, """
+				(null){ |(*(_|_){
+				    // [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
+				    //     in.cue:301:21
+				    //     in.cue:301:15
+				  }, (null){ null }) }
+				""")
 		}
 	}
 }
@@ -908,126 +914,144 @@ admission: {
     ./in.cue:249:21
     ./in.cue:249:15
 [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
-    ./in.cue:255:21
-    ./in.cue:255:15
+    ./in.cue:254:21
+    ./in.cue:254:15
 [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
-    ./in.cue:258:21
-    ./in.cue:258:15
-[eval] invalid default for parameter y: conflicting values "x" and int (mismatched types string and int):
-    ./in.cue:264:34
-    ./in.cue:264:28
-[eval] invalid default for parameter y: conflicting values "x" and int (mismatched types string and int):
-    ./in.cue:271:34
-    ./in.cue:271:28
+    ./in.cue:254:21
+    ./in.cue:254:15
 [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
-    ./in.cue:286:21
-    ./in.cue:286:15
+    ./in.cue:257:21
+    ./in.cue:257:15
+[eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:257:21
+    ./in.cue:257:15
+[eval] invalid default for parameter y: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:262:34
+    ./in.cue:262:28
+[eval] invalid default for parameter y: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:262:34
+    ./in.cue:262:28
+[eval] invalid default for parameter y: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:267:34
+    ./in.cue:267:28
+[eval] invalid default for parameter y: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:267:34
+    ./in.cue:267:28
+[eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:278:21
+    ./in.cue:278:15
+[eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:281:21
+    ./in.cue:281:15
+[eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
+    ./in.cue:298:21
+    ./in.cue:298:15
 [eval] invalid default for parameter a: conflicting values "x" and int (mismatched types string and int):
     ./in.cue:301:21
     ./in.cue:301:15
 [eval] scoping.parameter.omitted: missing argument b:
-    ./in.cue:327:12
+    ./in.cue:333:12
 [eval] scoping.returnType.bad: invalid value 50 (out of bound <10):
-    ./in.cue:340:10
-    ./in.cue:343:13
+    ./in.cue:346:10
+    ./in.cue:349:13
 [eval] scoping.returnConstraint: conflicting values 1 and string (mismatched types int and string):
-    ./in.cue:346:31
-    ./in.cue:346:39
+    ./in.cue:352:31
+    ./in.cue:352:39
 [structural_cycle] cycles.direct.out: structural cycle:
-    ./in.cue:389:29
+    ./in.cue:395:29
 [structural_cycle] cycles.mutual.out: structural cycle:
-    ./in.cue:394:29
-[structural_cycle] cycles.fibonacci.out: structural cycle:
     ./in.cue:400:29
+[structural_cycle] cycles.fibonacci.out: structural cycle:
+    ./in.cue:406:29
 cycles.fibonacci.out: structural cycle:
-    ./in.cue:400:40
+    ./in.cue:406:40
 [structural_cycle] cycles.ackermann.out: structural cycle:
-    ./in.cue:405:37
+    ./in.cue:411:37
 [structural_cycle] cycles.selfApply.omega: structural cycle:
-    ./in.cue:415:22
+    ./in.cue:421:22
 [structural_cycle] cycles.selfApply.out: structural cycle:
-    ./in.cue:419:38
+    ./in.cue:425:38
 [structural_cycle] cycles.selfApply.fact5: structural cycle:
-    ./in.cue:419:38
+    ./in.cue:425:38
 [structural_cycle] cycles.selfApply.factLet: structural cycle:
-    ./in.cue:434:25
+    ./in.cue:440:25
 [structural_cycle] cycles.selfApply.factDeep: structural cycle:
-    ./in.cue:444:28
+    ./in.cue:450:28
 [structural_cycle] 2 errors in empty disjunction::
-    ./in.cue:461:29
+    ./in.cue:467:29
 structural cycle:
-    ./in.cue:461:29
+    ./in.cue:467:29
 2 errors in empty disjunction::
-    ./in.cue:461:38
+    ./in.cue:467:38
 structural cycle:
-    ./in.cue:461:38
+    ./in.cue:467:38
 cycles.disjunct.bad: 4 errors in empty disjunction::
-    ./in.cue:462:8
+    ./in.cue:468:8
 [incomplete] disjunction.ambiguous.out: cannot call h: unresolved disjunction func(a: int) -> int: ... | func(a: int) -> int: ... (type func):
-    ./in.cue:540:8
+    ./in.cue:546:8
 [incomplete] disjunction.builtins.out: cannot call h: unresolved disjunction strings.ToUpper | strings.ToLower (type func):
-    ./in.cue:560:8
+    ./in.cue:566:8
 [incomplete] disjunction.mixed.out: cannot call h: unresolved disjunction func(a: int) -> int: ... | 1 (type (int|func)):
-    ./in.cue:564:8
+    ./in.cue:570:8
 [eval] conflicting values 2 and 1:
-    ./in.cue:569:12
-    ./in.cue:569:16
+    ./in.cue:575:12
+    ./in.cue:575:16
 [incomplete] disjunction.callee.incomplete.out: cannot call non-concrete value x (type _):
-    ./in.cue:572:9
+    ./in.cue:578:9
 [incomplete] incompleteArgs.x: undefined field: q:
-    ./in.cue:620:9
-    ./in.cue:619:2
+    ./in.cue:626:9
+    ./in.cue:625:2
 [incomplete] incompleteArgs.z: undefined field: q:
-    ./in.cue:623:11
-    ./in.cue:619:2
+    ./in.cue:629:11
+    ./in.cue:625:2
 [eval] declarations.open.bad: cannot call function without implementation:
-    ./in.cue:662:8
+    ./in.cue:668:8
 [eval] partial.missing: missing argument c:
-    ./in.cue:698:11
+    ./in.cue:704:11
 [eval] partial.oob: invalid value 50 (out of bound <10):
-    ./in.cue:701:27
-    ./in.cue:703:18
+    ./in.cue:707:27
+    ./in.cue:709:18
 [eval] partial.tooMany: too many positional arguments in function call:
-    ./in.cue:707:11
+    ./in.cue:713:11
 [structural_cycle] partial.recOut: structural cycle:
-    ./in.cue:711:31
+    ./in.cue:717:31
 [eval] partial.conflictArgs: conflicting values func(a: int, b: int, c: int) -> int: ... and func(a: int, b: int, c: int) -> int: ...:
-    ./in.cue:670:7
+    ./in.cue:676:7
 [eval] partial.conflictPlain: conflicting values func(a: int, b: int, c: int) -> int: ... and func(a: int, b: int, c: int) -> int: ...:
-    ./in.cue:670:7
-    ./in.cue:723:17
+    ./in.cue:676:7
+    ./in.cue:729:17
 [eval] partial.conflictEqual: conflicting values func(a: int, b: int, c: int) -> int: ... and func(a: int, b: int, c: int) -> int: ...:
-    ./in.cue:670:7
+    ./in.cue:676:7
 [eval] partial.conflictBuiltin: conflicting values func(g: _, x: _) -> _: ... and func(g: _, x: _) -> _: ...:
-    ./in.cue:734:19
+    ./in.cue:740:19
 [eval] disjunctEnv.defaults.x: 2 errors in empty disjunction:
 disjunctEnv.defaults.x.j: conflicting values 1 and 2:
-    ./in.cue:765:16
-    ./in.cue:766:9
+    ./in.cue:771:16
+    ./in.cue:772:9
 invalid default for parameter a: invalid value 9 (out of bound <5):
-    ./in.cue:764:32
-    ./in.cue:764:27
-    ./in.cue:765:25
+    ./in.cue:770:32
+    ./in.cue:770:27
+    ./in.cue:771:25
 [eval] disjunctEnv.defaults.x: 2 errors in empty disjunction:
 disjunctEnv.defaults.x.j: conflicting values 1 and 2:
-    ./in.cue:765:16
-    ./in.cue:766:9
+    ./in.cue:771:16
+    ./in.cue:772:9
 invalid default for parameter a: invalid value 9 (out of bound <5):
-    ./in.cue:764:32
-    ./in.cue:764:27
-    ./in.cue:765:25
+    ./in.cue:770:32
+    ./in.cue:770:27
+    ./in.cue:771:25
 [eval] invalid default for parameter n: conflicting values "b" and "a":
-    ./in.cue:817:39
-    ./in.cue:817:33
+    ./in.cue:823:39
+    ./in.cue:823:33
 [eval] invalid default for parameter n: conflicting values "b" and "a":
-    ./in.cue:817:39
-    ./in.cue:817:33
+    ./in.cue:823:39
+    ./in.cue:823:33
 [eval] admission.bad: parameter b of function accepts string, but its signature requires int:
-    ./in.cue:836:12
-    ./in.cue:832:7
+    ./in.cue:842:12
+    ./in.cue:838:7
 [eval] admission.gBad: parameter n of function accepts string, but its signature requires int:
-    ./in.cue:843:13
-    ./in.cue:840:8
+    ./in.cue:849:13
+    ./in.cue:846:8
 -- out/eval/stats --
 Leaks:  94
 Freed:  1722

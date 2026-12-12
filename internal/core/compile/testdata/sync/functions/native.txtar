@@ -233,6 +233,58 @@ declarationCheck: {
 		alone:  make("x")(1)
 		nested: make(make("x")(1))()
 	}
+	// Every field holding the literal reports the invalid default, whatever
+	// the field order and whether the literal is shared.
+	holders: {
+		refBefore: {
+			g: f
+			f: func(a: int = "x") -> int: 1
+		}
+		refAfter: {
+			f: func(a: int = "x") -> int: 1
+			g: f
+		}
+		unsharedBefore: {
+			g: f & __no_sharing
+			// The literal evaluated after the unshared copy is not an error.
+			f: func(a: int = "x") -> int: 1
+		}
+		unsharedAfter: {
+			f: func(a: int = "x") -> int: 1
+			// The unshared copy of an already checked literal is not an error.
+			g: f & __no_sharing
+		}
+		// Evaluating a default reaches another holder of the same literal.
+		viaDefaultBefore: {
+			a: f: func(x: _ = b, y: int = "x") -> int: 1
+			// The unshared copy reached while checking the literal is not an error.
+			b: g: a.f & __no_sharing
+		}
+		viaDefaultAfter: {
+			b: g: a.f & __no_sharing
+			// The literal reached while checking its unshared copy is not an error.
+			a: f: func(x: _ = b, y: int = "x") -> int: 1
+		}
+		// The erroneous disjunct is eliminated, leaving null.
+		disjunctionBefore: {
+			g: f | null
+			// The literal evaluated after the disjunct is not an error.
+			f: func(a: int = "x") -> int: 1
+		}
+		disjunctionAfter: {
+			f: func(a: int = "x") -> int: 1
+			g: f | null
+		}
+		defaultDisjunctionBefore: {
+			g: *f | null
+			// The literal evaluated after the default disjunct is not an error.
+			f: func(a: int = "x") -> int: 1
+		}
+		defaultDisjunctionAfter: {
+			f: func(a: int = "x") -> int: 1
+			g: *f | null
+		}
+	}
 }
 
 scoping: {
@@ -947,6 +999,56 @@ admission: {
       ok: 〈0;make〉(2)()
       alone: 〈0;make〉("x")(1)
       nested: 〈0;make〉(〈0;make〉("x")(1))()
+    }
+    holders: {
+      refBefore: {
+        g: 〈0;f〉
+        f: func(a: int = "x") -> int: 1
+      }
+      refAfter: {
+        f: func(a: int = "x") -> int: 1
+        g: 〈0;f〉
+      }
+      unsharedBefore: {
+        g: (〈0;f〉 & _|_(no sharing))
+        f: func(a: int = "x") -> int: 1
+      }
+      unsharedAfter: {
+        f: func(a: int = "x") -> int: 1
+        g: (〈0;f〉 & _|_(no sharing))
+      }
+      viaDefaultBefore: {
+        a: {
+          f: func(x: _ = 〈1;b〉, y: int = "x") -> int: 1
+        }
+        b: {
+          g: (〈1;a〉.f & _|_(no sharing))
+        }
+      }
+      viaDefaultAfter: {
+        b: {
+          g: (〈1;a〉.f & _|_(no sharing))
+        }
+        a: {
+          f: func(x: _ = 〈1;b〉, y: int = "x") -> int: 1
+        }
+      }
+      disjunctionBefore: {
+        g: (〈0;f〉|null)
+        f: func(a: int = "x") -> int: 1
+      }
+      disjunctionAfter: {
+        f: func(a: int = "x") -> int: 1
+        g: (〈0;f〉|null)
+      }
+      defaultDisjunctionBefore: {
+        g: (*〈0;f〉|null)
+        f: func(a: int = "x") -> int: 1
+      }
+      defaultDisjunctionAfter: {
+        f: func(a: int = "x") -> int: 1
+        g: (*〈0;f〉|null)
+      }
     }
   }
   scoping: {

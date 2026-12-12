@@ -15,11 +15,14 @@
 package yaml_test
 
 import (
+	"fmt"
 	"io"
+	"maps"
 	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/encoding/yaml"
@@ -149,7 +152,9 @@ func TestDecoder(t *testing.T) {
 		yaml string
 		want []string
 
-		goccyErr bool // goccy rejects the input
+		goccyWant []string          // goccy's result, where it differs
+		goccyErr  bool              // goccy rejects the input
+		pos       map[string]string // line:column of each field label
 	}{{
 		name: "empty document",
 		yaml: ``,
@@ -310,6 +315,53 @@ list:
 	]
 	b: 1
 }`},
+	}, {
+		name: "lone CR line breaks",
+		yaml: "\r\r1",
+		// TODO: the yaml.v3 decoder panics.
+		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		goccyWant: []string{`1`},
+	}, {
+		name: "lone CR line breaks in a mapping",
+		yaml: "a: 1\rs:\r  - x\r",
+		// TODO: the yaml.v3 decoder panics.
+		want: []string{"panic: runtime error: index out of range [2] with length 2"},
+		goccyWant: []string{`{
+	a: 1
+	s: ["x"]
+}`},
+		// TODO: labels after a lone CR past the last LF have wrong positions.
+		pos: map[string]string{"a": "1:1", "s": "1:15"},
+	}, {
+		name: "mixed line breaks",
+		yaml: "a: 1\r\nb: 2\rc: 3\n",
+		want: []string{`{
+	a: 1
+	b: 2
+	c: 3
+}`},
+		// TODO: labels after a lone CR past the last LF have wrong positions.
+		pos: map[string]string{"a": "1:1", "b": "2:1", "c": "2:11"},
+	}, {
+		// yaml.v3 reads NEL, LS, and PS as line breaks, as YAML 1.1 did,
+		// and goccy reads them as content, as YAML 1.2 does.
+		name: "NEL line breaks",
+		yaml: "a: 1\u0085s:\u0085  - x\n",
+		// TODO: the yaml.v3 decoder panics.
+		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		goccyWant: []string{`{a: "1\u0085s:\u0085  - x"}`},
+	}, {
+		name: "LS line breaks",
+		yaml: "a: 1\u2028s:\u2028  - x\n",
+		// TODO: the yaml.v3 decoder panics.
+		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		goccyWant: []string{`{a: "1\u2028s:\u2028  - x"}`},
+	}, {
+		name: "PS line breaks",
+		yaml: "a: 1\u2029s:\u2029  - x\n",
+		// TODO: the yaml.v3 decoder panics.
+		want:      []string{"panic: runtime error: index out of range [2] with length 2"},
+		goccyWant: []string{`{a: "1\u2029s:\u2029  - x"}`},
 	}}
 
 	forEachImpl(t, func(t *testing.T, goccy bool) {
@@ -317,10 +369,27 @@ list:
 			t.Run(tc.name, func(t *testing.T) {
 				d := yaml.NewDecoder(tc.name, strings.NewReader(tc.yaml))
 				wantErr := goccy && tc.goccyErr
+				want := tc.want
+				if goccy && tc.goccyWant != nil {
+					want = tc.goccyWant
+				}
 
 				var results []string
 				for {
-					expr, err := d.Extract()
+					var expr ast.Expr
+					var err error
+					r := func() (r any) {
+						defer func() { r = recover() }()
+						expr, err = d.Extract()
+						return nil
+					}()
+					if r != nil {
+						got := fmt.Sprint("panic: ", r)
+						if len(want) != 1 || got != want[0] {
+							t.Errorf("got %q\nwant %q", got, want)
+						}
+						return
+					}
 					if err == io.EOF {
 						break
 					}
@@ -333,6 +402,20 @@ list:
 					if err != nil {
 						t.Fatalf("unexpected error: %v", err)
 					}
+					if tc.pos != nil {
+						pos := make(map[string]string)
+						ast.Walk(expr, func(n ast.Node) bool {
+							if f, ok := n.(*ast.Field); ok {
+								name, _, _ := ast.LabelName(f.Label)
+								p := f.Label.Pos()
+								pos[name] = fmt.Sprintf("%d:%d", p.Line(), p.Column())
+							}
+							return true
+						}, nil)
+						if !maps.Equal(pos, tc.pos) {
+							t.Errorf("label positions:\ngot  %v\nwant %v", pos, tc.pos)
+						}
+					}
 
 					b, err := format.Node(expr)
 					if err != nil {
@@ -341,14 +424,14 @@ list:
 					results = append(results, strings.TrimSpace(string(b)))
 				}
 
-				if len(results) != len(tc.want) {
+				if len(results) != len(want) {
 					t.Fatalf("got %d documents, want %d\nresults: %v\nwant: %v",
-						len(results), len(tc.want), results, tc.want)
+						len(results), len(want), results, want)
 				}
 
 				for i, got := range results {
-					if got != tc.want[i] {
-						t.Errorf("document %d:\ngot  %q\nwant %q", i, got, tc.want[i])
+					if got != want[i] {
+						t.Errorf("document %d:\ngot  %q\nwant %q", i, got, want[i])
 					}
 				}
 

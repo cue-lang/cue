@@ -24,7 +24,8 @@ func Parse(s string) (Config, error) {
 // The string may contain a comma-separated list of name=value pairs
 // for the fields of T. For a boolean field, a bare name means name=true.
 //
-// Boolean values are parsed via [strconv.ParseBool], and integers via [strconv.Atoi].
+// Boolean values are parsed via [strconv.ParseBool], and integers via
+// [strconv.ParseInt].
 func parse[T any](flags *T, env string) error {
 	// Collect the field indices and set the default values.
 	indexByName := make(map[string]int)
@@ -96,6 +97,10 @@ func parseValue(name string, kind reflect.Kind, str string) (val any, err error)
 		val, err = strconv.ParseBool(str)
 	case reflect.Int:
 		val, err = strconv.Atoi(str)
+	case reflect.Int8:
+		var n int64
+		n, err = strconv.ParseInt(str, 10, 8)
+		val = int8(n)
 	default:
 		panic(fmt.Errorf("unsupported kind %s", kind))
 	}

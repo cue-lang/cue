@@ -32,7 +32,7 @@ type Config struct {
 	//
 	//	0: no logging
 	//	1: logging
-	LogEval int
+	LogEval int8
 
 	// Sharing enables structure sharing.
 	Sharing bool `cuedebug:"default:true"`

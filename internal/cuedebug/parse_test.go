@@ -16,6 +16,7 @@ type testFlags struct {
 
 type testTypes struct {
 	IntDefault5 int `cuedebug:"default:5"`
+	Int8        int8
 }
 
 func success[T comparable](want T) func(t *testing.T, env string) {
@@ -126,6 +127,15 @@ var parseTests = []struct {
 	envVal:   "intdefault5=",
 	test: failure(testTypes{IntDefault5: 5},
 		`invalid int value for intdefault5: .*`),
+}, {
+	testName: "Int8Value",
+	envVal:   "int8=-12",
+	test:     success(testTypes{IntDefault5: 5, Int8: -12}),
+}, {
+	testName: "Int8Overflow",
+	envVal:   "int8=300",
+	test: failure(testTypes{IntDefault5: 5},
+		`invalid int8 value for int8: .*value out of range`),
 }}
 
 func TestParse(t *testing.T) {

@@ -998,13 +998,6 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 		n.computedFlatReplaceIDs = true
 		n.containsDefIDCache = nil
 
-		// Compute minimum 'to' value for early bailout optimization.
-		// Since flatReplaceIDs is sorted by 'to' in descending order,
-		// the last entry has the minimum value.
-		if len(n.flatReplaceIDs) > 0 {
-			n.minFlatReplaceIDTo = n.flatReplaceIDs[len(n.flatReplaceIDs)-1].to
-		}
-
 		if int64(len(n.flatReplaceIDs)) > c.stats.MaxRedirect {
 			c.stats.MaxRedirect = int64(len(n.flatReplaceIDs))
 		}
@@ -1020,7 +1013,7 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 		}
 		return p == node && (node != 0 || child == 0)
 	}
-	stop := min(node, n.minFlatReplaceIDTo)
+	stop := min(node, n.minFlatReplaceIDTo())
 	if child < stop {
 		return false
 	}
@@ -1070,6 +1063,16 @@ func (n *nodeContext) ancestorDefIDCache() map[uint64]bool {
 	return make(map[uint64]bool)
 }
 
+// minFlatReplaceIDTo returns the minimum 'to' value in
+// [nodeContext.flatReplaceIDs], or 0 if it is empty. As they are sorted by 'to'
+// in descending order, it is the last one.
+func (n *nodeContext) minFlatReplaceIDTo() defID {
+	if len(n.flatReplaceIDs) == 0 {
+		return 0
+	}
+	return n.flatReplaceIDs[len(n.flatReplaceIDs)-1].to
+}
+
 // containsDefIDRec reports whether node contains child, giving up below stop.
 func (n *nodeContext) containsDefIDRec(node, child, start, stop defID) bool {
 	c := n.ctx
@@ -1079,6 +1082,7 @@ func (n *nodeContext) containsDefIDRec(node, child, start, stop defID) bool {
 	// we maintain a cursor and scan linearly forwards through matches.
 	// This is O(H + R) total, where R is the number of redirects.
 	cursor := 0
+	minTo := n.minFlatReplaceIDTo()
 	for p := child; p != 0; {
 		if p == node {
 			return true
@@ -1087,9 +1091,9 @@ func (n *nodeContext) containsDefIDRec(node, child, start, stop defID) bool {
 			return false
 		}
 
-		// Early bailout: if p < minFlatReplaceIDTo, no replaceID entries
+		// Early bailout: if p < minTo, no replaceID entries
 		// can match p, so we can skip replacement scanning entirely.
-		if p >= n.minFlatReplaceIDTo {
+		if p >= minTo {
 			// Skip entries where 'to' > p.
 			for cursor < len(n.flatReplaceIDs) && n.flatReplaceIDs[cursor].to > p {
 				cursor++
@@ -1554,7 +1558,6 @@ func (n *nodeContext) peekOpenByEllipsis() bool {
 			if !s.flat {
 				s.n.computedFlatReplaceIDs = false
 				s.n.flatReplaceIDs = s.n.flatReplaceIDs[:0]
-				s.n.minFlatReplaceIDTo = 0
 			}
 		}
 	}()

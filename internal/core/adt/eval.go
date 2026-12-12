@@ -327,10 +327,6 @@ type nodeTransient struct {
 	// valid. This means that we need to follow a different approach for freeing
 	// disjunctions.
 	isDisjunct bool
-
-	// minFlatReplaceIDTo is the minimum 'to' value in flatReplaceIDs, 0 if empty.
-	// It is listed here to pack with the fields above.
-	minFlatReplaceIDTo defID
 }
 
 // nodeBuffers holds what a recycled [nodeContext] keeps: the scheduler and

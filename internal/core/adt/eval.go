@@ -388,7 +388,6 @@ type nodeBuffers struct {
 	// disjuncts holds disjuncts that evaluated to a non-bottom value.
 	// TODO: come up with a better name.
 	disjuncts []*nodeContext
-	userErrs  []*Bottom
 }
 
 type nodeContextState struct {
@@ -601,7 +600,6 @@ func (b *nodeBuffers) reuse() {
 	b.conjunctInfo = reuse(b.conjunctInfo)
 	b.reqSets = reuse(b.reqSets)
 	b.disjunctions = reuse(b.disjunctions)
-	b.userErrs = reuse(b.userErrs)
 	b.disjuncts = reuse(b.disjuncts)
 }
 

@@ -37,7 +37,7 @@ func TestSizeof(t *testing.T) {
 		size uintptr
 	}{
 		{nodeContext{}, 888}, // allocated one at a time
-		{OpContext{}, 848},   // one per API call
+		{OpContext{}, 832},   // one per API call
 		{Vertex{}, 168},      // allocated one at a time
 		{task{}, 104},        // allocated in chunks
 		{Environment{}, 24},  // allocated one at a time

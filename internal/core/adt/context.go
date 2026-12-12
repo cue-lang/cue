@@ -260,10 +260,6 @@ type OpContext struct {
 	// structural cycle errors.
 	vertex *Vertex
 
-	// finalizeDepth counts the evaluations in progress which were started
-	// via [Vertex.Finalize], [Vertex.Unify], or the CompleteArcs methods.
-	finalizeDepth int
-
 	// finalizeID identifies the outermost [Vertex.Finalize] call while it
 	// evaluates a vertex, and is zero otherwise. See [Vertex.finalizedBy].
 	finalizeID uint64
@@ -312,11 +308,15 @@ type OpContext struct {
 	// inDetached indicates that inline structs evaluated in the current context
 	// should never be shared. This is the case, for instance, with the source
 	// for the for clause in a comprehension.
-	inDetached int
+	inDetached int32
 
 	// inValidator defines whether full evaluation need to be enforced, for
 	// instance when comparing against bottom.
-	inValidator int
+	inValidator int32
+
+	// finalizeDepth counts the evaluations in progress which were started
+	// via [Vertex.Finalize], [Vertex.Unify], or the CompleteArcs methods.
+	finalizeDepth int32
 
 	// The current call is a validator. A builtin may return a boolean false
 	// along with an error message describing a validation error. If the latter

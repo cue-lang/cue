@@ -655,15 +655,16 @@ func combineDefault2(a, b defaultMode, dropsDefaultA, dropsDefaultB bool) defaul
 // TODO(errors): the message lists only the errors from the last operand of
 // the disjunction.
 func (n *nodeContext) collectErrors(errs []*Bottom, code ErrorCode) *Bottom {
+	var disjunctErrs []*Bottom
 	for _, b := range errs {
 		if b != nil && b.Code != UserError {
-			n.disjunctErrs = append(n.disjunctErrs, b)
+			disjunctErrs = append(disjunctErrs, b)
 		}
 	}
 
 	b := &Bottom{
 		Code: code,
-		Err:  n.disjunctError(),
+		Err:  n.disjunctError(disjunctErrs),
 		Node: n.node,
 	}
 	return b

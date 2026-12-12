@@ -174,18 +174,19 @@ func combineDefault(a, b defaultMode) defaultMode {
 	return b
 }
 
-// disjunctError returns a compound error for a failed disjunction.
+// disjunctError returns a compound error for a failed disjunction, given the
+// errors of its eliminated disjuncts other than user errors.
 //
 // TODO(perf): the set of errors is now computed during evaluation. Eventually,
 // this could be done lazily.
-func (n *nodeContext) disjunctError() errors.Error {
+func (n *nodeContext) disjunctError(disjunctErrs []*Bottom) errors.Error {
 	ctx := n.ctx
 
 	// TODO: a disjunct with erroneous fields fails with its child error,
 	// which only holds the error of the first one. Report all of them, kept
 	// apart for selectErrors, without slowing down disjunctions which succeed.
 	// See structFields and the tests after it in disjunctions/errors.txtar.
-	disjuncts := selectErrors(n.disjunctErrs)
+	disjuncts := selectErrors(disjunctErrs)
 	var pos errors.Error
 
 	if len(n.userErrs) > 0 {

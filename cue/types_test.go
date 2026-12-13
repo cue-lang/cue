@@ -753,8 +753,15 @@ func TestError(t *testing.T) {
 	}}
 	for _, tc := range testCases {
 		cuetdtest.FullMatrix.Run(t, tc.value, func(t *testing.T, m *cuetdtest.M) {
-			err := getValue(m, tc.value).Lookup("v").Err()
+			v := getValue(m, tc.value).Lookup("v")
+			err := v.Err()
 			checkErr(t, err, tc.err, "Err")
+			// A value without an error needs no evaluation context.
+			if err == nil {
+				if n := testing.AllocsPerRun(10, func() { v.Err() }); n != 0 {
+					t.Errorf("Err allocated %v times, want 0", n)
+				}
+			}
 		})
 	}
 }
@@ -784,6 +791,10 @@ func TestNull(t *testing.T) {
 			gotBool := v.IsNull()
 			if wantBool != gotBool {
 				t.Fatalf("IsNull reported %v, but Null reported: %v", gotBool, err)
+			}
+			// A value which is done needs no evaluation context.
+			if n := testing.AllocsPerRun(10, func() { v.IsNull() }); n != 0 {
+				t.Errorf("IsNull allocated %v times, want 0", n)
 			}
 		})
 	}

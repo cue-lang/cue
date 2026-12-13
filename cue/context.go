@@ -507,6 +507,27 @@ func newContext(idx *runtime.Runtime) *adt.OpContext {
 	return adt.NewContext(idx, nil)
 }
 
+// lazyCtx holds an [adt.OpContext] which is only created once it is needed:
+// reading a value which is done needs none.
+type lazyCtx struct {
+	idx *runtime.Runtime
+	ctx *adt.OpContext
+}
+
+func (c *lazyCtx) get() *adt.OpContext {
+	if c.ctx == nil {
+		c.ctx = newContext(c.idx)
+	}
+	return c.ctx
+}
+
+// finalize finalizes v unless it is done already.
+func (c *lazyCtx) finalize(v *adt.Vertex) {
+	if !v.IsDone() {
+		v.Finalize(c.get())
+	}
+}
+
 func debugStr(ctx *adt.OpContext, v adt.Node) string {
 	return debug.NodeString(ctx, v, nil)
 }
@@ -518,15 +539,10 @@ func str(c *adt.OpContext, v adt.Node) string {
 // eval returns the evaluated value. This may not be the vertex.
 //
 // Deprecated: use [adt.OpContext.value].
-func (v Value) eval(ctx *adt.OpContext) adt.Value {
+func (v Value) eval(c *lazyCtx) adt.Value {
 	if v.v == nil {
 		panic("undefined value")
 	}
-	return manifest(ctx, v.v).DerefValue().Value()
-}
-
-// TODO: change from Vertex to Vertex.
-func manifest(ctx *adt.OpContext, v *adt.Vertex) *adt.Vertex {
-	v.Finalize(ctx)
-	return v
+	c.finalize(v.v)
+	return v.v.DerefValue().Value()
 }

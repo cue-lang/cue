@@ -365,16 +365,11 @@ func listAppendJSON(b []byte, l *Iterator) ([]byte, error) {
 
 func (v Value) getNum(k adt.Kind) (*adt.Num, errors.Error) {
 	v, _ = v.Default()
-	if num, _ := v.v.BaseValue.(*adt.Num); num != nil && k&v.Kind() != adt.BottomKind {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
-		return num, nil
+	c := lazyCtx{idx: v.idx}
+	if n, ok := v.eval(&c).(*adt.Num); ok && n.K&k != 0 {
+		return n, nil
 	}
-	ctx := v.ctx()
-	if err := v.checkKind(ctx, k); err != nil {
-		return nil, v.toErr(err)
-	}
-	n, _ := v.eval(ctx).(*adt.Num)
-	return n, nil
+	return nil, v.toErr(v.checkKind(&c, k))
 }
 
 // MantExp breaks x into its mantissa and exponent components and returns the
@@ -768,7 +763,7 @@ func remakeValue(base Value, env *adt.Environment, v adt.Expr) Value {
 	}
 	n := &adt.Vertex{Label: base.v.Label}
 	n.AddConjunct(adt.MakeRootConjunct(env, v))
-	n = manifest(base.ctx(), n)
+	n.Finalize(base.ctx())
 	n.Parent = base.v.Parent
 	return makeChildValue(base.parent(), n)
 }
@@ -866,7 +861,7 @@ func (v Value) appendJSON(ctx *adt.OpContext, b []byte) ([]byte, error) {
 	if v.v == nil {
 		return append(b, "null"...), nil
 	}
-	x := v.eval(ctx)
+	x := v.eval(&lazyCtx{ctx: ctx})
 
 	if _, ok := x.(adt.Resolver); ok {
 		return nil, marshalErrf(v, x, adt.IncompleteError, "value %q contains unresolved references", str(ctx, x))
@@ -1060,14 +1055,7 @@ func (v Value) Err() error {
 	if v.v == nil {
 		return v.toErr(errNotExists)
 	}
-	if v.v.IsDone() {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
-		if b := v.v.Bottom(); b != nil {
-			return v.toErr(b)
-		}
-		return nil
-	}
-	if err := v.checkKind(v.ctx(), adt.BottomKind); err != nil {
+	if err := v.checkKind(&lazyCtx{idx: v.idx}, adt.BottomKind); err != nil {
 		return v.toErr(err)
 	}
 	return nil
@@ -1199,11 +1187,11 @@ func (v Value) Exists() bool {
 // isKind reports whether a value matches a particular kind.
 // It is like checkKind, except that it doesn't construct an error value.
 // Note that when v is bottom, the method always returns false.
-func (v Value) isKind(ctx *adt.OpContext, want adt.Kind) bool {
+func (v Value) isKind(c *lazyCtx, want adt.Kind) bool {
 	if v.v == nil {
 		return false
 	}
-	x := v.eval(ctx)
+	x := v.eval(c)
 	if _, ok := x.(*adt.Bottom); ok {
 		return false
 	}
@@ -1221,12 +1209,12 @@ func (v Value) isKind(ctx *adt.OpContext, want adt.Kind) bool {
 
 // checkKind returns a bottom error if a value does not match a particular kind,
 // describing the reason why. Note that when v is bottom, it is always returned as-is.
-func (v Value) checkKind(ctx *adt.OpContext, want adt.Kind) *adt.Bottom {
+func (v Value) checkKind(c *lazyCtx, want adt.Kind) *adt.Bottom {
 	if v.v == nil {
 		return errNotExists
 	}
 	// TODO: use checkKind
-	x := v.eval(ctx)
+	x := v.eval(c)
 	if b, ok := x.(*adt.Bottom); ok {
 		return b
 	}
@@ -1234,7 +1222,7 @@ func (v Value) checkKind(ctx *adt.OpContext, want adt.Kind) *adt.Bottom {
 	if want != adt.BottomKind {
 		if k&want == adt.BottomKind {
 			return mkErr(x, "cannot use value %v (type %s) as %s",
-				ctx.Str(x), k, want)
+				adt.Formatter{X: x, R: c.idx}, k, want)
 		}
 		if !adt.IsConcrete(x) {
 			return mkErr(x, adt.IncompleteError, "non-concrete value %v", k)
@@ -1254,7 +1242,7 @@ func makeInt(v Value, x int64) Value {
 // number of fields, for bytes the number of bytes.
 func (v Value) Len() Value {
 	if v.v != nil {
-		switch x := v.eval(v.ctx()).(type) {
+		switch x := v.eval(&lazyCtx{idx: v.idx}).(type) {
 		case *adt.Vertex:
 			if x.IsList() {
 				n := &adt.Num{K: adt.IntKind}
@@ -1309,7 +1297,7 @@ func (v Value) List() (Iterator, error) {
 // listWith is like [Value.List], but using ctx.
 func (v Value) listWith(ctx *adt.OpContext) (Iterator, error) {
 	v, _ = v.Default()
-	if err := v.checkKind(ctx, adt.ListKind); err != nil {
+	if err := v.checkKind(&lazyCtx{ctx: ctx}, adt.ListKind); err != nil {
 		return Iterator{idx: v.idx, ctx: ctx}, v.toErr(err)
 	}
 	return v.mustList(ctx), nil
@@ -1324,11 +1312,7 @@ func (v Value) mustList(ctx *adt.OpContext) Iterator {
 // Null reports an error if v is not null.
 func (v Value) Null() error {
 	v, _ = v.Default()
-	if b, _ := v.v.BaseValue.(*adt.Null); b != nil {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
-		return nil
-	}
-	if err := v.checkKind(v.ctx(), adt.NullKind); err != nil {
+	if err := v.checkKind(&lazyCtx{idx: v.idx}, adt.NullKind); err != nil {
 		return v.toErr(err)
 	}
 	return nil
@@ -1337,78 +1321,56 @@ func (v Value) Null() error {
 // IsNull reports whether v is null.
 func (v Value) IsNull() bool {
 	v, _ = v.Default()
-	if v.v == nil {
-		return false
-	}
-	// In the happy path, avoid creating a new [OpContext], which is wasteful.
-	if _, ok := v.v.DerefValue().BaseValue.(*adt.Null); ok || v.v.IsDone() {
-		return ok
-	}
-	return v.isKind(v.ctx(), adt.NullKind)
+	return v.isKind(&lazyCtx{idx: v.idx}, adt.NullKind)
 }
 
 // Bool returns the bool value of v or false and an error if v is not a boolean.
 func (v Value) Bool() (bool, error) {
 	v, _ = v.Default()
-	if b, _ := v.v.BaseValue.(*adt.Bool); b != nil {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
+	c := lazyCtx{idx: v.idx}
+	if b, ok := v.eval(&c).(*adt.Bool); ok {
 		return b.B, nil
 	}
-	ctx := v.ctx()
-	if err := v.checkKind(ctx, adt.BoolKind); err != nil {
-		return false, v.toErr(err)
-	}
-	return v.eval(ctx).(*adt.Bool).B, nil
+	return false, v.toErr(v.checkKind(&c, adt.BoolKind))
 }
 
 // String returns the string value if v is a string or an error otherwise.
 // To stringify a CUE value into text form, use [cuelang.org/go/cue/format].
 func (v Value) String() (string, error) {
 	v, _ = v.Default()
-	if str, _ := v.v.BaseValue.(*adt.String); str != nil {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
-		return str.Str, nil
+	c := lazyCtx{idx: v.idx}
+	if s, ok := v.eval(&c).(*adt.String); ok {
+		return s.Str, nil
 	}
-	ctx := v.ctx()
-	if err := v.checkKind(ctx, adt.StringKind); err != nil {
-		return "", v.toErr(err)
-	}
-	return v.eval(ctx).(*adt.String).Str, nil
+	return "", v.toErr(v.checkKind(&c, adt.StringKind))
 }
 
 // Bytes returns a byte slice if v represents a list of bytes or an error
 // otherwise.
 func (v Value) Bytes() ([]byte, error) {
 	v, _ = v.Default()
-	switch val := v.v.BaseValue.(type) {
-	// In the happy path, avoid creating a new [OpContext], which is wasteful.
-	case *adt.Bytes:
-		return bytes.Clone(val.B), nil
-	case *adt.String:
-		return []byte(val.Str), nil
-	}
-	ctx := v.ctx()
-	switch x := v.eval(ctx).(type) {
+	c := lazyCtx{idx: v.idx}
+	switch x := v.eval(&c).(type) {
 	case *adt.Bytes:
 		return bytes.Clone(x.B), nil
 	case *adt.String:
 		return []byte(x.Str), nil
 	}
-	return nil, v.toErr(v.checkKind(ctx, adt.BytesKind|adt.StringKind))
+	return nil, v.toErr(v.checkKind(&c, adt.BytesKind|adt.StringKind))
 }
 
 // Reader returns a new Reader if v is a string or bytes type and an error
 // otherwise.
 func (v hiddenValue) Reader() (io.Reader, error) {
 	v, _ = v.Default()
-	ctx := v.ctx()
-	switch x := v.eval(ctx).(type) {
+	c := lazyCtx{idx: v.idx}
+	switch x := v.eval(&c).(type) {
 	case *adt.Bytes:
 		return bytes.NewReader(x.B), nil
 	case *adt.String:
 		return strings.NewReader(x.Str), nil
 	}
-	return nil, v.toErr(v.checkKind(ctx, adt.StringKind|adt.BytesKind))
+	return nil, v.toErr(v.checkKind(&c, adt.StringKind|adt.BytesKind))
 }
 
 // TODO: distinguish between optional, hidden, etc. Probably the best approach
@@ -1437,7 +1399,7 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 	// Allow scalar values if hidden or definition fields or patterns are requested.
 	case !o.omitHidden, !o.omitDefinitions, o.includePatterns:
 	default:
-		if err := v.checkKind(ctx, adt.StructKind); err != nil && !err.ChildError {
+		if err := v.checkKind(&lazyCtx{ctx: ctx}, adt.StructKind); err != nil && !err.ChildError {
 			return structValue{}, err
 		}
 	}

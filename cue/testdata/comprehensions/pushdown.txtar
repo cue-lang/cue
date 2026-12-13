@@ -1689,6 +1689,87 @@ issue4595: {
 		@test(err, at=#R.values.T.k, code=eval, contains="conflicting values")
 	}
 }
+-- issue4550.cue --
+import "strings"
+
+// The guard of a comprehension checks that X exists, and the comprehension
+// declares the field that X refers to. X exists, so X is unified with what
+// the comprehension gives that field, in every order of the fields.
+// https://cuelang.org/issue/4550
+issue4550: {
+	// A value that conflicts with X is an error.
+	conflict: {
+		@test(permute, count=6)
+		aux: {if X != _|_ {m: "xyz"}}
+		X: aux.m
+		X: "abc"
+		@test(err, at=X, code=eval, contains="conflicting values")
+	}
+	// A value that agrees with X leaves it as it is.
+	agree: {
+		@test(permute, count=6)
+		aux: {if X != _|_ {m: "abc"}}
+		X: aux.m
+		X: "abc"
+		@test(eq, {aux: m: "abc", X: "abc"})
+	}
+
+	// A struct adds its fields to X. The cases spell out the orders, as the
+	// result depends on whether the comprehension comes first.
+	addsField: {
+		referenceFirst: {
+			X: aux.m
+			X: {e: 1}
+			aux: {if X != _|_ {m: late: 1}}
+			@test(eq, {X: {late: 1, e: 1}, aux: m: late: 1})
+		}
+		contentFirst: {
+			X: {e: 1}
+			aux: {if X != _|_ {m: late: 1}}
+			X: aux.m
+			@test(eq, {X: {e: 1, late: 1}, aux: m: late: 1})
+		}
+		comprehensionFirst: {
+			aux: {if X != _|_ {m: late: 1}}
+			X: aux.m
+			X: {e: 1}
+			@test(eq, {aux: m: late: 1, X: {e: 1}}, incorrect)
+			@test(eq:todo, p=1, {aux: m: late: 1, X: {late: 1, e: 1}})
+		}
+		// The same with a guard that reads a field of X.
+		fieldGuard: {
+			@test(permute, count=6)
+			aux: {if X.e == 1 {m: late: 1}}
+			X: aux.m
+			X: {e: 1}
+			@test(eq, {aux: m: late: 1, X: {late: 1, e: 1}})
+		}
+	}
+
+	// X refers to the field through a builtin, and the field refers to X.
+	// The other declaration of X makes this reference cycle resolve.
+	builtin: {
+		referenceFirst: {
+			X: strings.ToLower(aux.m)
+			X: "abc"
+			aux: {if X != _|_ {m: X}}
+			@test(eq, {X: "abc", aux: m: "abc"})
+		}
+		contentFirst: {
+			X: "abc"
+			aux: {if X != _|_ {m: X}}
+			X: strings.ToLower(aux.m)
+			@test(eq, {X: "abc", aux: m: "abc"})
+		}
+		comprehensionFirst: {
+			aux: {if X != _|_ {m: X}}
+			X: strings.ToLower(aux.m)
+			X: "abc"
+			@test(err, at=X, code=cycle, incorrect)
+			@test(eq:todo, p=1, {aux: m: "abc", X: "abc"})
+		}
+	}
+}
 -- lateconjunct.cue --
 // A field that unifies a reference with content, as p does below, takes over
 // the conjuncts of the field it refers to. A conjunct that a comprehension
@@ -2237,6 +2318,16 @@ voidEliminationSuccess.derefDisj2.E.h: operand g of '!' not concrete (was bool):
     ./issue3935.cue:50:16
 [incomplete] issue4422.hosts: key value of dynamic field not yet known:
     ./issue4422.cue:22:11
+[cycle] issue4550.conflict.aux: circular dependency in evaluation of conditionals: X changed after evaluation:
+    ./issue4550.cue:11:12
+[eval] issue4550.conflict.aux.m: conflicting values "xyz" and "abc":
+    ./issue4550.cue:11:25
+    ./issue4550.cue:12:6
+    ./issue4550.cue:13:6
+[cycle] issue4550.builtin.comprehensionFirst.X: cycle with field aux.m:
+    ./issue4550.cue:74:23
+[cycle] issue4550.builtin.comprehensionFirst.X: cycle with field aux.m:
+    ./issue4550.cue:74:23
 [incomplete] issue4595.required.#R.data: missing required field in for comprehension: T:
     ./issue4595.cue:108:11
     ./issue4595.cue:101:22
@@ -2312,18 +2403,18 @@ issue3729.withoutDisjunction: error in v3 has fewer position annotations than v2
 issue3729.withoutDisjunctionWithEmbed, withEmbed.incomplete: v3 leaks the embedded _ from the comprehension body into the null optional constraint, causing null to appear as an embedded value in root.
 embed.fail1/fail4: errors have different position annotations in v3 vs v2.
 -- out/eval/stats --
-Leaks:  60
-Freed:  1437
-Reused: 1369
-Allocs: 128
+Leaks:  62
+Freed:  1487
+Reused: 1420
+Allocs: 129
 Retain: 0
 
-Unifications: 1373
-Conjuncts:    2029
+Unifications: 1423
+Conjuncts:    2101
 Disjuncts:    48
-Notifications: 23
+Notifications: 26
 
 GenerationMismatch: 2
-SkippedNotification: 1
+SkippedNotification: 2
 
-NumCloseIDs: 120
+NumCloseIDs: 126

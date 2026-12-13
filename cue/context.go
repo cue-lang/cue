@@ -21,6 +21,7 @@ import (
 	"cuelang.org/go/cue/ast/astutil"
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/stats"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/compile"
@@ -531,9 +532,14 @@ func (c *lazyCtx) finalize(v *adt.Vertex) {
 }
 
 // vertexArcs returns the arcs of v in the order in which to show them.
+// It needs no OpContext, and only counts in the stats of one created before.
 func (c *lazyCtx) vertexArcs(v *adt.Vertex) []*adt.Vertex {
-	ctx := c.get()
-	return toposort.VertexArcs(ctx, ctx.Config.SortFields, ctx.Stats(), v)
+	var s *stats.Counts
+	if c.ctx != nil {
+		s = c.ctx.Stats()
+	}
+	_, flags := c.idx.Settings()
+	return toposort.VertexArcs(c.idx, flags.SortFields, s, v)
 }
 
 func debugStr(ctx *adt.OpContext, v adt.Node) string {

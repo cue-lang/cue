@@ -1261,6 +1261,73 @@ issue4595: {
 		}
 	}
 }
+-- issue4550.cue --
+import "strings"
+
+// The guard of a comprehension checks that X exists, and the comprehension
+// declares the field that X refers to. X exists, so X is unified with what
+// the comprehension gives that field, in every order of the fields.
+// https://cuelang.org/issue/4550
+issue4550: {
+	// A value that conflicts with X is an error.
+	conflict: {
+		aux: {if X != _|_ {m: "xyz"}}
+		X: aux.m
+		X: "abc"
+	}
+	// A value that agrees with X leaves it as it is.
+	agree: {
+		aux: {if X != _|_ {m: "abc"}}
+		X: aux.m
+		X: "abc"
+	}
+
+	// A struct adds its fields to X. The cases spell out the orders, as the
+	// result depends on whether the comprehension comes first.
+	addsField: {
+		referenceFirst: {
+			X: aux.m
+			X: {e: 1}
+			aux: {if X != _|_ {m: late: 1}}
+		}
+		contentFirst: {
+			X: {e: 1}
+			aux: {if X != _|_ {m: late: 1}}
+			X: aux.m
+		}
+		comprehensionFirst: {
+			aux: {if X != _|_ {m: late: 1}}
+			X: aux.m
+			X: {e: 1}
+		}
+		// The same with a guard that reads a field of X.
+		fieldGuard: {
+			aux: {if X.e == 1 {m: late: 1}}
+			X: aux.m
+			X: {e: 1}
+		}
+	}
+
+	// X refers to the field through a builtin, and the field refers to X.
+	// The other declaration of X makes this reference cycle resolve.
+	builtin: {
+		referenceFirst: {
+			X: strings.ToLower(aux.m)
+			X: "abc"
+			aux: {if X != _|_ {m: X}}
+		}
+		contentFirst: {
+			X: "abc"
+			aux: {if X != _|_ {m: X}}
+			X: strings.ToLower(aux.m)
+		}
+		comprehensionFirst: {
+			aux: {if X != _|_ {m: X}}
+			X: strings.ToLower(aux.m)
+			X: "abc"
+		}
+	}
+}
 -- lateconjunct.cue --
 // A field that unifies a reference with content, as p does below, takes over
 // the conjuncts of the field it refers to. A conjunct that a comprehension
@@ -2867,6 +2934,112 @@ lateConjunct: {
       }
     }
     for host, _ in 〈1〉.hosts {}
+  }
+}
+--- issue4550.cue
+{
+  issue4550: {
+    conflict: {
+      aux: {
+        if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+          m: "xyz"
+        }
+      }
+      X: 〈0;aux〉.m
+      X: "abc"
+    }
+    agree: {
+      aux: {
+        if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+          m: "abc"
+        }
+      }
+      X: 〈0;aux〉.m
+      X: "abc"
+    }
+    addsField: {
+      referenceFirst: {
+        X: 〈0;aux〉.m
+        X: {
+          e: 1
+        }
+        aux: {
+          if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+            m: {
+              late: 1
+            }
+          }
+        }
+      }
+      contentFirst: {
+        X: {
+          e: 1
+        }
+        aux: {
+          if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+            m: {
+              late: 1
+            }
+          }
+        }
+        X: 〈0;aux〉.m
+      }
+      comprehensionFirst: {
+        aux: {
+          if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+            m: {
+              late: 1
+            }
+          }
+        }
+        X: 〈0;aux〉.m
+        X: {
+          e: 1
+        }
+      }
+      fieldGuard: {
+        aux: {
+          if (〈1;X〉.e == 1) {
+            m: {
+              late: 1
+            }
+          }
+        }
+        X: 〈0;aux〉.m
+        X: {
+          e: 1
+        }
+      }
+    }
+    builtin: {
+      referenceFirst: {
+        X: 〈import;strings〉.ToLower(〈0;aux〉.m)
+        X: "abc"
+        aux: {
+          if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+            m: 〈2;X〉
+          }
+        }
+      }
+      contentFirst: {
+        X: "abc"
+        aux: {
+          if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+            m: 〈2;X〉
+          }
+        }
+        X: 〈import;strings〉.ToLower(〈0;aux〉.m)
+      }
+      comprehensionFirst: {
+        aux: {
+          if (〈1;X〉 != _|_(explicit error (_|_ literal) in source)) {
+            m: 〈2;X〉
+          }
+        }
+        X: 〈import;strings〉.ToLower(〈0;aux〉.m)
+        X: "abc"
+      }
+    }
   }
 }
 --- issue4595.cue

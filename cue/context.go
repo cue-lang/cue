@@ -508,7 +508,8 @@ func newContext(idx *runtime.Runtime) *adt.OpContext {
 }
 
 // lazyCtx holds an [adt.OpContext] which is only created once it is needed:
-// reading a value which is done needs none.
+// reading a value which is done needs none. A copy shares the context
+// created before it, but not one created after.
 type lazyCtx struct {
 	idx *runtime.Runtime
 	ctx *adt.OpContext

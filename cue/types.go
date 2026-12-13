@@ -90,7 +90,7 @@ const (
 //
 // TODO: remove
 type structValue struct {
-	ctx      *adt.OpContext
+	ctx      lazyCtx
 	v        Value
 	obj      *adt.Vertex
 	arcs     []*adt.Vertex
@@ -135,7 +135,7 @@ func (o *hiddenStructValue) Lookup(key string) Value {
 		// are addressable from the root of the configuration can support the
 		// looked up value. This will avoid false positives such as when
 		// an open literal struct is passed to a builtin.
-		if o.obj.Accept(o.ctx, f) {
+		if o.obj.Accept(o.ctx.get(), f) {
 			x.Code = adt.IncompleteError
 		}
 		return newErrValue(o.v, x)
@@ -157,7 +157,7 @@ func (o *structValue) appendJSON(b []byte) ([]byte, error) {
 		}
 		b = append(b, s...)
 		b = append(b, ':')
-		b, err = v.appendJSON(o.ctx, b)
+		b, err = v.appendJSON(&o.ctx, b)
 		if err != nil {
 			return nil, err
 		}
@@ -214,8 +214,7 @@ func unwrapJSONError(err error) errors.Error {
 // An Iterator iterates over values.
 type Iterator struct {
 	val       Value
-	idx       *runtime.Runtime
-	ctx       *adt.OpContext // nil until needed; see [Value.List]
+	ctx       lazyCtx
 	arcs      []*adt.Vertex
 	obj       *adt.Vertex // holds patterns; val.v or its default
 	patterns  []adt.PatternConstraint
@@ -242,7 +241,7 @@ func (i *Iterator) Next() bool {
 	case i.p < len(i.patterns):
 		i.isPattern = true
 		i.arcType = adt.ArcNotPresent
-		constraint := i.obj.PatternConstraint(i.ctx, i.p)
+		constraint := i.obj.PatternConstraint(i.ctx.get(), i.p)
 		i.cur = makeValue(i.val.idx, constraint,
 			linkParent(i.val.parent_, i.val.v, constraint),
 		)
@@ -251,12 +250,7 @@ func (i *Iterator) Next() bool {
 
 	default:
 		arc := i.arcs[i.p-len(i.patterns)]
-		if !arc.IsDone() {
-			if i.ctx == nil {
-				i.ctx = newContext(i.idx)
-			}
-			arc.Finalize(i.ctx)
-		}
+		i.ctx.finalize(arc)
 		i.isPattern = false
 		i.f = arc.Label
 		i.arcType = arc.ArcType
@@ -279,7 +273,7 @@ func (i *Iterator) Value() Value {
 // handle, which boxes without allocating.
 func (i *Iterator) unquoted() string {
 	if !i.isPattern && i.f.IsString() {
-		return i.f.StringValue(i.idx)
+		return i.f.StringValue(i.ctx.idx)
 	}
 	return i.Selector().Unquoted()
 }
@@ -287,7 +281,7 @@ func (i *Iterator) unquoted() string {
 // Selector reports the field label of this iteration.
 func (i *Iterator) Selector() Selector {
 	if !i.isPattern {
-		sel := featureToSel(i.f, i.idx)
+		sel := featureToSel(i.f, i.ctx.idx)
 		// Only call wrapConstraint if there is any constraint type to wrap with.
 		if ctype := fromArcType(i.arcType); ctype != 0 {
 			sel = wrapConstraint(sel, ctype)
@@ -295,7 +289,7 @@ func (i *Iterator) Selector() Selector {
 		return sel
 	}
 	pattern := exprToVertex(i.patterns[i.p-1].Pattern)
-	pattern.Finalize(i.ctx)
+	pattern.Finalize(i.ctx.get())
 
 	return Selector{
 		patternSelector{
@@ -326,7 +320,7 @@ func (i *hiddenIterator) Label() string {
 	if i.f == 0 {
 		return ""
 	}
-	return i.idx.LabelStr(i.f)
+	return i.ctx.idx.LabelStr(i.f)
 }
 
 // IsOptional reports if a field is optional.
@@ -349,7 +343,7 @@ func listAppendJSON(b []byte, l *Iterator) ([]byte, error) {
 	if l.Next() {
 		for i := 0; ; i++ {
 			var err error
-			b, err = l.Value().appendJSON(l.ctx, b)
+			b, err = l.Value().appendJSON(&l.ctx, b)
 			if err != nil {
 				return nil, err
 			}
@@ -847,27 +841,29 @@ func (v Value) MarshalJSON() (b []byte, err error) {
 	if v.v == nil {
 		return []byte("null"), nil
 	}
-	ctx := v.ctx()
-	defer adt.AddStats(ctx)
-	b, err = v.appendJSON(ctx, nil)
+	// Create the context up front, so that it counts all the work done,
+	// for the stats it reports.
+	c := lazyCtx{idx: v.idx, ctx: v.ctx()}
+	defer adt.AddStats(c.ctx)
+	b, err = v.appendJSON(&c, nil)
 	if err != nil {
 		return nil, unwrapJSONError(err)
 	}
 	return b, nil
 }
 
-func (v Value) appendJSON(ctx *adt.OpContext, b []byte) ([]byte, error) {
+func (v Value) appendJSON(c *lazyCtx, b []byte) ([]byte, error) {
 	v, _ = v.Default()
 	if v.v == nil {
 		return append(b, "null"...), nil
 	}
-	x := v.eval(&lazyCtx{ctx: ctx})
+	x := v.eval(c)
 
 	if _, ok := x.(adt.Resolver); ok {
-		return nil, marshalErrf(v, x, adt.IncompleteError, "value %q contains unresolved references", str(ctx, x))
+		return nil, marshalErrf(v, x, adt.IncompleteError, "value %q contains unresolved references", str(c.get(), x))
 	}
 	if !adt.IsConcrete(x) {
-		return nil, marshalErrf(v, x, adt.IncompleteError, "cannot convert incomplete value %q to JSON", str(ctx, x))
+		return nil, marshalErrf(v, x, adt.IncompleteError, "cannot convert incomplete value %q to JSON", str(c.get(), x))
 	}
 
 	// TODO: implement marshalles in value.
@@ -894,10 +890,10 @@ func (v Value) appendJSON(ctx *adt.OpContext, b []byte) ([]byte, error) {
 		b2, err := json.Marshal(x.(*adt.Bytes).B)
 		return append(b, b2...), err
 	case adt.ListKind:
-		i := v.mustList(ctx)
+		i := v.mustList(c)
 		return listAppendJSON(b, &i)
 	case adt.StructKind:
-		obj, err := v.structValData(ctx)
+		obj, err := v.structValData(c)
 		if err != nil {
 			return nil, toMarshalErr(v, err)
 		}
@@ -905,7 +901,7 @@ func (v Value) appendJSON(ctx *adt.OpContext, b []byte) ([]byte, error) {
 	case adt.BottomKind:
 		return nil, toMarshalErr(v, x.(*adt.Bottom))
 	default:
-		return nil, marshalErrf(v, x, 0, "cannot convert value %q of type %T to JSON", str(ctx, x), x)
+		return nil, marshalErrf(v, x, 0, "cannot convert value %q of type %T to JSON", str(c.get(), x), x)
 	}
 }
 
@@ -1287,26 +1283,22 @@ func (v hiddenValue) Elem() (Value, bool) {
 // List creates an iterator over the values of a list or reports an error if
 // v is not a list.
 func (v Value) List() (Iterator, error) {
-	if d, _ := v.Default(); d.v != nil && d.v.IsDone() && d.v.DerefValue().IsList() {
-		// In the happy path, avoid creating a new [OpContext], which is wasteful.
-		return d.mustList(nil), nil
-	}
-	return v.listWith(v.ctx())
+	return v.listWith(&lazyCtx{idx: v.idx})
 }
 
-// listWith is like [Value.List], but using ctx.
-func (v Value) listWith(ctx *adt.OpContext) (Iterator, error) {
+// listWith is like [Value.List], but using c.
+func (v Value) listWith(c *lazyCtx) (Iterator, error) {
 	v, _ = v.Default()
-	if err := v.checkKind(&lazyCtx{ctx: ctx}, adt.ListKind); err != nil {
-		return Iterator{idx: v.idx, ctx: ctx}, v.toErr(err)
+	if err := v.checkKind(c, adt.ListKind); err != nil {
+		return Iterator{ctx: *c}, v.toErr(err)
 	}
-	return v.mustList(ctx), nil
+	return v.mustList(c), nil
 }
 
-// mustList is like [Value.List], but reusing ctx and leaving it to the caller
+// mustList is like [Value.List], but reusing c and leaving it to the caller
 // to apply defaults and check the kind.
-func (v Value) mustList(ctx *adt.OpContext) Iterator {
-	return Iterator{idx: v.idx, ctx: ctx, val: v, arcs: slices.Collect(v.v.Elems())}
+func (v Value) mustList(c *lazyCtx) Iterator {
+	return Iterator{ctx: *c, val: v, arcs: slices.Collect(v.v.Elems())}
 }
 
 // Null reports an error if v is not null.
@@ -1378,8 +1370,8 @@ func (v hiddenValue) Reader() (io.Reader, error) {
 // a structVal.
 
 // structVal returns an structVal or an error if v is not a struct.
-func (v Value) structValData(ctx *adt.OpContext) (structValue, *adt.Bottom) {
-	return v.structValOpts(ctx, options{
+func (v Value) structValData(c *lazyCtx) (structValue, *adt.Bottom) {
+	return v.structValOpts(c, options{
 		omitHidden:      true,
 		omitDefinitions: true,
 		omitOptional:    true,
@@ -1387,7 +1379,7 @@ func (v Value) structValData(ctx *adt.OpContext) (structValue, *adt.Bottom) {
 }
 
 // structVal returns an structVal or an error if v is not a struct.
-func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err *adt.Bottom) {
+func (v Value) structValOpts(c *lazyCtx, o options) (s structValue, err *adt.Bottom) {
 	orig := v
 	v, _ = v.Default()
 
@@ -1399,7 +1391,7 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 	// Allow scalar values if hidden or definition fields or patterns are requested.
 	case !o.omitHidden, !o.omitDefinitions, o.includePatterns:
 	default:
-		if err := v.checkKind(&lazyCtx{ctx: ctx}, adt.StructKind); err != nil && !err.ChildError {
+		if err := v.checkKind(c, adt.StructKind); err != nil && !err.ChildError {
 			return structValue{}, err
 		}
 	}
@@ -1421,7 +1413,7 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 	} else {
 		// features are topologically sorted.
 		// TODO(sort): make sort order part of the evaluator and eliminate this.
-		for _, arc := range export.VertexArcs(ctx, obj) {
+		for _, arc := range export.VertexArcs(c.get(), obj) {
 			if !skip(arc.Label) {
 				arcs = append(arcs, arc)
 			}
@@ -1444,7 +1436,7 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 					Label:     arc.Label,
 					Parent:    arc.Parent,
 					Conjuncts: arc.Conjuncts,
-					BaseValue: adt.NewRequiredNotPresentError(ctx, arc),
+					BaseValue: adt.NewRequiredNotPresentError(c.get(), arc),
 				}
 				arc.ForceDone()
 			}
@@ -1455,7 +1447,7 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 	if o.includePatterns && obj.PatternConstraints != nil {
 		patterns = obj.PatternConstraints.Pairs
 	}
-	return structValue{ctx, orig, obj, kept, patterns}, nil
+	return structValue{*c, orig, obj, kept, patterns}, nil
 }
 
 // Struct returns the underlying struct of a value or an error if the value
@@ -1463,8 +1455,7 @@ func (v Value) structValOpts(ctx *adt.OpContext, o options) (s structValue, err 
 //
 // Deprecated: use [Value.Fields].
 func (v hiddenValue) Struct() (*Struct, error) {
-	ctx := v.ctx()
-	obj, err := v.structValOpts(ctx, options{})
+	obj, err := v.structValOpts(&lazyCtx{idx: v.idx}, options{})
 	if err != nil {
 		return nil, v.toErr(err)
 	}
@@ -1505,11 +1496,10 @@ func (s *hiddenStruct) Field(i int) FieldInfo {
 	a := s.at(i)
 	opt := a.ArcType == adt.ArcOptional
 	selType := featureToSelType(a.Label, a.ArcType)
-	ctx := s.v.ctx()
 
 	v := makeChildValue(s.v, a)
 	name := s.v.idx.LabelStr(a.Label)
-	str := a.Label.SelectorString(ctx)
+	str := a.Label.SelectorString(s.v.idx)
 	return FieldInfo{str, name, i, v, selType, a.Label.IsDef(), opt, a.Label.IsHidden()}
 }
 
@@ -1538,25 +1528,24 @@ func (s *hiddenStruct) Fields(opts ...Option) *Iterator {
 // It honors the [All], [Concrete], [Definitions], [Final], [Hidden],
 // [Optional], and [Patterns] options.
 func (v Value) Fields(opts ...Option) (*Iterator, error) {
-	return v.fieldsWith(v.ctx(), opts)
+	return v.fieldsWith(&lazyCtx{idx: v.idx}, opts)
 }
 
-// fieldsWith is like [Value.Fields], but using ctx.
-func (v Value) fieldsWith(ctx *adt.OpContext, opts []Option) (*Iterator, error) {
+// fieldsWith is like [Value.Fields], but using c.
+func (v Value) fieldsWith(c *lazyCtx, opts []Option) (*Iterator, error) {
 	o := options{
 		omitDefinitions: true,
 		omitHidden:      true,
 		omitOptional:    true,
 	}
 	o.updateOptions(opts)
-	obj, err := v.structValOpts(ctx, o)
+	obj, err := v.structValOpts(c, o)
 	if err != nil {
-		return &Iterator{idx: v.idx, ctx: ctx}, v.toErr(err)
+		return &Iterator{ctx: *c}, v.toErr(err)
 	}
 
 	return &Iterator{
-		idx:      v.idx,
-		ctx:      ctx,
+		ctx:      *c,
 		val:      v,
 		arcs:     obj.arcs,
 		obj:      obj.obj,
@@ -1574,11 +1563,11 @@ func (v Value) fieldsWith(ctx *adt.OpContext, opts []Option) (*Iterator, error) 
 // Deprecated: use [Value.LookupPath]. At some point before v1.0.0, this method will
 // be removed to be reused eventually for looking up a selector.
 func (v hiddenValue) Lookup(path ...string) Value {
-	ctx := v.ctx()
+	c := lazyCtx{idx: v.idx}
 	for _, k := range path {
 		// TODO(eval) TODO(error): always search in full data and change error
 		// message if a field is found but is of the incorrect type.
-		obj, err := v.structValData(ctx)
+		obj, err := v.structValData(&c)
 		if err != nil {
 			// TODO: return a Value at the same location and a new error?
 			return newErrValue(v, err)
@@ -2369,32 +2358,35 @@ func (v Value) Validate(opts ...Option) error {
 // model, so this excludes definitions and optional, required, and hidden
 // fields.
 func (v Value) Walk(before func(Value) bool, after func(Value)) {
-	ctx := v.ctx()
+	v.walk(&lazyCtx{idx: v.idx}, before, after)
+}
+
+func (v Value) walk(c *lazyCtx, before func(Value) bool, after func(Value)) {
 	switch v.Kind() {
 	case StructKind:
 		if before != nil && !before(v) {
 			return
 		}
-		obj, _ := v.structValOpts(ctx, options{
+		obj, _ := v.structValOpts(c, options{
 			omitHidden:      true,
 			omitDefinitions: true,
 		})
 		for i := range obj.Len() {
-			_, v := obj.At(i)
+			v := newChildValue(&obj, i)
 			// TODO: should we error on required fields, or visit them anyway?
 			// Walk is not designed to error at this moment, though.
 			if v.v.ArcType != adt.ArcMember {
 				continue
 			}
-			v.Walk(before, after)
+			v.walk(c, before, after)
 		}
 	case ListKind:
 		if before != nil && !before(v) {
 			return
 		}
-		list, _ := v.List()
+		list, _ := v.listWith(c)
 		for list.Next() {
-			list.Value().Walk(before, after)
+			list.Value().walk(c, before, after)
 		}
 	default:
 		if before != nil {

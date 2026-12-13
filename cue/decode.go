@@ -49,7 +49,7 @@ import (
 // at the corresponding part of v. This allows decoding values
 // that aren't entirely concrete into a Go type.
 func (v Value) Decode(x any) error {
-	var d decoder
+	d := decoder{ctx: lazyCtx{idx: v.idx}}
 	w := reflect.ValueOf(x)
 	if w.Kind() != reflect.Pointer || w.IsNil() {
 		d.addErr(errors.Newf(v.Pos(), "cannot decode into unsettable value"))
@@ -64,25 +64,18 @@ func (v Value) Decode(x any) error {
 type decoder struct {
 	errs errors.Error
 
-	// opCtx is shared by all the values decoded. This relies on a context
-	// being idle between uses: [adt.Vertex.Finalize] and
+	// ctx is shared by the fields and lists decoded. This relies on a
+	// context being idle between uses: [adt.Vertex.Finalize] and
 	// [adt.Vertex.PatternConstraint] must restore what they change in it.
-	opCtx *adt.OpContext
-}
-
-func (d *decoder) ctx(v Value) *adt.OpContext {
-	if d.opCtx == nil {
-		d.opCtx = v.ctx()
-	}
-	return d.opCtx
+	ctx lazyCtx
 }
 
 func (d *decoder) fields(v Value, opts ...Option) (*Iterator, error) {
-	return v.fieldsWith(d.ctx(v), opts)
+	return v.fieldsWith(&d.ctx, opts)
 }
 
 func (d *decoder) list(v Value) (Iterator, error) {
-	return v.listWith(d.ctx(v))
+	return v.listWith(&d.ctx)
 }
 
 // structMap decodes the regular fields of v, as [Value.Fields] iterates
@@ -106,7 +99,7 @@ func (d *decoder) structMap(v Value) map[string]any {
 	}
 	d.errs = errs
 	if fieldErrs != nil {
-		for _, arc := range export.VertexArcs(iter.ctx, iter.obj) {
+		for _, arc := range export.VertexArcs(iter.ctx.get(), iter.obj) {
 			d.addErr(fieldErrs[arc.Label])
 		}
 	}

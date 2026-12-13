@@ -4940,6 +4940,14 @@ func TestWalk(t *testing.T) {
 			if got := string(buf); got != tc.out {
 				t.Errorf("\n got %v;\nwant %v", got, tc.out)
 			}
+
+			// Walking a value with no fields or elements allocates nothing,
+			// such as an evaluation context.
+			if k := val.Kind(); k != cue.StructKind && k != cue.ListKind {
+				if n := testing.AllocsPerRun(10, func() { val.Walk(nil, nil) }); n != 0 {
+					t.Errorf("allocs: got %v; want 0", n)
+				}
+			}
 		})
 	}
 }

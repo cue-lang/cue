@@ -3015,8 +3015,8 @@ func (c *OpContext) checkBuiltinDefaultAgrees(env *Environment, p *FuncParam, i 
 // is not yet resolvable is left to the call.
 func (c *OpContext) defaultResolvable(env *Environment, x Expr) bool {
 	s := c.PushState(env, x.Source())
+	defer c.PopState(s)
 	v := c.evalState(x, Flags{status: partial, mode: yield})
-	c.PopState(s)
 	return v != nil && bottom(v) == nil && c.errs == nil
 }
 

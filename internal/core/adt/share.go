@@ -256,6 +256,12 @@ func (n *nodeContext) shareIfPossible(c Conjunct, arc *Vertex, id CloseInfo) boo
 	// since the node would then take its closedness from the open value.
 	//
 	// TODO: come up with a mechanism to allow this case.
+	//
+	// TODO(closedness): a struct unified with a definition which holds no
+	// struct, as in `#Any: _`, stays open, yet it is marked ClosedRecursive
+	// and has a conjunct which refers to a definition, so it is shared. The
+	// node is still closed to the evaluator, but [Vertex.Accept] and the
+	// closedness which the API reports follow the open struct.
 	if n.node.ClosedRecursive && !arc.ClosedRecursive && !arc.closedByConjunct() {
 		return false
 	}
@@ -401,11 +407,13 @@ func (v *Vertex) DerefNonShared() *Vertex {
 	}
 }
 
-// closedByConjunct reports whether v, whose conjuncts have not been scheduled
-// yet, holds a conjunct from a definition. Scheduling that conjunct closes v,
-// so until then the flag is stale, which is how a forward reference finds it.
+// closedByConjunct reports whether v, which is not finalized yet, holds a
+// conjunct from a definition. A conjunct inside a definition closes v when it
+// is scheduled, and a direct reference to one only once the fields of v are
+// processed, so until then the flag is stale. That is how a reference finds a
+// field which is declared later, or which was evaluated only in part.
 func (v *Vertex) closedByConjunct() bool {
-	if v.isInitialized() {
+	if v.status == finalized {
 		return false
 	}
 	for c := range v.LeafConjuncts() {

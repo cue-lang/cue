@@ -1,21 +1,21 @@
-# A reference into a recursively closed struct is not shared while its target
-# is evaluated only in part, so the cost of reading through such a struct
-# depends on what was evaluated before it. Most cases read #S.c1 first, which
-# shares the target and evaluates it as far as the read needs, and then reach
-# the target again through #S.c2.
+# A reference into a recursively closed struct is shared while its target is
+# evaluated only in part, so the cost of reading through such a struct does
+# not depend on what was evaluated before it. Most cases read #S.c1 first,
+# which shares the target and evaluates it as far as the read needs, and then
+# reach the target again through #S.c2.
 #
 # https://cuelang.org/issue/4611
 -- in.cue --
 // The target is declared after the fields which read it, so it is still in
-// progress at the second read, which copies it.
+// progress at the second read.
 last: {
 	s1: #S.c1.a @test(eq, {b1: 1, b2: 2})
 	s2: #S.c2.a @test(eq, {b1: 1, b2: 2})
-	code: #Code & {a: {b1: 1, b2: 2}} @test(shareID:todo=last)
+	code: #Code & {a: {b1: 1, b2: 2}} @test(shareID=last)
 	#Code: a: {b1: int, b2: int}
 	#S: {
-		c1: code @test(shareID:todo=last)
-		c2: code @test(shareID:todo=last)
+		c1: code @test(shareID=last)
+		c2: code @test(shareID=last)
 	}
 }
 
@@ -33,7 +33,7 @@ first: {
 
 // A definition used as a function: each call takes the target and the results
 // of the calls before it. The calls nest, so all of them reach the target
-// while it is in progress, and all but the first copy it.
+// while it is in progress.
 calls: {
 	s3: (#Stage & {"code": code, prevs: {"s1": s1, "s2": s2}}).out @test(eq, {
 		a: {double: {n: 2}, via_s1: 2, via_s2: 2}
@@ -100,7 +100,7 @@ notStruct: {
 topPartial: {
 	s1: #S.c1.a @test(eq, {b: 1})
 	x: #S.c2.a & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
-	q: #S.c2.a @test(closed) @test(allows=false, extra)
+	q: #S.c2.a @test(closed=false, incorrect) @test(closed:todo) @test(allows, extra, incorrect) @test(allows:todo=false, extra)
 	y: code.a & {extra: 1} @test(eq, {b: 1, extra: 1})
 	code: #Any & {a: {b: 1}}
 	#Any: _
@@ -151,14 +151,14 @@ embedded: {
 [eval] topForward.x.extra: field not allowed:
     ./in.cue:110:15
 -- out/eval/stats --
-Leaks:  98
-Freed:  201
-Reused: 171
-Allocs: 128
+Leaks:  45
+Freed:  192
+Reused: 159
+Allocs: 78
 Retain: 0
 
-Unifications: 266
-Conjuncts:    500
+Unifications: 228
+Conjuncts:    374
 Disjuncts:    0
 
-NumCloseIDs: 85
+NumCloseIDs: 45

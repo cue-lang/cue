@@ -1,13 +1,13 @@
-# A reference into a recursively closed struct is not shared while its target
-# is evaluated only in part, so the cost of reading through such a struct
-# depends on what was evaluated before it. Most cases read #S.c1 first, which
-# shares the target and evaluates it as far as the read needs, and then reach
-# the target again through #S.c2.
+# A reference into a recursively closed struct is shared while its target is
+# evaluated only in part, so the cost of reading through such a struct does
+# not depend on what was evaluated before it. Most cases read #S.c1 first,
+# which shares the target and evaluates it as far as the read needs, and then
+# reach the target again through #S.c2.
 #
 # https://cuelang.org/issue/4611
 -- in.cue --
 // The target is declared after the fields which read it, so it is still in
-// progress at the second read, which copies it.
+// progress at the second read.
 last: {
 	s1: #S.c1.a
 	s2: #S.c2.a
@@ -33,7 +33,7 @@ first: {
 
 // A definition used as a function: each call takes the target and the results
 // of the calls before it. The calls nest, so all of them reach the target
-// while it is in progress, and all but the first copy it.
+// while it is in progress.
 calls: {
 	s3: (#Stage & {"code": code, prevs: {"s1": s1, "s2": s2}}).out
 	s2: (#Stage & {"code": code, prevs: {"s1": s1}}).out

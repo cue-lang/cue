@@ -439,7 +439,7 @@ func (batchesPtr *structMetaBatches) appendBatch(batch structMetaBatch) {
 type vertexFeatures struct {
 	builder      *GraphBuilder
 	dynFieldsMap map[*adt.DynamicField][]adt.Feature
-	stats        *stats.Counts
+	stats        *stats.Counts // nil if not counting
 }
 
 func (vf *vertexFeatures) compareStructMeta(a, b structMeta) int {
@@ -492,8 +492,12 @@ func compareRefs(a, b structMeta) int {
 // VertexArcs returns the arcs of v in the order in which to show them.
 // The fields of v's structs which have no arc, such as those of a value
 // converted to data, are left out.
-func VertexArcs(ctx *adt.OpContext, v *adt.Vertex) []*adt.Vertex {
-	builder := NewGraphBuilder(!ctx.Config.SortFields)
+//
+// Fields are sorted by name if sortFields is set, as
+// [cuelang.org/go/internal/cuedebug.Config.SortFields] asks.
+// The edges requested between fields are counted in s, unless it is nil.
+func VertexArcs(index adt.StringIndexer, sortFields bool, s *stats.Counts, v *adt.Vertex) []*adt.Vertex {
+	builder := NewGraphBuilder(!sortFields)
 	dynFieldsMap := dynamicFieldsFeatures(v)
 	roots := analyseStructs(v, builder, dynFieldsMap)
 	// A struct without fields adds no edges, and its position need not
@@ -506,7 +510,7 @@ func VertexArcs(ctx *adt.OpContext, v *adt.Vertex) []*adt.Vertex {
 	vf := &vertexFeatures{
 		builder:      builder,
 		dynFieldsMap: dynFieldsMap,
-		stats:        ctx.Stats(),
+		stats:        s,
 	}
 
 	// Ties left are roots no position tells apart, such as values compiled
@@ -580,7 +584,7 @@ func VertexArcs(ctx *adt.OpContext, v *adt.Vertex) []*adt.Vertex {
 		previousBatch = batch
 	}
 
-	nodes := builder.Build().Sort(ctx)
+	nodes := builder.Build().Sort(index)
 	arcs := make([]*adt.Vertex, 0, len(v.Arcs))
 	for _, node := range nodes {
 		if node.arc != nil {
@@ -628,8 +632,10 @@ func (vf *vertexFeatures) addEdges(previous []adt.Feature, sMeta *structMeta) ad
 				if last != adt.InvalidLabel {
 					from = []adt.Feature{last}
 				}
+				if vf.stats != nil {
+					vf.stats.OrderEdges += int64(len(from))
+				}
 				for _, prevLabel := range from {
-					vf.stats.OrderEdges++
 					vf.builder.AddEdge(prevLabel, currentLabel)
 				}
 				last = currentLabel

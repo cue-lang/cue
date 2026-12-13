@@ -27,6 +27,7 @@ import (
 	"cuelang.org/go/internal/core/convert"
 	"cuelang.org/go/internal/core/debug"
 	"cuelang.org/go/internal/core/runtime"
+	"cuelang.org/go/internal/core/toposort"
 )
 
 // A Context is used for creating CUE [Value] objects.
@@ -527,6 +528,12 @@ func (c *lazyCtx) finalize(v *adt.Vertex) {
 	if !v.IsDone() {
 		v.Finalize(c.get())
 	}
+}
+
+// vertexArcs returns the arcs of v in the order in which to show them.
+func (c *lazyCtx) vertexArcs(v *adt.Vertex) []*adt.Vertex {
+	ctx := c.get()
+	return toposort.VertexArcs(ctx, ctx.Config.SortFields, ctx.Stats(), v)
 }
 
 func debugStr(ctx *adt.OpContext, v adt.Node) string {

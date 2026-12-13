@@ -16,17 +16,10 @@ package export
 
 import (
 	"cuelang.org/go/internal/core/adt"
-	"cuelang.org/go/internal/core/toposort"
 )
 
 // TODO: topological sort should go arguably in a more fundamental place as it
 // may be needed to sort inputs for comprehensions.
-
-// VertexArcs returns the arcs of v in the order in which to show them,
-// as [toposort.VertexArcs] does.
-func VertexArcs(c *adt.OpContext, v *adt.Vertex) []*adt.Vertex {
-	return toposort.VertexArcs(c, v)
-}
 
 func extractFeatures(in []adt.StructInfo) (a [][]adt.Feature) {
 	// Calculate total entries accounting for repeats.

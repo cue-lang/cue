@@ -29,6 +29,7 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/compile"
+	"cuelang.org/go/internal/core/toposort"
 )
 
 func (e *exporter) bareValue(v adt.Value) ast.Expr {
@@ -658,7 +659,7 @@ func (e *exporter) structComposite(v *adt.Vertex, attrs []*ast.Attribute) ast.Ex
 	}
 
 	p := e.cfg
-	for _, arc := range VertexArcs(e.ctx, v) {
+	for _, arc := range toposort.VertexArcs(e.ctx, e.ctx.Config.SortFields, e.ctx.Stats(), v) {
 		label := arc.Label
 		show := false
 		switch label.Typ() {

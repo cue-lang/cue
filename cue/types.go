@@ -1413,7 +1413,7 @@ func (v Value) structValOpts(c *lazyCtx, o options) (s structValue, err *adt.Bot
 	} else {
 		// features are topologically sorted.
 		// TODO(sort): make sort order part of the evaluator and eliminate this.
-		for _, arc := range export.VertexArcs(c.get(), obj) {
+		for _, arc := range c.vertexArcs(obj) {
 			if !skip(arc.Label) {
 				arcs = append(arcs, arc)
 			}

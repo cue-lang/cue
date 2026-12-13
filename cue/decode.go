@@ -27,7 +27,6 @@ import (
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/convert"
-	"cuelang.org/go/internal/core/export"
 )
 
 // Decode initializes the value pointed to by x with [Value] v.
@@ -99,7 +98,7 @@ func (d *decoder) structMap(v Value) map[string]any {
 	}
 	d.errs = errs
 	if fieldErrs != nil {
-		for _, arc := range export.VertexArcs(iter.ctx.get(), iter.obj) {
+		for _, arc := range iter.ctx.vertexArcs(iter.obj) {
 			d.addErr(fieldErrs[arc.Label])
 		}
 	}

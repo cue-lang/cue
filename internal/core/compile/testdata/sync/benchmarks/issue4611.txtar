@@ -1,0 +1,362 @@
+# A reference into a recursively closed struct is not shared while its target
+# is evaluated only in part, so the cost of reading through such a struct
+# depends on what was evaluated before it. Most cases read #S.c1 first, which
+# shares the target and evaluates it as far as the read needs, and then reach
+# the target again through #S.c2.
+#
+# https://cuelang.org/issue/4611
+-- in.cue --
+// The target is declared after the fields which read it, so it is still in
+// progress at the second read, which copies it.
+last: {
+	s1: #S.c1.a
+	s2: #S.c2.a
+	code: #Code & {a: {b1: 1, b2: 2}}
+	#Code: a: {b1: int, b2: int}
+	#S: {
+		c1: code
+		c2: code
+	}
+}
+
+// The target is declared first, so it is finalized before either read.
+first: {
+	code: #Code & {a: {b1: 1, b2: 2}}
+	s1: #S.c1.a
+	s2: #S.c2.a
+	#Code: a: {b1: int, b2: int}
+	#S: {
+		c1: code
+		c2: code
+	}
+}
+
+// A definition used as a function: each call takes the target and the results
+// of the calls before it. The calls nest, so all of them reach the target
+// while it is in progress, and all but the first copy it.
+calls: {
+	s3: (#Stage & {"code": code, prevs: {"s1": s1, "s2": s2}}).out
+	s2: (#Stage & {"code": code, prevs: {"s1": s1}}).out
+	s1: (#Stage & {"code": code, prevs: {}}).out
+	code: #Code & {items: {a: 1, b: 2, c: 3}}
+	#Code: {
+		items: [string]: int
+		twice: {for k, v in items {(k): n: v * 2}}
+	}
+	#Stage: {
+		code: _
+		prevs: [string]: _
+		out: {
+			for k, v in code.items {
+				(k): {
+					double: code.twice[k]
+					for name, p in prevs {"via_\(name)": p[k].double.n}
+				}
+			}
+		}
+	}
+}
+
+// A field which shares a target in progress keeps the closedness of both.
+closed: {
+	s1: #S.c1.a
+	x: #S.c2 & {extra: 1}
+	y: #S.c2.a & {extra: 1}
+	code: #Code & {a: {b: 1}}
+	#Code: a: {b: int}
+	#S: {c1: code, c2: code}
+}
+
+// An open target in progress is not shared: the field referring to it is
+// closed by its definition, and the target stays open.
+open: {
+	s1: #S.c1.a
+	x: #S.c2 & {extra: 1}
+	y: reg & {extra: 1}
+	reg: {a: {b: 1}}
+	#S: {c1: reg, c2: reg}
+}
+
+// A direct reference to a definition which holds no struct does not close
+// its target.
+notStruct: {
+	s1: #S.c1
+	x: #S.c2 & {extra: 1}
+	y: code & {extra: 1}
+	code: #Any & _
+	#Any: _
+	#S: {c1: code, c2: code}
+}
+
+// A definition which holds no struct closes nothing, so a struct unified with
+// it stays open, while a field of a closed struct which refers to that struct
+// is closed. A field which shares the struct is still closed to the evaluator,
+// but reports the openness of the struct. The three cases reach the struct in
+// progress, finalized, and not evaluated at all.
+topPartial: {
+	s1: #S.c1.a
+	x: #S.c2.a & {extra: 1}
+	q: #S.c2.a
+	y: code.a & {extra: 1}
+	code: #Any & {a: {b: 1}}
+	#Any: _
+	#S: {c1: code, c2: code}
+}
+topFirst: {
+	code: #Any & {a: {b: 1}}
+	#Any: _
+	#S: {c: code}
+	x: #S.c.a & {extra: 1}
+	q: #S.c.a
+	y: code.a & {extra: 1}
+}
+topForward: {
+	x: #S.c.a & {extra: 1}
+	q: #S.c.a
+	y: code.a & {extra: 1}
+	code: #Any & {a: {b: 1}}
+	#Any: _
+	#S: {c: code}
+}
+
+// A target closed by an embedded definition is only known to be closed once
+// it is finalized, so neither read shares it.
+embedded: {
+	s1: #S.c1.a
+	s2: #S.c2.a
+	code: {#Code, a: {b: 1}}
+	#Code: a: {b: int}
+	#S: {
+		c1: code
+		c2: code
+	}
+}
+-- out/compile --
+--- in.cue
+{
+  last: {
+    s1: 〈0;#S〉.c1.a
+    s2: 〈0;#S〉.c2.a
+    code: (〈0;#Code〉 & {
+      a: {
+        b1: 1
+        b2: 2
+      }
+    })
+    #Code: {
+      a: {
+        b1: int
+        b2: int
+      }
+    }
+    #S: {
+      c1: 〈1;code〉
+      c2: 〈1;code〉
+    }
+  }
+  first: {
+    code: (〈0;#Code〉 & {
+      a: {
+        b1: 1
+        b2: 2
+      }
+    })
+    s1: 〈0;#S〉.c1.a
+    s2: 〈0;#S〉.c2.a
+    #Code: {
+      a: {
+        b1: int
+        b2: int
+      }
+    }
+    #S: {
+      c1: 〈1;code〉
+      c2: 〈1;code〉
+    }
+  }
+  calls: {
+    s3: (〈0;#Stage〉 & {
+      code: 〈1;code〉
+      prevs: {
+        s1: 〈2;s1〉
+        s2: 〈2;s2〉
+      }
+    }).out
+    s2: (〈0;#Stage〉 & {
+      code: 〈1;code〉
+      prevs: {
+        s1: 〈2;s1〉
+      }
+    }).out
+    s1: (〈0;#Stage〉 & {
+      code: 〈1;code〉
+      prevs: {}
+    }).out
+    code: (〈0;#Code〉 & {
+      items: {
+        a: 1
+        b: 2
+        c: 3
+      }
+    })
+    #Code: {
+      items: {
+        [string]: int
+      }
+      twice: {
+        for k, v in 〈1;items〉 {
+          〈1;k〉: {
+            n: (〈2;v〉 * 2)
+          }
+        }
+      }
+    }
+    #Stage: {
+      code: _
+      prevs: {
+        [string]: _
+      }
+      out: {
+        for k, v in 〈1;code〉.items {
+          〈1;k〉: {
+            double: 〈4;code〉.twice[〈2;k〉]
+            for name, p in 〈4;prevs〉 {
+              "via_\(〈1;name〉)": 〈1;p〉[〈4;k〉].double.n
+            }
+          }
+        }
+      }
+    }
+  }
+  closed: {
+    s1: 〈0;#S〉.c1.a
+    x: (〈0;#S〉.c2 & {
+      extra: 1
+    })
+    y: (〈0;#S〉.c2.a & {
+      extra: 1
+    })
+    code: (〈0;#Code〉 & {
+      a: {
+        b: 1
+      }
+    })
+    #Code: {
+      a: {
+        b: int
+      }
+    }
+    #S: {
+      c1: 〈1;code〉
+      c2: 〈1;code〉
+    }
+  }
+  open: {
+    s1: 〈0;#S〉.c1.a
+    x: (〈0;#S〉.c2 & {
+      extra: 1
+    })
+    y: (〈0;reg〉 & {
+      extra: 1
+    })
+    reg: {
+      a: {
+        b: 1
+      }
+    }
+    #S: {
+      c1: 〈1;reg〉
+      c2: 〈1;reg〉
+    }
+  }
+  notStruct: {
+    s1: 〈0;#S〉.c1
+    x: (〈0;#S〉.c2 & {
+      extra: 1
+    })
+    y: (〈0;code〉 & {
+      extra: 1
+    })
+    code: (〈0;#Any〉 & _)
+    #Any: _
+    #S: {
+      c1: 〈1;code〉
+      c2: 〈1;code〉
+    }
+  }
+  topPartial: {
+    s1: 〈0;#S〉.c1.a
+    x: (〈0;#S〉.c2.a & {
+      extra: 1
+    })
+    q: 〈0;#S〉.c2.a
+    y: (〈0;code〉.a & {
+      extra: 1
+    })
+    code: (〈0;#Any〉 & {
+      a: {
+        b: 1
+      }
+    })
+    #Any: _
+    #S: {
+      c1: 〈1;code〉
+      c2: 〈1;code〉
+    }
+  }
+  topFirst: {
+    code: (〈0;#Any〉 & {
+      a: {
+        b: 1
+      }
+    })
+    #Any: _
+    #S: {
+      c: 〈1;code〉
+    }
+    x: (〈0;#S〉.c.a & {
+      extra: 1
+    })
+    q: 〈0;#S〉.c.a
+    y: (〈0;code〉.a & {
+      extra: 1
+    })
+  }
+  topForward: {
+    x: (〈0;#S〉.c.a & {
+      extra: 1
+    })
+    q: 〈0;#S〉.c.a
+    y: (〈0;code〉.a & {
+      extra: 1
+    })
+    code: (〈0;#Any〉 & {
+      a: {
+        b: 1
+      }
+    })
+    #Any: _
+    #S: {
+      c: 〈1;code〉
+    }
+  }
+  embedded: {
+    s1: 〈0;#S〉.c1.a
+    s2: 〈0;#S〉.c2.a
+    code: {
+      〈1;#Code〉
+      a: {
+        b: 1
+      }
+    }
+    #Code: {
+      a: {
+        b: int
+      }
+    }
+    #S: {
+      c1: 〈1;code〉
+      c2: 〈1;code〉
+    }
+  }
+}

@@ -1,0 +1,164 @@
+# A reference into a recursively closed struct is not shared while its target
+# is evaluated only in part, so the cost of reading through such a struct
+# depends on what was evaluated before it. Most cases read #S.c1 first, which
+# shares the target and evaluates it as far as the read needs, and then reach
+# the target again through #S.c2.
+#
+# https://cuelang.org/issue/4611
+-- in.cue --
+// The target is declared after the fields which read it, so it is still in
+// progress at the second read, which copies it.
+last: {
+	s1: #S.c1.a @test(eq, {b1: 1, b2: 2})
+	s2: #S.c2.a @test(eq, {b1: 1, b2: 2})
+	code: #Code & {a: {b1: 1, b2: 2}} @test(shareID:todo=last)
+	#Code: a: {b1: int, b2: int}
+	#S: {
+		c1: code @test(shareID:todo=last)
+		c2: code @test(shareID:todo=last)
+	}
+}
+
+// The target is declared first, so it is finalized before either read.
+first: {
+	code: #Code & {a: {b1: 1, b2: 2}} @test(shareID=first)
+	s1: #S.c1.a @test(eq, {b1: 1, b2: 2})
+	s2: #S.c2.a @test(eq, {b1: 1, b2: 2})
+	#Code: a: {b1: int, b2: int}
+	#S: {
+		c1: code @test(shareID=first)
+		c2: code @test(shareID=first)
+	}
+}
+
+// A definition used as a function: each call takes the target and the results
+// of the calls before it. The calls nest, so all of them reach the target
+// while it is in progress, and all but the first copy it.
+calls: {
+	s3: (#Stage & {"code": code, prevs: {"s1": s1, "s2": s2}}).out @test(eq, {
+		a: {double: {n: 2}, via_s1: 2, via_s2: 2}
+		b: {double: {n: 4}, via_s1: 4, via_s2: 4}
+		c: {double: {n: 6}, via_s1: 6, via_s2: 6}
+	})
+	s2: (#Stage & {"code": code, prevs: {"s1": s1}}).out
+	s1: (#Stage & {"code": code, prevs: {}}).out
+	code: #Code & {items: {a: 1, b: 2, c: 3}}
+	#Code: {
+		items: [string]: int
+		twice: {for k, v in items {(k): n: v * 2}}
+	}
+	#Stage: {
+		code: _
+		prevs: [string]: _
+		out: {
+			for k, v in code.items {
+				(k): {
+					double: code.twice[k]
+					for name, p in prevs {"via_\(name)": p[k].double.n}
+				}
+			}
+		}
+	}
+}
+
+// A field which shares a target in progress keeps the closedness of both.
+closed: {
+	s1: #S.c1.a @test(eq, {b: 1})
+	x: #S.c2 & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
+	y: #S.c2.a & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
+	code: #Code & {a: {b: 1}}
+	#Code: a: {b: int}
+	#S: {c1: code, c2: code}
+}
+
+// An open target in progress is not shared: the field referring to it is
+// closed by its definition, and the target stays open.
+open: {
+	s1: #S.c1.a @test(eq, {b: 1})
+	x: #S.c2 & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
+	y: reg & {extra: 1} @test(eq, {a: {b: 1}, extra: 1})
+	reg: {a: {b: 1}}
+	#S: {c1: reg, c2: reg}
+}
+
+// A direct reference to a definition which holds no struct does not close
+// its target.
+notStruct: {
+	s1: #S.c1 @test(eq, _)
+	x: #S.c2 & {extra: 1} @test(eq, {extra: 1})
+	y: code & {extra: 1} @test(eq, {extra: 1})
+	code: #Any & _
+	#Any: _
+	#S: {c1: code, c2: code}
+}
+
+// A definition which holds no struct closes nothing, so a struct unified with
+// it stays open, while a field of a closed struct which refers to that struct
+// is closed. A field which shares the struct is still closed to the evaluator,
+// but reports the openness of the struct. The three cases reach the struct in
+// progress, finalized, and not evaluated at all.
+topPartial: {
+	s1: #S.c1.a @test(eq, {b: 1})
+	x: #S.c2.a & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
+	q: #S.c2.a @test(closed) @test(allows=false, extra)
+	y: code.a & {extra: 1} @test(eq, {b: 1, extra: 1})
+	code: #Any & {a: {b: 1}}
+	#Any: _
+	#S: {c1: code, c2: code}
+}
+topFirst: {
+	code: #Any & {a: {b: 1}}
+	#Any: _
+	#S: {c: code}
+	x: #S.c.a & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
+	q: #S.c.a @test(closed=false, incorrect) @test(closed:todo) @test(allows, extra, incorrect) @test(allows:todo=false, extra)
+	y: code.a & {extra: 1} @test(eq, {b: 1, extra: 1})
+}
+topForward: {
+	x: #S.c.a & {extra: 1} @test(err, at=extra, code=eval, contains="field not allowed")
+	q: #S.c.a @test(closed=false, incorrect) @test(closed:todo) @test(allows, extra, incorrect) @test(allows:todo=false, extra)
+	y: code.a & {extra: 1} @test(eq, {b: 1, extra: 1})
+	code: #Any & {a: {b: 1}}
+	#Any: _
+	#S: {c: code}
+}
+
+// A target closed by an embedded definition is only known to be closed once
+// it is finalized, so neither read shares it.
+embedded: {
+	s1: #S.c1.a @test(eq, {b: 1})
+	s2: #S.c2.a @test(eq, {b: 1})
+	code: {#Code, a: {b: 1}} @test(shareID:todo=embedded)
+	#Code: a: {b: int}
+	#S: {
+		c1: code @test(shareID:todo=embedded)
+		c2: code @test(shareID:todo=embedded)
+	}
+}
+-- out/errors.txt --
+[incomplete] calls.#Stage.out: code.items undefined as code is incomplete (type _):
+    ./in.cue:46:16
+[eval] closed.x.extra: field not allowed:
+    ./in.cue:59:14
+[eval] closed.y.extra: field not allowed:
+    ./in.cue:60:16
+[eval] open.x.extra: field not allowed:
+    ./in.cue:70:14
+[eval] topPartial.x.extra: field not allowed:
+    ./in.cue:94:16
+[eval] topFirst.x.extra: field not allowed:
+    ./in.cue:105:15
+[eval] topForward.x.extra: field not allowed:
+    ./in.cue:110:15
+-- out/eval/stats --
+Leaks:  98
+Freed:  201
+Reused: 171
+Allocs: 128
+Retain: 0
+
+Unifications: 266
+Conjuncts:    500
+Disjuncts:    0
+
+NumCloseIDs: 85

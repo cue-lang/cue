@@ -57,7 +57,7 @@ func (v Value) LookupPath(p Path) Value {
 	}
 	n := v.v
 	parent := v.parent_
-	ctx := v.ctx()
+	c := lazyCtx{idx: v.idx}
 
 outer:
 	for _, sel := range p.path {
@@ -74,7 +74,7 @@ outer:
 		deref := n.DerefValue()
 		if a := deref.LookupRaw(f); a != nil &&
 			(!a.IsConstraint() || sel.sel.isConstraint()) {
-			a.Finalize(ctx)
+			c.finalize(a)
 			parent = linkParent(parent, n, a)
 			n = a
 			continue outer
@@ -82,11 +82,11 @@ outer:
 		if sel.sel.isConstraint() {
 			x := &adt.Vertex{
 				Parent: n,
-				Label:  sel.sel.feature(ctx),
+				Label:  f,
 			}
-			deref.MatchAndInsert(ctx, x)
+			deref.MatchAndInsert(c.get(), x)
 			if x.HasConjuncts() {
-				x.Finalize(ctx)
+				x.Finalize(c.get())
 				parent = linkParent(parent, n, x)
 				n = x
 				continue
@@ -98,8 +98,8 @@ outer:
 			x = &adt.Bottom{Err: err.Error}
 		} else {
 			x = mkErr(n, adt.EvalError, "field not found: %v%s",
-				sel.sel, hiddenScopeHint(ctx, deref, sel.sel))
-			if n.Accept(ctx, f) {
+				sel.sel, hiddenScopeHint(v.idx, deref, sel.sel))
+			if n.Accept(c.get(), f) {
 				x.Code = adt.IncompleteError
 			}
 			x.NotExists = true
@@ -115,15 +115,15 @@ outer:
 // Hidden fields are scoped by package, see [Hid], and a value does not show
 // those scopes anywhere, so a mismatched scope is easily mistaken for a
 // missing field.
-func hiddenScopeHint(ctx *adt.OpContext, v *adt.Vertex, sel selector) string {
+func hiddenScopeHint(idx adt.StringIndexer, v *adt.Vertex, sel selector) string {
 	s, ok := sel.(scopedSelector)
 	if !ok {
 		return ""
 	}
 	var pkgs []string
 	for _, a := range v.Arcs {
-		if f := a.Label; f.IsHidden() && f.IdentString(ctx) == s.name {
-			if pkg := f.PkgID(ctx); pkg != s.pkg {
+		if f := a.Label; f.IsHidden() && f.IdentString(idx) == s.name {
+			if pkg := f.PkgID(idx); pkg != s.pkg {
 				pkgs = append(pkgs, fmt.Sprintf("package %q", pkg))
 			}
 		}

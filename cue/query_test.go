@@ -295,6 +295,27 @@ func TestLookupPath(t *testing.T) {
 	}
 }
 
+// TestLookupPathNoAllocs checks that looking up fields which are done
+// allocates nothing, such as an evaluation context.
+func TestLookupPathNoAllocs(t *testing.T) {
+	v := cuecontext.New().CompileString(`
+		a: b: [1, {c: 2}]
+		#D: x: int
+		`)
+	paths := []cue.Path{
+		cue.ParsePath("a.b[1].c"),
+		cue.ParsePath("#D.x"),
+	}
+	allocs := testing.AllocsPerRun(10, func() {
+		for _, p := range paths {
+			v.LookupPath(p)
+		}
+	})
+	if allocs != 0 {
+		t.Errorf("LookupPath allocated %v times, want 0", allocs)
+	}
+}
+
 // TestLookupPathErroredParent checks that LookupPath steps into a struct
 // which is an error because of one of its fields, returning the values of
 // its other fields as if the struct were not an error.

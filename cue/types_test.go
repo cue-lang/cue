@@ -5166,6 +5166,13 @@ package x
 			if got := path.String(); got != tc.want {
 				t.Errorf("\n got %v;\nwant %v", got, tc.want)
 			}
+			// A value which is no expression is no reference either, and
+			// telling so needs no evaluation context.
+			if op, _ := v.Expr(); tc.want == "" && op == cue.NoOp {
+				if n := testing.AllocsPerRun(10, func() { v.ReferencePath() }); n != 0 {
+					t.Errorf("ReferencePath allocated %v times, want 0", n)
+				}
+			}
 			if tc.want != "" {
 				want := "1"
 				if tc.alt != "" {

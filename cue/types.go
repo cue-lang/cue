@@ -2036,7 +2036,7 @@ func (v Value) ReferencePath() (root Value, p Path) {
 	}
 	c := lazyCtx{idx: v.idx}
 	expr = v.unwrapDisjunction(&c, env, expr)
-	x, path := reference(v.idx, c.get(), env, expr)
+	x, path := reference(&c, env, expr)
 	if x == nil {
 		return Value{}, Path{}
 	}
@@ -2049,10 +2049,11 @@ func (v Value) ReferencePath() (root Value, p Path) {
 	return makeValue(v.idx, x, nil), Path{path: path}
 }
 
-func reference(rt *runtime.Runtime, c *adt.OpContext, env *adt.Environment, r adt.Expr) (inst *adt.Vertex, path []Selector) {
-	ctx := c
-	defer ctx.PopState(ctx.PushState(env, r.Source()))
-
+// reference returns the root and path of the value which r refers to in env,
+// or nothing if r is no reference. It only uses c to evaluate a dynamic label
+// or an index, and to finalize a value which is not done yet.
+func reference(c *lazyCtx, env *adt.Environment, r adt.Expr) (inst *adt.Vertex, path []Selector) {
+	rt := c.idx
 	switch x := r.(type) {
 	// TODO: do we need to handle Vertex as well, in case this is hard-wired?
 	// Probably not, as this results from dynamic content.
@@ -2062,18 +2063,16 @@ func reference(rt *runtime.Runtime, c *adt.OpContext, env *adt.Environment, r ad
 		inst, path = mkPath(rt, x.Node)
 
 	case *adt.FieldReference:
-		env := ctx.Env(x.UpCount)
-		inst, path = mkPath(rt, env.Vertex)
+		inst, path = mkPath(rt, env.Ancestor(x.UpCount).Vertex)
 		path = appendSelector(path, featureToSel(x.Label, rt))
 
 	case *adt.LabelReference:
-		env := ctx.Env(x.UpCount)
-		return mkPath(rt, env.Vertex)
+		return mkPath(rt, env.Ancestor(x.UpCount).Vertex)
 
 	case *adt.DynamicReference:
-		env := ctx.Env(x.UpCount)
+		env := env.Ancestor(x.UpCount)
 		inst, path = mkPath(rt, env.Vertex)
-		v, _ := ctx.Evaluate(env, x.Label)
+		v, _ := c.get().Evaluate(env, x.Label)
 		path = appendSelector(path, valueToSel(v))
 
 	case *adt.ImportReference:
@@ -2086,18 +2085,18 @@ func reference(rt *runtime.Runtime, c *adt.OpContext, env *adt.Environment, r ad
 		}
 
 	case *adt.SelectorExpr:
-		inst, path = reference(rt, c, env, x.X)
+		inst, path = reference(c, env, x.X)
 		path = appendSelector(path, featureToSel(x.Sel, rt))
 
 	case *adt.IndexExpr:
-		inst, path = reference(rt, c, env, x.X)
-		v, _ := ctx.Evaluate(env, x.Index)
+		inst, path = reference(c, env, x.X)
+		v, _ := c.get().Evaluate(env, x.Index)
 		path = appendSelector(path, valueToSel(v))
 	}
 	if inst == nil {
 		return nil, nil
 	}
-	inst.Finalize(c)
+	c.finalize(inst)
 	return inst, path
 }
 

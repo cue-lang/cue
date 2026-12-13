@@ -6014,6 +6014,16 @@ package lib
 			}
 		})
 	}
+
+	// The operands of an expression share one evaluation context, so each
+	// one after the first costs few allocations.
+	allocs := func(src string) float64 {
+		v := cuecontext.New().CompileString(src).LookupPath(cue.ParsePath("v"))
+		return testing.AllocsPerRun(10, func() { v.Expr() })
+	}
+	one := allocs(`v: "\(a)", a: int`)
+	six := allocs(`v: "\(a)\(a)\(a)\(a)\(a)\(a)", a: int`)
+	qt.Assert(t, qt.IsTrue(six < 3*one), qt.Commentf("allocations: %v for one interpolated value, %v for six", one, six))
 }
 
 // TestExprCallFuncFormat checks the formatting of the function operand of a

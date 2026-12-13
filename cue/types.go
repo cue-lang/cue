@@ -749,7 +749,7 @@ func linkParent(p *parent, node, arc *adt.Vertex) *parent {
 	return &parent{node, p}
 }
 
-func remakeValue(base Value, env *adt.Environment, v adt.Expr) Value {
+func remakeValue(c *lazyCtx, base Value, env *adt.Environment, v adt.Expr) Value {
 	// TODO: right now this is necessary because disjunctions do not have
 	// populated conjuncts.
 	if v, ok := v.(*adt.Vertex); ok && !v.IsUnprocessed() {
@@ -757,7 +757,7 @@ func remakeValue(base Value, env *adt.Environment, v adt.Expr) Value {
 	}
 	n := &adt.Vertex{Label: base.v.Label}
 	n.AddConjunct(adt.MakeRootConjunct(env, v))
-	n.Finalize(base.ctx())
+	n.Finalize(c.get())
 	n.Parent = base.v.Parent
 	return makeChildValue(base.parent(), n)
 }
@@ -1237,8 +1237,9 @@ func makeInt(v Value, x int64) Value {
 // For lists it reports the capacity of the list. For structs it indicates the
 // number of fields, for bytes the number of bytes.
 func (v Value) Len() Value {
+	c := lazyCtx{idx: v.idx}
 	if v.v != nil {
-		switch x := v.eval(&lazyCtx{idx: v.idx}).(type) {
+		switch x := v.eval(&c).(type) {
 		case *adt.Vertex:
 			if x.IsList() {
 				n := &adt.Num{K: adt.IntKind}
@@ -1250,11 +1251,10 @@ func (v Value) Len() Value {
 				// an adt.BinaryExpr, as the expressions would be considered
 				// to be self-contained and unresolvable when evaluated
 				// (can never become concrete).
-				c := &adt.Conjunction{Values: []adt.Value{
+				return remakeFinal(v, &adt.Conjunction{Values: []adt.Value{
 					&adt.BasicType{K: adt.IntKind},
 					&adt.BoundValue{Op: adt.GreaterEqualOp, Value: n},
-				}}
-				return remakeFinal(v, c)
+				}})
 
 			}
 		case *adt.Bytes:
@@ -1264,7 +1264,7 @@ func (v Value) Len() Value {
 		}
 	}
 	const msg = "len not supported for type %v"
-	return remakeValue(v, nil, mkErr(v.v, msg, v.Kind()))
+	return remakeValue(&c, v, nil, mkErr(v.v, msg, v.Kind()))
 
 }
 
@@ -2034,10 +2034,9 @@ func (v Value) ReferencePath() (root Value, p Path) {
 		}
 		env, expr = c.EnvExpr()
 	}
-	ctx := v.ctx()
-
-	expr = v.unwrapDisjunction(env, expr)
-	x, path := reference(v.idx, ctx, env, expr)
+	c := lazyCtx{idx: v.idx}
+	expr = v.unwrapDisjunction(&c, env, expr)
+	x, path := reference(v.idx, c.get(), env, expr)
 	if x == nil {
 		return Value{}, Path{}
 	}
@@ -2434,7 +2433,12 @@ func (v Value) Expr() (Op, []Value) {
 	if v.v == nil {
 		return NoOp, nil
 	}
+	return v.exprWith(&lazyCtx{idx: v.idx})
+}
 
+// exprWith is like [Value.Expr], but using c for all of the operands.
+// The value must not be the zero value.
+func (v Value) exprWith(c *lazyCtx) (Op, []Value) {
 	var expr adt.Expr
 	var env *adt.Environment
 
@@ -2444,7 +2448,7 @@ func (v Value) Expr() (Op, []Value) {
 
 	}
 
-	switch c, count := v.v.SingleConjunct(); count {
+	switch conj, count := v.v.SingleConjunct(); count {
 	case 0:
 		if v.v.BaseValue == nil {
 			return NoOp, []Value{makeValue(v.idx, v.v, v.parent_)} // TODO: v?
@@ -2453,9 +2457,9 @@ func (v Value) Expr() (Op, []Value) {
 
 	case 1:
 		// the default case, processed below.
-		env, expr = c.EnvExpr()
+		env, expr = conj.EnvExpr()
 		if w, ok := expr.(*adt.Vertex); ok {
-			return Value{v.idx, w, v.parent_}.Expr()
+			return Value{v.idx, w, v.parent_}.exprWith(c)
 		}
 
 	default:
@@ -2464,16 +2468,15 @@ func (v Value) Expr() (Op, []Value) {
 			break
 		}
 		a := []Value{}
-		ctx := v.ctx()
-		for c := range v.v.LeafConjuncts() {
+		for conj := range v.v.LeafConjuncts() {
 			// Keep parent here. TODO: do we need remove the requirement
 			// from other conjuncts?
 			n := &adt.Vertex{
 				Parent: v.v.Parent,
 				Label:  v.v.Label,
 			}
-			n.AddConjunct(c)
-			n.Finalize(ctx)
+			n.AddConjunct(conj)
+			n.Finalize(c.get())
 			a = append(a, makeValue(v.idx, n, v.parent_))
 		}
 		return adt.AndOp, a
@@ -2486,25 +2489,25 @@ process:
 	op := NoOp
 	switch x := expr.(type) {
 	case *adt.BinaryExpr:
-		a = append(a, remakeValue(v, env, x.X))
-		a = append(a, remakeValue(v, env, x.Y))
+		a = append(a, remakeValue(c, v, env, x.X))
+		a = append(a, remakeValue(c, v, env, x.Y))
 		op = x.Op
 	case *adt.UnaryExpr:
-		a = append(a, remakeValue(v, env, x.X))
+		a = append(a, remakeValue(c, v, env, x.X))
 		op = x.Op
 	case *adt.OpenExpr:
-		a = append(a, remakeValue(v, env, x.X))
+		a = append(a, remakeValue(c, v, env, x.X))
 		op = adt.SpreadOp
 	case *adt.BoundExpr:
-		a = append(a, remakeValue(v, env, x.Expr))
+		a = append(a, remakeValue(c, v, env, x.Expr))
 		op = x.Op
 	case *adt.BoundValue:
-		a = append(a, remakeValue(v, env, x.Value))
+		a = append(a, remakeValue(c, v, env, x.Value))
 		op = x.Op
 	case *adt.Conjunction:
 		// pre-expanded unification
 		for _, conjunct := range x.Values {
-			a = append(a, remakeValue(v, env, conjunct))
+			a = append(a, remakeValue(c, v, env, conjunct))
 		}
 		op = AndOp
 	case *adt.Disjunction:
@@ -2513,28 +2516,28 @@ process:
 		for i, disjunct := range x.Values {
 			if i < x.NumDefaults {
 				for _, n := range x.Values[x.NumDefaults:] {
-					if subsume.Simplify.Value(v.ctx(), n, disjunct) == nil {
+					if subsume.Simplify.Value(c.get(), n, disjunct) == nil {
 						continue outer
 					}
 				}
 			}
 			count++
-			a = append(a, remakeValue(v, env, disjunct))
+			a = append(a, remakeValue(c, v, env, disjunct))
 		}
 		if count == 1 {
 			// Report the sole remaining disjunct as the value itself.
-			return a[0].Expr()
+			return a[0].exprWith(c)
 		}
 		if count > 1 {
 			op = OrOp
 		}
 
 	case *adt.DisjunctionExpr:
-		for _, d := range v.survivingDisjuncts(env, x) {
-			a = append(a, remakeValue(v, env, d))
+		for _, d := range v.survivingDisjuncts(c, env, x) {
+			a = append(a, remakeValue(c, v, env, d))
 		}
 		if len(a) == 1 {
-			return a[0].Expr()
+			return a[0].exprWith(c)
 		}
 		if len(a) > 1 {
 			op = adt.OrOp
@@ -2542,39 +2545,40 @@ process:
 
 	case *adt.Interpolation:
 		for _, p := range x.Parts {
-			a = append(a, remakeValue(v, env, p))
+			a = append(a, remakeValue(c, v, env, p))
 		}
 		op = InterpolationOp
 
 	case *adt.FieldReference:
 		// TODO: allow hard link
-		ctx := v.ctx()
+		ctx := c.get()
 		f := ctx.PushState(env, x.Src)
 		env := ctx.Env(x.UpCount)
-		a = append(a, remakeValue(v, nil, &adt.NodeLink{Node: env.Vertex}))
-		a = append(a, remakeValue(v, nil, ctx.NewString(x.Label.SelectorString(ctx))))
+		sel := ctx.NewString(x.Label.SelectorString(ctx))
 		_ = ctx.PopState(f)
+		a = append(a, remakeValue(c, v, nil, &adt.NodeLink{Node: env.Vertex}))
+		a = append(a, remakeValue(c, v, nil, sel))
 		op = SelectorOp
 
 	case *adt.SelectorExpr:
-		a = append(a, remakeValue(v, env, x.X))
+		a = append(a, remakeValue(c, v, env, x.X))
 		// A string selector is quoted.
-		a = append(a, remakeValue(v, env, &adt.String{
+		a = append(a, remakeValue(c, v, env, &adt.String{
 			Str: x.Sel.SelectorString(v.idx),
 		}))
 		op = SelectorOp
 
 	case *adt.IndexExpr:
-		a = append(a, remakeValue(v, env, x.X))
-		a = append(a, remakeValue(v, env, x.Index))
+		a = append(a, remakeValue(c, v, env, x.X))
+		a = append(a, remakeValue(c, v, env, x.Index))
 		op = IndexOp
 	case *adt.SliceExpr:
-		a = append(a, remakeValue(v, env, x.X), Value{}, Value{})
+		a = append(a, remakeValue(c, v, env, x.X), Value{}, Value{})
 		if x.Lo != nil {
-			a[1] = remakeValue(v, env, x.Lo)
+			a[1] = remakeValue(c, v, env, x.Lo)
 		}
 		if x.Hi != nil {
-			a[2] = remakeValue(v, env, x.Hi)
+			a[2] = remakeValue(c, v, env, x.Hi)
 		}
 		op = SliceOp
 	case *adt.CallExpr:
@@ -2582,7 +2586,7 @@ process:
 		if fn, ok := x.Fun.(*adt.Builtin); ok && len(x.Args) == 1 &&
 			(fn.Name == "or" || fn.Name == "and") {
 
-			iter, _ := remakeValue(v, env, x.Args[0]).List()
+			iter, _ := remakeValue(c, v, env, x.Args[0]).listWith(c)
 			for iter.Next() {
 				a = append(a, iter.Value())
 			}
@@ -2596,9 +2600,9 @@ process:
 				// Mimic semantics of builtin.
 				switch op {
 				case AndOp:
-					a = append(a, remakeValue(v, env, &adt.Top{}))
+					a = append(a, remakeValue(c, v, env, &adt.Top{}))
 				case OrOp:
-					a = append(a, remakeValue(v, env, &adt.Bottom{
+					a = append(a, remakeValue(c, v, env, &adt.Bottom{
 						Code: adt.IncompleteError,
 						Err:  errors.Newf(x.Src.Fun.Pos(), "empty list in call to or"),
 					}))
@@ -2613,16 +2617,16 @@ process:
 			// into a validator, rendering as "error()" rather than "error".
 			a = append(a, remakeFinal(v, fn))
 		} else {
-			a = append(a, remakeValue(v, env, x.Fun))
+			a = append(a, remakeValue(c, v, env, x.Fun))
 		}
 		for _, arg := range x.Args {
-			a = append(a, remakeValue(v, env, arg))
+			a = append(a, remakeValue(c, v, env, arg))
 		}
 		op = CallOp
 	case *adt.BuiltinValidator:
-		a = append(a, remakeValue(v, env, x.Builtin))
+		a = append(a, remakeValue(c, v, env, x.Builtin))
 		for _, arg := range x.Args {
-			a = append(a, remakeValue(v, env, arg))
+			a = append(a, remakeValue(c, v, env, arg))
 		}
 		op = CallOp
 
@@ -2645,7 +2649,7 @@ process:
 			break
 		}
 
-		ctx := v.ctx()
+		ctx := c.get()
 
 		n := v.v
 
@@ -2664,8 +2668,7 @@ process:
 				s.Decls = append(s.Decls, &adt.BasicType{K: k})
 			}
 			s.Decls = append(s.Decls, fields...)
-			c := adt.MakeRootConjunct(env, s)
-			n.AddConjunct(c)
+			n.AddConjunct(adt.MakeRootConjunct(env, s))
 			n.Finalize(ctx)
 			n.Parent = v.v.Parent
 		}
@@ -2682,8 +2685,7 @@ process:
 			case adt.Expr:
 				// embedding
 				n := &adt.Vertex{Label: v.v.Label}
-				c := adt.MakeRootConjunct(envEmbed, x)
-				n.AddConjunct(c)
+				n.AddConjunct(adt.MakeRootConjunct(envEmbed, x))
 				n.Finalize(ctx)
 				n.Parent = v.v.Parent
 				a = append(a, makeValue(v.idx, n, v.parent_))
@@ -2696,7 +2698,7 @@ process:
 		}
 
 		if len(a) == 1 {
-			return a[0].Expr()
+			return a[0].exprWith(c)
 		}
 		op = adt.AndOp
 
@@ -2733,7 +2735,7 @@ func mergeFiles(v *adt.Vertex) (env *adt.Environment, decls []adt.Decl, ok bool)
 // has a single surviving disjunct is treated as that disjunct by [Value.Expr]
 // and [Value.ReferencePath], but not by [Dereference], which would lose the
 // default.
-func (v Value) survivingDisjuncts(env *adt.Environment, x *adt.DisjunctionExpr) []adt.Expr {
+func (v Value) survivingDisjuncts(c *lazyCtx, env *adt.Environment, x *adt.DisjunctionExpr) []adt.Expr {
 	var a []adt.Expr
 outer:
 	for _, disjunct := range x.Values {
@@ -2746,7 +2748,7 @@ outer:
 				a.AddConjunct(adt.MakeRootConjunct(env, n.Val))
 				b.AddConjunct(adt.MakeRootConjunct(env, disjunct.Val))
 
-				ctx := v.ctx()
+				ctx := c.get()
 				a.Finalize(ctx)
 				b.Finalize(ctx)
 				if allowed(ctx, v.v, &b) != nil {
@@ -2770,9 +2772,9 @@ outer:
 
 // unwrapDisjunction returns the single surviving disjunct of expr if it is a
 // disjunction with one, and expr itself otherwise.
-func (v Value) unwrapDisjunction(env *adt.Environment, expr adt.Expr) adt.Expr {
+func (v Value) unwrapDisjunction(c *lazyCtx, env *adt.Environment, expr adt.Expr) adt.Expr {
 	if x, ok := expr.(*adt.DisjunctionExpr); ok {
-		if a := v.survivingDisjuncts(env, x); len(a) == 1 {
+		if a := v.survivingDisjuncts(c, env, x); len(a) == 1 {
 			return a[0]
 		}
 	}

@@ -193,7 +193,9 @@ func (e *Environment) Ancestor(count int32) *Environment {
 func (e *Environment) up(ctx *OpContext, count int32) *Environment {
 	for range count {
 		e = e.Up
-		ctx.Assertf(ctx.Pos(), e.DerefVertex(ctx) != nil, "Environment.up encountered a nil vertex")
+		// An overlay never maps a vertex to nil,
+		// so this needs no [Environment.DerefVertex].
+		ctx.Assertf(ctx.Pos(), e.Vertex != nil, "Environment.up encountered a nil vertex")
 	}
 	return e
 }

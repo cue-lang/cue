@@ -940,9 +940,7 @@ func (e *exporter) resolveLet(env *adt.Environment, x *adt.LetReference) ast.Exp
 
 		// The let clause is exported where it is first referenced, but its
 		// expression must be exported in the scope declaring it.
-		for range x.UpCount {
-			env = env.Up
-		}
+		env = env.Ancestor(x.UpCount)
 		saved := e.stack
 		e.stack = slices.Clip(e.stack[:depth+1])
 		let.Expr = e.expr(env, x.X)

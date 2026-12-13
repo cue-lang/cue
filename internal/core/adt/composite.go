@@ -181,6 +181,15 @@ func (e *Environment) DerefVertex(ctx *OpContext) *Vertex {
 	return ctx.derefRoot(e.Vertex)
 }
 
+// Ancestor returns the environment count levels up from e,
+// as counted by [FieldReference.UpCount].
+func (e *Environment) Ancestor(count int32) *Environment {
+	for range count {
+		e = e.Up
+	}
+	return e
+}
+
 func (e *Environment) up(ctx *OpContext, count int32) *Environment {
 	for range count {
 		e = e.Up

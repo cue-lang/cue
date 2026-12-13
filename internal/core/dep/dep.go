@@ -571,10 +571,7 @@ func (c *visitor) isLocal(env *adt.Environment, r adt.Resolver) bool {
 	for {
 		switch x := r.(type) {
 		case *adt.FieldReference:
-			for i := 0; i < int(x.UpCount); i++ {
-				env = env.Up
-			}
-			return env.Vertex == empty
+			return env.Ancestor(x.UpCount).Vertex == empty
 		case *adt.SelectorExpr:
 			r, _ = x.X.(adt.Resolver)
 		case *adt.IndexExpr:

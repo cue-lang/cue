@@ -53,10 +53,7 @@ func isBottomConjunct(c adt.Conjunct) bool {
 }
 
 func (s *subsumer) node(env *adt.Environment, up int32) *adt.Vertex {
-	for ; up != 0; up-- {
-		env = env.Up
-	}
-	return env.DerefVertex(s.ctx)
+	return env.Ancestor(up).DerefVertex(s.ctx)
 }
 
 func (s *subsumer) structural(a, b adt.Conjunct) bool {

@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/internal/golangorgx/gopls/protocol"
@@ -751,4 +752,121 @@ func (tcs definitionsTestCases) run(t *testing.T, env *I.Env, mappers map[string
 			}
 		}
 	}
+}
+
+// TestEmbedYAMLCompletion tests completions in an embedded YAML file,
+// including content which is not valid YAML, as when a key is being
+// typed.
+func TestEmbedYAMLCompletion(t *testing.T) {
+	t.Parallel()
+	const files = `
+-- cue.mod/module.cue --
+module: "mod.example/x"
+language: version: "v0.16.0"
+
+-- a.cue --
+@extern(embed)
+package a
+
+out: s @embed(file=data/d.yaml)
+
+s: {
+	kind: string
+	spec: {
+		replicas: int
+		template: _
+		selector: _
+	}
+	items: [...{name: string, value: string}]
+}
+-- data/d.yaml --
+kind: x
+`
+	topLevel := []string{"items", "kind", "spec"}
+	spec := []string{"replicas", "selector", "template"}
+	item := []string{"name", "value"}
+	testCases := []struct {
+		name string
+		// yaml is the content of data/d.yaml, with "|" marking the cursor.
+		yaml string
+		// labels are the completions offered at the cursor.
+		labels []string
+		// accept is the completion to apply,
+		// and want is the resulting content.
+		accept, want string
+	}{{
+		name:   "blank line",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  |\n",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template\n",
+	}, {
+		name:   "key with a value",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|: {}\n",
+		labels: []string{"replicas", "selector", "templ", "template"},
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template: {}\n",
+	}, {
+		name:   "half-typed key",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|\n",
+		labels: spec,
+		accept: "template",
+		// TODO: the key should be replaced and followed by ": ".
+		want: "kind: x\nspec:\n  replicas: 3\n  templtemplate\n",
+	}, {
+		name:   "half-typed key before a sibling of its parent",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|\nitems: []\n",
+		labels: spec,
+		accept: "template",
+		// TODO: as above.
+		want: "kind: x\nspec:\n  replicas: 3\n  templtemplate\nitems: []\n",
+	}, {
+		name:   "half-typed key at the top level",
+		yaml:   "kind: x\nite|\n",
+		labels: topLevel,
+		accept: "items",
+		// TODO: as above.
+		want: "kind: x\niteitems\n",
+	}, {
+		name:   "half-typed key in a sequence entry",
+		yaml:   "items:\n  - name: a\n    val|\n",
+		labels: item,
+		accept: "value",
+		// TODO: as above.
+		want: "items:\n  - name: a\n    valvalue\n",
+	}}
+	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
+		env.OpenFile("data/d.yaml")
+		env.Await(env.DoneWithOpen())
+		uri := env.Sandbox.Workdir.URI("data/d.yaml")
+		for _, tc := range testCases {
+			comment := qt.Commentf("%s", tc.name)
+			offset := strings.Index(tc.yaml, "|")
+			content := tc.yaml[:offset] + tc.yaml[offset+1:]
+			env.SetBufferContent("data/d.yaml", content)
+			env.Await(env.DoneWithChange())
+			pos, err := protocol.NewMapper(uri, []byte(content)).OffsetPosition(offset)
+			qt.Assert(t, qt.IsNil(err), comment)
+
+			completions := env.Completion(protocol.Location{
+				URI:   uri,
+				Range: protocol.Range{Start: pos},
+			})
+			qt.Assert(t, qt.IsNotNil(completions), comment)
+			var labels []string
+			var accepted *protocol.CompletionItem
+			for _, item := range completions.Items {
+				labels = append(labels, item.Label)
+				if item.Label == tc.accept {
+					accepted = &item
+				}
+			}
+			qt.Check(t, qt.DeepEquals(labels, tc.labels), comment)
+			if !qt.Check(t, qt.IsNotNil(accepted), comment) {
+				continue
+			}
+			env.EditBuffer("data/d.yaml", *accepted.TextEdit)
+			qt.Check(t, qt.Equals(env.BufferText("data/d.yaml"), tc.want), comment)
+		}
+	})
 }

@@ -384,3 +384,42 @@ foo: {
 		})
 	}
 }
+
+// TestCodeActionDataFile tests which code actions are offered in JSON
+// and YAML files, where a rewrite of CUE syntax is not valid.
+func TestCodeActionDataFile(t *testing.T) {
+	t.Parallel()
+	const files = `
+-- data.yaml --
+kind: x
+spec:
+  replicas: 3
+-- data.json --
+{
+	"spec": {
+		"replicas": 3
+	}
+}
+`
+	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
+		for _, file := range []string{"data.yaml", "data.json"} {
+			env.OpenFile(file)
+			env.Await(env.DoneWithOpen())
+			cursor := env.RegexpSearch(file, "replicas")
+			actions, err := env.Editor.CodeAction(env.Ctx, cursor, nil)
+			qt.Assert(t, qt.IsNil(err))
+			var got []string
+			for _, a := range actions {
+				got = append(got, a.Title)
+			}
+			// TODO: none of these should be offered. In YAML, adding
+			// struct braces inserts "{" and "}" around the field.
+			qt.Check(t, qt.DeepEquals(got, []string{
+				"Add surrounding struct braces",
+				"Remove surrounding struct braces",
+				"Toggle surrounding struct braces",
+				"Organize Imports",
+			}), qt.Commentf("%s", file))
+		}
+	})
+}

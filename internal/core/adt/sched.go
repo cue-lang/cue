@@ -868,7 +868,12 @@ func (s *scheduler) blockOn(cond condition) {
 func (s *scheduler) signal(completed condition) {
 	was := s.completed
 	s.completed |= completed
-	toFreeze := s.deferFieldSetKnown(completed)
+	toFreeze := completed
+	// Once the field set is frozen there is nothing left to defer, which
+	// spares scanning the tasks on every signal.
+	if s.frozen&fieldSetKnown == 0 {
+		toFreeze = s.deferFieldSetKnown(completed)
+	}
 	if was == s.completed {
 		s.frozen |= toFreeze
 		return
@@ -895,7 +900,12 @@ func (s *scheduler) signal(completed condition) {
 // the node whose evaluation required the field set to be frozen, recorded for
 // use in error messages.
 func (s *scheduler) freeze(c condition, by Node) {
-	s.frozen |= s.deferFieldSetKnown(c)
+	toFreeze := c
+	// As in signal.
+	if s.frozen&fieldSetKnown == 0 {
+		toFreeze = s.deferFieldSetKnown(c)
+	}
+	s.frozen |= toFreeze
 	if c&fieldSetKnown != 0 && s.frozen&fieldSetKnown != 0 && s.frozenBy == nil && by != nil {
 		s.frozenBy = by
 	}

@@ -307,9 +307,12 @@ func (c *CallCtxt) String(i int) string {
 
 func (c *CallCtxt) Bytes(i int) []byte {
 	arg := c.BuiltinCallContext.Value(i)
-	if bs, _ := scalarOf(c.OpContext().EvaluateKeepState(arg)).(*adt.Bytes); bs != nil {
-		// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
-		return bs.B
+	// In the happy path, avoid converting to the public [cue.Value] API, which is wasteful.
+	switch x := scalarOf(c.OpContext().EvaluateKeepState(arg)).(type) {
+	case *adt.Bytes:
+		return x.B
+	case *adt.String:
+		return []byte(x.Str)
 	}
 	x := value.Make(c.OpContext(), arg)
 	v, err := x.Bytes()

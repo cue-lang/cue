@@ -38,6 +38,10 @@ func (w *Workspace) Rename(file *File, fe *eval.FileEvaluator, srcMapper *protoc
 	var srcNames []string
 	targets := fe.UsagesForOffset(offset, true)
 	for _, target := range targets {
+		// Compare by filename, as in [Workspace.PrepareRename].
+		if target.Pos().Filename() != file.tokFile.Name() {
+			continue
+		}
 		if token.WithinInclusive(offset, target.Pos(), target.End()) {
 			switch target := target.(type) {
 			case *ast.Ident:

@@ -54,6 +54,15 @@ import p3 "example.com/bar/a"
 c1: p1.out
 c2: p2.out
 c3: p3.out
+-- d/d1.cue --
+package d
+
+X="x": 3
+y: X
+-- d/d2.cue --
+package d
+
+zzzzzzzzzz: x
 -- want/a/a.cue --
 package a
 
@@ -91,6 +100,15 @@ import p3 "example.com/bar/a"
 c1: p1.result
 c2: p2.result
 c3: p3.result
+-- want/d/d1.cue --
+package d
+
+X="result": 3
+y: X
+-- want/d/d2.cue --
+package d
+
+zzzzzzzzzz: result
 `
 
 	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
@@ -122,6 +140,15 @@ c3: p3.result
 		env.Rename(protocol.Location{
 			URI:   rootURI + "/c/c.cue",
 			Range: protocol.Range{Start: protocol.Position{Line: 6, Character: 8}}, // the u of out
+		}, "result")
+
+		// This x is at the same offset as the alias X in d1.cue,
+		// which must not be renamed instead of the field.
+		env.OpenFile("d/d2.cue")
+		env.Await(env.DoneWithOpen())
+		env.Rename(protocol.Location{
+			URI:   rootURI + "/d/d2.cue",
+			Range: protocol.Range{Start: protocol.Position{Line: 2, Character: 12}},
 		}, "result")
 
 		for _, file := range txtar.Parse([]byte(files)).Files {

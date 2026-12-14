@@ -363,7 +363,10 @@ func stateCompletions(s *scheduler) condition {
 		}
 	}
 
-	if x.meets(needFieldConjunctsKnown | needTasksDone) {
+	// Completions are never taken back, so once fieldSetKnown is set, the
+	// arc scan below cannot change the result. Skipping it keeps repeated
+	// lookups into a node with many arcs linear.
+	if x&fieldSetKnown == 0 && x.meets(needFieldConjunctsKnown|needTasksDone) {
 		// Even if allTasksCompleted and fieldConjunctsKnown bits are set in
 		// s.completed (from when their counters first reached 0), new tasks
 		// may have been added since then, incrementing those counters again.

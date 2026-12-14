@@ -497,14 +497,19 @@ func (pkg *Package) update(modpkg *modpkgload.Package) error {
 	pkg.isCue = isCue
 	pkg.embeddings = embeddings
 
+	filesChanged := len(filesSet) != len(oldFilesSet)
 	for fileUri, file := range oldFilesSet {
 		if _, found := filesSet[fileUri]; !found {
 			file.removeUser(pkg)
+			filesChanged = true
 		}
 	}
 	pkg.files = filesSet
 
-	w.invalidateActiveFilesAndDirs()
+	// The package's active files and dirs only depend on its set of files.
+	if filesChanged {
+		w.invalidateActiveFilesAndDirs()
+	}
 	if extv != nil {
 		extv.MarkDirty()
 	}

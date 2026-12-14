@@ -194,8 +194,8 @@ func TestOverlayFS(t *testing.T) {
 func TestReadCUEPartialYAML(t *testing.T) {
 	dir := t.TempDir()
 	// A YAML file that is invalid mid-edit: a new key is being typed on
-	// line 3. Reading it as CUE yields the well-formed prefix of the
-	// file alongside the error.
+	// line 3. Reading it as CUE yields the file with the key embedded
+	// as an identifier, alongside the error.
 	absPath := filepath.Join(dir, "a.yaml")
 	writeFile(t, absPath, "x: 1\ny: 2\nnewkey")
 
@@ -208,9 +208,9 @@ func TestReadCUEPartialYAML(t *testing.T) {
 	details := errors.Details(err, &errors.Config{Cwd: dir, ToSlash: true})
 	qt.Assert(t, qt.Equals(details, "non-map value is specified:\n    ./a.yaml:3:1\n"))
 	qt.Assert(t, qt.IsNotNil(syntax))
-	// The partial AST holds the two fields preceding the edit point,
-	// plus the injected phantom package declaration.
-	qt.Assert(t, qt.Equals(len(syntax.Decls), 3))
+	// The AST holds the two fields, the key being typed,
+	// and the injected phantom package declaration.
+	qt.Assert(t, qt.Equals(len(syntax.Decls), 4))
 }
 
 func TestConvertToCueFS(t *testing.T) {

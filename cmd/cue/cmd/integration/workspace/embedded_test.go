@@ -832,12 +832,11 @@ kind: x
 		accept: "template",
 		want:   "kind: x\nspec:\n  replicas: 3\n  template: \n  selector: 1\n",
 	}, {
-		// TODO: the fields of spec should be offered.
 		name:   "half-typed first key of a mapping",
 		yaml:   "kind: x\nspec:\n  templ|\n  replicas: 3\n",
-		labels: topLevel,
-		accept: "items",
-		want:   "kind: x\nspec:\n  items: \n  replicas: 3\n",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  template: \n  replicas: 3\n",
 	}, {
 		name:   "half-typed key at the top level after a nested mapping",
 		yaml:   "kind: x\nspec:\n  replicas: 3\nite|\n",

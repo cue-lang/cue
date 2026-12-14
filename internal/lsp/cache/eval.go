@@ -312,11 +312,11 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 
 		if keyStart < offset && completion.Kind == eval.FieldCompletion &&
 			completion.Start == offset && completion.End == offset {
-			// A key with no ":" after it is not valid YAML, so a key
-			// which is being typed is missing from the syntax tree,
-			// and the fields are suggested as insertions at the
-			// cursor. Replace what was typed of the key instead, as
-			// happens in a CUE file.
+			// A key being typed is missing from the syntax tree if
+			// the decoder could not keep it, such as when it is not
+			// an identifier, and the fields are then suggested as
+			// insertions at the cursor. Replace what was typed of
+			// the key instead, as happens in a CUE file.
 			completion.Start = keyStart
 			if !bytes.HasPrefix(content[offset:], []byte(":")) {
 				completion.Suffix = ": "

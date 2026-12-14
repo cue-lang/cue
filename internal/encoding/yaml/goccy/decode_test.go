@@ -1510,7 +1510,7 @@ x:
 			lenient: true,
 			yaml:    "x:\n  y:\n    a: 1\n  b\nc: 2\n",
 			want: []structInfo{
-				{LbraceOffset: 5, RbraceOffset: 20},  // x's struct: \n of the dropped "  b"
+				{LbraceOffset: 5, RbraceOffset: 20},  // x's struct: \n of the key "  b"
 				{LbraceOffset: 12, RbraceOffset: 15}, // y's struct: last char of "    a: 1"
 			},
 		},

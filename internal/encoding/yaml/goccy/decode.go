@@ -77,6 +77,9 @@ type decoder struct {
 	lenient bool
 	errs    []error
 
+	// halfKey is the position of the key lacking its ":" in the
+	// current document, if any. See [decoder.parseHalfKey].
+	halfKey *ytoken.Position
 	// dropOffset is the offset of the first token which the lenient
 	// recovery dropped from the current document, or len(src) if
 	// none was dropped. See [decoder.blockEnd].
@@ -339,11 +342,7 @@ func parseTokens(toks ytoken.Tokens) (*yast.File, error) {
 // comment or sits inside a flow collection, the failure modes seen when
 // goccy parses comments inside flow collections.
 func errorInvolvesFlowComment(toks ytoken.Tokens, err error) bool {
-	var perr interface{ GetToken() *ytoken.Token }
-	if !errors.As(err, &perr) {
-		return false
-	}
-	tk := perr.GetToken()
+	tk := errorToken(err)
 	if tk == nil {
 		return false
 	}
@@ -372,11 +371,7 @@ func errorInvolvesFlowComment(toks ytoken.Tokens, err error) bool {
 // when the prefix does not parse either.
 // It also returns the first token which it drops.
 func parseTokenPrefix(seg ytoken.Tokens, err error) (*yast.File, *ytoken.Token) {
-	var perr interface{ GetToken() *ytoken.Token }
-	if !errors.As(err, &perr) {
-		return nil, nil
-	}
-	tk := perr.GetToken()
+	tk := errorToken(err)
 	if tk == nil || tk.Position == nil {
 		return nil, nil
 	}
@@ -395,6 +390,103 @@ func parseTokenPrefix(seg ytoken.Tokens, err error) (*yast.File, *ytoken.Token) 
 		return nil, nil
 	}
 	return file, seg[len(prefix)]
+}
+
+// parseHalfKey handles a document segment which failed to parse.
+// If the error is about a key lacking its ":", as when a mapping key
+// is being typed, it adds the ":" so that the rest of the segment is
+// kept, and records the key in d.halfKey for [decoder.insertMap].
+// It then falls back to [parseTokenPrefix], whose results it shares.
+// Only one key is completed, as each one means parsing again.
+func (d *decoder) parseHalfKey(seg ytoken.Tokens, err error) (*yast.File, *ytoken.Token) {
+	if fixed, key := completeKey(seg, err); fixed != nil {
+		file, fixedErr := parseTokens(fixed)
+		var dropped *ytoken.Token
+		if fixedErr != nil {
+			file, dropped = parseTokenPrefix(fixed, fixedErr)
+		}
+		if file != nil {
+			d.halfKey = key.Position
+			return file, dropped
+		}
+	}
+	return parseTokenPrefix(seg, err)
+}
+
+// completeKey adds a ":" after the key which a parse error is about, if
+// it is a scalar alone on its line, and returns the resulting tokens
+// along with the key's token. goccy fails at a key with no ":" after
+// another mapping entry. As the first key of a mapping, the lexer folds
+// it together with the following lines into a multi-line plain scalar,
+// which is split after its first line.
+func completeKey(seg ytoken.Tokens, err error) (ytoken.Tokens, *ytoken.Token) {
+	errTk := errorToken(err)
+	if errTk == nil || errTk.Position == nil {
+		return nil, nil
+	}
+	// The error may hold a copy of the token.
+	i := slices.IndexFunc(seg, func(t *ytoken.Token) bool {
+		return t.Position != nil && *t.Position == *errTk.Position
+	})
+	if i < 0 {
+		return nil, nil
+	}
+	tk := seg[i]
+	switch tk.Type {
+	case ytoken.StringType, ytoken.SingleQuoteType, ytoken.DoubleQuoteType,
+		ytoken.BoolType, ytoken.NullType:
+	default:
+		return nil, nil
+	}
+	line := tk.Position.Line
+	if i > 0 && seg[i-1].Position != nil && seg[i-1].Position.Line == line {
+		return nil, nil
+	}
+	first, rest, multiline := strings.Cut(strings.TrimSpace(tk.Origin), "\n")
+	first = strings.TrimSpace(first)
+	if multiline && tk.Type != ytoken.StringType {
+		return nil, nil
+	}
+	if !multiline && i+1 < len(seg) {
+		if next := seg[i+1]; next.Type != ytoken.CommentType && next.Position != nil && next.Position.Line == line {
+			return nil, nil
+		}
+	}
+	// goccy rejects a key whose origin holds a line break,
+	// which the origin of a scalar ending its line does.
+	key := *tk
+	key.Origin = first
+	colon := *tk.Position
+	colon.Column += utf8.RuneCountInString(first)
+	fixed := append(slices.Clone(seg[:i]), &key, ytoken.MappingValue(&colon))
+	if multiline {
+		key.Value = first
+		// The following lines remain a scalar of their own.
+		lines := strings.Split(rest, "\n")
+		restPos := *tk.Position
+		restPos.Line++
+		for strings.TrimSpace(lines[0]) == "" {
+			lines = lines[1:]
+			restPos.Line++
+		}
+		var values []string
+		for _, l := range lines {
+			values = append(values, strings.TrimSpace(l))
+		}
+		origin := strings.Join(lines, "\n")
+		restPos.Column = len(origin) - len(strings.TrimLeft(origin, " \t")) + 1
+		fixed = append(fixed, ytoken.String(strings.Join(values, " "), origin, &restPos))
+	}
+	return append(fixed, seg[i+1:]...), tk
+}
+
+// errorToken returns the token which a parse error is about, if any.
+func errorToken(err error) *ytoken.Token {
+	var perr interface{ GetToken() *ytoken.Token }
+	if !errors.As(err, &perr) {
+		return nil
+	}
+	return perr.GetToken()
 }
 
 // positionBefore reports whether position a is strictly before b.
@@ -503,6 +595,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 		// them, and segments are split per document.
 		d.tagHandles = nil
 		d.dropOffset = len(d.src)
+		d.halfKey = nil
 		file, err := parseTokens(seg)
 		if err != nil {
 			if !d.lenient {
@@ -512,15 +605,18 @@ func (d *decoder) Decode() (ast.Expr, error) {
 				return nil, err
 			}
 			d.errs = append(d.errs, d.wrapParseError(err))
-			// Re-parse the longest token prefix preceding the error,
-			// giving a best-effort partial document; any following
-			// documents are still decoded.
+			// Complete a key which is being typed, or else re-parse
+			// the longest token prefix preceding the error, giving a
+			// best-effort partial document; any following documents
+			// are still decoded.
 			var dropped *ytoken.Token
-			file, dropped = parseTokenPrefix(seg, err)
+			file, dropped = d.parseHalfKey(seg, err)
 			if file == nil {
 				continue
 			}
-			d.dropOffset = d.tokenOffset(dropped)
+			if dropped != nil {
+				d.dropOffset = d.tokenOffset(dropped)
+			}
 		}
 		d.docs, d.docIdx = file.Docs, 0
 	}
@@ -1022,11 +1118,12 @@ func (d *decoder) scopeEndBefore(keyLine int, hasHeadComments bool) int {
 // In lenient mode, used by editors, the collection ends with its last
 // line which has content, or which is blank and indented at least as
 // far as its first key, since that is where a key typed on such a
-// line would belong. A line which the recovery dropped counts as
-// blank. The position is the last byte of a line with content, so
-// that the start of the next line is outside of the collection, and
-// otherwise the end of the line, so that a cursor after the
-// indentation is inside.
+// line would belong. A line which the recovery dropped, or which
+// holds the key being typed, counts as blank, as it may contribute
+// nothing to the tree. The position is the last byte of a line with
+// content, so that the start of the next line is outside of the
+// collection, and otherwise the end of the line, so that a cursor
+// after the indentation is inside.
 func (d *decoder) blockEnd(firstOffset, scopeEnd int) int {
 	if !d.lenient {
 		return scopeEnd - 1
@@ -1036,7 +1133,8 @@ func (d *decoder) blockEnd(firstOffset, scopeEnd int) int {
 		start := d.tokLines[i]
 		line := bytes.TrimRight(d.src[start:d.tokLines[i+1]], "\r\n")
 		lineIndent := len(line) - len(bytes.TrimLeft(line, " "))
-		if !d.isBlankLine(i) && start+lineIndent < d.dropOffset {
+		halfKey := d.halfKey != nil && d.halfKey.Line == i+1
+		if !d.isBlankLine(i) && start+lineIndent < d.dropOffset && !halfKey {
 			return start + len(line) - 1
 		}
 		if lineIndent >= indent {
@@ -1269,6 +1367,18 @@ outer:
 		if err != nil {
 			return err
 		}
+		if d.isHalfKey(mv.Key) {
+			// A key being typed is what the CUE parser sees in the
+			// same situation: an embedded identifier. Any other key
+			// is left out.
+			if ident, ok := label.(*ast.Ident); ok {
+				embed := &ast.EmbedDecl{Expr: ident}
+				comments := append(d.nodeComments(mv.Key), d.nodeComments(mv.Value)...)
+				d.flushComments(embed, comments, 2)
+				m.Elts = append(m.Elts, embed)
+			}
+			continue
+		}
 		// The key's string is only needed to resolve merge keys,
 		// in which case ownKeys is set.
 		var key string
@@ -1298,7 +1408,10 @@ outer:
 
 		if mergeValues {
 			for _, decl := range m.Elts {
-				f := decl.(*ast.Field)
+				f, ok := decl.(*ast.Field)
+				if !ok {
+					continue // a key being typed
+				}
 				name, _, err := ast.LabelName(f.Label)
 				if err == nil && name == key {
 					f.Value, err = d.extract(mv.Value)
@@ -1334,6 +1447,15 @@ outer:
 		m.Elts = append(m.Elts, field)
 	}
 	return nil
+}
+
+// isHalfKey reports whether yn is a key which lacks its ":".
+func (d *decoder) isHalfKey(yn yast.Node) bool {
+	if d.halfKey == nil {
+		return false
+	}
+	tk := yn.GetToken()
+	return tk != nil && tk.Position != nil && *tk.Position == *d.halfKey
 }
 
 // appendDocComments appends comments to a node's doc comment group,

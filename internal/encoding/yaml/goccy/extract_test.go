@@ -43,49 +43,50 @@ b: "two"`,
 		yaml: "",
 		want: "*null | _",
 	}, {
-		// TODO: a key still missing its ":", as while it is being typed,
-		// should be kept along with what follows it, in this and the
-		// next seven cases.
+		// A key still missing its ":", as while it is being typed,
+		// becomes an embedded identifier like in a CUE file.
 		name: "new key being typed",
 		yaml: "a: 1\nnewkey",
-		want: "a: 1",
+		want: "a: 1\nnewkey",
 		errs: []string{"2:1: non-map value is specified"},
 	}, {
 		name: "new key being typed mid-document",
 		yaml: "spec:\n  replicas: 3\n  tem\nkind: x",
-		want: "spec: {\n\treplicas: 3\n}",
+		want: "spec: {\n\treplicas: 3\n\ttem\n}\nkind: \"x\"",
 		errs: []string{"3:3: non-map value is specified"},
 	}, {
 		// goccy's lexer folds the lines following the first key of a
 		// mapping into a plain scalar which is a multi-line key.
 		name: "first key being typed",
 		yaml: "spec:\n  tem\n  replicas: 3\nkind: x",
-		want: "spec: null",
+		want: "spec: {\n\ttem\n\treplicas: 3\n}\nkind: \"x\"",
 		errs: []string{"2:3: unexpected key name"},
 	}, {
 		name: "key being typed in a sequence entry",
 		yaml: "- name: a\n  val # c\n- name: b",
-		want: "[{name: \"a\"}]",
+		want: "[{\n\tname: \"a\"\n\tval // c\n}, {\n\tname: \"b\"\n}]",
 		errs: []string{"2:3: non-map value is specified"},
 	}, {
 		name: "keyword being typed as a key",
 		yaml: "a: 1\ntrue\nb: 2",
-		want: "a: 1",
+		want: "a: 1\ntrue\nb: 2",
 		errs: []string{"2:1: non-map value is specified"},
 	}, {
+		// A key which is not an identifier cannot be embedded.
 		name: "non-identifier key being typed",
 		yaml: "a: 1\nruns-\nb: 2",
-		want: "a: 1",
+		want: "a: 1\nb: 2",
 		errs: []string{"2:1: non-map value is specified"},
 	}, {
 		name: "key being typed beside a merge key",
 		yaml: "base: &b\n  a: 1\nz:\n  <<: *b\n  te\n  c: 2",
-		want: "base: {\n\ta: 1\n}\nz: {a: 1}",
+		want: "base: {\n\ta: 1\n}\nz: {\n\ta: 1\n\tte\n\tc: 2\n}",
 		errs: []string{"5:3: non-map value is specified"},
 	}, {
+		// Only the first key is kept.
 		name: "two keys being typed",
 		yaml: "a: 1\nfoo\nb: 2\nbar\nc: 3",
-		want: "a: 1",
+		want: "a: 1\nfoo\nb: 2",
 		errs: []string{"2:1: non-map value is specified"},
 	}, {
 		// Only a scalar alone on its line is taken to be a key.

@@ -28,7 +28,11 @@ import (
 // it returns a best-effort, never nil file alongside any errors
 // encountered: a document with a syntax error contributes the longest
 // token prefix preceding the error that parses on its own, and any
-// following documents are still decoded. This suits editor tooling
+// following documents are still decoded. The first mapping key of a
+// document lacking its ":", as while it is being typed, is reported
+// but kept along with what follows it, as an embedded identifier,
+// which is how the CUE parser reads a field label being typed; it is
+// left out if it is not an identifier. This suits editor tooling
 // handling files mid-edit; [cuelang.org/go/encoding/yaml.Extract] is
 // the strict equivalent.
 //

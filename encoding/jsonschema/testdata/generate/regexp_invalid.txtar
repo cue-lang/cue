@@ -1,0 +1,18 @@
+Errors for invalid regular expressions have no position, and the one for
+a non-concrete regular expression points only at its declaration.
+-- test.cue --
+package test
+
+a?: =~"("
+
+#D: b?: !~"["
+
+c?: #D
+
+#r: string
+d?: =~#r
+-- out/generate-v3/error --
+error parsing regexp: missing closing ): `(`
+error parsing regexp: missing closing ]: `[`
+#r: non-concrete value string:
+    ./test.cue:9:5

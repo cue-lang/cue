@@ -59,7 +59,10 @@ func TestGenerate(t *testing.T) {
 			ExplicitOpen: t.HasTag("explicitOpen"),
 		})
 		if err != nil {
-			fmt.Fprintln(t.Writer("error"), err)
+			io.WriteString(t.Writer("error"), errors.Details(err, &errors.Config{
+				Cwd:     t.Dir,
+				ToSlash: true,
+			}))
 			return
 		}
 		data, err := format.Node(r)

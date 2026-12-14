@@ -440,3 +440,15 @@ func (e *Env) AtRegexp(name, pattern string) DiagnosticFilter {
 		},
 	}
 }
+
+// SpanningRegexp is like [Env.AtRegexp],
+// but the range of a diagnostic must be that of the match.
+func (e *Env) SpanningRegexp(name, pattern string) DiagnosticFilter {
+	loc := e.RegexpSearch(name, pattern)
+	return DiagnosticFilter{
+		desc: fmt.Sprintf("spanning the first match (%v) of %#q in %q", loc.Range, pattern, name),
+		check: func(diagName string, d protocol.Diagnostic) bool {
+			return diagName == name && d.Range == loc.Range
+		},
+	}
+}

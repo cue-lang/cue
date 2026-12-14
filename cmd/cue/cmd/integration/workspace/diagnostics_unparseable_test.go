@@ -8,8 +8,8 @@ import (
 )
 
 // TestDiagnosticsUnparseableFile tests that a file whose content
-// cannot be parsed at all (no AST can be produced, e.g. fatally
-// invalid YAML) still has its parse error published as a diagnostic,
+// cannot be parsed, such as invalid YAML, has its syntax error
+// published as a diagnostic at the position of the error,
 // and that the diagnostic clears when the content is fixed.
 func TestDiagnosticsUnparseableFile(t *testing.T) {
 	t.Parallel()
@@ -24,11 +24,41 @@ x: true
 			I.NoDiagnostics(I.ForFile("a.yaml")),
 		)
 
-		// This YAML is fatally invalid: no AST can be produced.
+		// TODO: each diagnostic below should span the token
+		// which its error is about, not be at the start of the file.
+
+		// No part of this YAML can be recovered.
 		env.SetBufferContent("a.yaml", "x: [\n- {y\n")
 		env.Await(
 			env.DoneWithChange(),
-			I.Diagnostics(I.ForFile("a.yaml")),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+		)
+
+		// Here the fields before the error are recovered.
+		env.SetBufferContent("a.yaml", "kind: x\nspec:\n  replicas: 3\n  templ\n")
+		env.Await(
+			env.DoneWithChange(),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+		)
+
+		// The decoder leaves a null in place of the broken value,
+		// which ends on the next line, or past the end of the file.
+		env.SetBufferContent("a.yaml", "a: 1\nb: \"fo\nc: 2\n")
+		env.Await(
+			env.DoneWithChange(),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+		)
+		env.SetBufferContent("a.yaml", "a: 1\nb: \"fo")
+		env.Await(
+			env.DoneWithChange(),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+		)
+
+		// A stream of documents has no syntax tree.
+		env.SetBufferContent("a.yaml", "a: 1\n---\nb: [\n---\nc: 3\n")
+		env.Await(
+			env.DoneWithChange(),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
 		)
 
 		// And on fixing the content, the diagnostic clears.

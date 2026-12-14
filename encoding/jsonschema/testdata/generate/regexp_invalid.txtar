@@ -1,5 +1,4 @@
-Errors for invalid regular expressions have no position, and the one for
-a non-concrete regular expression points only at its declaration.
+Errors for invalid or non-concrete regular expressions point at their use.
 -- test.cue --
 package test
 
@@ -12,7 +11,10 @@ c?: #D
 #r: string
 d?: =~#r
 -- out/generate-v3/error --
-error parsing regexp: missing closing ): `(`
-error parsing regexp: missing closing ]: `[`
+error parsing regexp: missing closing ): `(`:
+    ./test.cue:3:7
+error parsing regexp: missing closing ]: `[`:
+    ./test.cue:5:11
 #r: non-concrete value string:
+    ./test.cue:10:7
     ./test.cue:9:5

@@ -642,9 +642,9 @@ type generator struct {
 	widenedItems map[internItem]bool
 }
 
+// addError records err at the position of pos, keeping any of its own.
 func (g *generator) addError(pos cue.Value, err error) {
-	// TODO pos
-	g.err = errors.Append(g.err, errors.Promote(err, ""))
+	g.err = errors.Append(g.err, errors.Wrapf(err, pos.Pos(), ""))
 }
 
 // isDefinition reports whether the given path represents a definition,

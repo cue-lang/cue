@@ -30,7 +30,77 @@ orTrueTrue:       true || true
 // No short-circuit: || falls through when left is false.
 orFalseFalse: false || false
 orFalseTrue:  false || true
+-- chain.cue --
+@experiment(shortcircuit)
+
+// Each operand should be evaluated once, as the stats record.
+t: true
+chain: (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true)
+-- cycle.cue --
+@experiment(shortcircuit)
+
+// A left operand left undecided by a cycle makes the result incomplete.
+cycleGuardAnd: {
+	x: [if y {true}][0] && true
+	y: x
+}
+cycleGuardOr: {
+	x: [if y {true}][0] || false
+	y: x
+}
+cycleDefaultAnd: {
+	x: *((*y | false) && true) | false
+	y: s.v
+	s: {if x {v: true}}
+}
+cycleDefaultOr: {
+	x: *((*y | true) || false) | true
+	y: s.v
+	s: {if !x {v: false}}
+}
 -- out/compile --
+--- chain.cue
+{
+  t: true
+  chain: ((((((((((((〈0;t〉 & true) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true)) && (〈0;t〉 & true))
+}
+--- cycle.cue
+{
+  cycleGuardAnd: {
+    x: ([
+      if 〈1;y〉 {
+        true
+      },
+    ][0] && true)
+    y: 〈0;x〉
+  }
+  cycleGuardOr: {
+    x: ([
+      if 〈1;y〉 {
+        true
+      },
+    ][0] || false)
+    y: 〈0;x〉
+  }
+  cycleDefaultAnd: {
+    x: (*((*〈0;y〉|false) && true)|false)
+    y: 〈0;s〉.v
+    s: {
+      if 〈1;x〉 {
+        v: true
+      }
+    }
+  }
+  cycleDefaultOr: {
+    x: (*((*〈0;y〉|true) || false)|true)
+    y: 〈0;s〉.v
+    s: {
+      if !〈1;x〉 {
+        v: false
+      }
+    }
+  }
+}
 --- in.cue
 {
   incompleteInt: int

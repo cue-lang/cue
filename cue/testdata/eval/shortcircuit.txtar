@@ -30,13 +30,66 @@ orTrueTrue:       true || true            @test(eq, true)
 // No short-circuit: || falls through when left is false.
 orFalseFalse: false || false @test(eq, false)
 orFalseTrue:  false || true  @test(eq, true)
+-- chain.cue --
+@experiment(shortcircuit)
+
+// Each operand should be evaluated once, as the stats record.
+t: true
+chain: (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) @test(eq, true)
+-- cycle.cue --
+@experiment(shortcircuit)
+
+// A left operand left undecided by a cycle makes the result incomplete.
+cycleGuardAnd: {
+	x: [if y {true}][0] && true @test(err, code=eval, contains="index out of range", incorrect) @test(err:todo, code=cycle, contains="cycle with field")
+	y: x
+}
+cycleGuardOr: {
+	x: [if y {true}][0] || false @test(err, code=eval, contains="index out of range", incorrect) @test(err:todo, code=cycle, contains="cycle with field")
+	y: x
+}
+cycleDefaultAnd: {
+	x: *((*y | false) && true) | false @test(eq, false, incorrect) @test(err:todo, code=cycle, contains="ambiguous default elimination")
+	y: s.v
+	s: {if x {v: true}}
+}
+cycleDefaultOr: {
+	x: *((*y | true) || false) | true @test(eq, true, incorrect) @test(err:todo, code=cycle, contains="ambiguous default elimination")
+	y: s.v
+	s: {if !x {v: false}}
+}
+-- out/errors.txt --
+[eval] cycleGuardAnd.x: index out of range [0] with length 0:
+    ./cycle.cue:5:19
+    ./cycle.cue:5:5
+[eval] cycleGuardAnd.x: index out of range [0] with length 0:
+    ./cycle.cue:5:19
+    ./cycle.cue:5:5
+[eval] cycleGuardOr.x: index out of range [0] with length 0:
+    ./cycle.cue:9:19
+    ./cycle.cue:9:5
+[eval] cycleGuardOr.x: index out of range [0] with length 0:
+    ./cycle.cue:9:19
+    ./cycle.cue:9:5
+[incomplete] cycleDefaultAnd.y: undefined field: v:
+    ./cycle.cue:14:7
+    ./cycle.cue:15:2
+[incomplete] cycleDefaultAnd.s: incomplete bool: _
+[incomplete] cycleDefaultOr.y: undefined field: v:
+    ./cycle.cue:19:7
+    ./cycle.cue:20:2
+[incomplete] cycleDefaultOr.s: operand x of '!' not concrete (was _):
+    ./cycle.cue:20:10
 -- out/eval/stats --
-Leaks:  0
-Freed:  21
-Reused: 0
-Allocs: 21
+Leaks:  4
+Freed:  4142
+Reused: 32
+Allocs: 4114
 Retain: 0
 
-Unifications: 21
-Conjuncts:    21
-Disjuncts:    0
+Unifications: 4134
+Conjuncts:    12340
+Disjuncts:    12
+Notifications: 2
+
+NumCloseIDs: 4105

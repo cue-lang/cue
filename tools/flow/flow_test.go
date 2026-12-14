@@ -453,6 +453,11 @@ func taskFunc(v cue.Value) (flow.Runner, error) {
 			return errors.New("failure")
 		}), nil
 
+	case "service":
+		return serviceRunner{flow.RunnerFunc(func(t *flow.Task) error {
+			return nil
+		})}, nil
+
 	case "abort":
 		return flow.RunnerFunc(func(t *flow.Task) error {
 			t.Fill(map[string]string{"out": "aborted"})
@@ -494,6 +499,11 @@ func taskFunc(v cue.Value) (flow.Runner, error) {
 	}
 	return nil, nil
 }
+
+// serviceRunner is a task runner which acts as a service, like http.Serve.
+type serviceRunner struct{ flow.RunnerFunc }
+
+func (serviceRunner) IsService() bool { return true }
 
 var mermaidQuote = strings.NewReplacer("#", "#35;", `"`, "#quot;")
 

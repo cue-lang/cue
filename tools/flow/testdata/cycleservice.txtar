@@ -1,0 +1,40 @@
+# A service depends on a cycle between ordinary tasks.
+# The service is not part of the cycle, yet it suppresses the cycle error,
+# and the flow deadlocks instead.
+-- in.cue --
+root: {
+	s: {
+		$id: "service"
+		in:  a.out
+	}
+	a: {
+		$id: "valToOut"
+		in:  b.out
+	}
+	b: {
+		$id: "valToOut"
+		in:  a.out
+	}
+}
+-- out/run/errors --
+error: run loop: deadlock
+-- out/run/t0 --
+graph TD
+  t0("root.s [Waiting]")
+  t0-->t1
+  t1("root.a [Waiting]")
+  t1-->t2
+  t2("root.b [Waiting]")
+  t2-->t1
+
+-- out/run/stats/totals --
+Leaks:  0
+Freed:  0
+Reused: 0
+Allocs: 0
+Retain: 0
+
+Unifications: 0
+Conjuncts:    0
+Disjuncts:    0
+ResolveDep:   6

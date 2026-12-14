@@ -1,5 +1,11 @@
+# z depends on the cycle between a, b, and c, but is not part of it.
+# The error lists z as part of the cycle all the same.
 -- in.cue --
 root: {
+	z: {
+		$id: "valToOut"
+		in:  a.out
+	}
 	a: {
 		$id:    "valToOut"
 		$after: c.$id
@@ -16,21 +22,25 @@ root: {
 }
 -- out/run/errors --
 error: cyclic task dependency:
+	task root.z refers to
 	task root.a refers to
 	task root.c refers to
 	task root.b refers to
-	task root.a:
+	task root.z:
     ./testdata/in.cue:2:2
     ./testdata/in.cue:6:2
-    ./testdata/in.cue:11:2
+    ./testdata/in.cue:10:2
+    ./testdata/in.cue:15:2
 -- out/run/t0 --
 graph TD
-  t0("root.a [Waiting]")
-  t0-->t2
-  t1("root.b [Waiting]")
-  t1-->t0
-  t2("root.c [Waiting]")
+  t0("root.z [Waiting]")
+  t0-->t1
+  t1("root.a [Waiting]")
+  t1-->t3
+  t2("root.b [Waiting]")
   t2-->t1
+  t3("root.c [Waiting]")
+  t3-->t2
 
 -- out/run-v3/stats/totals --
 Leaks:  0
@@ -42,7 +52,7 @@ Retain: 0
 Unifications: 0
 Conjuncts:    0
 Disjuncts:    0
-ResolveDep:   3
+ResolveDep:   5
 -- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
 diff old new
 --- old
@@ -51,7 +61,7 @@ diff old new
  Unifications: 0
  Conjuncts:    0
  Disjuncts:    0
-+ResolveDep:   3
++ResolveDep:   5
 -- out/run/stats/totals --
 Leaks:  0
 Freed:  0

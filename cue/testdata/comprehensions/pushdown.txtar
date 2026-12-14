@@ -2403,17 +2403,17 @@ issue3729.withoutDisjunction: error in v3 has fewer position annotations than v2
 issue3729.withoutDisjunctionWithEmbed, withEmbed.incomplete: v3 leaks the embedded _ from the comprehension body into the null optional constraint, causing null to appear as an embedded value in root.
 embed.fail1/fail4: errors have different position annotations in v3 vs v2.
 -- out/eval/stats --
-Leaks:  62
+Leaks:  54
 Freed:  1487
-Reused: 1420
+Reused: 1412
 Allocs: 129
 Retain: 0
 
-Unifications: 1423
-Conjuncts:    2101
+Unifications: 1421
+Conjuncts:    2093
 Disjuncts:    48
 Notifications: 26
 
 SkippedNotification: 2
 
-NumCloseIDs: 126
+NumCloseIDs: 122

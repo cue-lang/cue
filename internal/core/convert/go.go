@@ -589,7 +589,7 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 		}
 
 		v.AddStruct(obj, 0, false)
-		v.SetValue(structMarker)
+		v.SetValue(&adt.StructMarker{})
 		return v
 
 	case reflect.Slice:
@@ -641,11 +641,6 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 	}
 	return nil
 }
-
-// These are effectively singletons, so avoid allocating new ones.
-var (
-	structMarker = &adt.StructMarker{}
-)
 
 func fromGoBigInt(x *big.Int) apd.Decimal {
 	// Integers fitting in 64 bits is rather common.

@@ -745,15 +745,25 @@ func (c *OpContext) kindCovers(k Kind, env *Environment, b Expr) bool {
 // remembered for the duration of the outermost call, so that values shared
 // along many paths are compared once (see [admissionMemo]).
 func (c *OpContext) admits(a, b Value) bool {
+	if !c.admitting {
+		c.admitting = true
+		defer func() { c.admitting, c.admission = false, nil }()
+	}
+	return !c.refutes(a, b)
+}
+
+// admissionMemo returns the memo of the outermost [OpContext.admits] call,
+// allocating it on first use, as most calls compare neither structs nor
+// lists and never need one.
+func (c *OpContext) admissionMemo() *admissionMemo {
 	if c.admission == nil {
 		c.admission = &admissionMemo{
 			pairs:      map[[2]*Vertex]bool{},
 			inhabited:  map[*Vertex]bool{},
 			correlated: map[*Vertex]map[Feature]bool{},
 		}
-		defer func() { c.admission = nil }()
 	}
-	return !c.refutes(a, b)
+	return c.admission
 }
 
 // An admissionMemo holds what one outermost [OpContext.admits] call has
@@ -873,10 +883,11 @@ func (c *OpContext) admitsAny(v Value) bool {
 // reached again while it is being examined, through a reference cycle,
 // counts as inhabited.
 func (c *OpContext) inhabited(v *Vertex) bool {
-	if r, seen := c.admission.inhabited[v]; seen {
+	memo := c.admissionMemo()
+	if r, seen := memo.inhabited[v]; seen {
 		return r
 	}
-	c.admission.inhabited[v] = true
+	memo.inhabited[v] = true
 	r := true
 	for _, a := range v.Arcs {
 		if v.IsList() && !a.Label.IsInt() || !v.IsList() && (!a.Label.IsRegular() || a.ArcType > ArcRequired) {
@@ -887,7 +898,7 @@ func (c *OpContext) inhabited(v *Vertex) bool {
 			break
 		}
 	}
-	c.admission.inhabited[v] = r
+	memo.inhabited[v] = r
 	return r
 }
 
@@ -898,10 +909,11 @@ func (c *OpContext) inhabited(v *Vertex) bool {
 // as not refuted, which can only admit more.
 func (c *OpContext) refutesComposite(a, b *Vertex) bool {
 	key := [2]*Vertex{a, b}
-	if r, seen := c.admission.pairs[key]; seen {
+	memo := c.admissionMemo()
+	if r, seen := memo.pairs[key]; seen {
 		return r
 	}
-	c.admission.pairs[key] = false
+	memo.pairs[key] = false
 	var r bool
 	switch {
 	case a.IsList() && b.IsList():
@@ -909,7 +921,7 @@ func (c *OpContext) refutesComposite(a, b *Vertex) bool {
 	case !a.IsList() && !b.IsList():
 		r = c.refutesFields(a, b)
 	}
-	c.admission.pairs[key] = r
+	memo.pairs[key] = r
 	return r
 }
 
@@ -943,11 +955,12 @@ func (c *OpContext) refutesFields(a, b *Vertex) bool {
 // whole, such as self, or a construct that [walkEscapes] does not model may
 // restrict any field, so all of them count.
 func (c *OpContext) correlatedFields(s *Vertex) map[Feature]bool {
-	if m, ok := c.admission.correlated[s]; ok {
+	memo := c.admissionMemo()
+	if m, ok := memo.correlated[s]; ok {
 		return m
 	}
 	m := map[Feature]bool{}
-	c.admission.correlated[s] = m
+	memo.correlated[s] = m
 	ref := func(r Node, up int32) bool {
 		switch r := r.(type) {
 		case *FieldReference:

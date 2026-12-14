@@ -220,8 +220,8 @@ type OpContext struct {
 	anonParamLabels []Feature
 
 	// admission holds what one outermost declared-compatibility comparison
-	// has established about the structs and lists it reached. See
-	// [OpContext.admits].
+	// has established about the structs and lists it reached, once it
+	// reaches one. See [OpContext.admits].
 	admission *admissionMemo
 
 	// capturesCompared records the comparisons of the values that two
@@ -335,6 +335,10 @@ type OpContext struct {
 	// saving and restoring the previous value as resolving may recursively
 	// run other resolver tasks.
 	lookupPendingParent bool
+
+	// admitting is set during an outermost call of [OpContext.admits], so
+	// that nested calls share its [OpContext.admission].
+	admitting bool
 
 	overlays []overlayFrame
 

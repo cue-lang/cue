@@ -51,40 +51,40 @@ chain: (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t 
 -- cycle.cue --
 // A left operand left undecided by a cycle makes the result incomplete.
 cycleGuardAnd: {
-	x: [if y {true}][0] && true @test(err, code=eval, contains="index out of range", incorrect) @test(err:todo, code=cycle, contains="cycle with field")
+	x: [if y {true}][0] && true @test(err, code=cycle, contains="cycle with field")
 	y: x
 }
 cycleGuardOr: {
-	x: [if y {true}][0] || false @test(err, code=eval, contains="index out of range", incorrect) @test(err:todo, code=cycle, contains="cycle with field")
+	x: [if y {true}][0] || false @test(err, code=cycle, contains="cycle with field")
 	y: x
 }
 cycleDefaultAnd: {
-	x: *((*y | false) && true) | false @test(eq, false, incorrect) @test(err:todo, code=cycle, contains="ambiguous default elimination")
+	x: *((*y | false) && true) | false @test(err, code=cycle, contains="ambiguous default elimination")
 	y: s.v
 	s: {if x {v: true}}
 }
 cycleDefaultOr: {
-	x: *((*y | true) || false) | true @test(eq, true, incorrect) @test(err:todo, code=cycle, contains="ambiguous default elimination")
+	x: *((*y | true) || false) | true @test(err, code=cycle, contains="ambiguous default elimination")
 	y: s.v
 	s: {if !x {v: false}}
 }
 -- out/errors.txt --
-[eval] cycleGuardAnd.x: index out of range [0] with length 0:
-    ./cycle.cue:3:19
-    ./cycle.cue:3:5
-[eval] cycleGuardAnd.x: index out of range [0] with length 0:
-    ./cycle.cue:3:19
-    ./cycle.cue:3:5
-[eval] cycleGuardOr.x: index out of range [0] with length 0:
-    ./cycle.cue:7:19
-    ./cycle.cue:7:5
-[eval] cycleGuardOr.x: index out of range [0] with length 0:
-    ./cycle.cue:7:19
-    ./cycle.cue:7:5
+[cycle] cycle with field: y:
+    ./cycle.cue:3:9
+[cycle] cycle with field: y:
+    ./cycle.cue:3:9
+[cycle] cycle with field: y:
+    ./cycle.cue:7:9
+[cycle] cycle with field: y:
+    ./cycle.cue:7:9
+[cycle] cycleDefaultAnd.x: ambiguous default elimination by referencing cycleDefaultAnd.s:
+    ./cycle.cue:13:5
 [incomplete] cycleDefaultAnd.y: undefined field: v:
     ./cycle.cue:12:7
     ./cycle.cue:13:2
 [incomplete] cycleDefaultAnd.s: incomplete bool: _
+[cycle] cycleDefaultOr.x: ambiguous default elimination by referencing cycleDefaultOr.s:
+    ./cycle.cue:18:5
 [incomplete] cycleDefaultOr.y: undefined field: v:
     ./cycle.cue:17:7
     ./cycle.cue:18:2
@@ -101,15 +101,15 @@ cycleDefaultOr: {
 [user] explicit error (_|_ literal) in source:
     ./in.cue:33:25
 -- out/eval/stats --
-Leaks:  0
-Freed:  4175
-Reused: 44
-Allocs: 4131
+Leaks:  2
+Freed:  82
+Reused: 36
+Allocs: 48
 Retain: 0
 
-Unifications: 4155
-Conjuncts:    12371
-Disjuncts:    20
+Unifications: 68
+Conjuncts:    112
+Disjuncts:    16
 Notifications: 2
 
-NumCloseIDs: 4101
+NumCloseIDs: 16

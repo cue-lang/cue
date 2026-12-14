@@ -1537,22 +1537,18 @@ func (x *BinaryExpr) evaluate(c *OpContext, state Flags) Value {
 	// determines the result, skip evaluating the right operand. This matches
 	// the spec ("The right operand is evaluated conditionally") and suppresses
 	// any error or incomplete value on the right when not needed.
-	if Pos(x).Experiment().ShortCircuit {
-		switch x.Op {
-		case BoolAndOp:
-			if c.concreteIsPossible(x.Op, x.X) {
-				left, _ := c.concrete(env, x.X, x.Op)
-				if b, ok := left.(*Bool); ok && !b.B {
-					return c.opBool(x, false)
-				}
-			}
-		case BoolOrOp:
-			if c.concreteIsPossible(x.Op, x.X) {
-				left, _ := c.concrete(env, x.X, x.Op)
-				if b, ok := left.(*Bool); ok && b.B {
-					return c.opBool(x, true)
-				}
-			}
+	//
+	// The left operand is reused below, as evaluating it again would make a
+	// chain of n operands cost O(2^n).
+	var left Value
+	haveLeft := false
+	if (x.Op == BoolAndOp || x.Op == BoolOrOp) && Pos(x).Experiment().ShortCircuit &&
+		c.concreteIsPossible(x.Op, x.X) {
+		left, _ = c.concrete(env, x.X, x.Op)
+		haveLeft = true
+		// false decides &&, and true decides ||.
+		if b, ok := left.(*Bool); ok && b.B == (x.Op == BoolOrOp) {
+			return c.opBool(x, b.B)
 		}
 	}
 
@@ -1573,7 +1569,9 @@ func (x *BinaryExpr) evaluate(c *OpContext, state Flags) Value {
 		}
 	}
 
-	left, _ := c.concrete(env, x.X, x.Op)
+	if !haveLeft {
+		left, _ = c.concrete(env, x.X, x.Op)
+	}
 	right, _ := c.concrete(env, x.Y, x.Op)
 
 	if err := CombineErrors(x.Src, left, right); err != nil {

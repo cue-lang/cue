@@ -52,7 +52,7 @@ func (cc *cycleChecker) isCyclic(t *Task) bool {
 			if !cc.visited[d.index] && cc.isCyclic(d) {
 				return true
 			} else if cc.visited[d.index] {
-				cc.addCycleError(t)
+				cc.addCycleError(d)
 				return true
 			}
 		}
@@ -62,19 +62,15 @@ func (cc *cycleChecker) isCyclic(t *Task) bool {
 	return false
 }
 
+// addCycleError reports the cycle which closes at start,
+// which must be on the stack. A cycle never includes a service,
+// as [Task.addDep] never makes a task depend on one.
 func (cc *cycleChecker) addCycleError(start *Task) {
-	// If any task in the cycle is marked as a service, don't report
-	// the error. This allows services like http.Serve to have bidirectional
-	// references with other tasks that read from request fields.
-	for _, t := range cc.stack {
-		if t.isService {
-			return
-		}
-	}
-
+	// Tasks on the stack before start lead to the cycle but are not part of it.
+	cycle := cc.stack[slices.Index(cc.stack, start):]
 	err := &cycleError{}
 
-	for _, t := range cc.stack {
+	for _, t := range cycle {
 		err.path = append(err.path, t.v.Path())
 		err.positions = append(err.positions, t.v.Pos())
 	}

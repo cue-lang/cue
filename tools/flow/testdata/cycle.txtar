@@ -1,5 +1,5 @@
-# z depends on the cycle between a, b, and c, but is not part of it.
-# The error lists z as part of the cycle all the same.
+# z depends on the cycle between a, b, and c, but is not part of it,
+# so the error does not list it.
 -- in.cue --
 root: {
 	z: {
@@ -22,12 +22,10 @@ root: {
 }
 -- out/run/errors --
 error: cyclic task dependency:
-	task root.z refers to
 	task root.a refers to
 	task root.c refers to
 	task root.b refers to
-	task root.z:
-    ./testdata/in.cue:2:2
+	task root.a:
     ./testdata/in.cue:6:2
     ./testdata/in.cue:10:2
     ./testdata/in.cue:15:2

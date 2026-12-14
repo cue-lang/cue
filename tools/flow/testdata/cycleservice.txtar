@@ -1,6 +1,5 @@
 # A service depends on a cycle between ordinary tasks.
-# The service is not part of the cycle, yet it suppresses the cycle error,
-# and the flow deadlocks instead.
+# The service is not part of the cycle, so the cycle is reported.
 -- in.cue --
 root: {
 	s: {
@@ -17,7 +16,12 @@ root: {
 	}
 }
 -- out/run/errors --
-error: run loop: deadlock
+error: cyclic task dependency:
+	task root.a refers to
+	task root.b refers to
+	task root.a:
+    ./testdata/in.cue:6:2
+    ./testdata/in.cue:10:2
 -- out/run/t0 --
 graph TD
   t0("root.s [Waiting]")

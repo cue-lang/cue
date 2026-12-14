@@ -118,10 +118,9 @@ type Runner interface {
 // typically long-running tasks (like http.Serve) that produce values
 // at runtime (e.g. requests) that other tasks may depend on.
 //
-// Services are treated specially in the dependency graph:
-//  1. They are excluded from cycle detection filters.
-//  2. Dependencies on services are treated as runtime dependencies,
-//     causing dependent tasks to be deferred until the service runs.
+// Dependencies on services are treated as runtime dependencies,
+// causing dependent tasks to be deferred until the service runs.
+// As such, a service is never part of a dependency cycle.
 type Service interface {
 	IsService() bool
 }
@@ -376,7 +375,7 @@ type Task struct {
 	path        cue.Path
 	key         string
 	labels      []adt.Feature
-	isService   bool    // if true, this task is a service (excluded from cycles)
+	isService   bool    // if true, this task is a service
 	deferred    bool    // if true, this task is skipped at runtime (discovered from Service)
 	runtimeDeps []*Task // dependencies on Service tasks
 

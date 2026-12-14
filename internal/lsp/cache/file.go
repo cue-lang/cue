@@ -57,6 +57,12 @@ func (w *Workspace) closeFile(uri protocol.DocumentURI) {
 	f.close()
 }
 
+// isCUE reports whether f holds CUE source, as opposed to data in an
+// encoding such as JSON or YAML, where edits of CUE syntax are invalid.
+func (f *File) isCUE() bool {
+	return f.buildFile != nil && f.buildFile.Encoding == build.CUE
+}
+
 // GetFile returns the [File] associated with uri if any. If no such
 // [File] exists, it returns nil.
 func (w *Workspace) GetFile(uri protocol.DocumentURI) *File {

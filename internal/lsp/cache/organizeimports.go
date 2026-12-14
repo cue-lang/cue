@@ -45,6 +45,9 @@ import (
 //     construction; the rest of the file is untouched.
 func (w *Workspace) CodeActionOrganizeImports(ctx context.Context, params *protocol.CodeActionParams, delayEdit bool) (*protocol.WorkspaceEdit, error) {
 	fileUri := params.TextDocument.URI
+	if f := w.GetFile(fileUri); f != nil && !f.isCUE() {
+		return nil, nil
+	}
 	f, fe, mapper, err := w.FileEvaluatorForURI(fileUri, LoadAll)
 	if f == nil || fe == nil || mapper == nil || err != nil {
 		return nil, err

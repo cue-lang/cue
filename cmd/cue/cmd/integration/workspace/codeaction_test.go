@@ -412,14 +412,7 @@ spec:
 			for _, a := range actions {
 				got = append(got, a.Title)
 			}
-			// TODO: none of these should be offered. In YAML, adding
-			// struct braces inserts "{" and "}" around the field.
-			qt.Check(t, qt.DeepEquals(got, []string{
-				"Add surrounding struct braces",
-				"Remove surrounding struct braces",
-				"Toggle surrounding struct braces",
-				"Organize Imports",
-			}), qt.Commentf("%s", file))
+			qt.Check(t, qt.HasLen(got, 0), qt.Commentf("%s", file))
 		}
 	})
 }

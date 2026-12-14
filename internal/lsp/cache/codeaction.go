@@ -43,7 +43,7 @@ import (
 // returned as soon as the params have been successfully validated.
 func (w *Workspace) CodeActionConvertToStruct(ctx context.Context, params *protocol.CodeActionParams, delayEdit bool) (*protocol.WorkspaceEdit, error) {
 	f := w.GetFile(params.TextDocument.URI)
-	if f == nil || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
+	if f == nil || !f.isCUE() || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
 		return nil, nil
 	}
 
@@ -140,7 +140,7 @@ func (w *Workspace) CodeActionConvertToStruct(ctx context.Context, params *proto
 // returned as soon as the params have been successfully validated.
 func (w *Workspace) CodeActionConvertFromStruct(ctx context.Context, params *protocol.CodeActionParams, delayEdit bool) (*protocol.WorkspaceEdit, error) {
 	f := w.GetFile(params.TextDocument.URI)
-	if f == nil || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
+	if f == nil || !f.isCUE() || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
 		return nil, nil
 	}
 

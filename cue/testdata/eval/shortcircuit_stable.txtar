@@ -44,7 +44,52 @@ redundantAttribute: false && _|_ @test(eq, false)
 -- predicates.cue --
 @experiment(predicates)
 validSuppressedError: isValid(false && _|_) @test(eq, true)
+-- chain.cue --
+// Each operand should be evaluated once, as the stats record.
+t: true
+chain: (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) && (t & true) @test(eq, true)
+-- cycle.cue --
+// A left operand left undecided by a cycle makes the result incomplete.
+cycleGuardAnd: {
+	x: [if y {true}][0] && true @test(err, code=eval, contains="index out of range", incorrect) @test(err:todo, code=cycle, contains="cycle with field")
+	y: x
+}
+cycleGuardOr: {
+	x: [if y {true}][0] || false @test(err, code=eval, contains="index out of range", incorrect) @test(err:todo, code=cycle, contains="cycle with field")
+	y: x
+}
+cycleDefaultAnd: {
+	x: *((*y | false) && true) | false @test(eq, false, incorrect) @test(err:todo, code=cycle, contains="ambiguous default elimination")
+	y: s.v
+	s: {if x {v: true}}
+}
+cycleDefaultOr: {
+	x: *((*y | true) || false) | true @test(eq, true, incorrect) @test(err:todo, code=cycle, contains="ambiguous default elimination")
+	y: s.v
+	s: {if !x {v: false}}
+}
 -- out/errors.txt --
+[eval] cycleGuardAnd.x: index out of range [0] with length 0:
+    ./cycle.cue:3:19
+    ./cycle.cue:3:5
+[eval] cycleGuardAnd.x: index out of range [0] with length 0:
+    ./cycle.cue:3:19
+    ./cycle.cue:3:5
+[eval] cycleGuardOr.x: index out of range [0] with length 0:
+    ./cycle.cue:7:19
+    ./cycle.cue:7:5
+[eval] cycleGuardOr.x: index out of range [0] with length 0:
+    ./cycle.cue:7:19
+    ./cycle.cue:7:5
+[incomplete] cycleDefaultAnd.y: undefined field: v:
+    ./cycle.cue:12:7
+    ./cycle.cue:13:2
+[incomplete] cycleDefaultAnd.s: incomplete bool: _
+[incomplete] cycleDefaultOr.y: undefined field: v:
+    ./cycle.cue:17:7
+    ./cycle.cue:18:2
+[incomplete] cycleDefaultOr.s: operand x of '!' not concrete (was _):
+    ./cycle.cue:18:10
 [eval] arithmetic: invalid operands false and 1 to '+' (type bool and int):
     ./in.cue:22:13
     ./in.cue:22:16
@@ -57,11 +102,14 @@ validSuppressedError: isValid(false && _|_) @test(eq, true)
     ./in.cue:33:25
 -- out/eval/stats --
 Leaks:  0
-Freed:  41
-Reused: 8
-Allocs: 33
+Freed:  4175
+Reused: 44
+Allocs: 4131
 Retain: 0
 
-Unifications: 33
-Conjuncts:    43
-Disjuncts:    8
+Unifications: 4155
+Conjuncts:    12371
+Disjuncts:    20
+Notifications: 2
+
+NumCloseIDs: 4101

@@ -18,7 +18,7 @@ func TestDocumentSymbols(t *testing.T) {
 	// so b has no symbol, and the fields around it are unaffected.
 	// In data.yaml, the string y is longer in the syntax tree than in
 	// the file, where it is not quoted, so it ends past the end of the file.
-	// TODO: the field name should have a symbol.
+	// The symbol of the field ends with the file.
 	const files = `
 -- m/cue.mod/module.cue --
 module: "mod.example/x"
@@ -71,6 +71,7 @@ name: y
 kind: range:0:0-1:1 selectionRange:0:0-0:4
 spec: range:1:0-3:0 selectionRange:1:0-1:4
 spec.replicas: range:2:2-2:13 selectionRange:2:2-2:10
+name: range:3:0-4:0 selectionRange:3:0-3:4
 `
 
 	archive := make(map[string][]byte)

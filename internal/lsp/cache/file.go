@@ -325,6 +325,8 @@ func (f *File) documentSymbols() []protocol.DocumentSymbol {
 			}
 			labelStartOffset, labelEndOffset := label.Pos().Offset(), label.End().Offset()
 			fieldStartOffset, fieldEndOffset := field.Pos().Offset(), field.End().Offset()
+			// A node decoded from YAML can end past the end of the file.
+			fieldEndOffset = min(fieldEndOffset, len(mapper.Content))
 			fieldRange, err := mapper.OffsetRange(fieldStartOffset, fieldEndOffset)
 			if err != nil {
 				return true

@@ -16,6 +16,9 @@ func TestDocumentSymbols(t *testing.T) {
 	t.Parallel()
 	// The syntax errors leave field b without an end position,
 	// so b has no symbol, and the fields around it are unaffected.
+	// In data.yaml, the string y is longer in the syntax tree than in
+	// the file, where it is not quoted, so it ends past the end of the file.
+	// TODO: the field name should have a symbol.
 	const files = `
 -- m/cue.mod/module.cue --
 module: "mod.example/x"
@@ -59,6 +62,15 @@ c: range:3:0-3:4 selectionRange:3:0-3:1
 b: (1
 -- standalone/syntaxerrstart.cue.golden --
 b: range:0:0-0:5 selectionRange:0:0-0:1
+-- standalone/data.yaml --
+kind: x
+spec:
+  replicas: 3
+name: y
+-- standalone/data.yaml.golden --
+kind: range:0:0-1:1 selectionRange:0:0-0:4
+spec: range:1:0-3:0 selectionRange:1:0-1:4
+spec.replicas: range:2:2-2:13 selectionRange:2:2-2:10
 `
 
 	archive := make(map[string][]byte)
@@ -67,7 +79,8 @@ b: range:0:0-0:5 selectionRange:0:0-0:1
 	}
 
 	for name := range archive {
-		if !strings.HasSuffix(name, ".cue") {
+		name, ok := strings.CutSuffix(name, ".golden")
+		if !ok {
 			continue
 		}
 

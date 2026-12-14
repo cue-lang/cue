@@ -15,10 +15,11 @@
 package goccy
 
 import (
-	"errors"
 	"io"
 
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/encoding/yaml/yamlbase"
 )
 
@@ -30,6 +31,9 @@ import (
 // following documents are still decoded. This suits editor tooling
 // handling files mid-edit; [cuelang.org/go/encoding/yaml.Extract] is
 // the strict equivalent.
+//
+// Each error is an [errors.Error] at the position of the YAML token
+// it is about, or at the start of the file if it is about none.
 func ExtractLenient(filename string, b []byte) (*ast.File, error) {
 	d := NewDecoder(filename, b)
 	d.lenient = true
@@ -47,5 +51,13 @@ func ExtractLenient(filename string, b []byte) (*ast.File, error) {
 		}
 		a = append(a, expr)
 	}
-	return yamlbase.ComposeFile(filename, a), errors.Join(d.errs...)
+	var errs errors.Error
+	for _, err := range d.errs {
+		perr, ok := err.(*posError)
+		if !ok {
+			perr = &posError{msg: err.Error(), pos: d.tokFile.Pos(0, token.NoRelPos)}
+		}
+		errs = errors.Append(errs, errors.Newf(perr.pos, "%s", perr.msg))
+	}
+	return yamlbase.ComposeFile(filename, a), errs
 }

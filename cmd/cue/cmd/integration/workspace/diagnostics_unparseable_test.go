@@ -24,21 +24,18 @@ x: true
 			I.NoDiagnostics(I.ForFile("a.yaml")),
 		)
 
-		// TODO: each diagnostic below should span the token
-		// which its error is about, not be at the start of the file.
-
 		// No part of this YAML can be recovered.
 		env.SetBufferContent("a.yaml", "x: [\n- {y\n")
 		env.Await(
 			env.DoneWithChange(),
-			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", "y")),
 		)
 
 		// Here the fields before the error are recovered.
 		env.SetBufferContent("a.yaml", "kind: x\nspec:\n  replicas: 3\n  templ\n")
 		env.Await(
 			env.DoneWithChange(),
-			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", "templ")),
 		)
 
 		// The decoder leaves a null in place of the broken value,
@@ -46,19 +43,19 @@ x: true
 		env.SetBufferContent("a.yaml", "a: 1\nb: \"fo\nc: 2\n")
 		env.Await(
 			env.DoneWithChange(),
-			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `"fo`)),
 		)
 		env.SetBufferContent("a.yaml", "a: 1\nb: \"fo")
 		env.Await(
 			env.DoneWithChange(),
-			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `"fo`)),
 		)
 
 		// A stream of documents has no syntax tree.
 		env.SetBufferContent("a.yaml", "a: 1\n---\nb: [\n---\nc: 3\n")
 		env.Await(
 			env.DoneWithChange(),
-			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `^`)),
+			I.Diagnostics(I.ForFile("a.yaml"), env.SpanningRegexp("a.yaml", `\[`)),
 		)
 
 		// And on fixing the content, the diagnostic clears.

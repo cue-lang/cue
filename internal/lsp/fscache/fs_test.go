@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"cuelang.org/go/cue/build"
+	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/internal/golangorgx/gopls/protocol"
 	"cuelang.org/go/internal/lsp/fscache"
@@ -204,7 +205,8 @@ func TestReadCUEPartialYAML(t *testing.T) {
 
 	syntax, _, err := fh.ReadCUE(parser.NewConfig())
 	qt.Assert(t, qt.IsNotNil(err))
-	qt.Assert(t, qt.StringContains(err.Error(), "a.yaml:3: non-map value is specified"))
+	details := errors.Details(err, &errors.Config{Cwd: dir, ToSlash: true})
+	qt.Assert(t, qt.Equals(details, "non-map value is specified:\n    ./a.yaml:3:1\n"))
 	qt.Assert(t, qt.IsNotNil(syntax))
 	// The partial AST holds the two fields preceding the edit point,
 	// plus the injected phantom package declaration.

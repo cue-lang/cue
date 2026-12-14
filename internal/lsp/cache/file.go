@@ -15,6 +15,7 @@
 package cache
 
 import (
+	"bytes"
 	"context"
 	"slices"
 
@@ -57,10 +58,18 @@ func (w *Workspace) closeFile(uri protocol.DocumentURI) {
 	f.close()
 }
 
+// encoding returns the encoding of f's source, if known.
+func (f *File) encoding() build.Encoding {
+	if f.buildFile == nil {
+		return ""
+	}
+	return f.buildFile.Encoding
+}
+
 // isCUE reports whether f holds CUE source, as opposed to data in an
 // encoding such as JSON or YAML, where edits of CUE syntax are invalid.
 func (f *File) isCUE() bool {
-	return f.buildFile != nil && f.buildFile.Encoding == build.CUE
+	return f.encoding() == build.CUE
 }
 
 // GetFile returns the [File] associated with uri if any. If no such
@@ -436,8 +445,7 @@ func (f *File) publishErrors(clearOnly bool) bool {
 // An error which carries no position information at all (it is not a
 // [cueerrors.Error]) is reported at the start of the file: it was
 // recorded against this File by one of its users, so it concerns
-// this file even though it cannot be located within it. For example,
-// the errors produced when extracting YAML are not cue errors.
+// this file even though it cannot be located within it.
 func (f *File) errorToDiagnostics(err error, acc []protocol.Diagnostic) []protocol.Diagnostic {
 	cueErr, ok := err.(cueerrors.Error)
 	if !ok {
@@ -464,9 +472,22 @@ func (f *File) errorToDiagnostics(err error, acc []protocol.Diagnostic) []protoc
 			continue
 		}
 
-		startOffset, endOffset := errPos.Offset(), errPos.Offset()
-		if f.syntax != nil {
-			startOffset, endOffset = f.tokenRangeOffsets(errPos.Offset())
+		offset := errPos.Offset()
+		startOffset, endOffset := offset, offset
+		switch {
+		case f.encoding() == build.YAML:
+			// The syntax tree decoded from YAML cannot locate an
+			// error: it lacks the token of a syntax error, and its
+			// nodes span their CUE form rather than the YAML text.
+			// Use the text at the error up to the next space.
+			content := f.mapper.Content
+			startOffset = min(offset, len(content))
+			endOffset = len(content)
+			if i := bytes.IndexAny(content[startOffset:], " \t\r\n"); i >= 0 {
+				endOffset = startOffset + i
+			}
+		case f.syntax != nil:
+			startOffset, endOffset = f.tokenRangeOffsets(offset)
 		}
 		r, err := f.mapper.OffsetRange(startOffset, endOffset)
 		if err != nil {

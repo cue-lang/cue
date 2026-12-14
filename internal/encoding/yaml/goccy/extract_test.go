@@ -15,9 +15,12 @@
 package goccy_test
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/internal/encoding/yaml/goccy"
 )
@@ -27,7 +30,7 @@ func TestExtractLenient(t *testing.T) {
 		name string
 		yaml string
 		want string
-		// errs holds substrings of the joined error;
+		// errs holds each error as "line:column: message";
 		// empty means no error is expected.
 		errs []string
 	}{{
@@ -43,51 +46,51 @@ b: "two"`,
 		name: "new key being typed",
 		yaml: "a: 1\nnewkey",
 		want: "a: 1",
-		errs: []string{"t.yaml:2: non-map value is specified"},
+		errs: []string{"2:1: non-map value is specified"},
 	}, {
 		name: "new key being typed mid-document",
 		yaml: "spec:\n  replicas: 3\n  tem\nkind: x",
 		want: "spec: {\n\treplicas: 3\n}",
-		errs: []string{"t.yaml:3: non-map value is specified"},
+		errs: []string{"3:3: non-map value is specified"},
 	}, {
 		// The dangling key before the broken value survives as null.
 		name: "unclosed double quote",
 		yaml: "a: 1\nb: \"fo",
 		want: "a: 1\nb: null",
-		errs: []string{"t.yaml:2: could not find end character of double-quoted text"},
+		errs: []string{"2:4: could not find end character of double-quoted text"},
 	}, {
 		name: "unclosed flow sequence",
 		yaml: "a: 1\nb: [1, 2",
 		want: "a: 1\nb: null",
-		errs: []string{"t.yaml:2: sequence end token ']' not found"},
+		errs: []string{"2:4: sequence end token ']' not found"},
 	}, {
 		name: "dangling anchor",
 		yaml: "a: &",
 		want: "a: null",
-		errs: []string{"t.yaml:1: undefined anchor name"},
+		errs: []string{"1:4: undefined anchor name"},
 	}, {
 		name: "bad dedent",
 		yaml: "a:\n  b: 1\n c: 2\nd: 3",
 		want: "a: {\n\tb: 1\n}",
-		errs: []string{"t.yaml:3: value is not allowed in this context"},
+		errs: []string{"3:2: value is not allowed in this context"},
 	}, {
 		// The documents before and after the broken one still decode.
 		name: "broken document in stream",
 		yaml: "a: 1\n---\nb: \"x\n---\nc: 3",
 		want: "[\n\t{a: 1},\n\t{\n\n\t\tb: null\n\t},\n\t{\n\n\t\tc: 3\n\t},\n]",
-		errs: []string{"t.yaml:4: found unexpected document separator"},
+		errs: []string{"4:1: found unexpected document separator"},
 	}, {
 		name: "extraction error skips document",
 		yaml: "a: !!binary '!'\n---\nb: 2",
 		want: "b: 2",
-		errs: []string{"t.yaml:1: !!binary value contains invalid base64 data"},
+		errs: []string{"1:4: !!binary value contains invalid base64 data"},
 	}, {
 		// When no document yields any content, the result matches an
 		// empty input, still alongside the error.
 		name: "nothing parses",
 		yaml: "@",
 		want: "*null | _",
-		errs: []string{"t.yaml:1: "},
+		errs: []string{"1:1: '@' is a reserved character"},
 	}, {
 		// goccy's lexer counts a CRLF line break after a comment as two
 		// line breaks.
@@ -108,20 +111,13 @@ b: "two"`,
 			if got := strings.TrimSpace(string(b)); got != tc.want {
 				t.Errorf("file:\n    got:\n%s\n    want:\n%s", got, tc.want)
 			}
-			if len(tc.errs) == 0 {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				return
+			var errs []string
+			for _, e := range errors.Errors(err) {
+				pos := e.Position()
+				errs = append(errs, fmt.Sprintf("%d:%d: %v", pos.Line(), pos.Column(), e))
 			}
-			if err == nil {
-				t.Errorf("expected an error containing %q", tc.errs)
-				return
-			}
-			for _, want := range tc.errs {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("error %q does not contain %q", err, want)
-				}
+			if !slices.Equal(errs, tc.errs) {
+				t.Errorf("errors:\n    got:  %q\n    want: %q", errs, tc.errs)
 			}
 		})
 	}

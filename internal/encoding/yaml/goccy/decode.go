@@ -517,6 +517,36 @@ func (d *decoder) Decode() (ast.Expr, error) {
 	}
 }
 
+// posError is a decoding error which records the position of the YAML
+// token it is about.
+type posError struct {
+	msg string
+
+	// line is the 1-indexed line to report, or zero to report none.
+	line int
+
+	// pos is the position of the token,
+	// or the start of the file if the error is about none.
+	pos token.Pos
+}
+
+func (e *posError) Error() string {
+	if e.line == 0 {
+		return fmt.Sprintf("%s: %s", e.pos.Filename(), e.msg)
+	}
+	return fmt.Sprintf("%s:%d: %s", e.pos.Filename(), e.line, e.msg)
+}
+
+// tokenError returns an error with the given message about tk,
+// which may be nil.
+func (d *decoder) tokenError(tk *ytoken.Token, msg string) error {
+	err := &posError{msg: msg, pos: d.tokFile.Pos(d.tokenOffset(tk), token.NoRelPos)}
+	if tk != nil && tk.Position != nil {
+		err.line = tk.Position.Line
+	}
+	return err
+}
+
 // wrapParseError converts a goccy parse error to one prefixed by
 // filename and line number.
 func (d *decoder) wrapParseError(err error) error {
@@ -525,12 +555,9 @@ func (d *decoder) wrapParseError(err error) error {
 		GetMessage() string
 	}
 	if errors.As(err, &perr) {
-		if tk := perr.GetToken(); tk != nil && tk.Position != nil {
-			return fmt.Errorf("%s:%d: %s", d.tokFile.Name(), tk.Position.Line, perr.GetMessage())
-		}
-		return fmt.Errorf("%s: %s", d.tokFile.Name(), perr.GetMessage())
+		return d.tokenError(perr.GetToken(), perr.GetMessage())
 	}
-	return fmt.Errorf("%s: %v", d.tokFile.Name(), err)
+	return d.tokenError(nil, err.Error())
 }
 
 // nullExpr returns the null literal used for empty YAML documents.
@@ -816,7 +843,11 @@ func (d *decoder) flushComments(n ast.Node, lineComments []*ast.Comment, linePos
 
 func (d *decoder) posErrorf(yn yast.Node, format string, args ...any) error {
 	// TODO(mvdan): use columns as well; for now they are left out to avoid test churn
-	return fmt.Errorf("%s:%d: "+format, append([]any{d.tokFile.Name(), goccyLine(yn)}, args...)...)
+	return &posError{
+		msg:  fmt.Sprintf(format, args...),
+		line: goccyLine(yn),
+		pos:  d.tokFile.Pos(d.nodeOffset(yn), token.NoRelPos),
+	}
 }
 
 // goccyLine returns the 1-indexed line number of a goccy AST node.

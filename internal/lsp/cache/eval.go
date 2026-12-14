@@ -15,6 +15,7 @@
 package cache
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"maps"
@@ -22,6 +23,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
@@ -290,6 +292,11 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 	isJsonSrc := file.buildFile != nil && file.buildFile.Encoding == build.JSON
 	isYamlSrc := file.buildFile != nil && file.buildFile.Encoding == build.YAML
 
+	keyStart := offset
+	if isYamlSrc {
+		keyStart = yamlKeyStart(content, offset)
+	}
+
 	// We must not return a nil list of completions
 	completionItems := []protocol.CompletionItem{}
 
@@ -301,6 +308,19 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 			// Don't suggest values if we're in a json or yaml file,
 			// because they can't have values which are references.
 			continue
+		}
+
+		if keyStart < offset && completion.Kind == eval.FieldCompletion &&
+			completion.Start == offset && completion.End == offset {
+			// A key with no ":" after it is not valid YAML, so a key
+			// which is being typed is missing from the syntax tree,
+			// and the fields are suggested as insertions at the
+			// cursor. Replace what was typed of the key instead, as
+			// happens in a CUE file.
+			completion.Start = keyStart
+			if !bytes.HasPrefix(content[offset:], []byte(":")) {
+				completion.Suffix = ": "
+			}
 		}
 
 		completionRange, rangeErr := srcMapper.OffsetRange(completion.Start, completion.End)
@@ -375,6 +395,26 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 	return &protocol.CompletionList{
 		Items: completionItems,
 	}
+}
+
+// yamlKeyStart returns where the mapping key which is being typed at
+// offset starts in the YAML source content, or offset if none is.
+// A key is being typed when the cursor follows nothing on its line
+// but indentation and the characters of a plain key.
+func yamlKeyStart(content []byte, offset int) int {
+	lineStart := bytes.LastIndexByte(content[:offset], '\n') + 1
+	line := content[lineStart:offset]
+	indent := bytes.TrimRightFunc(line, func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '$' || r == '-'
+	})
+	if len(bytes.TrimLeft(indent, " ")) > 0 {
+		return offset
+	}
+	if bytes.HasPrefix(line[len(indent):], []byte("-")) {
+		// This is a sequence entry or a document marker.
+		return offset
+	}
+	return lineStart + len(indent)
 }
 
 // completionItemKind maps the kind of an evaluator's completion to the

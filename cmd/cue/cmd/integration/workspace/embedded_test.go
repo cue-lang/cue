@@ -811,29 +811,25 @@ kind: x
 		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|\n",
 		labels: spec,
 		accept: "template",
-		// TODO: the key should be replaced and followed by ": ".
-		want: "kind: x\nspec:\n  replicas: 3\n  templtemplate\n",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template: \n",
 	}, {
 		name:   "half-typed key before a sibling of its parent",
 		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|\nitems: []\n",
 		labels: spec,
 		accept: "template",
-		// TODO: as above.
-		want: "kind: x\nspec:\n  replicas: 3\n  templtemplate\nitems: []\n",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template: \nitems: []\n",
 	}, {
 		name:   "half-typed key at the top level",
 		yaml:   "kind: x\nite|\n",
 		labels: topLevel,
 		accept: "items",
-		// TODO: as above.
-		want: "kind: x\niteitems\n",
+		want:   "kind: x\nitems: \n",
 	}, {
 		name:   "half-typed key in a sequence entry",
 		yaml:   "items:\n  - name: a\n    val|\n",
 		labels: item,
 		accept: "value",
-		// TODO: as above.
-		want: "items:\n  - name: a\n    valvalue\n",
+		want:   "items:\n  - name: a\n    value: \n",
 	}}
 	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
 		env.OpenFile("data/d.yaml")

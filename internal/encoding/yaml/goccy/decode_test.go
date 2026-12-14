@@ -1270,7 +1270,10 @@ func TestMappingBracePositions(t *testing.T) {
 	tests := []struct {
 		name string
 		yaml string
-		want []structInfo
+		// lenient decodes with [goccy.ExtractLenient], whose top-level
+		// mapping is the file itself, without braces.
+		lenient bool
+		want    []structInfo
 	}{
 		{
 			name: "BlankLinesBetweenSiblings",
@@ -1467,12 +1470,54 @@ x:
 				{LbraceOffset: 5, RbraceOffset: 15}, // x's struct: last char in file
 			},
 		},
+		{
+			name:    "LenientBlankLinesBetweenSiblings",
+			lenient: true,
+			yaml:    "x:\n  a: 1\n  \n\ny:\n  c: 3\n\n",
+			want: []structInfo{
+				{LbraceOffset: 5, RbraceOffset: 13},  // x's struct: \n before y:
+				{LbraceOffset: 19, RbraceOffset: 24}, // y's struct: last \n in file
+			},
+		},
+		{
+			name:    "LenientDeeplyNested",
+			lenient: true,
+			yaml:    "x:\n  y:\n    a: 1\n  \nz: 2\n",
+			want: []structInfo{
+				{LbraceOffset: 5, RbraceOffset: 19},  // x's struct: \n before z:
+				{LbraceOffset: 12, RbraceOffset: 19}, // y's struct: the same
+			},
+		},
+		{
+			name:    "LenientNoTrailingNewline",
+			lenient: true,
+			yaml:    "x:\n  a: 1\n  ",
+			want: []structInfo{
+				{LbraceOffset: 5, RbraceOffset: 11}, // x's struct: last char in file
+			},
+		},
+		{
+			name:    "LenientDroppedLine",
+			lenient: true,
+			yaml:    "x:\n  y:\n    a: 1\n  - z\nc: 2\n",
+			want: []structInfo{
+				{LbraceOffset: 5, RbraceOffset: 27},  // x's struct: last \n in file
+				{LbraceOffset: 12, RbraceOffset: 27}, // y's struct: the same
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			expr, err := goccy.Unmarshal("test.yaml", []byte(tt.yaml))
+			var node ast.Node
+			var err error
+			if tt.lenient {
+				// The errors of the recovery are tested elsewhere.
+				node, _ = goccy.ExtractLenient("test.yaml", []byte(tt.yaml))
+			} else {
+				node, err = goccy.Unmarshal("test.yaml", []byte(tt.yaml))
+			}
 			qt.Assert(t, qt.IsNil(err))
-			got := collectStructs(expr)
+			got := collectStructs(node)
 			qt.Assert(t, qt.DeepEquals(got, tt.want))
 		})
 	}

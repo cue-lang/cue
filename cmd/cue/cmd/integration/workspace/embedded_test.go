@@ -774,7 +774,7 @@ s: {
 	kind: string
 	spec: {
 		replicas: int
-		template: _
+		template: {metadata: _, spec: _}
 		selector: _
 	}
 	items: [...{name: string, value: string}]
@@ -791,7 +791,7 @@ kind: x
 		yaml string
 		// labels are the completions offered at the cursor.
 		labels []string
-		// accept is the completion to apply,
+		// accept is the completion to apply, if any,
 		// and want is the resulting content.
 		accept, want string
 	}{{
@@ -830,6 +830,68 @@ kind: x
 		labels: item,
 		accept: "value",
 		want:   "items:\n  - name: a\n    value: \n",
+	}, {
+		// TODO: the fields of spec should be offered.
+		name: "blank line at the end of the file",
+		yaml: "kind: x\nspec:\n  replicas: 3\n  |",
+	}, {
+		// TODO: as above.
+		name: "half-typed key at the end of the file",
+		yaml: "kind: x\nspec:\n  replicas: 3\n  templ|",
+	}, {
+		name:   "half-typed key at the top level and the end of the file",
+		yaml:   "kind: x\nite|",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nitems: ",
+	}, {
+		name: "value at the end of the file",
+		yaml: "kind: x\nspec:\n  replicas: 3|",
+	}, {
+		// TODO: the top-level fields should be offered.
+		name: "empty last line after a nested mapping",
+		yaml: "kind: x\nspec:\n  replicas: 3\n|",
+	}, {
+		// TODO: as above.
+		name: "half-typed key at the end of the file after a nested mapping",
+		yaml: "kind: x\nspec:\n  replicas: 3\nite|",
+	}, {
+		// TODO: as above, not the fields of spec.
+		name:   "empty line after a nested mapping",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n|\nitems: []\n",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\ntemplate\nitems: []\n",
+	}, {
+		// TODO: as above.
+		name:   "half-typed key after a nested mapping",
+		yaml:   "kind: x\nspec:\n  replicas: 3\nite|\nitems: []\n",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\ntemplate: \nitems: []\n",
+	}, {
+		// TODO: the fields of spec should be offered, not those of template.
+		name:   "blank line after a doubly nested mapping",
+		yaml:   "spec:\n  template:\n    metadata: {}\n  |\nkind: x\n",
+		labels: []string{"metadata", "spec"},
+		accept: "metadata",
+		want:   "spec:\n  template:\n    metadata: {}\n  metadata\nkind: x\n",
+	}, {
+		// TODO: the fields of spec should be offered.
+		name: "half-typed key after a doubly nested mapping at the end of the file",
+		yaml: "spec:\n  template:\n    metadata: {}\n  sel|",
+	}, {
+		// TODO: the top-level fields should be offered.
+		name: "half-typed key after a sequence at the end of the file",
+		yaml: "items:\n  - name: a\nki|",
+	}, {
+		// TODO: the top-level fields should be offered.
+		name: "empty line after a sequence which is not indented",
+		yaml: "items:\n- name: a\n|\nkind: x\n",
+	}, {
+		// TODO: the fields of the entry should be offered.
+		name: "half-typed key in a sequence entry at the end of the file",
+		yaml: "items:\n  - name: a\n    val|",
 	}}
 	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
 		env.OpenFile("data/d.yaml")
@@ -858,7 +920,7 @@ kind: x
 				}
 			}
 			qt.Check(t, qt.DeepEquals(labels, tc.labels), comment)
-			if !qt.Check(t, qt.IsNotNil(accepted), comment) {
+			if tc.accept == "" || !qt.Check(t, qt.IsNotNil(accepted), comment) {
 				continue
 			}
 			env.EditBuffer("data/d.yaml", *accepted.TextEdit)

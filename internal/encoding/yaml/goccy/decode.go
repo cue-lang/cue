@@ -77,6 +77,11 @@ type decoder struct {
 	lenient bool
 	errs    []error
 
+	// dropOffset is the offset of the first token which the lenient
+	// recovery dropped from the current document, or len(src) if
+	// none was dropped. See [decoder.blockEnd].
+	dropOffset int
+
 	// tagHandles records the tag shorthands declared by %TAG directives,
 	// mapping a handle such as "!e!" to its prefix.
 	tagHandles map[string]string
@@ -365,14 +370,15 @@ func errorInvolvesFlowComment(toks ytoken.Tokens, err error) bool {
 // position, resulting in a best-effort partial document for input that
 // is invalid mid-edit. It returns nil when no usable prefix exists or
 // when the prefix does not parse either.
-func parseTokenPrefix(seg ytoken.Tokens, err error) *yast.File {
+// It also returns the first token which it drops.
+func parseTokenPrefix(seg ytoken.Tokens, err error) (*yast.File, *ytoken.Token) {
 	var perr interface{ GetToken() *ytoken.Token }
 	if !errors.As(err, &perr) {
-		return nil
+		return nil, nil
 	}
 	tk := perr.GetToken()
 	if tk == nil || tk.Position == nil {
-		return nil
+		return nil, nil
 	}
 	var prefix ytoken.Tokens
 	for _, t := range seg {
@@ -382,13 +388,13 @@ func parseTokenPrefix(seg ytoken.Tokens, err error) *yast.File {
 		prefix = append(prefix, t)
 	}
 	if len(prefix) == 0 {
-		return nil
+		return nil, nil
 	}
 	file, err := parseTokens(prefix)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	return file
+	return file, seg[len(prefix)]
 }
 
 // positionBefore reports whether position a is strictly before b.
@@ -496,6 +502,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 		// %TAG directives apply only to the single document that follows
 		// them, and segments are split per document.
 		d.tagHandles = nil
+		d.dropOffset = len(d.src)
 		file, err := parseTokens(seg)
 		if err != nil {
 			if !d.lenient {
@@ -508,10 +515,12 @@ func (d *decoder) Decode() (ast.Expr, error) {
 			// Re-parse the longest token prefix preceding the error,
 			// giving a best-effort partial document; any following
 			// documents are still decoded.
-			file = parseTokenPrefix(seg, err)
+			var dropped *ytoken.Token
+			file, dropped = parseTokenPrefix(seg, err)
 			if file == nil {
 				continue
 			}
+			d.dropOffset = d.tokenOffset(dropped)
 		}
 		d.docs, d.docIdx = file.Docs, 0
 	}
@@ -1002,6 +1011,40 @@ func (d *decoder) scopeEndBefore(keyLine int, hasHeadComments bool) int {
 	return d.tokLines[lineIdx+1]
 }
 
+// blockEnd returns the offset of the closing brace or bracket of a
+// block collection whose first key or entry is at firstOffset, and
+// whose scope ends at scopeEnd. Such a collection has no closing
+// token, so the position is a guess.
+//
+// In strict mode it is as greedy as possible: the last byte of the
+// scope, which includes any whitespace after the collection.
+//
+// In lenient mode, used by editors, the collection ends with its last
+// line which has content, or which is blank and indented at least as
+// far as its first key, since that is where a key typed on such a
+// line would belong. A line which the recovery dropped counts as
+// blank. The position is the last byte of a line with content, so
+// that the start of the next line is outside of the collection, and
+// otherwise the end of the line, so that a cursor after the
+// indentation is inside.
+func (d *decoder) blockEnd(firstOffset, scopeEnd int) int {
+	if !d.lenient {
+		return scopeEnd - 1
+	}
+	indent := firstOffset - d.tokLines[d.offsetLine(firstOffset)-1]
+	for i := d.offsetLine(scopeEnd-1) - 1; ; i-- {
+		start := d.tokLines[i]
+		line := bytes.TrimRight(d.src[start:d.tokLines[i+1]], "\r\n")
+		lineIndent := len(line) - len(bytes.TrimLeft(line, " "))
+		if !d.isBlankLine(i) && start+lineIndent < d.dropOffset {
+			return start + len(line) - 1
+		}
+		if lineIndent >= indent {
+			return start + len(line)
+		}
+	}
+}
+
 // entryRuns splits the comments attached to a mapping entry into those
 // that trail the previous entry and those that head this entry. A run
 // directly below the previous entry's content but separated from this
@@ -1161,16 +1204,12 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 		d.lastOffset = rbraceOffset + 1
 		strct.Rbrace = d.tokFile.Pos(rbraceOffset, token.Blank)
 	case len(values) > 0:
-		// In block-style, there are no explicit braces, so we have to
-		// guess. We want to be as greedy as possible, so we go one byte
-		// before the end of our parent node. This intentionally
-		// includes whitespace after the end of this mapping but before
-		// the end of our parent.
+		// In block-style, there are no explicit braces, so we have to guess.
 		rel := token.Blank
 		if multiline {
 			rel = token.Newline
 		}
-		strct.Rbrace = d.tokFile.Pos(parentScopeEnd-1, rel)
+		strct.Rbrace = d.tokFile.Pos(d.blockEnd(lbraceOffset, parentScopeEnd), rel)
 	default:
 		strct.Rbrace = strct.Lbrace
 	}
@@ -1575,16 +1614,12 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 		d.lastOffset = rbrackOffset + 1
 		list.Rbrack = d.tokFile.Pos(rbrackOffset, token.Blank)
 	case len(yn.Values) > 0:
-		// In block-style, there are no explicit brackets, so we have to
-		// guess. We want to be as greedy as possible, so we go one byte
-		// before the end of our parent node. This intentionally
-		// includes whitespace after the end of this sequence but before
-		// the end of our parent.
+		// In block-style, there are no explicit brackets, so we have to guess.
 		rel := token.Blank
 		if multiline && !closeSameLine {
 			rel = token.Newline
 		}
-		list.Rbrack = d.tokFile.Pos(parentScopeEnd-1, rel)
+		list.Rbrack = d.tokFile.Pos(d.blockEnd(lbrackOffset, parentScopeEnd), rel)
 	default:
 		list.Rbrack = list.Lbrack
 	}

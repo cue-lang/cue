@@ -1475,8 +1475,8 @@ x:
 			lenient: true,
 			yaml:    "x:\n  a: 1\n  \n\ny:\n  c: 3\n\n",
 			want: []structInfo{
-				{LbraceOffset: 5, RbraceOffset: 13},  // x's struct: \n before y:
-				{LbraceOffset: 19, RbraceOffset: 24}, // y's struct: last \n in file
+				{LbraceOffset: 5, RbraceOffset: 12},  // x's struct: \n of "  ", indented like a
+				{LbraceOffset: 19, RbraceOffset: 22}, // y's struct: last char of "  c: 3"
 			},
 		},
 		{
@@ -1484,8 +1484,8 @@ x:
 			lenient: true,
 			yaml:    "x:\n  y:\n    a: 1\n  \nz: 2\n",
 			want: []structInfo{
-				{LbraceOffset: 5, RbraceOffset: 19},  // x's struct: \n before z:
-				{LbraceOffset: 12, RbraceOffset: 19}, // y's struct: the same
+				{LbraceOffset: 5, RbraceOffset: 19},  // x's struct: \n of "  "
+				{LbraceOffset: 12, RbraceOffset: 15}, // y's struct: last char of "    a: 1"
 			},
 		},
 		{
@@ -1493,7 +1493,7 @@ x:
 			lenient: true,
 			yaml:    "x:\n  a: 1\n  ",
 			want: []structInfo{
-				{LbraceOffset: 5, RbraceOffset: 11}, // x's struct: last char in file
+				{LbraceOffset: 5, RbraceOffset: 12}, // x's struct: end of file
 			},
 		},
 		{
@@ -1501,8 +1501,8 @@ x:
 			lenient: true,
 			yaml:    "x:\n  y:\n    a: 1\n  - z\nc: 2\n",
 			want: []structInfo{
-				{LbraceOffset: 5, RbraceOffset: 27},  // x's struct: last \n in file
-				{LbraceOffset: 12, RbraceOffset: 27}, // y's struct: the same
+				{LbraceOffset: 5, RbraceOffset: 22},  // x's struct: \n of the dropped "  - z"
+				{LbraceOffset: 12, RbraceOffset: 15}, // y's struct: last char of "    a: 1"
 			},
 		},
 	}

@@ -831,13 +831,17 @@ kind: x
 		accept: "value",
 		want:   "items:\n  - name: a\n    value: \n",
 	}, {
-		// TODO: the fields of spec should be offered.
-		name: "blank line at the end of the file",
-		yaml: "kind: x\nspec:\n  replicas: 3\n  |",
+		name:   "blank line at the end of the file",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  |",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template",
 	}, {
-		// TODO: as above.
-		name: "half-typed key at the end of the file",
-		yaml: "kind: x\nspec:\n  replicas: 3\n  templ|",
+		name:   "half-typed key at the end of the file",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template: ",
 	}, {
 		name:   "half-typed key at the top level and the end of the file",
 		yaml:   "kind: x\nite|",
@@ -848,50 +852,57 @@ kind: x
 		name: "value at the end of the file",
 		yaml: "kind: x\nspec:\n  replicas: 3|",
 	}, {
-		// TODO: the top-level fields should be offered.
-		name: "empty last line after a nested mapping",
-		yaml: "kind: x\nspec:\n  replicas: 3\n|",
+		name:   "empty last line after a nested mapping",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n|",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nspec:\n  replicas: 3\nitems",
 	}, {
-		// TODO: as above.
-		name: "half-typed key at the end of the file after a nested mapping",
-		yaml: "kind: x\nspec:\n  replicas: 3\nite|",
+		name:   "half-typed key at the end of the file after a nested mapping",
+		yaml:   "kind: x\nspec:\n  replicas: 3\nite|",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nspec:\n  replicas: 3\nitems: ",
 	}, {
-		// TODO: as above, not the fields of spec.
 		name:   "empty line after a nested mapping",
 		yaml:   "kind: x\nspec:\n  replicas: 3\n|\nitems: []\n",
-		labels: spec,
-		accept: "template",
-		want:   "kind: x\nspec:\n  replicas: 3\ntemplate\nitems: []\n",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nspec:\n  replicas: 3\nitems\nitems: []\n",
 	}, {
-		// TODO: as above.
 		name:   "half-typed key after a nested mapping",
 		yaml:   "kind: x\nspec:\n  replicas: 3\nite|\nitems: []\n",
-		labels: spec,
-		accept: "template",
-		want:   "kind: x\nspec:\n  replicas: 3\ntemplate: \nitems: []\n",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nspec:\n  replicas: 3\nitems: \nitems: []\n",
 	}, {
-		// TODO: the fields of spec should be offered, not those of template.
 		name:   "blank line after a doubly nested mapping",
 		yaml:   "spec:\n  template:\n    metadata: {}\n  |\nkind: x\n",
-		labels: []string{"metadata", "spec"},
-		accept: "metadata",
-		want:   "spec:\n  template:\n    metadata: {}\n  metadata\nkind: x\n",
+		labels: spec,
+		accept: "selector",
+		want:   "spec:\n  template:\n    metadata: {}\n  selector\nkind: x\n",
 	}, {
-		// TODO: the fields of spec should be offered.
-		name: "half-typed key after a doubly nested mapping at the end of the file",
-		yaml: "spec:\n  template:\n    metadata: {}\n  sel|",
+		name:   "half-typed key after a doubly nested mapping at the end of the file",
+		yaml:   "spec:\n  template:\n    metadata: {}\n  sel|",
+		labels: spec,
+		accept: "selector",
+		want:   "spec:\n  template:\n    metadata: {}\n  selector: ",
 	}, {
-		// TODO: the top-level fields should be offered.
-		name: "half-typed key after a sequence at the end of the file",
-		yaml: "items:\n  - name: a\nki|",
+		name:   "half-typed key after a sequence at the end of the file",
+		yaml:   "items:\n  - name: a\nki|",
+		labels: topLevel,
+		accept: "kind",
+		want:   "items:\n  - name: a\nkind: ",
 	}, {
 		// TODO: the top-level fields should be offered.
 		name: "empty line after a sequence which is not indented",
 		yaml: "items:\n- name: a\n|\nkind: x\n",
 	}, {
-		// TODO: the fields of the entry should be offered.
-		name: "half-typed key in a sequence entry at the end of the file",
-		yaml: "items:\n  - name: a\n    val|",
+		name:   "half-typed key in a sequence entry at the end of the file",
+		yaml:   "items:\n  - name: a\n    val|",
+		labels: item,
+		accept: "value",
+		want:   "items:\n  - name: a\n    value: ",
 	}}
 	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
 		env.OpenFile("data/d.yaml")

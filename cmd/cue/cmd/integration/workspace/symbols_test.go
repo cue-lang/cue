@@ -69,7 +69,7 @@ spec:
 name: y
 -- standalone/data.yaml.golden --
 kind: range:0:0-1:1 selectionRange:0:0-0:4
-spec: range:1:0-3:0 selectionRange:1:0-1:4
+spec: range:1:0-2:13 selectionRange:1:0-1:4
 spec.replicas: range:2:2-2:13 selectionRange:2:2-2:10
 name: range:3:0-4:0 selectionRange:3:0-3:4
 `

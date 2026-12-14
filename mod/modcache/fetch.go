@@ -47,12 +47,11 @@ func New(registry *modregistry.Client, dir string) (*Cache, error) {
 }
 
 type Cache struct {
-	dir              string // typically ${CUE_CACHE_DIR}/mod
-	reg              *modregistry.Client
-	downloadZipCache par.ErrCache[module.Version, string]
-	modFileCache     par.ErrCache[module.Version, *modfile.File]
-	fetchCache       par.ErrCache[module.Version, module.SourceLoc]
-	moduleCache      par.ErrCache[module.Version, *modregistry.Module]
+	dir          string // typically ${CUE_CACHE_DIR}/mod
+	reg          *modregistry.Client
+	modFileCache par.ErrCache[module.Version, *modfile.File]
+	fetchCache   par.ErrCache[module.Version, module.SourceLoc]
+	moduleCache  par.ErrCache[module.Version, *modregistry.Module]
 }
 
 // ModFile returns the parsed module file for the given module version,
@@ -184,29 +183,27 @@ func (c *Cache) ModuleVersions(ctx context.Context, mpath string) ([]string, err
 	return c.reg.ModuleVersions(ctx, mpath)
 }
 
-func (c *Cache) downloadZip(ctx context.Context, mv module.Version) (zipfile string, err error) {
-	return c.downloadZipCache.DoContext(ctx, mv, func() (string, error) {
-		zipfile, err := c.cachePath(mv, "zip")
-		if err != nil {
-			return "", err
-		}
+func (c *Cache) downloadZip(ctx context.Context, mv module.Version) (string, error) {
+	zipfile, err := c.cachePath(mv, "zip")
+	if err != nil {
+		return "", err
+	}
 
-		// Return without locking if the zip file exists.
-		if _, err := os.Stat(zipfile); err == nil {
-			return zipfile, nil
-		}
-		logf("cue: downloading %s", mv)
-		unlock, err := c.lockVersion(mv)
-		if err != nil {
-			return "", err
-		}
-		defer unlock()
-
-		if err := c.downloadZip1(ctx, mv, zipfile); err != nil {
-			return "", err
-		}
+	// Return without locking if the zip file exists.
+	if _, err := os.Stat(zipfile); err == nil {
 		return zipfile, nil
-	})
+	}
+	logf("cue: downloading %s", mv)
+	unlock, err := c.lockVersion(mv)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+
+	if err := c.downloadZip1(ctx, mv, zipfile); err != nil {
+		return "", err
+	}
+	return zipfile, nil
 }
 
 func (c *Cache) downloadZip1(ctx context.Context, mod module.Version, zipfile string) (err error) {

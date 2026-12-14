@@ -10,6 +10,9 @@ i64?:    int64
 f32?:    float32
 f64?:    float64
 i32opt?: int32 | null
+i32min?: int32 & >=0
+f32int?: float32 & int
+f64int?: float64 & int
 -- out/generate-v3/schema --
 {
 	type: "object"
@@ -18,14 +21,33 @@ i32opt?: int32 | null
 			type:   "number"
 			format: "float"
 		}
+		f32int: allOf: [{
+			type: "integer"
+		}, {
+			type:   "number"
+			format: "float"
+		}]
 		f64: {
 			type:   "number"
 			format: "double"
 		}
+		f64int: allOf: [{
+			type: "integer"
+		}, {
+			type:   "number"
+			format: "double"
+		}]
 		i32: {
 			type:   "integer"
 			format: "int32"
 		}
+		i32min: allOf: [{
+			type: "number"
+		}, {
+			type:    "integer"
+			format:  "int32"
+			minimum: 0
+		}]
 		i32opt: {
 			nullable: true
 			type:     "integer"

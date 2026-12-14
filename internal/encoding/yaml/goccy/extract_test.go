@@ -43,6 +43,9 @@ b: "two"`,
 		yaml: "",
 		want: "*null | _",
 	}, {
+		// TODO: a key still missing its ":", as while it is being typed,
+		// should be kept along with what follows it, in this and the
+		// next seven cases.
 		name: "new key being typed",
 		yaml: "a: 1\nnewkey",
 		want: "a: 1",
@@ -52,6 +55,44 @@ b: "two"`,
 		yaml: "spec:\n  replicas: 3\n  tem\nkind: x",
 		want: "spec: {\n\treplicas: 3\n}",
 		errs: []string{"3:3: non-map value is specified"},
+	}, {
+		// goccy's lexer folds the lines following the first key of a
+		// mapping into a plain scalar which is a multi-line key.
+		name: "first key being typed",
+		yaml: "spec:\n  tem\n  replicas: 3\nkind: x",
+		want: "spec: null",
+		errs: []string{"2:3: unexpected key name"},
+	}, {
+		name: "key being typed in a sequence entry",
+		yaml: "- name: a\n  val # c\n- name: b",
+		want: "[{name: \"a\"}]",
+		errs: []string{"2:3: non-map value is specified"},
+	}, {
+		name: "keyword being typed as a key",
+		yaml: "a: 1\ntrue\nb: 2",
+		want: "a: 1",
+		errs: []string{"2:1: non-map value is specified"},
+	}, {
+		name: "non-identifier key being typed",
+		yaml: "a: 1\nruns-\nb: 2",
+		want: "a: 1",
+		errs: []string{"2:1: non-map value is specified"},
+	}, {
+		name: "key being typed beside a merge key",
+		yaml: "base: &b\n  a: 1\nz:\n  <<: *b\n  te\n  c: 2",
+		want: "base: {\n\ta: 1\n}\nz: {a: 1}",
+		errs: []string{"5:3: non-map value is specified"},
+	}, {
+		name: "two keys being typed",
+		yaml: "a: 1\nfoo\nb: 2\nbar\nc: 3",
+		want: "a: 1",
+		errs: []string{"2:1: non-map value is specified"},
+	}, {
+		// Only a scalar alone on its line is taken to be a key.
+		name: "mapping after a sequence",
+		yaml: "- a\nb: 1",
+		want: "[\"a\"]",
+		errs: []string{"2:1: value is not allowed in this context"},
 	}, {
 		// The dangling key before the broken value survives as null.
 		name: "unclosed double quote",

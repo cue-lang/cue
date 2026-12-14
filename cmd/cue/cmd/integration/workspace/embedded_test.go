@@ -772,6 +772,7 @@ out: s @embed(file=data/d.yaml)
 
 s: {
 	kind: string
+	"runs-on": string
 	spec: {
 		replicas: int
 		template: {metadata: _, spec: _}
@@ -782,7 +783,7 @@ s: {
 -- data/d.yaml --
 kind: x
 `
-	topLevel := []string{"items", "kind", "spec"}
+	topLevel := []string{`"runs-on"`, "items", "kind", "spec"}
 	spec := []string{"replicas", "selector", "template"}
 	item := []string{"name", "value"}
 	testCases := []struct {
@@ -824,6 +825,37 @@ kind: x
 		labels: topLevel,
 		accept: "items",
 		want:   "kind: x\nitems: \n",
+	}, {
+		name:   "half-typed key before a sibling",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  templ|\n  selector: 1\n",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template: \n  selector: 1\n",
+	}, {
+		// TODO: the fields of spec should be offered.
+		name:   "half-typed first key of a mapping",
+		yaml:   "kind: x\nspec:\n  templ|\n  replicas: 3\n",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nspec:\n  items: \n  replicas: 3\n",
+	}, {
+		name:   "half-typed key at the top level after a nested mapping",
+		yaml:   "kind: x\nspec:\n  replicas: 3\nite|\n",
+		labels: topLevel,
+		accept: "items",
+		want:   "kind: x\nspec:\n  replicas: 3\nitems: \n",
+	}, {
+		name:   "half-typed key which is not an identifier",
+		yaml:   "kind: x\nruns-|\nspec: {}\n",
+		labels: topLevel,
+		accept: `"runs-on"`,
+		want:   "kind: x\n\"runs-on\": \nspec: {}\n",
+	}, {
+		name:   "half-typed key which is not an identifier in a nested mapping",
+		yaml:   "kind: x\nspec:\n  replicas: 3\n  runs-|\n",
+		labels: spec,
+		accept: "template",
+		want:   "kind: x\nspec:\n  replicas: 3\n  template: \n",
 	}, {
 		name:   "half-typed key in a sequence entry",
 		yaml:   "items:\n  - name: a\n    val|\n",

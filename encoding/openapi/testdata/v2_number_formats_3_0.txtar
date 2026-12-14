@@ -1,8 +1,7 @@
 # The sized numeric builtin types generate an OpenAPI format keyword, and
 # int32 | null keeps the format on the non-null arm rather than falling back
-# to numeric bounds. A sized type with a bound of its own is an allOf of a
-# number, from the bound, and the sized integer. See
-# https://cuelang.org/issue/2529
+# to numeric bounds. A sized type with a bound of its own is one schema of
+# an integer with both keywords. See https://cuelang.org/issue/2529
 #v2
 #Version: 3.0
 #AllSchemas
@@ -40,16 +39,9 @@ paths: {}
             "format": "int32"
          },
          "N32Min": {
-            "allOf": [
-               {
-                  "type": "number"
-               },
-               {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
-               }
-            ]
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
          },
          "N32Null": {
             "nullable": true,
@@ -61,17 +53,10 @@ paths: {}
             "format": "int64"
          },
          "N64Max": {
-            "allOf": [
-               {
-                  "type": "number"
-               },
-               {
-                  "type": "integer",
-                  "exclusiveMaximum": true,
-                  "format": "int64",
-                  "maximum": 100
-               }
-            ]
+            "type": "integer",
+            "exclusiveMaximum": true,
+            "format": "int64",
+            "maximum": 100
          }
       }
    }
@@ -99,16 +84,9 @@ paths: {}
             "format": "int32"
          },
          "N32Min": {
-            "allOf": [
-               {
-                  "type": "number"
-               },
-               {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
-               }
-            ]
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
          },
          "N32Null": {
             "nullable": true,
@@ -120,17 +98,10 @@ paths: {}
             "format": "int64"
          },
          "N64Max": {
-            "allOf": [
-               {
-                  "type": "number"
-               },
-               {
-                  "type": "integer",
-                  "exclusiveMaximum": true,
-                  "format": "int64",
-                  "maximum": 100
-               }
-            ]
+            "type": "integer",
+            "exclusiveMaximum": true,
+            "format": "int64",
+            "maximum": 100
          }
       }
    }

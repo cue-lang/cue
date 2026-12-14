@@ -41,13 +41,11 @@ f64int?: float64 & int
 			type:   "integer"
 			format: "int32"
 		}
-		i32min: allOf: [{
-			type: "number"
-		}, {
+		i32min: {
 			type:    "integer"
 			format:  "int32"
 			minimum: 0
-		}]
+		}
 		i32opt: {
 			nullable: true
 			type:     "integer"

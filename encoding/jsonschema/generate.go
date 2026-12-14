@@ -484,6 +484,7 @@ func mergeAllOf(it internItem, u *uniqueItems) internItem {
 		}
 		typeIndex := -1
 		var typeKind cue.Kind
+		var typeSized bool
 		for e := range itemConjuncts(it) {
 			e = mergeAllOf(e, u)
 			// Remove elements that are entirely redundant.
@@ -494,21 +495,41 @@ func mergeAllOf(it internItem, u *uniqueItems) internItem {
 			// into the types they have in common, for example:
 			// allOf(itemType(number), itemType(integer)) -> itemType(integer)
 			// The CUE kinds do the work, as number is int|float.
-			if t, ok := e.Value().(*itemType); ok {
-				kind := cueKindForJSONSchemaTypes(t.kinds)
-				switch {
-				case typeIndex < 0:
-					typeIndex, typeKind = len(it2.elems), kind
-				case typeKind&kind != 0:
-					typeKind &= kind
-					it2.elems[typeIndex] = u.intern(&itemType{
-						kinds: cueKindToJSONSchemaTypes(typeKind),
-					})
-					continue
-				}
+			// A sized number folds only when the result is its own type,
+			// as its format would not fit any other.
+			var kind cue.Kind
+			var sized bool
+			switch t := e.Value().(type) {
+			case *itemType:
+				kind = cueKindForJSONSchemaTypes(t.kinds)
+			case *itemSizedNumber:
+				kind, sized = jsonSchemaTypeKinds[t.typ], true
+			}
+			both := typeKind & kind
+			switch {
+			case kind == 0:
+				// Not a type keyword.
+			case typeIndex < 0:
+				typeIndex, typeKind, typeSized = len(it2.elems), kind, sized
+			case both == 0:
 				// Types with nothing in common are left as they are: the
 				// conjunction already rejects everything, and collapsing it
 				// to the false schema is a separate simplification.
+			case typeSized && !sized && both == typeKind:
+				continue
+			case sized && !typeSized && both == kind:
+				it2.elems[typeIndex] = e
+				typeKind, typeSized = kind, true
+				continue
+			case !sized && !typeSized:
+				typeKind = both
+				it2.elems[typeIndex] = u.intern(&itemType{
+					kinds: cueKindToJSONSchemaTypes(typeKind),
+				})
+				continue
+			default:
+				// A type narrowing a sized number to another type is left
+				// beside it, as are two sized numbers.
 			}
 			it2.elems = append(it2.elems, e)
 		}

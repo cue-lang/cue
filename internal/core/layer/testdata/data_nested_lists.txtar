@@ -18,3 +18,4 @@ nested: {
 -- out/layer --
 nested.items: incompatible list lengths (2 and 3):
     ./b.cue:3:9
+    ./a.cue:3:9

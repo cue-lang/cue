@@ -129,6 +129,7 @@ errorListWrongElement.data.listWithUnaryEquals.1: invalid value 99 (out of bound
 -- out/generate-v3/errorListWrongLength --
 errorListWrongLength.data.listConcrete: incompatible list lengths (2 and 3):
     1:256
+    ./datatest/tests.cue:60:22
 -- out/generate-v3/errorNonClosedStructFieldA --
 errorNonClosedStructFieldA.data.closedStruct.a: conflicting values "foo" and "bar":
     ./datatest/tests.cue:44:26

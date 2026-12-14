@@ -22,32 +22,37 @@ t1: [...]
 t1: [...int] @test(eq, [])
 
 e0: list.Repeat([{}], 2)
-e0: [{}] @test(err, code=eval, contains="incompatible list lengths", args=[1, 2], pos=[], hint="missing positions")
+e0: [{}] @test(err, code=eval, contains="incompatible list lengths", args=[1, 2], pos=[0:5], hint="the list.Repeat result has no position")
 e1: [...int]
 e1: [...float] @test(eq, [])
 
-// A length conflict reports only one of the two lists, whether the
-// longer or shorter list comes first, and whether one is referenced.
+// A length conflict reports both lists, whether the longer or shorter
+// list comes first, and whether one is referenced.
 lengthLonger: [1, 2]
-lengthLonger: [1, 2, 3] @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[0:15])
+lengthLonger: [1, 2, 3] @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[-1:15, 0:15])
 lengthShorter: [1, 2, 3]
-lengthShorter: [1, 2] @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[0:16])
+lengthShorter: [1, 2] @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[-1:16, 0:16])
 shortList: [1, 2]
 longList: [1, 2, 3]
 lengthRefLonger: shortList
-lengthRefLonger: [1, 2, 3] @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[-3:12])
+lengthRefLonger: [1, 2, 3] @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[-3:12, 0:18])
 lengthRefShorter: [1, 2]
-lengthRefShorter: longList @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[-4:11])
+lengthRefShorter: longList @test(err, code=eval, contains="incompatible list lengths", args=[2, 3], pos=[-1:19, -4:11])
 -- out/errors.txt --
-[eval] e0: incompatible list lengths (1 and 2)
+[eval] e0: incompatible list lengths (1 and 2):
+    ./in.cue:24:5
 [eval] lengthLonger: incompatible list lengths (2 and 3):
     ./in.cue:31:15
+    ./in.cue:30:15
 [eval] lengthShorter: incompatible list lengths (2 and 3):
     ./in.cue:33:16
+    ./in.cue:32:16
 [eval] lengthRefLonger: incompatible list lengths (2 and 3):
     ./in.cue:34:12
+    ./in.cue:37:18
 [eval] lengthRefShorter: incompatible list lengths (2 and 3):
     ./in.cue:35:11
+    ./in.cue:38:19
 -- out/eval/stats --
 Leaks:  0
 Freed:  41

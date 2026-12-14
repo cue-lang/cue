@@ -94,46 +94,68 @@ package foo
 -- out/errors.txt --
 [eval] dataErr: incompatible list lengths (2 and 3):
     ./a.cue:6:7
+    ./a.cue:7:17
 [eval] patternErr: incompatible list lengths (2 and 3):
     ./a.cue:14:21
+    ./a.cue:16:26
 patternErr: incompatible list lengths (2 and 3):
     ./a.cue:15:14
+    ./a.cue:16:26
 [eval] defX.l: incompatible list lengths (1 and 2):
     ./a.cue:20:19
+    ./a.cue:21:16
 [eval] defX.l: incompatible list lengths (1 and 2):
     ./a.cue:20:19
+    ./a.cue:21:16
 [eval] pairErr: incompatible list lengths (2 and 3):
     ./a.cue:26:8
+    ./a.cue:27:18
 [eval] twice.l: incompatible list lengths (1 and 2):
     ./a.cue:28:12
+    ./a.cue:30:21
 [eval] twice.l: incompatible list lengths (1 and 2):
     ./a.cue:28:12
+    ./a.cue:30:21
 [eval] emb.l: incompatible list lengths (1 and 2):
     ./a.cue:32:18
+    ./a.cue:34:17
 [eval] emb.l: incompatible list lengths (1 and 2):
     ./a.cue:32:18
+    ./a.cue:34:17
 [eval] closedX.l: incompatible list lengths (1 and 2):
     ./a.cue:36:13
+    ./a.cue:38:24
 closedX.l: incompatible list lengths (1 and 2):
     ./a.cue:37:13
+    ./a.cue:38:24
 [eval] closedX.l: incompatible list lengths (1 and 2):
     ./a.cue:36:13
+    ./a.cue:38:24
 closedX.l: incompatible list lengths (1 and 2):
     ./a.cue:37:13
-[eval] concatErr: incompatible list lengths (2 and 3)
-[eval] sliceErr: incompatible list lengths (1 and 2)
+    ./a.cue:38:24
+[eval] concatErr: incompatible list lengths (2 and 3):
+    ./a.cue:43:21
+[eval] sliceErr: incompatible list lengths (1 and 2):
+    ./a.cue:45:19
 [eval] closedErr: incompatible list lengths (1 and 2):
     ./a.cue:48:15
-[eval] hashSliceErr: incompatible list lengths (1 and 2)
-[eval] hashSliceCloseErr: incompatible list lengths (1 and 2)
+    ./a.cue:49:21
+[eval] hashSliceErr: incompatible list lengths (1 and 2):
+    ./a.cue:55:27
+[eval] hashSliceCloseErr: incompatible list lengths (1 and 2):
+    ./a.cue:58:37
 [eval] strSlice: cannot slice "abc" (type string):
     ./a.cue:62:11
 [eval] split.l: incompatible list lengths (1 and 2):
     ./a.cue:67:12
+    ./a.cue:68:21
 [eval] split.l: incompatible list lengths (1 and 2):
     ./a.cue:67:12
+    ./a.cue:68:21
 [eval] selErr: incompatible list lengths (1 and 2):
     ./a.cue:73:10
+    ./a.cue:75:18
 -- out/fixmod --
 --- cue.mod/module.cue
 module: "openlists.test"

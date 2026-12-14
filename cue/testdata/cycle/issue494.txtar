@@ -25,13 +25,15 @@ e: [string]~(rn,_): _Q[0 : len(a[rn])+1]
 e: ben:             [{}, ...] @test(eq, [{pos: 0}, {pos: 1}])
 
 f: [string]~(rn,_): _Q[0 : len(a[rn])+1]
-f: ben:             [{}] @test(err, code=eval, contains="incompatible list lengths", pos=[])
+f: ben:             [{}] @test(err, code=eval, contains="incompatible list lengths", pos=[0:21])
 
 g: [string]~(rn,_): _Q[0:len(a[rn])]
-g: ben:             [{}, {}] @test(err, code=eval, contains="incompatible list lengths", pos=[])
+g: ben:             [{}, {}] @test(err, code=eval, contains="incompatible list lengths", pos=[0:21])
 -- out/errors.txt --
-[eval] f.ben: incompatible list lengths (1 and 2)
-[eval] g.ben: incompatible list lengths (1 and 2)
+[eval] f.ben: incompatible list lengths (1 and 2):
+    ./in.cue:21:21
+[eval] g.ben: incompatible list lengths (1 and 2):
+    ./in.cue:24:21
 -- out/todo.txt --
 v2 expands `d` into an independent struct; v3 shares the same vertex as `#d` (d: ~(#d)).
 v2 includes extra sub-fields pos values in f.ben and g.ben error output.

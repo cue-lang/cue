@@ -20,7 +20,7 @@ empty: {
 // visible effect without it.
 closeBuiltin: {
 	c:   close([1])
-	err: c & [1, 2] @test(err, code=eval, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[-1:13])
+	err: c & [1, 2] @test(err, code=eval, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[-1:13, 0:11])
 }
 
 // Without the experiment, # followed by [ still indexes a definition
@@ -39,11 +39,15 @@ concat: {
 -- out/errors.txt --
 [eval] issue1999.y: incompatible list lengths (1 and 2):
     ./in.cue:5:5
+    ./in.cue:4:5
 [eval] empty.e: incompatible list lengths (0 and 1):
     ./in.cue:10:5
+    ./in.cue:9:5
 [eval] closeBuiltin.err: incompatible list lengths (1 and 2):
     ./in.cue:16:13
-[eval] concat.x: incompatible list lengths (2 and 3)
+    ./in.cue:17:11
+[eval] concat.x: incompatible list lengths (2 and 3):
+    ./in.cue:31:5
 -- out/eval/stats --
 Leaks:  0
 Freed:  38

@@ -191,7 +191,7 @@ embed: boundAndTypo: {
 	typoInEmptyDisjunction: matchN(1, [{...}]) & #A & ({b: 1} | {c: 1}) & {a: 1, err: 1} @test(err, code=eval, contains="3 errors in empty disjunction")
 	typoInList: #E & [#A] & [{a: 1, err: 1}] @test(err, code=eval, contains="field not allowed", pos=[0:34])
 	otherError: #E & error("bad") & {a: 1} @test(err, code=user, suberr=(contains="bad", pos=[0:19]))
-	listLength: #E & [int] & [1, 2] @test(err, code=eval, suberr=(contains="incompatible list lengths", pos=[0:27]))
+	listLength: #E & [int] & [1, 2] @test(err, code=eval, suberr=(contains="incompatible list lengths", pos=[0:19, 0:27]))
 	n: int
 	incompleteFails: struct.MaxFields(0) & #A & {a: n + 1} @test(err, code=eval, contains="does not satisfy struct.MaxFields(0)")
 	#N: !={a: 1}
@@ -1131,6 +1131,7 @@ embed.boundAndTypo.typoInEmptyDisjunction.err: field not allowed:
     ./validators.cue:54:19
 [eval] embed.boundAndTypo.listLength: incompatible list lengths (1 and 2):
     ./validators.cue:55:27
+    ./validators.cue:55:19
 [eval] embed.boundAndTypo.incompleteFails: invalid value {a:_|_(embed.boundAndTypo.incompleteFails.a: non-concrete value int in operand to +)} (does not satisfy struct.MaxFields(0)): len(fields) > MaxFields(0) (1 > 0):
     ./validators.cue:57:19
     ./validators.cue:57:36

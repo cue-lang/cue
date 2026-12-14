@@ -26,7 +26,8 @@ d: list.Concat([[1], [2]])
 cc: c & [_, _, 3] @test(err, contains="incompatible list lengths")
 dd: d & [_, _, 3] @test(eq, [1, 2, 3])
 -- out/errors.txt --
-[eval] cc: incompatible list lengths (2 and 3)
+[eval] cc: incompatible list lengths (2 and 3):
+    ./b.cue:11:9
 -- out/eval/stats --
 Leaks:  0
 Freed:  43

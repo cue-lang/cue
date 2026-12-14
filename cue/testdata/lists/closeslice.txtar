@@ -15,8 +15,10 @@ dErr: d & [1, 2] @test(err, contains="incompatible list lengths")
 s: [{a: 1}, {a: 2}]
 t: close(s[1:]) & [{b: 2}] @test(eq, [{a: 2, b: 2}])
 -- out/errors.txt --
-[eval] err: incompatible list lengths (1 and 2)
-[eval] dErr: incompatible list lengths (1 and 2)
+[eval] err: incompatible list lengths (1 and 2):
+    ./in.cue:4:10
+[eval] dErr: incompatible list lengths (1 and 2):
+    ./in.cue:8:11
 -- out/eval/stats --
 Leaks:  0
 Freed:  73

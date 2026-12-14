@@ -216,9 +216,11 @@ closedTuple: invalid value [1,2,3] (does not satisfy list.MaxItems(2)): len(list
 -- out/decode/testerr/err-partial-tuple-too-short --
 partialTuple: incompatible list lengths (0 and 1):
     test/err-partial-tuple-too-short.json:2:18
+    generated.cue:30:3
 -- out/decode/testerr/err-required-tuple-too-short --
 requiredTuple: incompatible list lengths (1 and 2):
     test/err-required-tuple-too-short.json:2:19
+    generated.cue:27:22
 -- out/decode/testerr/err-tuple-elem --
 tuple.0: conflicting values 1 and string (mismatched types int and string):
     generated.cue:5:7
@@ -233,6 +235,7 @@ closedPartialTuple: invalid value [1,2,3] (does not satisfy list.MaxItems(2)): l
 -- out/decode/testerr/err-closed-partial-tuple-too-short --
 closedPartialTuple: incompatible list lengths (0 and 1):
     test/err-closed-partial-tuple-too-short.json:2:24
+    generated.cue:40:3
 -- out/decode/testerr/err-partial-tuple-tail-elem --
 partialTupleTail.2: conflicting values 3 and string (mismatched types int and string):
     generated.cue:5:7

@@ -26,8 +26,8 @@ e0: [{}]
 e1: [...int]
 e1: [...float]
 
-// A length conflict reports only one of the two lists, whether the
-// longer or shorter list comes first, and whether one is referenced.
+// A length conflict reports both lists, whether the longer or shorter
+// list comes first, and whether one is referenced.
 lengthLonger: [1, 2]
 lengthLonger: [1, 2, 3]
 lengthShorter: [1, 2, 3]

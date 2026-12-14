@@ -10,6 +10,7 @@ oneLevel: close([{a: 1}]) & [{a: 1, b: 2}] @test(eq, [{a: 1, b: 2}])
 -- out/errors.txt --
 [eval] err: incompatible list lengths (1 and 2):
     ./in.cue:1:12
+    ./in.cue:3:10
 -- out/eval/stats --
 Leaks:  2
 Freed:  30

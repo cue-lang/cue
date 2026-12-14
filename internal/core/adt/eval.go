@@ -863,6 +863,10 @@ func (n *nodeContext) addErr(err errors.Error) {
 	}
 }
 
+// invalidListLength reports that lists a and b, of lengths na and nb,
+// cannot be unified.
 func (n *nodeContext) invalidListLength(na, nb int, a, b Expr) {
-	n.addErr(n.ctx.Newf("incompatible list lengths (%d and %d)", na, nb))
+	err := n.ctx.Newf("incompatible list lengths (%d and %d)", na, nb)
+	err.auxpos = appendNodePositions(appendNodePositions(err.auxpos, a), b)
+	n.addErr(err)
 }

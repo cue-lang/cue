@@ -270,6 +270,7 @@ closeSlice: {
     ./in.cue:94:15
 [eval] closedList.x: incompatible list lengths (2 and 3):
     ./in.cue:107:5
+    ./in.cue:106:5
 [eval] closedListIndex.x: index out of range [5] with length 2:
     ./in.cue:115:13
     ./in.cue:115:5
@@ -307,6 +308,7 @@ closeSlice: {
     ./in.cue:200:19
 [eval] bottomEllipsis.x: incompatible list lengths (1 and 2):
     ./in.cue:235:5
+    ./in.cue:234:5
 [eval] closeSlice.err.1: field not allowed:
     ./in.cue:248:15
 -- out/eval/stats --

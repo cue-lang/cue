@@ -584,7 +584,7 @@ nestedList: {
 			suberr=(code=eval, path=y.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:11, 2:6, 2:11]),
 			suberr=(code=eval, path=y.0.0, contains="%d errors in empty disjunction:", args=[2], pos=[]),
 			suberr=(code=eval, path=y.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:7, 1:11, 2:6, 2:12]),
-			suberr=(code=eval, path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:6]))
+			suberr=(code=eval, path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:6, 2:12]))
 	}
 
 	v2e: {
@@ -594,7 +594,7 @@ nestedList: {
 			suberr=(code=eval, path=y.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:6, 1:11, 2:11]),
 			suberr=(code=eval, path=y.0.0, contains="%d errors in empty disjunction:", args=[2], pos=[]),
 			suberr=(code=eval, path=y.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:6, 1:12, 2:7, 2:11]),
-			suberr=(code=eval, path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[2:6]))
+			suberr=(code=eval, path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:12, 2:6]))
 	}
 
 	v1: {
@@ -924,6 +924,7 @@ nestedList.v1e.y.0.0: conflicting values [2] and int (mismatched types list and 
     ./in.cue:581:12
 nestedList.v1e.y.0.0: incompatible list lengths (1 and 2):
     ./in.cue:580:6
+    ./in.cue:581:12
 [eval] nestedList.v2e.y.0: 4 errors in empty disjunction:
 nestedList.v2e.y.0: conflicting values [[2],1] and int (mismatched types list and int):
     ./in.cue:590:6
@@ -937,6 +938,7 @@ nestedList.v2e.y.0.0: conflicting values [2] and int (mismatched types list and 
     ./in.cue:591:11
 nestedList.v2e.y.0.0: incompatible list lengths (1 and 2):
     ./in.cue:591:6
+    ./in.cue:590:12
 [structural_cycle] z1.z.g: structural cycle
 [structural_cycle] z1.z.g: structural cycle
 [incomplete] crossRefNoCycle.t5.T.y: undefined field: x:

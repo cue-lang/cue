@@ -256,6 +256,7 @@ badStringList.data.stringList.2: conflicting values 3 and string (mismatched typ
 -- out/generate-v3/badTupleLength --
 badTupleLength.data.tuple: incompatible list lengths (1 and 2):
     1:1756
+    ./datatest/tests.cue:81:15
 -- out/generate-v3/badTupleType --
 badTupleType.data.tuple.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:86:16
@@ -296,3 +297,4 @@ badRequiredPrefixTail.data.requiredPrefix.2: conflicting values 2 and bool (mism
 -- out/generate-v3/badRequiredPrefixTooShort --
 badRequiredPrefixTooShort.data.requiredPrefix: incompatible list lengths (0 and 1):
     1:1529
+    ./datatest/tests.cue:61:24

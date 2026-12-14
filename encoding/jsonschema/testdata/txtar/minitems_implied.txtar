@@ -27,6 +27,7 @@ generated, and with it goes the only use of the list package.
 -- out/decode/testerr/err-too-short --
 incompatible list lengths (1 and 2):
     test/err-too-short.json:1:1
+    generated.cue:3:1
 -- out/decode/testerr/err-wrong-type --
 0: conflicting values int and "a" (mismatched types int and string):
     generated.cue:3:2

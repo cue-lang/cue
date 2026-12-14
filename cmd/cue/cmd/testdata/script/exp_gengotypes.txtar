@@ -312,6 +312,7 @@ fail.cue.isNotEqual.mustEqual2: conflicting values 8 and 99:
     ./root/root.cue:107:15
 fail.cue."18_IntListClosed2".types.IntListClosed2: incompatible list lengths (2 and 4):
     ./cuetest/all.cue:69:38
+    ./root/types.cue:29:19
 fail.cue."34_NumericBounds".types.NumericBounds: invalid value 5555 (out of bound <100):
     ./root/types.cue:39:28
     ./cuetest/all.cue:86:43

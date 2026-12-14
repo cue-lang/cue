@@ -16,7 +16,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -57,7 +56,7 @@ type modRenamer struct {
 }
 
 func runModRename(cmd *Command, args []string) error {
-	modFilePath, mf, _, err := readModuleFile()
+	modFilePath, mf, modFileData, err := readModuleFile()
 	if err != nil {
 		return err
 	}
@@ -84,10 +83,6 @@ func runModRename(cmd *Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(modFilePath, newModFileData, 0o666); err != nil {
-		return err
-	}
-
 	modRoot, err := findModuleRoot()
 	if err != nil {
 		return err
@@ -104,13 +99,14 @@ func runModRename(cmd *Command, args []string) error {
 		// some external imports don't.
 		SkipImports: true,
 	})
-	if len(binst) == 0 {
-		// No packages to rename.
-		return nil
+	// Rewrite every file before writing any, and the module file last,
+	// so that a failed rename changes nothing and a rerun after a failed
+	// write still finds the old module path.
+	type rewrite struct {
+		filename string
+		data     []byte
 	}
-	if binst[0].Module == "" {
-		return fmt.Errorf("no current module to rename")
-	}
+	var rewrites []rewrite
 	for _, inst := range binst {
 		if err := inst.Err; err != nil {
 			return err
@@ -120,39 +116,42 @@ func runModRename(cmd *Command, args []string) error {
 				// Avoid processing files which are inherited from parent directories.
 				continue
 			}
-			if err := mr.renameFile(file, inst.LanguageVersion()); err != nil {
+			data, err := mr.renameFile(file, inst.LanguageVersion())
+			if err != nil {
 				return err
+			}
+			if data != nil {
+				rewrites = append(rewrites, rewrite{file.Filename, data})
 			}
 		}
 	}
-	return nil
+	for _, r := range rewrites {
+		if err := writeFileAtomic(r.filename, r.data); err != nil {
+			return err
+		}
+	}
+	return writeModuleFileIfChanged(modFilePath, modFileData, newModFileData)
 }
 
-func (mr *modRenamer) renameFile(file *build.File, langVersion string) error {
+// renameFile returns the file with its imports renamed, or nil if none change.
+func (mr *modRenamer) renameFile(file *build.File, langVersion string) ([]byte, error) {
 	syntax, err := parser.ParseFile(file.Filename, file.Source, parser.ParseComments, parser.Version(langVersion))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	changed := false
 	for spec := range syntax.ImportSpecs() {
 		ch, err := mr.rewriteImport(spec)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		changed = changed || ch
 	}
 	if !changed {
-		return nil
+		return nil, nil
 	}
-	data, err := format.Node(syntax)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(file.Filename, data, 0o666); err != nil {
-		return err
-	}
-	return nil
+	return format.Node(syntax)
 }
 
 func (mr *modRenamer) rewriteImport(spec *ast.ImportSpec) (changed bool, err error) {

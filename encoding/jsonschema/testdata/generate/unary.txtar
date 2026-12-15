@@ -137,7 +137,6 @@ errorAboveUint64: {
 		}
 	}
 }
--- out/generate-v3/ok --
 -- out/generate-v3/errorEqual1 --
 errorEqual1.data.t04: invalid value 1.0 (does not satisfy matchN): 1 matched, expected 0:
     1:203

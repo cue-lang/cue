@@ -124,17 +124,9 @@ func TestGenerate(t *testing.T) {
 		outert := t
 		for _, testName := range slices.Sorted(maps.Keys(tests)) {
 			dataTest := tests[testName]
-			// TODO it would be nice to be able to run each data test as
-			// its own subtest but that's not nicely compatible with the
-			// way that cuetxtar works, because either we have one
-			// "out" file per test, in which case we'll end up with orphan
-			// out files every time a test name changes, or we have one
-			// out file for all tests, but that's awkward to manage when the
-			// user can run any subset of tests with cue test -run.
-			// A better approach might be to avoid cuetxtar completely
-			// in favor of something more akin to the external decoder tests,
-			// but it's harder to update CUE than JSON, so for now we
-			// just avoid running subtests.
+			// Each data test runs as its own subtest with its own "out"
+			// file; `go run ./internal/cuetxtar/gc.go` removes those
+			// left behind by renamed tests.
 			t.Run(testName, func(t *testing.T) {
 				qt.Assert(t, qt.IsTrue(dataTest.Data.Exists()))
 				qt.Assert(t, qt.IsNil(dataTest.Data.Validate(cue.Concrete(true))))

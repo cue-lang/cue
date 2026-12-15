@@ -63,6 +63,8 @@ y: X
 package d
 
 zzzzzzzzzz: x
+l: [1]
+m: l[0]
 -- want/a/a.cue --
 package a
 
@@ -109,6 +111,8 @@ y: X
 package d
 
 zzzzzzzzzz: result
+l: [1]
+m: l[0]
 `
 
 	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
@@ -150,6 +154,18 @@ zzzzzzzzzz: result
 			URI:   rootURI + "/d/d2.cue",
 			Range: protocol.Range{Start: protocol.Position{Line: 2, Character: 12}},
 		}, "result")
+
+		// The 0 in l[0] is a use, but not a name.
+		result, err = env.Editor.Server.PrepareRename(env.Ctx, &protocol.PrepareRenameParams{
+			TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+				TextDocument: protocol.TextDocumentIdentifier{
+					URI: rootURI + "/d/d2.cue",
+				},
+				Position: protocol.Position{Line: 4, Character: 5},
+			},
+		})
+		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.IsNil(result))
 
 		for _, file := range txtar.Parse([]byte(files)).Files {
 			if filename, ok := strings.CutPrefix(file.Name, "want/"); ok {

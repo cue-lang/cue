@@ -32,32 +32,20 @@ func (w *Workspace) Rename(file *File, fe *eval.FileEvaluator, srcMapper *protoc
 		return nil
 	}
 
-	// search through all the results for the actual given offset. We
-	// do this so that we know the token that is to be renamed. This
-	// helps us tell apart aliases etc from normal field names.
-	var srcNames []string
+	// The name under the cursor tells aliases apart from field names.
 	targets := fe.UsagesForOffset(offset, true)
-	for _, target := range targets {
-		// Compare by filename, as in [Workspace.PrepareRename].
-		if target.Pos().Filename() != file.tokFile.Name() {
-			continue
-		}
-		if token.WithinInclusive(offset, target.Pos(), target.End()) {
-			switch target := target.(type) {
-			case *ast.Ident:
-				srcNames = []string{target.Name, literal.Label.Quote(target.Name)}
-			case *ast.BasicLit:
-				if target.Kind != token.STRING {
-					return nil
-				}
-				unquoted, err := literal.Unquote(target.Value)
-				if err == nil && ast.IsValidIdent(unquoted) {
-					srcNames = []string{unquoted, target.Value}
-				} else {
-					srcNames = []string{target.Value}
-				}
-			}
-			break
+	var srcNames []string
+	switch target := nameAt(targets, file.tokFile.Name(), offset).(type) {
+	case nil:
+		return nil
+	case *ast.Ident:
+		srcNames = []string{target.Name, literal.Label.Quote(target.Name)}
+	case *ast.BasicLit:
+		unquoted, err := literal.Unquote(target.Value)
+		if err == nil && ast.IsValidIdent(unquoted) {
+			srcNames = []string{unquoted, target.Value}
+		} else {
+			srcNames = []string{target.Value}
 		}
 	}
 
@@ -129,7 +117,7 @@ func (w *Workspace) Rename(file *File, fe *eval.FileEvaluator, srcMapper *protoc
 	return &protocol.WorkspaceEdit{DocumentChanges: docChanges}
 }
 
-// Rename implements the LSP PrepareRename functionality.
+// PrepareRename implements the LSP PrepareRename functionality.
 func (w *Workspace) PrepareRename(file *File, fe *eval.FileEvaluator, srcMapper *protocol.Mapper, pos protocol.Position) *protocol.PrepareRenamePlaceholder {
 	offset, err := srcMapper.PositionOffset(pos)
 	if err != nil {
@@ -137,38 +125,37 @@ func (w *Workspace) PrepareRename(file *File, fe *eval.FileEvaluator, srcMapper 
 		return nil
 	}
 
-	tokFile := file.tokFile
-	targets := fe.UsagesForOffset(offset, true)
+	// The client wants the range of the whole name, to highlight it.
+	target := nameAt(fe.UsagesForOffset(offset, true), file.tokFile.Name(), offset)
+	if target == nil {
+		return nil
+	}
+	r, err := srcMapper.OffsetRange(target.Pos().Offset(), target.End().Offset())
+	if err != nil {
+		w.debugLog(err.Error())
+		return nil
+	}
+	label, _, _ := ast.LabelName(target)
+	return &protocol.PrepareRenamePlaceholder{
+		Range:       r,
+		Placeholder: label,
+	}
+}
 
-	// The client (editor) has provided us with a single position
-	// within a file, but it wants back a range so that it can fully
-	// highlight the token that's going to get renamed. So from the
-	// usages (and definitions), search for the one which contains pos
-	// and return its range.
-	posRange := protocol.Range{Start: pos, End: pos}
+// nameAt returns the identifier or string label among targets which
+// spans offset in filename, or nil. Targets span the whole package;
+// comparing by filename also matches a stale parse of the file.
+func nameAt(targets []ast.Node, filename string, offset int) ast.Label {
 	for _, target := range targets {
-		// Compare by filename, as tokFile or target may come from
-		// a stale parse of this file.
-		if target.Pos().Filename() != tokFile.Name() {
+		if target.Pos().Filename() != filename || !token.WithinInclusive(offset, target.Pos(), target.End()) {
 			continue
 		}
-
-		startPos := target.Pos().Position()
-		endPos := target.End().Position()
-
-		r, err := srcMapper.OffsetRange(startPos.Offset, endPos.Offset)
-		if err != nil {
-			w.debugLog(err.Error())
-			continue
-		}
-		if protocol.Intersect(r, posRange) {
-			label := ""
-			if lab, ok := target.(ast.Label); ok {
-				label, _, _ = ast.LabelName(lab)
-			}
-			return &protocol.PrepareRenamePlaceholder{
-				Range:       r,
-				Placeholder: label,
+		switch target := target.(type) {
+		case *ast.Ident:
+			return target
+		case *ast.BasicLit:
+			if target.Kind == token.STRING {
+				return target
 			}
 		}
 	}

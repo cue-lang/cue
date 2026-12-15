@@ -78,7 +78,7 @@ func (v Value) Format(state fmt.State, verb rune) {
 	case 'v':
 		formatCUE(state, v, false, false)
 
-	case 'd', 'o', 'O', 'U':
+	case 'b', 'd', 'o', 'O':
 		var i big.Int
 		if _, err := v.Int(&i); err != nil {
 			formatCUE(state, v, false, false)

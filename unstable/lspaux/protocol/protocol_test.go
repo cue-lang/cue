@@ -16,6 +16,7 @@ package protocol_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/unstable/lspaux/protocol"
@@ -106,9 +107,12 @@ func TestEvalRequestMsgEmptyZip(t *testing.T) {
 }
 
 func TestEvalRequestMsgRejectsWrongType(t *testing.T) {
+	data := (&protocol.EvalRequestMsg{RequestID: "req-1"}).MarshalBytes()
+	data[0] = protocol.MsgTypeChanged
 	var m protocol.EvalRequestMsg
-	if err := m.UnmarshalBytes([]byte{0x01}); err == nil {
-		t.Fatal("expected error for wrong type byte")
+	err := m.UnmarshalBytes(data)
+	if err == nil || !strings.Contains(err.Error(), "wrong message type") {
+		t.Fatalf("expected wrong message type error, got %v", err)
 	}
 }
 
@@ -277,9 +281,12 @@ func TestEvalFinishedMsgRejectsTrailingBytes(t *testing.T) {
 }
 
 func TestEvalFinishedMsgRejectsWrongType(t *testing.T) {
+	data := (&protocol.EvalFinishedMsg{RequestID: "req-1"}).MarshalBytes()
+	data[0] = protocol.MsgTypeChanged
 	var m protocol.EvalFinishedMsg
-	if err := m.UnmarshalBytes([]byte{0x01}); err == nil {
-		t.Fatal("expected error for wrong type byte")
+	err := m.UnmarshalBytes(data)
+	if err == nil || !strings.Contains(err.Error(), "wrong message type") {
+		t.Fatalf("expected wrong message type error, got %v", err)
 	}
 }
 

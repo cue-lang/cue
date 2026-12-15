@@ -17,12 +17,12 @@ package build
 // This file describes how various cross-cutting modes influence default
 // settings.
 //
-// It is used by types.go to compile a cue.Value, which is then
-// used by the rest of the package to determine settings.
+// It is evaluated by generate.go into types_gen.go, which the rest of
+// the package uses to determine settings.
 
 // A File corresponds to a Go build.File.
 #File: {
-	filename?:       string // only filled in FromFile, but not in ParseFile
+	filename?:       string
 	encoding!:       #Encoding
 	interpretation?: #Interpretation
 	form?:           #Form
@@ -134,7 +134,7 @@ modes: def: {
 	extensions: "-": encoding: *"cue" | _
 }
 
-// A Encoding indicates a file format for representing a program.
+// An Encoding indicates a file format for representing a program.
 #Encoding: !="" // | error("no encoding specified")
 
 // An Interpretation determines how a certain program should be interpreted.
@@ -412,6 +412,7 @@ tagInfo: {
 	// "binpb":  encodings.binproto
 
 	// pb is used either to indicate binary encoding, or to indicate
+	// the pb interpretation of another encoding.
 	pb: *{
 		encoding:       "binarypb"
 		interpretation: ""

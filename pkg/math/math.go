@@ -242,8 +242,7 @@ func Erfcinv(x float64) float64 {
 //	Exp(+Inf) = +Inf
 //	Exp(NaN) = NaN
 //
-// Very large values overflow to 0 or +Inf.
-// Very small values underflow to 1.
+// Results outside the supported exponent range are an error.
 func Exp(x *internal.Decimal) (*internal.Decimal, error) {
 	var d internal.Decimal
 	_, err := internal.BaseContext.Exp(&d, x)
@@ -368,8 +367,7 @@ func Yn(n int, x float64) float64 {
 	return math.Yn(n, x)
 }
 
-// Ldexp is the inverse of Frexp.
-// It returns frac × 2**exp.
+// Ldexp returns frac × 2**exp.
 //
 // Special cases are:
 //

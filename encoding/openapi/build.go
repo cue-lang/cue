@@ -175,7 +175,7 @@ func (c *buildContext) build(name cue.Selector, v cue.Value) *ast.StructLit {
 	return newCoreBuilder(c).schema(nil, name, v)
 }
 
-// isInternal reports whether or not to include this type.
+// isInternal reports whether to exclude this type.
 func (c *buildContext) isInternal(sel cue.Selector) bool {
 	// TODO: allow a regexp filter in Config. If we have closed structs and
 	// definitions, this will likely be unnecessary.
@@ -544,7 +544,7 @@ func (b *builder) disjunction(a []cue.Value, f typeFunc) {
 	for i, v := range disjuncts {
 		// In OpenAPI schema are open by default. To ensure forward compatibility,
 		// we do not represent closed structs with additionalProperties: false
-		// (this is discouraged and often disallowed by implementions), but
+		// (this is discouraged and often disallowed by implementations), but
 		// rather enforce this by ensuring uniqueness of the disjuncts.
 		//
 		// TODO: subsumption may currently give false negatives. We are extra
@@ -768,7 +768,7 @@ func (b *builder) object(v cue.Value) {
 //     array of schemas:
 //     schema at pos must match if both value and items are defined.
 //   - additional items:
-//     schema: where items must be an array of schemas, intstance elements
+//     schema: where items must be an array of schemas, instance elements
 //     succeed for if they match this value for any value at a position
 //     greater than that covered by items.
 //   - uniqueItems: bool
@@ -892,7 +892,7 @@ func (b *builder) listCap(v cue.Value) {
 
 func (b *builder) number(v cue.Value) {
 	// Multiple conjuncts mostly means just additive constraints.
-	// Type may be number of float.
+	// Type may be number or float.
 
 	switch op, a := v.Expr(); op {
 	case cue.LessThanOp:
@@ -945,7 +945,7 @@ func (b *builder) number(v cue.Value) {
 }
 
 // Multiple Regexp conjuncts are represented as allOf all other
-// constraints can be combined unless in the even of discontinuous
+// constraints can be combined unless in the event of discontinuous
 // lengths.
 
 // string supports the following options:
@@ -966,7 +966,7 @@ func (b *builder) number(v cue.Value) {
 //   - range quantifiers: {x}, {x,y}, {x,}, {x}?, {x,y}?, {x,}?
 //   - begin and end anchors: ^ and $
 //   - simple grouping: (...)
-//   - alteration: |
+//   - alternation: |
 //
 // This is a subset of RE2 used by CUE.
 //

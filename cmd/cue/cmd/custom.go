@@ -14,7 +14,7 @@
 
 package cmd
 
-// This file contains code or initializing and running custom commands.
+// This file contains code for initializing and running custom commands.
 
 import (
 	"os"
@@ -58,7 +58,8 @@ func splitLine(s string) (line, tail string) {
 
 // addCustomCommands iterates over all commands defined under field typ
 // and adds them as cobra subcommands to cmd.
-// The func is only used in `cue help cmd`, which doesn't show errors.
+// The func is only used for help output, such as `cue help cmd` or
+// `cue cmd --help`, which doesn't show errors.
 func addCustomCommands(c *Command, cmd *cobra.Command, typ string, tools *cue.Instance) {
 	commands := tools.Value().LookupPath(cue.MakePath(cue.Str(typ)))
 	if !commands.Exists() {

@@ -26,13 +26,13 @@ import (
 )
 
 // Assertf panics if the condition is false. Assertf can be used to check for
-// conditions that are considers to break an internal variant or unexpected
+// conditions that are considered to break an internal invariant or unexpected
 // condition, but that nonetheless probably will be handled correctly down the
 // line. For instance, a faulty condition could lead to error being caught
 // down the road, but resulting in an inaccurate error message. In production
 // code it is better to deal with the bad error message than to panic.
 //
-// It is advisable for each use of Assert to document how the error is expected
+// It is advisable for each use of Assertf to document how the error is expected
 // to be handled down the line.
 func Assertf(c *OpContext, b bool, format string, args ...interface{}) {
 	if c.Strict && !b {
@@ -160,8 +160,8 @@ type disjunctInfo struct {
 	disjunctionSeq  int  // index into node.disjunctions
 	numDisjunctions int  // number of disjunctions
 	crossProductSeq int  // index into node.disjuncts (previous results)
-	numPrevious     int  // index into node.disjuncts (previous results)
-	numDisjuncts    int  // index into node.disjuncts (previous results)
+	numPrevious     int  // number of previous results
+	numDisjuncts    int  // number of disjuncts in the current disjunction
 	disjunctID      int  // unique ID for disjunct
 	disjunctSeq     int  // index into node.disjunctions[disjunctionSeq].disjuncts
 	holeID          int  // unique ID for hole

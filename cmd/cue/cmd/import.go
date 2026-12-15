@@ -47,8 +47,8 @@ func newImportCmd(c *Command) *cobra.Command {
 		Long: `import converts other formats, like JSON and YAML to CUE files
 
 Files can either be specified explicitly, or inferred from the
-specified packages. Within packages, import only looks for JSON
-and YAML files by default (see the "filetypes" help topic for
+specified packages. Within packages, import only looks for JSON,
+YAML and TOML files by default (see the "filetypes" help topic for
 more info). This behavior can be overridden by specifying one of
 the following modes:
 
@@ -90,22 +90,22 @@ the info.title and info.version fields.
 
 proto mode
 
-Proto mode converts .proto files containing Prototcol Buffer
+Proto mode converts .proto files containing Protocol Buffer
 definitions to CUE. The -I defines the path for includes. The
 module root is added implicitly if it exists.
 
 The package name for a converted file is derived from the
 go_package option. It can be overridden with the -p flag.
 
-A module root must be specified if a .proto files includes other
-files within the module. Files include from outside the module
+A module root must be specified if a .proto file includes other
+files within the module. Files included from outside the module
 are also imported and stored within the cue.mod directory. The
 import path is defined by either the go_package option or, in the
 absence of this option, the googleapis.com/<proto package>
 convention.
 
 The following command imports all .proto files in all
-subdirectories as well all dependencies.
+subdirectories as well as all dependencies.
 
    cue import proto -I ../include ./...
 
@@ -141,7 +141,7 @@ Examples:
   $ cue import json ./...
 
 The "flags" help topic describes how to assign values to a
-specific path within a CUE namespace. Some examples of that
+specific path within a CUE namespace. Some examples of that:
 
 Examples:
 
@@ -150,26 +150,19 @@ Examples:
   name: booster
   EOF
 
-  # include the parsed file as an emit value:
+  # include the parsed file at the root of the CUE file:
   $ cue import foo.yaml
   $ cat foo.cue
-  {
-      kind: Service
-      name: booster
-  }
+  kind: "Service"
+  name: "booster"
 
-  # include the parsed file at the root of the CUE file:
-  $ cue import -f foo.yaml
-  $ cat foo.cue
-  kind: Service
-  name: booster
-
-  # include the import config at the mystuff path
+  # include the import config at the mystuff path,
+  # using -f to overwrite the existing foo.cue
   $ cue import -f -l '"mystuff"' foo.yaml
   $ cat foo.cue
-  myStuff: {
-      kind: Service
-      name: booster
+  mystuff: {
+      kind: "Service"
+      name: "booster"
   }
 
   # append another object to the input file
@@ -187,6 +180,11 @@ Examples:
       kind: "Service"
       name: "booster"
   }
+  deployment: booster: {
+      kind:     "Deployment"
+      name:     "booster"
+      replicas: 1
+  }
 
   # base the path values on the input and file name
   $ cue import -f --with-context -l 'path.Base(filename)' -l data.kind foo.yaml
@@ -195,10 +193,9 @@ Examples:
       kind: "Service"
       name: "booster"
   }
-
   "foo.yaml": Deployment: {
       kind:     "Deployment"
-      name:     "booster
+      name:     "booster"
       replicas: 1
   }
 
@@ -210,20 +207,20 @@ Examples:
       name: "booster"
   }, {
       kind:     "Deployment"
-      name:     "booster
+      name:     "booster"
       replicas: 1
   }]
 
   # collate files with the same path into a list
-  $ cue import -f -list -l 'strings.ToLower(kind)' foo.yaml
+  $ cue import -f --list -l 'strings.ToLower(kind)' foo.yaml
   $ cat foo.cue
   service: [{
       kind: "Service"
       name: "booster"
-  }
+  }]
   deployment: [{
       kind:     "Deployment"
-      name:     "booster
+      name:     "booster"
       replicas: 1
   }]
 
@@ -239,8 +236,10 @@ It is also possible to recursively hoist data formats:
 
 Example:
   $ cat <<EOF > example.json
-  "a": {
-      "data": '{ "foo": 1, "bar": 2 }',
+  {
+      "a": {
+          "data": "{ \"foo\": 1, \"bar\": 2 }"
+      }
   }
   EOF
 
@@ -249,11 +248,8 @@ Example:
   import "encoding/json"
 
   a: {
-      data: json.Encode(_data),
-      _data = {
-          foo: 1
-          bar: 2
-      }
+      data: json.Marshal(_cue_data)
+      let _cue_data = {foo: 1, bar: 2}
   }
 `,
 		RunE: mkRunE(c, runImport),

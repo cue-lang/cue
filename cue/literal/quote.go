@@ -55,7 +55,7 @@ func (f Form) WithTabIndent(n int) Form {
 }
 
 // WithOptionalTabIndent is like [Form.WithTabIndent], but only returns a multiline
-// strings if it doesn't contain any newline characters.
+// string if it contains newline characters.
 func (f Form) WithOptionalTabIndent(tabs int) Form {
 	f.indent = strings.Repeat("\t", tabs)
 	f.auto = true
@@ -110,8 +110,6 @@ var (
 // Quote returns CUE string literal representing s. The returned string uses CUE
 // escape sequences (\t, \n, \u00FF, \u0100) for control characters and
 // non-printable characters as defined by strconv.IsPrint.
-//
-// It reports an error if the string cannot be converted to the desired form.
 func (f Form) Quote(s string) string {
 	return string(f.Append(make([]byte, 0, 3*len(s)/2), s))
 }

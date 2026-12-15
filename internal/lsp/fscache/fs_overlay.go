@@ -226,7 +226,7 @@ func (fs *OverlayFS) pathComponents(uri protocol.DocumentURI) ([]string, string)
 		panic(fmt.Sprintf("%q is not a valid DocumentURI", uri))
 	}
 	str := filepath.Clean(uri.FilePath())
-	if str == "." { // if uri.Path() returns "", filepath.Clean() returns "."
+	if str == "." { // if uri.FilePath() returns "", filepath.Clean() returns "."
 		return nil, ""
 	}
 	components := strings.Split(str, string(os.PathSeparator))
@@ -517,7 +517,7 @@ func (fs *rootedOverlayFS) OSRoot() string {
 	return fs.delegatefs.OSRoot()
 }
 
-// Sub implements [iofs.Sub]
+// Sub implements [iofs.SubFS]
 func (fs *rootedOverlayFS) Sub(dir string) (iofs.FS, error) {
 	root := filepath.Join(fs.delegatefs.root, filepath.FromSlash(dir))
 	return fs.overlayfs.IoFS(root), nil

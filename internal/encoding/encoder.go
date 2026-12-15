@@ -43,7 +43,6 @@ import (
 )
 
 // An Encoder converts CUE to various file formats, including CUE itself.
-// An Encoder allows
 type Encoder struct {
 	ctx          *cue.Context
 	cfg          *Config
@@ -72,7 +71,8 @@ func (e Encoder) Close() error {
 	return e.close()
 }
 
-// NewEncoder writes content to the file with the given specification.
+// NewEncoder returns an Encoder which writes to the file with the given
+// specification.
 func NewEncoder(ctx *cue.Context, f *build.File, cfg *Config) (*Encoder, error) {
 	w, close := writer(f, cfg)
 	e := &Encoder{

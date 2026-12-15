@@ -12,9 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// WARNING: THIS PACKAGE IS EXPERIMENTAL.
-// ITS API MAY CHANGE AT ANY TIME.
-//
 // # The Graph API
 //
 // This evaluator also supports a graph API: a structured, navigable
@@ -50,7 +47,7 @@
 //
 //  3. [NodeSet]: a set of Nodes. Several questions are legitimately
 //     answered by more than one node; a NodeSet's methods ask the
-//     same question of every member and merges the
+//     same question of every member and merge the
 //     results. [Node.Expand] returns everything a node transitively
 //     includes by resolution. For example, given:
 //
@@ -185,7 +182,7 @@ func (e *Evaluator) Root() *Node {
 // The returned node has no fields of its own: navigation into the
 // contents of a package goes via [Evaluator.Root] (or, from an
 // importing package, via [Node.Expand] on the node that an import's
-// ident resolves to). Resolving an [ast.ImportSpec] with
+// ident resolves to). Resolving an import spec's key with
 // [Decl.Resolve] yields the imported package's PackageClauses node.
 func (e *Evaluator) PackageClauses() *Node {
 	e.bootFiles()
@@ -233,7 +230,7 @@ func (n *Node) Name() string {
 //	l: [m, for x in [2, 3] {x}, n]
 //
 // `l` has three element nodes: `m` at index 0, the comprehension at
-// index 1, and the `n at index 2 (even though full evaluation would
+// index 1, and the `n` at index 2 (even though full evaluation would
 // place it at index 3).
 //
 // Aside: to access this comprehension itself, use the element node's
@@ -339,7 +336,7 @@ func (n *Node) Parent() *Node {
 // elements that follow it (see [Node.Index]), so list indices could
 // be wrong, and so are excluded.
 //
-// However, it is not guaranteed is that the path is inhabited after
+// However, it is not guaranteed that the path is inhabited after
 // full evaluation. This evaluator is a MAY-analysis (see the package
 // documentation): the node may originate from a disjunction branch
 // that full evaluation discards, or a comprehension body whose
@@ -910,11 +907,13 @@ const (
 	// [Decl.Dynamics].
 	DeclDynamic
 
-	// DeclAlias is an alias-like lexical binding: a field alias
-	// (X=key: value), a let clause, or the identifiers bound by a for
-	// or try clause. Such bindings are only visible as the first
-	// element of a path, so their nodes are anonymous and are only
-	// discovered by resolving a use ([Decl.Resolve]).
+	// DeclAlias is an alias-like lexical binding: a key alias
+	// ([X=e]: value, or K in ~(K, V)), a let clause, the identifiers
+	// bound by a for or try clause, or an X=e expression alias. A value
+	// alias (X=key: value) binds the field's own [DeclField] instead.
+	// Such bindings are only visible as the first element of a path,
+	// so their nodes are anonymous and are only discovered by
+	// resolving a use ([Decl.Resolve]).
 	DeclAlias
 
 	// DeclEmbedding is an expression embedded within a struct, or at
@@ -1061,7 +1060,7 @@ func (k DeclKind) String() string {
 // A Decl is deliberately syntactic: its Value is a plain [ast.Node]
 // which callers walk themselves (e.g. with [ast.Walk]). Whenever the
 // walk encounters something that refers elsewhere (an ident, a
-// selector expression, an index expression, an import spec, or a
+// selector expression, an index expression, an import spec's key, or a
 // field's key) [Decl.Resolve] turns that element back into [Node]s,
 // re-entering the semantic layer.
 type Decl frame
@@ -1175,7 +1174,7 @@ func (d *Decl) Attrs() []*ast.Attribute {
 // for names that are not valid identifiers.
 func (d *Decl) Fields() iter.Seq2[string, *Node] {
 	return func(yield func(string, *Node) bool) {
-		// Evaluating via the navigable (rather than f.eval directly)
+		// Evaluating via the navigable (rather than [frame.eval] directly)
 		// preserves the invariants documented on [navigable.eval].
 		d.navigable.eval()
 		for _, name := range slices.Sorted(maps.Keys(d.bindings)) {
@@ -1410,8 +1409,8 @@ func (a Constraint) UnifyConstraints(b Constraint) Constraint {
 // returns a set containing d.Node().  Resolving an ident whose
 // binding is an alias, let, or import yields the (anonymous) node of
 // that binding: use [Node.Expand] to see through it. Resolving an
-// [ast.ImportSpec] yields the imported package's
-// [Evaluator.PackageClauses] node.
+// import spec's key (its alias ident, or else its path) yields the
+// imported package's [Evaluator.PackageClauses] node.
 //
 // Resolve returns the direct targets only: it does not expand.
 // Compose with [NodeSet.Expand] and [NodeSet.Fields] to navigate

@@ -106,7 +106,7 @@ type Config struct {
 
 // NewResolver returns an implementation of [modregistry.Resolver]
 // that uses cfg to guide registry resolution. If cfg is nil, it's
-// equivalent to passing pointer to a zero Config struct.
+// equivalent to passing a pointer to a zero Config struct.
 //
 // It consults the same environment variables used by the
 // cue command.
@@ -177,7 +177,7 @@ func (r *Resolver) AllHosts() []Host {
 	return r.resolver.AllHosts()
 }
 
-// HostLocation represents a registry host and a location with it.
+// HostLocation represents a registry host and a location within it.
 type HostLocation = modresolve.Location
 
 // ResolveToLocation returns the host location for the given module path and version
@@ -192,7 +192,7 @@ func (r *Resolver) ResolveToRegistry(mpath string, version string) (modregistry.
 	if !ok {
 		// This can happen when mpath is invalid, which should not
 		// happen in practice, as the only caller is modregistry which
-		// vets module paths before calling Resolve.
+		// vets module paths before calling ResolveToRegistry.
 		//
 		// It can also happen when the user has explicitly configured a "none"
 		// registry to avoid falling back to a default registry.
@@ -245,9 +245,8 @@ type cueLoginsTransport struct {
 }
 
 func (t *cueLoginsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// Return an error lazily on the first request because if the
-	// user isn't doing anything that requires a registry, we
-	// shouldn't complain about reading a bad configuration file.
+	// newRegistry has already called init, so this only
+	// returns its cached result.
 	if err := t.init(); err != nil {
 		return nil, err
 	}
@@ -354,7 +353,7 @@ func (t *cueLoginsTransport) _init() error {
 }
 
 // NewRegistry returns an implementation of the [CachedRegistry]
-// interface suitable for passing to [load.Instances].
+// interface suitable for passing to [cuelang.org/go/cue/load.Instances].
 // It uses the standard CUE cache directory.
 func NewRegistry(cfg *Config) (CachedRegistry, error) {
 	cfg = newRef(cfg)

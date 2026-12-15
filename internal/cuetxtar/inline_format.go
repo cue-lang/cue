@@ -214,7 +214,7 @@ func (w *eqWriter) writeValue(b *strings.Builder, v cue.Value, nestedIndent stri
 	}
 
 	// Lists: use a custom formatter so that struct elements (which may carry
-	// definition fields like #D1) are routed through eqWriteValue instead of
+	// definition fields like #D1) are routed through writeValue instead of
 	// v.Syntax(), which omits definitions without cue.All().
 	if k == cue.ListKind {
 		if nestedIndent != "" {
@@ -275,9 +275,9 @@ func (w *eqWriter) writeConjunction(b *strings.Builder, conj *adt.Conjunction) {
 	}
 }
 
-// eqWriteList emits a list value, routing each integer-indexed arc through
-// eqWriteValue so that struct elements include their definition fields (#X).
-// nestedIndent follows the same compact/multi-line convention as eqWriteStruct.
+// writeList emits a list value, routing each integer-indexed arc through
+// writeValue so that struct elements include their definition fields (#X).
+// nestedIndent follows the same compact/multi-line convention as writeStruct.
 // An open list ends in an ellipsis with its element constraint, as in
 // [1, ...int].
 //
@@ -341,7 +341,7 @@ func isTop(v adt.BaseValue) bool {
 	return false
 }
 
-// isLeafError reports whether eqWriteValue would render v as bare _|_
+// isLeafError reports whether writeValue would render v as bare _|_
 // (i.e. an error that is neither a struct with child arcs nor a list).
 // Used by writeStruct to decide whether to append a @test(err, ...) annotation.
 func isLeafError(v cue.Value) bool {
@@ -428,8 +428,8 @@ func (w *eqWriter) writeStruct(b *strings.Builder, vx *adt.Vertex, nestedIndent 
 	// marker), it represents an embedded expression, e.g. {4} or {>=5}.
 	// *StructMarker and *ListMarker do not implement adt.Value (they lack
 	// Concreteness()), so this check correctly skips them. Bottoms are
-	// handled by writeValue's early-return path, so they never reach
-	// writeStruct.
+	// mostly handled by writeValue's early-return path, but can still reach
+	// writeStruct, such as via an embedded vertex.
 	if embVal, ok := vx.BaseValue.(adt.Value); ok {
 		// Build the representation of the embedded value into a scratch buffer
 		// so we know whether anything was written before committing to the
@@ -689,7 +689,7 @@ func (r *inlineRunner) formatDebugAttr(name, actual string, pa parsedTestAttr) s
 	return fmt.Sprintf("@test(%s, %s)", name, actual)
 }
 
-// attrLineIndent returns the leading whitespace on the source line that
+// attrLineIndent returns the leading tabs on the source line that
 // contains pa's @test attribute. Used to compute the indentation level
 // for multi-line debug attribute values.
 func (r *inlineRunner) attrLineIndent(pa parsedTestAttr) string {

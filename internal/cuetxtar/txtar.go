@@ -45,7 +45,7 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-// A TxTarTest represents a test run that process all CUE tests in the txtar
+// A TxTarTest represents a test run that processes all CUE tests in the txtar
 // format rooted in a given directory. See the [Test] documentation for
 // more details.
 type TxTarTest struct {
@@ -68,7 +68,8 @@ type TxTarTest struct {
 	ToDo map[string]string
 
 	// LoadConfig is passed to load.Instances when loading instances.
-	// It's copied before doing that and the Dir and Overlay fields are overwritten.
+	// It's copied before doing that and the Dir, Overlay, and ModuleRoot fields
+	// are overwritten.
 	LoadConfig load.Config
 
 	// If Matrix is non-nil, the tests are run for each configuration in the
@@ -219,7 +220,7 @@ func (t *Test) Bool(key string) bool {
 	return ok && s == "true"
 }
 
-// Rel converts filename to a normalized form so that it will given the same
+// Rel converts filename to a normalized form so that it will give the same
 // output across different runs and OSes.
 func (t *Test) Rel(filename string) string {
 	rel, err := filepath.Rel(t.Dir, filename)
@@ -335,7 +336,7 @@ func (t *Test) Instance() *build.Instance {
 	return t.Instances()[0]
 }
 
-// Instances returns the valid instances for this .txtar file or skips the
+// Instances returns the valid instances for this .txtar file or fails the
 // test if there is an error loading the instances.
 func (t *Test) Instances(args ...string) []*build.Instance {
 	t.Helper()
@@ -349,13 +350,13 @@ func (t *Test) Instances(args ...string) []*build.Instance {
 	return a
 }
 
-// RawInstances returns the intstances represented by this .txtar file. The
+// RawInstances returns the instances represented by this .txtar file. The
 // returned instances are not checked for errors.
 func (t *Test) RawInstances(args ...string) []*build.Instance {
 	return loadWithConfig(t.Archive, t.Dir, t.LoadConfig, args...)
 }
 
-// Load loads the intstances of a txtar file. By default, it only loads
+// Load loads the instances of a txtar file. By default, it only loads
 // files in the root directory. Relative files in the archive are given an
 // absolute location by prefixing it with dir.
 func Load(a *txtar.Archive, dir string, args ...string) []*build.Instance {
@@ -413,7 +414,7 @@ func (t *Test) Runtime() *runtime.Runtime {
 	return (*runtime.Runtime)(t.CueContext())
 }
 
-// CueContext returns a new cue.CueContext based on the configuration of the test.
+// CueContext returns a new [cue.Context] based on the configuration of the test.
 func (t *Test) CueContext() *cue.Context {
 	if t.M != nil {
 		return t.M.CueContext()
@@ -546,7 +547,7 @@ func (x *TxTarTest) run(t *testing.T, m *cuetdtest.M, f func(tc *Test)) {
 				t.Skip()
 			}
 			if tc.M != nil {
-				// When running via [cuetdtest.Matrix], support e.g. #skip-v2.
+				// When running via [cuetdtest.Matrix], support e.g. #skip-v3-noshare.
 				if tc.HasTag("skip-" + tc.Name()) {
 					t.Skip()
 				}

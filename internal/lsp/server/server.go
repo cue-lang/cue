@@ -44,8 +44,7 @@ type ServerWithID interface {
 	SetEnqueuer(func(func()))
 }
 
-// New creates an LSP server and binds it to handle incoming client
-// messages on the supplied stream.
+// New creates an LSP server which communicates with the given client.
 func New(cache *cache.Cache, client protocol.ClientCloser, options *settings.Options) ServerWithID {
 	counter := atomic.AddInt64(&serverIDCounter, 1)
 
@@ -82,7 +81,7 @@ func (s serverState) String() string {
 	return fmt.Sprintf("(unknown state: %d)", int(s))
 }
 
-// server implements the protocol.server interface. The server is
+// server implements the [protocol.Server] interface. The server is
 // mainly concerned with the connection to the editor/client's
 // lifecycle start and end. It does the initial [server.Initialize] /
 // [server.Initialized] dance, then creating and configuring the
@@ -160,8 +159,9 @@ func (s *server) Handler(fallback jsonrpc2.Handler) jsonrpc2.Handler {
 	}
 }
 
-// Shutdown implements the 'shutdown' LSP handler. It releases resources
-// associated with the server and waits for all ongoing work to complete.
+// Shutdown implements the 'shutdown' LSP handler. It only marks the
+// server as shut down; it does not yet release resources or wait for
+// ongoing work to complete.
 //
 // https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#shutdown
 //
@@ -210,7 +210,7 @@ func (s *server) WorkDoneProgressCancel(ctx context.Context, params *protocol.Wo
 // client. This can only be called once the server has completed
 // initialization. So if the server is not yet initialized, then the
 // message is buffered, and will be sent to the client later (when
-// [server.MaybeShowPendingMessages] is called and the server
+// [server.maybeShowPendingMessages] is called and the server
 // completes initialization).
 func (s *server) eventuallyShowMessage(ctx context.Context, msg *protocol.ShowMessageParams) error {
 	if s.state == serverInitialized {

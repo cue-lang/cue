@@ -171,7 +171,7 @@ type AttributeArg struct {
 	// is quoted, Key will also be quoted.
 	Key string
 
-	// Value holds the value part of the of the argument.
+	// Value holds the value part of the argument.
 	// Other than having surrounding white space trimmed,
 	// this will hold the verbatim text of the argument's value:
 	// it will not be unquoted if it's a literal string.
@@ -220,7 +220,7 @@ func (a *Attribute) Err() error {
 }
 
 // String reports the possibly empty string value at the given position or
-// an error the attribute is invalid or if the position does not exist.
+// an error if the attribute is invalid or if the position does not exist.
 func (a *Attribute) String(pos int) (string, error) {
 	return a.attr.String(pos)
 }
@@ -233,7 +233,7 @@ func (a *Attribute) Int(pos int) (int64, error) {
 }
 
 // Flag reports whether an entry with the given name exists at position pos or
-// onwards or an error if the attribute is invalid or if the first pos-1 entries
+// onwards or an error if the attribute is invalid or if the first pos entries
 // are not defined.
 func (a *Attribute) Flag(pos int, key string) (bool, error) {
 	return a.attr.Flag(pos, key)
@@ -241,7 +241,7 @@ func (a *Attribute) Flag(pos int, key string) (bool, error) {
 
 // Lookup searches for an entry of the form key=value from position pos onwards
 // and reports the value if found. It reports an error if the attribute is
-// invalid or if the first pos-1 entries are not defined.
+// invalid or if the first pos entries are not defined.
 func (a *Attribute) Lookup(pos int, key string) (val string, found bool, err error) {
 	return a.attr.Lookup(pos, key)
 }

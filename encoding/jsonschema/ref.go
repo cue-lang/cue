@@ -38,7 +38,7 @@ func parseRootRef(str string) (cue.Path, error) {
 	if u.Host != "" || u.Path != "" || u.Opaque != "" {
 		return cue.Path{}, fmt.Errorf("external references (%s) not supported in Root", str)
 	}
-	// As a special case for backward compatibility, treat
+	// As a special case for backward compatibility,
 	// trim a final slash because the docs specifically
 	// mention that #/ refers to the root document
 	// and the openapi code uses #/components/schemas/.
@@ -238,7 +238,7 @@ func sameSchemaRoot(u1, u2 *url.URL) bool {
 
 // resolveURI parses a URI from s and resolves it in the current context.
 // To resolve it in the current context, it looks for the closest URI from
-// an $id in the parent scopes and the uses the URI resolution to get the
+// an $id in the parent scopes and then uses the URI resolution to get the
 // new URI.
 //
 // This method is used to resolve any URI, including those from $id and $ref.
@@ -359,8 +359,8 @@ func defaultMap(p token.Pos, a []string) ([]ast.Label, error) {
 // package name "schema" if the final component of the path
 // isn't a valid CUE identifier.
 //
-// Deprecated: The [Config.MapURL] API is superceded in
-// factor of [Config.MapRef].
+// Deprecated: The [Config.MapURL] API is superseded in
+// favor of [Config.MapRef].
 func DefaultMapURL(u *url.URL) (string, cue.Path, error) {
 	p := u.Path
 	base := path.Base(p)

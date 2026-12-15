@@ -62,8 +62,11 @@ type cmpCtx struct {
 // cue.Value. It returns nil when they match, or a descriptive error.
 //
 // Unlike compiling the expected expression and using Value.Equal or diff.Diff,
-// this approach avoids masking evaluator bugs — the expected value is never
-// compiled, so a bug that affects both sides equally cannot hide a mismatch.
+// this approach avoids masking evaluator bugs — the expected expression is
+// compared structurally rather than compiled as a whole, so a bug that affects
+// both sides equally cannot hide a mismatch. Only leaves, such as literals,
+// identifiers, and builtin calls or selectors, and @test(final) values are
+// compiled and compared as values.
 //
 // Additionally, this enables richer comparison than cue.Final() allows:
 //   - Disjunctions are compared structurally, order-independently, preserving
@@ -307,7 +310,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 	for _, d := range s.Elts {
 		switch d := d.(type) {
 		case *ast.Attribute:
-			// Look for @test directives; ignore other @test attributes.
+			// Look for @test directives; ignore other attributes.
 			if k, _ := d.Split(); k == "test" {
 				pa, err := parseTestAttr(d)
 				if err == nil {
@@ -560,8 +563,9 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 		if val.IsClosed() && iter.IsOptional() && iter.Value().Err() != nil {
 			continue
 		}
-		// For hidden fields the expected struct may use bare _foo (pkg="_")
-		// while the value stores _foo scoped to a package. Accept either.
+		// A hidden field is seen only if the expected struct names its
+		// package scope: bare _foo (pkg="_") does not match a _foo scoped
+		// to a package, which must be written as _foo$pkg.
 		if !seen[sel] {
 			displayName := name
 			if iter.IsOptional() {
@@ -750,8 +754,7 @@ func cmpFieldAttrs(path cue.Path, expected []*ast.Attribute, child cue.Value) er
 // cmpErr checks that val is an error, optionally validating error code and
 // positions. This implements @test(err, ...) on fields within an expected struct.
 //
-// Position specs use absolute line numbers (not deltas) since nested @test(err)
-// attributes have no source line to be relative to.
+// Position specs without a file name are relative to [cmpCtx.baseLine].
 func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 	if ea.any {
 		// @test(err, any, ...): val itself need not carry the error
@@ -937,7 +940,7 @@ func flattenDisjunction(expr ast.Expr) []astDisjunct {
 func (c *cmpCtx) cmpDisjunction(path cue.Path, expr ast.Expr, val cue.Value) error {
 	astDs := flattenDisjunction(expr)
 
-	// Get disjuncts from the value via Expr().
+	// Get disjuncts from the value's disjunction.
 	// Use DerefValue() to follow sharing/forwarding pointers to the actual vertex.
 	tv := val.Core()
 	dj, ok := tv.V.DerefValue().BaseValue.(*adt.Disjunction)

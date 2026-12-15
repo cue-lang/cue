@@ -51,8 +51,7 @@ type FullRegistry interface {
 // returned unchanged.
 //
 // locForPath returns the source location corresponding to a replacement directory
-// path in repls, relative to the given absolute directory relTo if it's not absolute.
-// If it's nil, directory replacements are not supported.
+// path in repls. If it's nil, directory replacements are not supported.
 //
 // modFileForPath returns the module file of a replacement directory path,
 // parsed already by the caller. If it's nil, the file is read via locForPath.
@@ -169,8 +168,8 @@ type Replacements struct {
 }
 
 // NewReplacements builds the replacements described by the deps of a
-// module file, keyed by original module base path. It returns nil if there
-// are no replaceWith fields.
+// module file, keyed by original module path including its major version.
+// It returns nil if there are no replaceWith fields.
 //
 // A module-version replace directive names only the major version of the
 // replacement target (for example "example.com/bar@v0"); the concrete

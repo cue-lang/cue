@@ -19,7 +19,7 @@ import (
 	"cuelang.org/go/cue/token"
 )
 
-// Nodes man not reenter a disjunction.
+// Nodes may not reenter a disjunction.
 //
 // Copy one layer deep; throw away items on failure.
 
@@ -62,7 +62,7 @@ import (
 // outside the disjunction that in turn selects the disjunction root, however,
 // will result in a detected cycle.
 //
-// As usual, cycle detection should be interpreted marked as incomplete, so that
+// As usual, cycle detection should be interpreted as incomplete, so that
 // the referring node will not be fixed to an error prematurely.
 //
 //
@@ -145,10 +145,6 @@ func mode(hasDefault, marked bool) defaultMode {
 // of making a value less specific. This causes issues, for instance, when
 // trimming.
 //
-// The old implementation does something similar though. It will discard
-// default information after first determining if more than one conjunct
-// has survived.
-//
 // def + maybe -> def
 // not + maybe -> def
 // not + def   -> def
@@ -161,7 +157,7 @@ const (
 	notDefault
 )
 
-// combineDefaults combines default modes for unifying conjuncts.
+// combineDefault combines default modes for unifying conjuncts.
 //
 // Default rules from spec:
 //

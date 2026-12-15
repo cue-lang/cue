@@ -108,7 +108,7 @@ func (m *module) load() (*instance, error) {
 
 // An instance is a Wasm module loaded into memory.
 type instance struct {
-	// mu serializes access the whole struct.
+	// mu serializes access to the whole struct.
 	mu sync.Mutex
 
 	*module
@@ -161,7 +161,7 @@ func (i *instance) Free(m *memory) {
 	i.free.Call(i.ctx, uint64(m.ptr), uint64(m.len))
 }
 
-// Free frees several previously allocated guest memories.
+// FreeAll frees several previously allocated guest memories.
 func (i *instance) FreeAll(ms []*memory) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -179,7 +179,7 @@ type memory struct {
 	len uint32
 }
 
-// Bytes return a copy of the contents of the guest memory to the host.
+// Bytes returns a copy of the contents of the guest memory to the host.
 func (m *memory) Bytes() []byte {
 	m.i.mu.Lock()
 	defer m.i.mu.Unlock()
@@ -192,7 +192,7 @@ func (m *memory) Bytes() []byte {
 }
 
 // WriteAt writes p at the given relative offset within m.
-// It panics if buf doesn't fit into m, or if off is out of bounds.
+// It panics if off is out of bounds, or if the guest memory write fails.
 func (m *memory) WriteAt(p []byte, off int64) (int, error) {
 	if (off < 0) || (off >= 1<<32-1) {
 		panic(fmt.Sprintf("can't write %d bytes to Wasm address %#x", len(p), m.ptr))

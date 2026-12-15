@@ -240,9 +240,10 @@ func FileComments(f *ast.File) (docs, rest []*ast.CommentGroup) {
 	return
 }
 
-// ToExpr converts a node to an expression. If it is a file, it will return
-// it as a struct. If is an expression, it will return it as is. Otherwise
-// it panics.
+// ToExpr converts a node to an expression. If it is a file, it returns its
+// embedded expression if that is its only declaration, and its declarations
+// as a struct otherwise. If it is an expression, it returns it as is.
+// Otherwise it panics.
 func ToExpr(n ast.Node) ast.Expr {
 	switch x := n.(type) {
 	case nil:

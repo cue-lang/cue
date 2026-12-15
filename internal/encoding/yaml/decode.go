@@ -33,7 +33,7 @@ import (
 
 // Decoder is a temporary interface compatible with both the old and new yaml decoders.
 type Decoder interface {
-	// Decode consumes a YAML value and returns it in CUE syntax tree node.
+	// Decode consumes a YAML value and returns it as a CUE syntax tree node.
 	Decode() (ast.Expr, error)
 }
 
@@ -127,7 +127,7 @@ func newDecoder(filename string, b []byte) *decoder {
 	}
 }
 
-// Decode consumes a YAML value and returns it in CUE syntax tree node.
+// Decode consumes a YAML value and returns it as a CUE syntax tree node.
 //
 // A nil node with an io.EOF error is returned once no more YAML values
 // are available for decoding.
@@ -276,7 +276,7 @@ func (d *decoder) comments(src string) []*ast.Comment {
 }
 
 // addHeadCommentsToPending parses a node's head comments and adds them to a pending list,
-// to be used later by addComments once a cue/ast node is constructed.
+// to be used later by addCommentsToNode once a cue/ast node is constructed.
 func (d *decoder) addHeadCommentsToPending(yn *yaml.Node) {
 	comments := d.comments(yn.HeadComment)
 	// TODO(mvdan): once yaml.v3 records comment positions,

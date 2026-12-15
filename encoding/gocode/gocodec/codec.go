@@ -56,9 +56,8 @@ func New[Ctx *cue.Runtime | *cue.Context](ctx Ctx, c *Config) *Codec {
 //
 // The type represented by x is converted as the underlying type. Specific
 // values, such as map or slice elements or field values of structs are ignored.
-// If x is of type [reflect.Type], the type represented by x is extracted.
 //
-// Fields of structs can be annoted using additional constrains using the 'cue'
+// Fields of structs can be annotated with additional constraints using the 'cue'
 // field tag. The value of the tag is a CUE expression, which may contain
 // references to the JSON name of other fields in a struct.
 //
@@ -79,8 +78,6 @@ func (c *Codec) ExtractType(x interface{}) (cue.Value, error) {
 // TODO: allow extracting constraints and type info separately?
 
 // Decode converts x to a CUE value.
-//
-// If x is of type [reflect.Value] it will convert the value represented by x.
 func (c *Codec) Decode(x interface{}) (cue.Value, error) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
@@ -138,7 +135,7 @@ func (c *Codec) Validate(v cue.Value, x interface{}) error {
 }
 
 // Complete sets previously undefined values in x that can be uniquely
-// determined form the constraints defined by v if validation passes, or returns
+// determined from the constraints defined by v if validation passes, or returns
 // an error, without modifying anything, otherwise.
 //
 // Only undefined values are modified. A value is considered undefined if it is

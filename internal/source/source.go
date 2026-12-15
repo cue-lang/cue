@@ -58,7 +58,7 @@ func ReadAllSize(r io.Reader, size int) ([]byte, error) {
 		// Before each read, [bytes.Buffer] ensures that the internal buffer
 		// has enough available capacity to read at least [bytes.MinRead] bytes.
 		// Many readers tend to signal EOF via a final (0, EOF) read,
-		// which then triggers growing the slice to accomodate [bytes.MinRead].
+		// which then triggers growing the slice to accommodate [bytes.MinRead].
 		buf := bytes.NewBuffer(make([]byte, 0, size+bytes.MinRead))
 		_, err := buf.ReadFrom(r)
 		return buf.Bytes(), err

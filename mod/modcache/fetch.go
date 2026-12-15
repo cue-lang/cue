@@ -33,8 +33,8 @@ const logging = false // TODO hook this up to CUE_DEBUG
 // allowing a caller to find the native OS filepath where modules
 // are stored.
 //
-// The returned type implements [modconfig.Registry]
-// and [modconfig.CachedRegistry].
+// The returned type implements [cuelang.org/go/mod/modconfig.Registry]
+// and [cuelang.org/go/mod/modconfig.CachedRegistry].
 func New(registry *modregistry.Client, dir string) (*Cache, error) {
 	info, err := os.Stat(dir)
 	if err == nil && !info.IsDir() {
@@ -110,8 +110,8 @@ func (c *Cache) fetch(ctx context.Context, mv module.Version) (module.SourceLoc,
 	}
 
 	// To avoid cluttering the cache with extraneous files,
-	// DownloadZip uses the same lockfile as Download.
-	// Invoke DownloadZip before locking the file.
+	// downloadZip uses the same lockfile as fetch.
+	// Invoke downloadZip before locking the file.
 	zipfile, err := c.downloadZip(ctx, mv)
 	if err != nil {
 		return module.SourceLoc{}, err
@@ -177,7 +177,7 @@ func (c *Cache) fetch(ctx context.Context, mv module.Version) (module.SourceLoc,
 	return c.dirToLocation(dir), nil
 }
 
-// ModuleVersions implements [modload.Registry.ModuleVersions].
+// ModuleVersions implements [cuelang.org/go/mod/modconfig.Registry.ModuleVersions].
 func (c *Cache) ModuleVersions(ctx context.Context, mpath string) ([]string, error) {
 	// TODO should this do any kind of short-term caching?
 	return c.reg.ModuleVersions(ctx, mpath)

@@ -43,15 +43,17 @@
 //	                                number as #enumValue, or integers with
 //	                                EnumMode "int". A separate mapping is
 //	                                generated to obtain the numeric values.
-//	map<K, V>      { <>: V }        All keys are converted to strings.
+//	map<K, V>      { [string]: V }  All keys are converted to strings.
 //	repeated V     [...V]           null is accepted as the empty list [].
 //	bool           bool
 //	string         string
 //	bytes          bytes            A base64-encoded string when converted to JSON.
-//	int32, fixed32 int32            An integer with bounds as defined by int32.
+//	int32          int32            An integer with bounds as defined by int32.
 //	uint32         uint32           An integer with bounds as defined by uint32.
-//	int64, fixed64 int64            An integer with bounds as defined by int64.
+//	fixed32        uint32           An integer with bounds as defined by uint32.
+//	int64          int64            An integer with bounds as defined by int64.
 //	uint64         uint64           An integer with bounds as defined by uint64.
+//	fixed64        uint64           An integer with bounds as defined by uint64.
 //	float          float32          A number with bounds as defined by float32.
 //	double         float64          A number with bounds as defined by float64.
 //	Struct         struct           See struct.proto.
@@ -126,7 +128,7 @@ import (
 type Config struct {
 	// Root specifies the root of the CUE project, which typically coincides
 	// with, for example, a version control repository root or the Go module.
-	// Any imports of proto files within the directory tree of this of this root
+	// Any imports of proto files within the directory tree of this root
 	// are considered to be "project files" and are generated at the
 	// corresponding location with this hierarchy. Any other imports are
 	// considered to be external. Files for such imports are rooted under the
@@ -134,7 +136,7 @@ type Config struct {
 	Root string
 
 	// Module is the Go package import path of the module root. It is the value
-	// as after "module" in a cue.mod/modules.cue file, if a module file is
+	// as after "module" in a cue.mod/module.cue file, if a module file is
 	// present.
 	Module string // TODO: determine automatically if unspecified.
 
@@ -163,8 +165,8 @@ type Config struct {
 // An Extractor converts a collection of proto files, typically belonging to one
 // repo or module, to CUE. It thereby observes the CUE package layout.
 //
-// CUE observes the same package layout as Go and requires .proto files to have
-// the go_package directive. Generated CUE files are put in the same directory
+// CUE observes the same package layout as Go and uses the go_package directive
+// of .proto files if present. Generated CUE files are put in the same directory
 // as their corresponding .proto files if the .proto files are located in the
 // specified Root (or current working directory if none is specified).
 // All other imported files are assigned to the CUE pkg dir ($Root/pkg)
@@ -192,7 +194,7 @@ type result struct {
 }
 
 // NewExtractor creates an Extractor. If the configuration contained any errors
-// it will be observable by the Err method fo the Extractor. It is safe,
+// it will be observable by the Err method of the Extractor. It is safe,
 // however, to only check errors after building the output.
 func NewExtractor(c *Config) *Extractor {
 	var modulePath string
@@ -223,8 +225,8 @@ func NewExtractor(c *Config) *Extractor {
 	return b
 }
 
-// Err returns the errors accumulated during testing. The returned error may be
-// of type [errors.List].
+// Err returns the errors accumulated during extraction. The returned error
+// may hold multiple errors; see [errors.Errors].
 func (b *Extractor) Err() error {
 	return b.errs
 }
@@ -234,7 +236,7 @@ func (b *Extractor) addErr(err error) {
 }
 
 // AddFile adds a proto definition file to be converted into CUE by the builder.
-// Relatives paths are always taken relative to the Root with which the b is
+// Relative paths are always taken relative to the Root with which b is
 // configured.
 //
 // AddFile assumes that the proto file compiles with protoc and may not report
@@ -273,11 +275,11 @@ func (b *Extractor) Files() (files []*ast.File, err error) {
 	return files, nil
 }
 
-// Instances creates a build.Instances for every package for which a proto file
+// Instances creates a build.Instance for every package for which a proto file
 // was added to the builder. This includes transitive dependencies. It does not
 // write the generated files to disk.
 //
-// The returned instances can be passed to cue.Build to generated the
+// The returned instances can be passed to cue.Build to generate the
 // corresponding CUE instances.
 //
 // All import paths are located within the specified Root, where external

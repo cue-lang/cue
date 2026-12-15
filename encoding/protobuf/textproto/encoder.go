@@ -145,13 +145,12 @@ func (e *encoder) encodeMsg(parent *pbast.Node, v cue.Value) {
 			n := &pbast.Node{Name: info.Name}
 			copyMeta(n, v)
 			e.encodeValue(n, v, wellKnown)
-			// Don't add if there are no values or children.
 			parent.Children = append(parent.Children, n)
 		}
 	}
 }
 
-// copyMeta copies metadata from nodes to values.
+// copyMeta copies metadata from the value v to the node x.
 //
 // TODO: also copy positions. The textproto API is rather messy and complex,
 // though, and so far it seems to be quite buggy too. Not sure if it is worth

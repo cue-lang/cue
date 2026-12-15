@@ -50,7 +50,7 @@ import (
 //   by an edge from <G, P> to T.
 //
 // It is an evaluation cycle for a task T if there is a path from any task T to
-// itself in the dependency graph. Processing will stop in the even of such a
+// itself in the dependency graph. Processing will stop in the event of such a
 // cycle. In such case, the scheduler will commence an unblocking mechanism.
 //
 // As a general rule, once a node is detected to be blocking, it may no longer
@@ -72,7 +72,7 @@ type taskContext struct {
 	stack []*task
 
 	// blocking lists all tasks that were blocked during a round of evaluation.
-	// Evaluation finalized one node at a time, which includes the evaluation
+	// Evaluation finalizes one node at a time, which includes the evaluation
 	// of all nodes necessary to evaluate that node. Any task that is blocked
 	// during such a round of evaluation is recorded here. Any mutual cycles
 	// will result in unresolved tasks. At the end of such a round, computation
@@ -96,7 +96,7 @@ type taskContext struct {
 	// meaningful once it is known that a value may not become more specific.
 	// An example of this is the property "scalar". If something is not a scalar
 	// yet, and it is known that the value may never become more specific, it is
-	// known that this value is never will become a scalar, thus effectively
+	// known that this value will never become a scalar, thus effectively
 	// making it known.
 	autoUnblock condition
 
@@ -302,7 +302,7 @@ type scheduler struct {
 	parentTasks []*task
 
 	// blocking is a list of tasks that are blocked on the completion of
-	// the indicate conditions. This can hold tasks from other nodes or tasks
+	// the indicated conditions. This can hold tasks from other nodes or tasks
 	// originating from this node itself.
 	//
 	// Entries are never removed, so a task may have been unblocked since, or
@@ -535,9 +535,9 @@ processNextTask:
 		case t.state == taskRUNNING:
 			// TODO: we could store the current referring node that caused
 			// the cycle and then proceed up the stack to mark all tasks
-			// that re involved in the cycle as well. Further, we could
+			// that are involved in the cycle as well. Further, we could
 			// mark the cycle as a generation counter, instead of a boolean
-			// value, so that it will be trivial reconstruct a detailed cycle
+			// value, so that it will be trivial to reconstruct a detailed cycle
 			// report when generating an error message.
 		case t.state != taskREADY:
 			// TODO(perf): Figure out how it is possible to reach this and if we
@@ -844,7 +844,7 @@ func (s *scheduler) meets(needs condition) bool {
 
 	if s.running {
 		// Automatically qualify for conditions that are not provided by this node.
-		// NOTE: in the evaluator this is generally not the case, as tasks my still
+		// NOTE: in the evaluator this is generally not the case, as tasks may still
 		// be added during evaluation until all ancestor nodes are evaluated. This
 		// can be encoded by the scheduler by adding a state "ancestorsCompleted".
 		// which all other conditions depend on.
@@ -1035,7 +1035,7 @@ type runner struct {
 	// f returns any error it did not record in ctx, which fails the task.
 	f func(ctx *OpContext, t *task, mode runMode) *Bottom
 
-	// completes indicates which states this tasks contributes to.
+	// completes indicates which states this task contributes to.
 	completes condition
 
 	// a lower priority indicates a preference to run a task before tasks
@@ -1169,8 +1169,6 @@ func runTask(t *task, mode runMode) {
 	if pushedState {
 		id := t.id
 		// This is done to avoid struct args from passing fields up.
-		// Use [task.updateCI] to get the current CloseInfo with this field
-		// restored.
 		savedState = ctx.pushConjunct(MakeConjunct(t.env, t.x, id))
 	}
 

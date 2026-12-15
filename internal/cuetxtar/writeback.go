@@ -17,7 +17,7 @@ package cuetxtar
 // This file implements CUE_UPDATE write-backs for the inline test runner.
 //
 // The inline fill write-back rewrites @test attributes in-place using byte
-// offsets, handling fill, force-overwrite, regression-guard, and stale-skip
+// offsets, handling fill, force-overwrite, todo-promotion, and stale-skip
 // cleanup operations.
 
 import (
@@ -30,10 +30,10 @@ import (
 // ── inline fill write-back ─────────────────────────────────────────────────────
 
 // inlineFillWrite records a byte-level replacement of a @test attribute in a
-// .cue archive file.  Used for three operations:
+// .cue archive file.  Used for four operations:
 //   - fill: @test() → @test(eq, <value>) or @test(err, ...)
-//   - force: @test(eq, old) → @test(eq, <actual>)
-//   - force-skip: @test(eq, old) → @test(eq, old, skip:<ver>)  [CUE_UPDATE=force only]
+//   - force: @test(eq, old) → @test(eq, <actual>)  [CUE_UPDATE=force only]
+//   - promote: @test(eq:todo, ...) → @test(eq, ...)
 //   - stale-skip: @test(eq, old, skip:<ver>) → @test(eq, old)  [CUE_UPDATE=1]
 type inlineFillWrite struct {
 	fileName    string // archive .cue file name, e.g. "in.cue"

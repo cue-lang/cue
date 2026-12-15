@@ -17,7 +17,7 @@ package adt
 import "cuelang.org/go/cue/token"
 
 // Op indicates the operation at the top of an expression tree of the expression
-// use to evaluate a value.
+// used to evaluate a value.
 type Op int
 
 // See the stringer directive in doc.go for the generated String method.

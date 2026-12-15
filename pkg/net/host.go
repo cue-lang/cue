@@ -57,8 +57,6 @@ func SplitHostPort(s string) (hostport []string, err error) {
 // JoinHostPort combines host and port into a network address of the
 // form "host:port". If host contains a colon, as found in literal
 // IPv6 addresses, then JoinHostPort returns "[host]:port".
-//
-// See func Dial for a description of the host and port parameters.
 func JoinHostPort(host, port cue.Value) (string, error) {
 	var err error
 	hostStr := ""
@@ -101,7 +99,7 @@ func JoinHostPort(host, port cue.Value) (string, error) {
 	return net.JoinHostPort(hostStr, portStr), nil
 }
 
-// FQDN reports whether is a valid fully qualified domain name.
+// FQDN reports whether s is a valid fully qualified domain name.
 //
 // FQDN allows only ASCII characters as prescribed by RFC 1034 (A-Z, a-z, 0-9
 // and the hyphen).

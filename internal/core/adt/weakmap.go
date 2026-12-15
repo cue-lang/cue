@@ -29,7 +29,7 @@ import (
 // It does not guarantee that there will be at most one
 // *V value at any one time or that make won't be invoked concurrently.
 //
-// It does not memoize results when make returns an error,
+// It does not memoize results when make returns an error.
 func newMemoizer[K comparable, V any](make func(K) (*V, error)) *memoizer[K, V] {
 	return &memoizer[K, V]{
 		make: make,
@@ -43,7 +43,7 @@ type memoizer[K comparable, V any] struct {
 	// that it will always return an equivalent non-nil value
 	// for a given key.
 	make func(K) (*V, error)
-	// string -> weak.Pointer[V]
+	// K -> weak.Pointer[V]
 	m sync.Map
 }
 

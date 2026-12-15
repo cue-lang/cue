@@ -648,8 +648,9 @@ func normalizeReplace(s string) (string, error) {
 // shouldIncludePkgFile reports whether a file from a package should be included
 // for dependency-analysis purposes.
 //
-// In general a file should always be considered unless it's a _tool.cue file
-// that's not in the main module.
+// In general a file should always be considered unless it's explicitly ignored,
+// or it's outside the main module and is a _tool.cue or _test.cue file
+// or is excluded by its build attributes.
 func (ld *loader) shouldIncludePkgFile(pkgPath string, mod module.Version, fsys fs.FS, mf modimports.ModuleFile) (_ok bool) {
 	if buildattr.ShouldIgnoreFile(mf.Syntax) {
 		// The file is marked to be explicitly ignored.
@@ -735,7 +736,7 @@ func (ld *loader) resolveDependencies(ctx context.Context, rootPkgPaths []string
 	}
 }
 
-// updatePrunedRoots returns a set of root requirements that maintains the
+// updateRoots returns a set of root requirements that maintains the
 // invariants of the cue.mod/module.cue file needed to support graph pruning:
 //
 //  1. The selected version of the module providing each package marked with
@@ -752,7 +753,7 @@ func (ld *loader) resolveDependencies(ctx context.Context, rootPkgPaths []string
 // rs or the modules selected in the graph of rs.
 //
 // The above invariants together imply the graph-pruning invariants for the
-// go.mod file:
+// cue.mod/module.cue file:
 //
 //  1. (The import invariant.) Every module that provides a package transitively
 //     imported by any package or test in the main module is included as a root.
@@ -771,9 +772,9 @@ func (ld *loader) resolveDependencies(ctx context.Context, rootPkgPaths []string
 //     it requires explicitly. This invariant is left up to the caller, who must
 //     not load packages from outside the module graph but may add roots to the
 //     graph, but is facilitated by (3). If the caller adds roots to the graph in
-//     order to resolve missing packages, then updatePrunedRoots will retain them,
+//     order to resolve missing packages, then updateRoots will retain them,
 //     the selected versions of those roots cannot regress, and they will
-//     eventually be written back to the main module's go.mod file.
+//     eventually be written back to the main module's cue.mod/module.cue file.
 //
 // (See https://golang.org/design/36460-lazy-module-loading#invariants for more
 // detail.)
@@ -796,8 +797,8 @@ func (ld *loader) updateRoots(ctx context.Context, rs *modrequirements.Requireme
 			// We need to promote the module that maintains it to a root: if some
 			// other module depends on the main module, and that other module also
 			// uses a pruned module graph, it will expect to find all of our
-			// transitive dependencies by reading just our go.mod file, not the go.mod
-			// files of everything we depend on.
+			// transitive dependencies by reading just our module.cue file, not the
+			// module.cue files of everything we depend on.
 			//
 			// (This is the “import invariant” that makes graph pruning possible.)
 
@@ -812,7 +813,7 @@ func (ld *loader) updateRoots(ctx context.Context, rs *modrequirements.Requireme
 			// Making the module containing this package a root of the module graph
 			// does exactly that: if the module containing the package supports graph
 			// pruning then it should satisfy the import invariant itself, so all of
-			// its dependencies should be in its go.mod file, and if the module
+			// its dependencies should be in its module.cue file, and if the module
 			// containing the package does not support pruning then if we make it a
 			// root we will load all of its (unpruned) transitive dependencies into
 			// the module graph.
@@ -903,7 +904,7 @@ func (ld *loader) updateRoots(ctx context.Context, rs *modrequirements.Requireme
 
 		if !rootsUpgraded {
 			// The root set has converged: every root going into this iteration was
-			// already at its selected version, although we have have removed other
+			// already at its selected version, although we may have removed other
 			// (redundant) roots for the same path.
 			break
 		}

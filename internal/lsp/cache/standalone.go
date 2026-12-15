@@ -75,7 +75,7 @@ func (s *Standalone) activeFilesAndDirs(files map[protocol.DocumentURI][]package
 	}
 }
 
-// reloadFile reloads all standalone files that are dirty. If any such
+// reloadFiles reloads all standalone files that are dirty. If any such
 // file cannot be reloaded, it is deleted.
 //
 // This method does not attempt to detect if any file has a valid

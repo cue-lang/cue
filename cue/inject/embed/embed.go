@@ -36,7 +36,7 @@
 // file=$filename
 //
 // The use of the file argument tells embed to load a single file into the
-// field. This argument many not be used in conjunction with the glob argument.
+// field. This argument may not be used in conjunction with the glob argument.
 //
 // glob=$pattern
 //
@@ -238,7 +238,8 @@ func (c *injector) InjectedValue(attr *runtime.ExternAttr, scope *adt.Vertex) (a
 	c.pos = pos
 
 	// Resolve the FS from the file's recorded FSLoc, which is populated
-	// by cue/load for both [load.Config.FS] and [load.Config.Overlay].
+	// by cue/load for both [cuelang.org/go/cue/load.Config.FS] and
+	// [cuelang.org/go/cue/load.Config.Overlay].
 	loc := pos.File().FSLoc()
 
 	// Embedding is restricted to files within the module; embedding files from
@@ -342,7 +343,7 @@ func clean(pos token.Pos, s string) (string, errors.Error) {
 }
 
 // fsGlob is like [iofs.Glob] but only includes dot-prefixed files
-// when the dot is explictly present in an element.
+// when the dot is explicitly present in an element.
 // TODO: add option for including dot files?
 func fsGlob(fsys iofs.FS, pattern string) ([]string, error) {
 	pattern = path.Clean(pattern)
@@ -355,7 +356,7 @@ func fsGlob(fsys iofs.FS, pattern string) ([]string, error) {
 
 // filterFsGlobResults applies additional filtering on the given
 // matches to only include dot-prefixed files when the dot is
-// explictly present in the corresponding pattern element.
+// explicitly present in the corresponding pattern element.
 func filterFsGlobResults(pattern string, matches ...string) []string {
 	patElems := strings.Split(pattern, "/")
 	included := func(m string) bool {
@@ -519,7 +520,7 @@ type Embed struct {
 // Matches reports whether the provided filepath is matched by this
 // [Embed] attribute. The filepath should be relative to the same root
 // as the filepath provided to [EmbeddedPaths]. E.g. if in
-// `/wibble/foo/bar.cue` you have `@embed(filename=a/b.json)`, and
+// `/wibble/foo/bar.cue` you have `@embed(file=a/b.json)`, and
 // `foo/bar.cue` is the filepath passed to [EmbeddedPaths], then
 // [Embed.Matches] will return true if called with `foo/a/b.json`.
 func (e *Embed) Matches(filepath string) bool {

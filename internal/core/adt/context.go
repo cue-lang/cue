@@ -114,7 +114,7 @@ func (c *OpContext) IsValidator() bool {
 // - the current vertex and its parents
 // - statistics on evaluation operations
 //
-// The recorded set of errors is added to by calls to [OpContext.AddErr],
+// The recorded set of errors is added to by calls to [OpContext.AddBottom],
 // [OpContext.AddErr], [OpContext.AddErrf], and in general
 // any other operation that encounters an error.
 //
@@ -281,18 +281,12 @@ type OpContext struct {
 	// free them too if they are not used.
 	freeScope []*nodeContext
 
-	// These fields are used associate scratch fields for computing closedness
-	// of a Vertex. These fields could have been included in StructInfo (like
-	// Tomabechi's unification algorithm), but we opted for an indirection to
-	// allow concurrent unification.
-	//
-	// TODO(perf): have two generations: one for each pass of the closedness
-	// algorithm, so that the results of the first pass can be reused for all
-	// features of a node.
+	// opID uniquely identifies this context. CloseInfo values and defIDs
+	// from another context are ignored for closedness.
 	opID uint64
 
 	// evalDepth indicates the current depth of evaluation. It is used to
-	// detect structural cycles and their severity.s
+	// detect structural cycles and their severity.
 	evalDepth int32
 
 	// nextCompID counts per-firing comprehension identifiers. Each call to
@@ -301,7 +295,7 @@ type OpContext struct {
 	// (see [Environment.CompID]). 0 is reserved for "not from a comprehension".
 	nextCompID uint32
 
-	// holdID is a unique identifier for the current "hole", a choice of
+	// holeID is a unique identifier for the current "hole", a choice of
 	// disjunct to be made when processing disjunctions.
 	holeID int
 
@@ -310,7 +304,7 @@ type OpContext struct {
 	// for the for clause in a comprehension.
 	inDetached int32
 
-	// inValidator defines whether full evaluation need to be enforced, for
+	// inValidator defines whether full evaluation needs to be enforced, for
 	// instance when comparing against bottom.
 	inValidator int32
 
@@ -1025,10 +1019,10 @@ func (c *OpContext) AddErr(err errors.Error) *Bottom {
 	return c.errs
 }
 
-// NewErrf creates a *Bottom value and returns it. The returned uses the
+// NewErrf creates a *Bottom value and returns it. The returned value uses the
 // current source as the point of origin of the error.
 func (c *OpContext) NewErrf(format string, args ...interface{}) *Bottom {
-	// TODO: consider renaming ot NewBottomf: this is now confusing as we also
+	// TODO: consider renaming to NewBottomf: this is now confusing as we also
 	// have Newf.
 	err := c.Newf(format, args...)
 	return &Bottom{
@@ -1163,7 +1157,7 @@ func (c *OpContext) resolveState(x Conjunct, r Resolver, state Flags) (*Vertex, 
 		return nil, arc.ChildErrors
 	}
 
-	// Dereference any vertices that do not contribute to more knownledge about
+	// Dereference any vertices that do not contribute to more knowledge about
 	// the node.
 	arc = arc.DerefNonRooted()
 
@@ -1231,7 +1225,7 @@ func (c *OpContext) concrete(env *Environment, x Expr, msg interface{}) (result 
 
 // getDefault resolves a disjunction to a single value. If there is no default
 // value, or if there is more than one default value, it reports an "incomplete"
-// error and return false. In all other cases it will return true, even if
+// error and returns false. In all other cases it will return true, even if
 // v is already an error. v may be nil, in which case it will also return nil.
 func (c *OpContext) getDefault(v Value) (result Value, ok bool) {
 	w, d := resolveDefault(v)
@@ -1490,8 +1484,8 @@ func (c *OpContext) EvaluateKeepState(x Expr) (result Value) {
 	return result
 }
 
-// value evaluates expression v within the current environment. The result may
-// be nil if the result is incomplete. value leaves errors untouched to that
+// value evaluates expression x within the current environment. The result may
+// be nil if the result is incomplete. value leaves errors untouched so that
 // they can be collected by the caller.
 func (c *OpContext) value(x Expr, state Flags) (result Value) {
 	state.concrete = true
@@ -1740,8 +1734,8 @@ func (c *OpContext) evalStateRef(v Expr, state Flags) (result Value, ci CloseInf
 	}
 }
 
-// wrapCycleError converts the sentinel cycleError in a concrete one with
-// position information.
+// wrapCycleError converts a cycle error without a position, such as the
+// sentinel [cycle], into a concrete one with position information.
 func (c *OpContext) wrapCycleError(src ast.Node, b *Bottom) *Bottom {
 	if src != nil &&
 		b.Code == CycleError &&

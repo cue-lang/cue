@@ -70,7 +70,7 @@ func Format(f *File) ([]byte, error) {
 	if len(f.Deps) == 0 && f.Deps != nil {
 		// There's no way to get the CUE encoder to omit an empty
 		// but non-nil slice (despite the current doc comment on
-		// [cue.Context.Encode], so make a copy of f to allow us
+		// [cue.Context.Encode]), so make a copy of f to allow us
 		// to do that.
 		f1 := *f
 		f1.Deps = nil
@@ -178,7 +178,7 @@ type noDepsFile struct {
 }
 
 var (
-	moduleSchemaOnce sync.Once // guards the creation of _modules
+	moduleSchemaOnce sync.Once // guards the creation of _schemas
 	_schemas         schemaInfo
 )
 
@@ -188,8 +188,7 @@ type schemaInfo struct {
 }
 
 // moduleSchemaDo runs f with information about all the schema versions
-// present in schema.cue. It does this within a mutex because it is
-// not currently allowed to use cue.Value concurrently.
+// present in schema.cue, which it builds the first time it is called.
 func moduleSchemaDo[T any](f func(*schemaInfo) (T, error)) (T, error) {
 	moduleSchemaOnce.Do(func() {
 		// It is important that this cue.Context not be used for building any other cue.Value,
@@ -408,7 +407,7 @@ func FixLegacy(modfile []byte, filename string) (*File, error) {
 		},
 		Custom: custom,
 	}
-	// Round-trip through [Parse] so that we get exactly the same
+	// Round-trip through [ParseNonStrict] so that we get exactly the same
 	// result as a later parse of the same data will. This also
 	// adds a major version to the module path if needed.
 	data, err := Format(f)
@@ -483,8 +482,7 @@ func parse(modfile []byte, filename string, defaultLangVersion string) (file *Fi
 			}
 		}
 		if latest == "" {
-			// Should never happen, because there should always
-			// be some applicable schema.
+			// The declared version is earlier than every schema.
 			return result{}, fmt.Errorf("cannot find schema suitable for reading module file with language version %q", base.Language.Version)
 		}
 		schema := latestSchema

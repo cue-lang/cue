@@ -24,7 +24,7 @@ import (
 func constraintContentEncoding(key string, n cue.Value, s *state) {
 	// TODO: only mark as used if it generates something.
 	// 7bit, 8bit, binary, quoted-printable and base64.
-	// RFC 2054, part 6.1.
+	// RFC 2045, section 6.1.
 	// https://tools.ietf.org/html/rfc2045
 	// TODO: at least handle bytes.
 }

@@ -28,7 +28,7 @@ import (
 	cuepath "cuelang.org/go/pkg/path"
 )
 
-// Mode indicate the base mode of operation and indicates a different set of
+// Mode indicates the base mode of operation and indicates a different set of
 // defaults.
 type Mode int
 

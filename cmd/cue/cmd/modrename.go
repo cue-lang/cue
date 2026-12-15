@@ -189,8 +189,8 @@ func (mr *modRenamer) rewriteImport(spec *ast.ImportSpec) (changed bool, err err
 	return true, nil
 }
 
-// pkgIsUnderneath reports whether pkg2 is a package
-// underneath (or the same as) pkg1.
+// pkgIsUnderneath reports whether pkg1 is a package
+// underneath (or the same as) pkg2.
 func pkgIsUnderneath(pkg1, pkg2 string) bool {
 	if len(pkg1) < len(pkg2) {
 		return false

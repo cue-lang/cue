@@ -27,7 +27,7 @@ import (
 	"cuelang.org/go/internal/core/dep"
 )
 
-// This file contains the algorithm to contain a self-contained CUE file.
+// This file contains the algorithm to create a self-contained CUE file.
 
 // TODO:
 // - Handle a reference to the root of the exported main tree itself, which
@@ -40,9 +40,8 @@ import (
 //   allow `#{}`, or allow "let definitions", like `let #X = {}`.
 // - Make doc comment of root the file comment.
 
-// initPivotter initializes a selfContainedCloser if either a subtree
-// is exported or imports need to be removed. It will not initialize one if
-// neither is the case.
+// initPivotter initializes the pivotter for v; [exporter.initPivot] decides
+// whether one is needed.
 func (e *exporter) initPivotter(v *adt.Vertex) {
 	s := &pivotter{}
 	e.pivotter = s
@@ -301,7 +300,7 @@ func (p *pivotter) markIncluded(v *adt.Vertex) {
 	}
 }
 
-// markParentPass1 marks the furthest ancestor node for which there is a
+// markParentsPass1 marks the furthest ancestor node for which there is a
 // dependency as its parent. Only dependencies that do not have a parent
 // will be assigned to hidden reference.
 func (p *pivotter) markParentsPass1(d *depData) {
@@ -379,7 +378,7 @@ func (p *pivotter) makeAlternativeReference(ref *refData, r adt.Resolver) ast.Ex
 
 	var path []adt.Feature
 	if d.parent == nil {
-		// Get canonical vertexData.
+		// Get the canonical path of d.
 		path = p.basePath(d)
 	} else {
 		pathLen, pkgRef := relPathLength(r)

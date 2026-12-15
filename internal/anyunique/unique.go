@@ -77,7 +77,7 @@ func (u Handle[T]) Value() T {
 }
 
 // WriteHash writes a short representation of x to h.
-// This allows callers to avoid hashing an tree of values
+// This allows callers to avoid hashing a tree of values
 // when hashing a value that itself contains other Handle[T] items.
 func (s *Store[T, H]) WriteHash(h *maphash.Hash, x Handle[T]) {
 	z := isZero(x)
@@ -89,7 +89,7 @@ func (s *Store[T, H]) WriteHash(h *maphash.Hash, x Handle[T]) {
 	}
 }
 
-// Make returns a unique value u such that u.Get() is equal to x
+// Make returns a unique value u such that u.Value() is equal to x
 // according to the equality criteria defined by the store.
 //
 // It is assumed that values will not change after passing to Make: the

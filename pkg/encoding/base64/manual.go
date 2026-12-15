@@ -40,7 +40,7 @@ func EncodedLen(encoding cue.Value, n int) (int, error) {
 }
 
 // DecodedLen returns the maximum length in bytes of the decoded data
-// corresponding to n bytes of base64-encoded data. Encoding needs to be set to
+// corresponding to x bytes of base64-encoded data. Encoding needs to be set to
 // null as only StdEncoding is supported for now.
 func DecodedLen(encoding cue.Value, x int) (int, error) {
 	if err := encoding.Null(); err != nil {

@@ -28,7 +28,7 @@ import (
 
 // A Config defines options for converting CUE to and from OpenAPI.
 type Config struct {
-	// PkgName defines to package name for a generated CUE package.
+	// PkgName defines the package name for a generated CUE package.
 	PkgName string
 
 	// Info specifies the info section of the OpenAPI document. To be a valid
@@ -48,7 +48,7 @@ type Config struct {
 
 	// DescriptionFunc allows rewriting a description associated with a certain
 	// field. A typical implementation compiles the description from the
-	// comments obtains from the Doc method. No description field is added if
+	// comments obtained from the Doc method. No description field is added if
 	// the empty string is returned.
 	DescriptionFunc func(v cue.Value) string
 
@@ -68,7 +68,7 @@ type Config struct {
 	FieldFilter string
 
 	// ExpandReferences replaces references with actual objects when generating
-	// OpenAPI Schema. It is an error for an CUE value to refer to itself
+	// OpenAPI Schema. It is an error for a CUE value to refer to itself
 	// if this option is used.
 	ExpandReferences bool
 
@@ -90,7 +90,7 @@ type Config struct {
 
 type Generator = Config
 
-// Gen generates the set OpenAPI schema for all top-level types of the
+// Gen generates the set of OpenAPI schemas for all top-level types of the
 // given instance.
 //
 // Deprecated: use [Generate].

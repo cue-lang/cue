@@ -35,10 +35,8 @@ func (e *compilerError) InputPositions() []token.Pos { return nil }
 func (e *compilerError) Path() []string              { return e.path }
 func (e *compilerError) Error() string {
 	pos := e.n.Pos()
-	// Import cycles deserve special treatment.
 	if pos.IsValid() {
-		// Omit import stack. The full path to the file where the error
-		// is the most important thing.
+		// Prefer the position over the path.
 		return pos.String() + ": " + e.Message.Error()
 	}
 	if len(e.path) == 0 {

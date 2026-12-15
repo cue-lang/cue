@@ -45,12 +45,12 @@ func (e *exporter) stringLabel(f adt.Feature) ast.Label {
 // Hidden field mangling:
 //
 // If f is a hidden field that comes from an expanded package, it will mangle
-// the name by expending it with the MD5 hash of the package name. This is to
+// the name by extending it with the MD5 hash of the package name. This is to
 // avoid collisions of the hidden identifiers when namespaces are merged.
 // It uses the MD5 hash to allow hidden fields from the same package to
 // still match across inlining and unifications.
 //
-// TODO: Alternatives approaches to consider:
+// TODO: Alternative approaches to consider:
 //  1. Rewrite to unique hidden field names. This means, though, that hidden
 //     fields may not match across unifications. That may be okay.
 //  2. Force inline hidden fields from such packages, or translate them to let

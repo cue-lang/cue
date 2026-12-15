@@ -24,7 +24,7 @@ import (
 	"cuelang.org/go/internal/core/adt"
 )
 
-// LabelFromNode converts an ADT node to a feature.
+// label converts an AST label node to a feature.
 func (c *compiler) label(n ast.Node) adt.Feature {
 	index := c.index
 	switch x := n.(type) {

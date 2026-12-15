@@ -25,11 +25,11 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// Validate validates YAML and confirms it is an instance of schema.
+// Validate validates YAML and confirms it is an instance of v.
 // If the YAML source is a stream, every object must match v.
 //
 // If Validate is called in a broader context, like a validation or function
-// call, the cycle context of n should be accumulated in c before this call.
+// call, the cycle context of v should be accumulated in c before this call.
 // This can be done by using the Expr method on the BuiltinCallContext.
 func Validate(c *adt.OpContext, b []byte, v cue.Value) (bool, error) {
 	d := NewDecoder("yaml.Validate", b)

@@ -18,8 +18,6 @@
 // directory. The pkg.cue definition files alongside them are
 // maintained by hand; their consistency with the registered builtins
 // is checked by the tests of the pkg package.
-//
-// Be sure to also update an entry in pkg/pkg.go, if so desired.
 package main
 
 import (
@@ -215,8 +213,7 @@ func generate(pkg *packages.Package) error {
 	var emits emitters
 	// TODO remove this special case. Currently the path pkg.go file
 	// cannot be generated automatically but that will be possible when
-	// we can attach arbitrary signatures to builtin functions. The CUE
-	// definition file is generated like any other package's.
+	// we can attach arbitrary signatures to builtin functions.
 	if pkg.PkgPath != "cuelang.org/go/pkg/path" {
 		goEmit, err := newGoEmitter(pkgDir, pkg.PkgPath, params, !skipRegister, pure)
 		if err != nil {
@@ -254,7 +251,7 @@ const experimentFunctions = "@experiment(functions)"
 // carry the //cue:pure directive: the claim, judged and recorded by
 // the package's author, that every builtin in the package is pure.
 // The generator turns it into the @pure() attribute of the package's
-// definition file and runtime CUE.
+// runtime CUE.
 func purePackage(pkg *packages.Package) bool {
 	for _, f := range pkg.Syntax {
 		if goast.IsGenerated(f) {
@@ -358,8 +355,7 @@ func loadSupplementalCUE(dir string) (*ast.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The generated pkg.cue file is this generator's output, never
-	// its input.
+	// The hand-maintained pkg.cue file is not supplemental CUE.
 	cuefiles = slices.DeleteFunc(cuefiles, func(name string) bool {
 		return filepath.Base(name) == "pkg.cue"
 	})

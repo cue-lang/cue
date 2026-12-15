@@ -78,7 +78,7 @@ func (w *Workspace) GetFile(uri protocol.DocumentURI) *File {
 	return w.files[uri]
 }
 
-// DocumentSymbol implements the LSP DocumentSymbols functionality.
+// DocumentSymbols implements the LSP DocumentSymbols functionality.
 func (w *Workspace) DocumentSymbols(fileUri protocol.DocumentURI) []protocol.DocumentSymbol {
 	if f, found := w.files[fileUri]; found {
 		return f.documentSymbols()
@@ -143,7 +143,7 @@ type userErrors struct {
 // ensureUser records that this File is in use by user. The errs,
 // which may be nil, contains any errors which this user has
 // encountered with this file and which should be reported to the
-// client via diagonstic notifications.
+// client via diagnostic notifications.
 //
 // user can be any value of any type. It is simply a handle which can
 // be reliably used to update or remove errors encountered by the same
@@ -393,8 +393,8 @@ func (f *File) tokenRangeOffsets(offset int) (start, end int) {
 }
 
 // publishErrors sends PublishDiagnostics notifications to the client
-// if this File is open and has changed its errors since last
-// publication.
+// if this File has changed its errors since last publication, and is
+// open or has diagnostics which the client still holds.
 //
 // If clearOnly is true, diagnostics will only be sent if there are no
 // errors - i.e. we're clearing old errors only and have no new errors

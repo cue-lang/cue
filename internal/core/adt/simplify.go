@@ -178,31 +178,10 @@ func SimplifyBounds(ctx *OpContext, k Kind, x, y *BoundValue) Value {
 			break
 		}
 
-		// attempt simplification
-		// numbers
-		// >=a & <=b
-		//     a   if a == b
-		//     _|_ if b < a
-		// >=a & <b
-		//     _|_ if b <= a
-		// >a  & <=b
-		//     _|_ if b <= a
-		// >a  & <b
-		//     _|_ if b <= a
-
-		// integers
-		// >=a & <=b
-		//     a   if b-a == 0
-		//     _|_ if b < a
-		// >=a & <b
-		//     a   if b-a == 1
-		//     _|_ if b <= a
-		// >a  & <=b
-		//     b   if b-a == 1
-		//     _|_ if b <= a
-		// >a  & <b
-		//     a+1 if b-a == 2
-		//     _|_ if b <= a
+		// Report an error if the bounds allow no value: `>=a & <=b` if b < a,
+		// and any other pair if b <= a. For integers, so does `>a & <b` if
+		// b-a == 1. Otherwise, both bounds are kept, even if they allow a
+		// single value.
 
 		if d.Negative {
 			return errIncompatibleBounds(ctx, k, x, y)

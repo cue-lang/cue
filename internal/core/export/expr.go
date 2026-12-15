@@ -27,7 +27,7 @@ import (
 
 // Modes:
 //   raw: as is
-//   def: merge structs, print reset as is.
+//   def: merge structs, print the rest as is.
 //
 // Possible simplifications in def mode:
 //    - merge contents of multiple _literal_ structs.
@@ -299,7 +299,7 @@ func (e *conjuncts) wrapCloseIfNecessary(s *ast.StructLit, v *adt.Vertex) ast.Ex
 	return s
 }
 
-// Conjuncts if for collecting values of a single vertex.
+// conjuncts is for collecting values of a single vertex.
 type conjuncts struct {
 	*exporter
 	// Values is used to collect non-struct values.
@@ -377,7 +377,7 @@ func (e *conjuncts) addExpr(env *adt.Environment, src *adt.Vertex, x adt.Elem, i
 			e.attrs = extractDeclAttrs(e.attrs, x.Src, e.ownExperiments)
 		}
 
-		// Only add if it only has no bulk fields or ellipsis.
+		// Only add if it has no bulk fields or ellipsis.
 		if isComplexStruct(x) {
 			_, saved := e.pushFrame(src, nil)
 			// Embedding would hide the file's fields from the other files of

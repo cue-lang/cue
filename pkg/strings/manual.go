@@ -26,7 +26,7 @@
 //
 //	myString: strings.MaxRunes(5)
 //
-// specifies that the myString should be at most 5 code points.
+// specifies that myString should be at most 5 code points.
 package strings
 
 import (
@@ -84,7 +84,7 @@ func MinRunes(s string, min int) pkg.Validator {
 }
 
 // MaxRunes reports whether the number of runes (Unicode codepoints) in a string
-// exceeds a certain maximum. MaxRunes can be used as a validator to
+// is at most a certain maximum. MaxRunes can be used as a validator to
 // accept all strings for which this property holds.
 func MaxRunes(s string, max int) pkg.Validator {
 	// See comment in MinRunes implementation.

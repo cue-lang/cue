@@ -22,7 +22,7 @@ import (
 	"github.com/cockroachdb/apd/v3"
 )
 
-// NumInfo contains information about a parsed numbers.
+// NumInfo contains information about a parsed number.
 //
 // Reusing a NumInfo across parses may avoid memory allocations.
 type NumInfo struct {
@@ -41,7 +41,7 @@ type NumInfo struct {
 }
 
 // String returns a canonical string representation of the number so that
-// it can be parsed with math.Float.Parse.
+// it can be parsed with [math/big.Float.Parse].
 func (p *NumInfo) String() string {
 	if len(p.buf) > 0 && p.base == 10 && p.mul == 0 {
 		return string(p.buf)

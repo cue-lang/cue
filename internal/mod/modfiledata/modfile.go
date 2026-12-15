@@ -16,7 +16,8 @@
 // representation. It is separate from the [cuelang.org/go/mod/modfile]
 // package to allow the type to be used without incurring the
 // dependency on the CUE evaluator brought in by the
-// [modfile.Parse] and [modfile.Format] functions.
+// [cuelang.org/go/mod/modfile.Parse] and
+// [cuelang.org/go/mod/modfile.Format] functions.
 //
 // WARNING: THIS PACKAGE IS EXPERIMENTAL.
 // ITS API MAY CHANGE AT ANY TIME.
@@ -75,8 +76,9 @@ type File struct {
 }
 
 // QualifiedModule returns the fully qualified module path
-// if there is one. It returns the empty string when [ParseLegacy]
-// has been used and the module field is empty.
+// if there is one. It returns the empty string when
+// [cuelang.org/go/mod/modfile.ParseLegacy] has been used and the module
+// field is empty.
 //
 // Note that when the module field does not contain a major
 // version suffix, "@v0" is assumed.
@@ -222,11 +224,10 @@ func (mf *File) init(strict bool) error {
 	return nil
 }
 
-// MajorVersion returns the major version of the module,
-// not including the "@".
-// If there is no module (which can happen when [ParseLegacy]
-// is used or if Module is explicitly set to an empty string),
-// it returns the empty string.
+// MajorVersion returns the major version of the module, not including the "@".
+// It returns the empty string if there is no module, which can happen when
+// [cuelang.org/go/mod/modfile.ParseLegacy] is used or if Module is
+// explicitly set to an empty string.
 func (f *File) MajorVersion() string {
 	_, vers, _ := ast.SplitPackageVersion(f.QualifiedModule())
 	return vers

@@ -22,7 +22,7 @@ package trim
 // This is achieved by analysis of both the ASTs and the result of
 // evaluation: looking at conjuncts etc within vertices. For each
 // vertex, we try to identify conjuncts which are, by subsumption, as
-// specific as the vertex as a whole. There three possible outcomes:
+// specific as the vertex as a whole. There are three possible outcomes:
 //
 // a) No conjuncts on their own are found to be as specific as the
 // vertex. In this case, we keep all the conjuncts. This is
@@ -435,7 +435,7 @@ func (t *trimmerV3) getNodeMeta(n ast.Node) *nodeMeta {
 	return d
 }
 
-// Discovers findStaticDependencies between nodes by walking through the AST of
+// Discovers static dependencies between nodes by walking through the AST of
 // the files.
 //
 // 1. Establishes that if a node survives then its parent must also
@@ -447,7 +447,7 @@ func (t *trimmerV3) getNodeMeta(n ast.Node) *nodeMeta {
 // result, and so any simplification of the arguments may change the
 // result of the function call in unknown ways.
 //
-// 3. The conjuncts in a adt.Vertex do not give any information as to
+// 3. The conjuncts in an adt.Vertex do not give any information as to
 // whether they have arrived via embedding or not. But, in the AST, we
 // do have that information. So find and record embedding information.
 func (t *trimmerV3) findStaticDependencies(files []*ast.File) {
@@ -520,7 +520,7 @@ func (t *trimmerV3) findStaticDependencies(files []*ast.File) {
 //
 // we only need to mark the x as required+ignore, and not the y, z, or
 // 5. This ensures we later ignore only this x when simplifying other
-// conjuncts in a vertex who's label has matched this pattern. If we
+// conjuncts in a vertex whose label has matched this pattern. If we
 // add:
 //
 //	b: w: x: y: {}
@@ -532,7 +532,7 @@ func (t *trimmerV3) findStaticDependencies(files []*ast.File) {
 //	b: w: _
 //	b: a
 //
-// I.e. by ignoring the pattern`s "top level" conjuncts, we ensure we
+// I.e. by ignoring the pattern's "top level" conjuncts, we ensure we
 // keep b: w, even though the pattern is equally specific to the
 // vertex for b.w, and the explicit b: w (from line 2) is less
 // specific.

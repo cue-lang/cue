@@ -31,8 +31,8 @@ import (
 // graph, importFromModules returns an *ImportMissingError.
 //
 // If the package is present in exactly one module, importFromModules will
-// return the module, its root directory, and a list of other modules that
-// lexically could have provided the package but did not.
+// return the module, its root location, and the locations of the package
+// within it.
 func (pkgs *Packages) importFromModules(ctx context.Context, pkgPath string, defaultMajorVersion func(string) (string, modrequirements.MajorVersionDefaultStatus, error)) (
 	m module.Version,
 	mroot module.SourceLoc,
@@ -235,11 +235,11 @@ func FindPackageLocations(
 // locInModule returns the location that would hold the package named by
 // the given path, if it were in the module with module path mpath and
 // root location mloc. If pkgPath is syntactically not within mpath, or
-// if mdir is a local file tree (isLocal == true) and the directory that
-// would hold path is in a sub-module (covered by a cue.mod below mdir),
-// locInModule returns "", false, nil.
+// if mloc is a local file tree (isLocal == true) and the directory that
+// would hold path is in a sub-module (covered by a cue.mod below mloc),
+// locInModule returns a zero [module.SourceLoc], false, nil.
 //
-// Otherwise, locInModule returns the name of the directory where CUE
+// Otherwise, locInModule returns the location of the directory where CUE
 // source files would be expected, along with a boolean indicating
 // whether there are in fact CUE source files in that directory. A
 // non-nil error indicates that the existence of the directory and/or
@@ -260,7 +260,7 @@ func locInModule(pkgPath, mpath string, mloc module.SourceLoc, isLocal bool) (lo
 	// Check that there aren't other modules in the way.
 	// This check is unnecessary inside the module cache.
 	// So we only check local module trees
-	// (the main module and, in the future, any directory trees pointed at by replaceWith fields).
+	// (the main module and any directory replacements).
 	if isLocal {
 		// Normalize so that paths like "." and "", which path.Join collapses
 		// when joining with a sub-path, compare equal.
@@ -388,8 +388,8 @@ func pathAncestors(p string) iter.Seq[string] {
 }
 
 // An AmbiguousImportError indicates an import of a package found in multiple
-// modules in the build list, or found in both the main module and its vendor
-// directory.
+// modules in the build list, or found in both a module and the main module's
+// cue.mod/gen, cue.mod/pkg, or cue.mod/usr directories.
 type AmbiguousImportError struct {
 	ImportPath string
 	Locations  []PackageLoc

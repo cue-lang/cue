@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// walk provides functions for visiting the nodes of an ADT tree.
+// Package walk provides functions for visiting the nodes of an ADT tree.
 package walk
 
 import (

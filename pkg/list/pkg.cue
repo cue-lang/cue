@@ -77,7 +77,7 @@ Concat: func(a: [...]) -> [...]
 Take: func(x: [...], n: int) -> [...]
 
 // Slice extracts the consecutive elements from list x starting from position i
-// up till, but not including, position j, where 0 <= i < j <= len(x).
+// up till, but not including, position j, where 0 <= i <= j <= len(x).
 //
 // For instance:
 //
@@ -99,10 +99,10 @@ Slice: func(x: [...], i: int, j: int) -> [...]
 // 	[4, 3, 2, 1]
 Reverse: func(x: [...]) -> [...]
 
-// MinItems reports whether a has at least n items.
+// MinItems reports whether list has at least n items.
 MinItems: (func(n: int) -> validator([...])) | (func(list: [...], n: int) -> bool)
 
-// MaxItems reports whether a has at most n items.
+// MaxItems reports whether list has at most n items.
 MaxItems: (func(n: int) -> validator([...])) | (func(list: [...], n: int) -> bool)
 
 // UniqueItems reports whether all elements in the list are unique.
@@ -128,7 +128,7 @@ Max: func(xs: [...number]) -> number
 // Min returns the minimum value of a non empty list xs.
 Min: func(xs: [...number]) -> number
 
-// Product returns the product of a non empty list xs.
+// Product returns the product of a list xs (1 for an empty list).
 Product: func(xs: [...number]) -> number
 
 // Range generates a list of numbers using a start value, a limit value, and a
@@ -143,7 +143,7 @@ Product: func(xs: [...number]) -> number
 // 	[0, 2, 4]
 Range: func(start: number, limit: number, step: number) -> [...number]
 
-// Sum returns the sum of a list non empty xs.
+// Sum returns the sum of a list xs (0 for an empty list).
 Sum: func(xs: [...number]) -> number
 
 // Sort sorts data while keeping the original order of equal elements.

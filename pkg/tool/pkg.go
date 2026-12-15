@@ -2,8 +2,7 @@
 
 // Package tool defines stateful operation types for cue commands.
 //
-// This package is only visible in cue files with a _tool.cue or _tool_test.cue
-// ending.
+// This package is only visible in cue files with a _tool.cue ending.
 //
 // CUE configuration files are not influenced by and do not influence anything
 // outside the configuration itself: they are hermetic. Tools solve
@@ -47,11 +46,11 @@
 //		//     mycmd [-n] names
 //		$usage?: string
 //
-//		// $short is short description of what the command does.
+//		// $short is a short description of what the command does.
 //		$short?: string
 //
 //		// $long is a longer description that spans multiple lines and
-//		// likely contain examples of usage of the command.
+//		// likely contains examples of usage of the command.
 //		$long?: string
 //	}
 //
@@ -63,6 +62,9 @@
 //	Tasks: Task | {
 //		[Name]: Tasks
 //	}
+//
+//	// TODO: \PL and \PN match a non-letter and a non-digit, so a name such as
+//	// "foo" does not match while "1-2" does; \pL and \pN were likely intended.
 //
 //	// Name defines a valid task or command name.
 //	Name: =~#"^\PL([-](\PL|\PN))*$"#

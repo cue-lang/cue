@@ -36,7 +36,7 @@ func newRefactorImportsCmd(c *Command) *cobra.Command {
 		// Experimental so far.
 		Hidden: true,
 
-		Use:   "imports [<oldImportPath] <newImportPath>",
+		Use:   "imports [<oldImportPath>] <newImportPath>",
 		Short: "rewrite import paths",
 		Long: `
 WARNING: THIS COMMAND IS EXPERIMENTAL.
@@ -100,7 +100,7 @@ For example:
 	# Use a different identifier for the import of the pubsub package.
 	cue refactor imports --ident otherPubSub github.com/cue-unity/services/pubsub
 
-	# Update only foo.com/bar, not (say) foo.com/baz/somethingelse
+	# Update only foo.com/bar, not (say) foo.com/bar/somethingelse
 	cue refactor imports --exact foo.com/bar foo.com/baz
 `[1:],
 		RunE: mkRunE(c, runRefactorImports),
@@ -145,9 +145,8 @@ func runRefactorImports(cmd *Command, args []string) error {
 		return nil
 	}
 
-	// "If oldImportPath is omitted and `--exact` is not specified,
-	// oldImportPath is taken to be the same as newImportPath but with
-	// the major version suffix omitted"
+	// With only one argument and without --exact, oldImportPath is the
+	// argument at the current default major version of its module.
 	if len(args) == 1 && !exactMatch {
 		oldImportPath.Version = ""
 		mv, ok := mf.ModuleForImportPath(oldImportPath.String())
@@ -274,7 +273,7 @@ func runRefactorImports(cmd *Command, args []string) error {
 				}
 				// We might need to update the identifier to use the new import path.
 				if len(newIP.Path) == len(newImportPath.Path) || newIP.ExplicitQualifier {
-					// The path is unchanged or the qualifier was explicltly
+					// The path is unchanged or the qualifier was explicitly
 					// specified, meaning that the qualifier will also be unchanged.
 					return newIP.String(), newIP.Qualifier
 				}
@@ -371,7 +370,7 @@ func refactorImports(f *ast.File, processImport func(importPath, ident string) (
 				identChanges[n] = newIdent
 			}
 			// We're done fixing the import spec already: no need
-			// recurse into it.
+			// to recurse into it.
 			return false
 		case *ast.Ident:
 			refNode, ok := n.Node.(*ast.ImportSpec)

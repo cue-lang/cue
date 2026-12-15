@@ -38,9 +38,10 @@ import (
 // posSpec is an expected error position. Two forms are supported:
 //
 // Relative form (fileName == ""): the position is expressed as a signed line
-// delta from the @test attribute's line (0 = same line) and a 1-indexed
-// column. Written as deltaLine:col (e.g. "0:5", "-2:13"). Using a delta keeps
-// the assertion stable when lines are added or removed above the test.
+// delta from the directive's base line, [parsedTestAttr.baseLine]
+// (0 = same line), and a 1-indexed column. Written as deltaLine:col (e.g.
+// "0:5", "-2:13"). Using a delta keeps the assertion stable when lines are
+// added or removed above the test.
 //
 // Absolute form (fileName != ""): the position is in a different file, given
 // as a filename, absolute 1-indexed line number, and 1-indexed column. Written
@@ -49,7 +50,7 @@ import (
 type posSpec struct {
 	// fileName is non-empty for cross-file (absolute) positions.
 	fileName string
-	// deltaLine is the signed offset from the @test line; used when fileName == "".
+	// deltaLine is the signed offset from the base line; used when fileName == "".
 	deltaLine int
 	// absLine is the absolute 1-indexed line number; used when fileName != "".
 	absLine int
@@ -77,7 +78,7 @@ type errArgs struct {
 	// its own location. An empty string means no path check is performed.
 	path string
 	// pos lists expected error positions as (deltaLine:col) pairs relative to
-	// the line containing the @test attribute.
+	// the directive's base line, [parsedTestAttr.baseLine].
 	pos []posSpec
 	// posSet is true when pos= was explicitly provided (including pos=[] to
 	// assert no positions).
@@ -287,7 +288,7 @@ func parseParenList(s string) ([]string, error) {
 // Two element forms are supported:
 //
 //   - deltaLine:col — relative position on the same file (one colon).
-//     deltaLine is a signed offset from the @test attribute's line (0 = same line).
+//     deltaLine is a signed offset from the directive's base line (0 = same line).
 //   - filename:absLine:col — absolute position in another file (two colons).
 //     absLine is the 1-indexed line in the named file.
 func parsePosSpecs(s string) ([]posSpec, error) {
@@ -336,7 +337,7 @@ func parsePosSpecs(s string) ([]posSpec, error) {
 }
 
 // parseArgsList parses a bracket-enclosed, comma-separated list of arg strings,
-// e.g. `["list", "int"]` → ["list", "int"].
+// e.g. `[list, int]` → []string{"list", "int"}.
 // Tokens are stored verbatim as produced by fmt.Sprint of the Msg() arguments
 // (see formatErrMsg). The attribute tokenizer splits on top-level commas only:
 // commas nested inside brackets, braces, parentheses, or strings are part of
@@ -367,10 +368,14 @@ func parseArgsList(s string) ([]string, error) {
 //
 // Position specs are used for discrimination only when len(ea.pos) > 0.
 // An empty pos=[] placeholder does not influence matching; use
-// checkSubErrPositions to validate positions after a match is found.
+// checkSubErrors to validate positions after a match is found.
 //
 // code= is not checked here because cueerrors.Error does not expose adt.Code
 // directly; code checking is done at the cue.Value level in runErrAssertion.
+//
+// TODO: runErrAssertion only checks the outer code=, so a code= inside
+// suberr=(...) is parsed but never checked. Checking it against the code of
+// the whole value fails existing tests whose sub-errors have a different code.
 func (r *inlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine int, fieldPath string) bool {
 	if ea.contains != "" && !ea.containsMatch(act.Error(), act) {
 		return false
@@ -382,7 +387,7 @@ func (r *inlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine
 		}
 	}
 	// Only use pos for discrimination when it is non-empty. An empty pos=[]
-	// is a placeholder; positions are validated separately by checkSubErrPositions.
+	// is a placeholder; positions are validated separately by checkSubErrors.
 	if ea.posSet && len(ea.pos) > 0 {
 		positions := positionsFromSingleError(act)
 		if !posSpecsMatch(positions, ea.pos, baseLine, r.relFilename) {
@@ -832,7 +837,7 @@ func replaceSuberrPos(attrText string, n int, newPosContent string) string {
 func isDisjunctionHeader(e cueerrors.Error) bool {
 	msg := e.Error()
 	// The header always has the form "N errors in empty disjunction:" where N >= 2.
-	// Use a simple heuristic: ends with "errors in empty disjunction:".
+	// Use a simple heuristic: contains "errors in empty disjunction:".
 	return strings.Contains(msg, "errors in empty disjunction:")
 }
 
@@ -1125,7 +1130,7 @@ func (r *inlineRunner) formatErrFillAttrAt(val cue.Value, pa parsedTestAttr, atP
 
 // isRedundantPath reports whether epath is redundant given atPath.
 // When the at= flag already navigates to a sub-path, the error's own path
-// (epath) is a postfix of that sub-path — generating path= would duplicate
+// (epath) ends with that sub-path — generating path= would duplicate
 // information that at= already encodes. Returns true when atPath is non-empty
 // and is a path-boundary-aware suffix of epath:
 //
@@ -1177,7 +1182,7 @@ func (r *inlineRunner) errFillIndent(pa parsedTestAttr) string {
 //
 // Single errors produce:
 //
-//	@test(err, code=eval, contains="format string", args=["arg"], pos=[0:5])
+//	@test(err, code=eval, contains="format string", args=[arg], pos=[0:5])
 //
 // Multi-error values produce one suberr=(...) per sub-error, each on its own line:
 //

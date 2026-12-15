@@ -34,10 +34,10 @@ Print: {
 // Ask prompts the current console with a message and waits for input.
 //
 // Example:
-//     task: ask: cli.Ask({
+//     task: ask: cli.Ask & {
 //         prompt:   "Are you okay?"
 //         response: bool
-//     })
+//     }
 Ask: {
 	$id: _id
 	_id: "tool/cli.Ask"

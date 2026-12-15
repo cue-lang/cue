@@ -185,8 +185,8 @@ func FindSubmatch(pattern, s string) ([]string, error) {
 	return m, nil
 }
 
-// ReplaceAll returns a copy of src, replacing variables in repl with
-// corresponding matches drawn from src, according to the following rules.
+// ReplaceAll returns a copy of src, replacing matches of pattern with the
+// replacement string repl. Inside repl, $ signs are interpreted as follows.
 //
 // In the template repl, a variable is denoted by a substring of the form $name
 // or ${name}, where name is a non-empty sequence of letters, digits, and

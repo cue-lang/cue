@@ -30,11 +30,10 @@ Read: {
 	// filename names the file to read.
 	//
 	// Relative names are taken relative to the current working directory.
-	// Slashes are converted to the native OS path separator.
 	filename: !=""
 
-	// contents is the read contents. If the contents are constraint to bytes
-	// (the default), the file is read as is. If it is constraint to a string,
+	// contents is the read contents. If the contents are constrained to bytes
+	// (the default), the file is read as is. If it is constrained to a string,
 	// the contents are checked to be valid UTF-8.
 	contents: *bytes | string
 }
@@ -101,7 +100,6 @@ Glob: {
 	// glob specifies the pattern to match files with.
 	//
 	// A relative pattern is taken relative to the current working directory.
-	// Slashes are converted to the native OS path separator.
 	glob:  !=""
 	files: [...string]
 }
@@ -164,6 +162,6 @@ RemoveAll: {
 
 	// success contains the status of the removal.
 	// If path was removed success is set to true.
-	// If path didn't exists success is set to false.
+	// If path didn't exist success is set to false.
 	success: bool
 }

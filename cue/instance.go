@@ -25,7 +25,7 @@ import (
 // An InstanceOrValue is implemented by [Value] and [*Instance].
 //
 // This is a placeholder type that is used to allow Instance-based APIs to
-// transition to Value-based APIs. The goals is to get rid of the Instance
+// transition to Value-based APIs. The goal is to get rid of the Instance
 // type before v1.0.0.
 type InstanceOrValue interface {
 	Value() Value
@@ -57,7 +57,7 @@ type Instance struct {
 	PkgName     string
 	DisplayName string
 
-	Incomplete bool         // true if Pkg and all its dependencies are free of errors
+	Incomplete bool         // true if the package or any of its dependencies has errors
 	Err        errors.Error // non-nil if the package had errors
 
 	inst *build.Instance
@@ -159,7 +159,7 @@ func getImportFromNode(x *runtime.Runtime, v *adt.Vertex) *Instance {
 	return inst
 }
 
-// newInstance creates a new instance. Use Insert to populate the instance.
+// newInstance creates a new instance.
 func newInstance(x *runtime.Runtime, p *build.Instance, v *adt.Vertex) *Instance {
 	// TODO: associate root source with structLit.
 	inst := &Instance{
@@ -197,7 +197,7 @@ func (inst *Instance) ID() string {
 }
 
 // Value returns the root value of the configuration. If the configuration
-// defines in emit value, it will be that value. Otherwise it will be all
+// defines an emit value, it will be that value. Otherwise it will be all
 // top-level values.
 func (inst *Instance) Value() Value {
 	// The runtime evaluates a root which it shares with later builds and
@@ -236,8 +236,8 @@ func Merge(inst ...*Instance) *Instance {
 }
 
 // Build creates a new instance from the build instances, allowing unbound
-// identifier to bind to the top-level field in inst. The top-level fields in
-// inst take precedence over predeclared identifier and builtin functions.
+// identifiers to bind to the top-level field in inst. The top-level fields in
+// inst take precedence over predeclared identifiers and builtin functions.
 //
 // Deprecated: use [Context.BuildInstance]
 func (inst *hiddenInstance) Build(p *build.Instance) *Instance {

@@ -20,7 +20,7 @@ type Flags struct {
 	// state. It is still used here and there. TODO: remove
 	status vertexStatus
 
-	// condition and runmode indicates properties to satisfy for evalv4
+	// condition and mode indicate the properties to satisfy.
 	condition condition
 	mode      runMode
 

@@ -65,7 +65,7 @@ func {{if .func}}{{.complete}}{{.cueName}}{{$sig}}
 // Inputs:
 // .prefix 	  prefix to all generated variable names
 // .runtime   the variable name of a user-supplied runtime, if any
-// .data      bytes obtained from Instance.MarshalBinary
+// .data      bytes obtained from (*cue.Runtime).Marshal
 var loadCode = template.Must(template.New("load").Parse(`
 var {{.prefix}}Codec, {{.prefix}}Instance_, {{.prefix}}Value = func() (*gocodec.Codec, *cue.Instance, cue.Value) {
 	var r *cue.Runtime

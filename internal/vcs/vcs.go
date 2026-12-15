@@ -36,13 +36,13 @@ type VCS interface {
 	// ListFiles returns a list of files tracked by VCS, rooted at dir. The
 	// optional paths determine what should be listed. If no paths are provided,
 	// then all of the files under VCS control under dir are returned. An empty
-	// dir is interpretted as [VCS.Root]. A non-empty relative dir is
-	// interpretted relative to [VCS.Root]. It us up to the caller to ensure
-	// that dir and paths are contained by the VCS root Filepaths are relative
+	// dir is interpreted as [VCS.Root]. A non-empty relative dir is
+	// interpreted relative to [VCS.Root]. It is up to the caller to ensure
+	// that dir and paths are contained by the VCS root. Filepaths are relative
 	// to dir and returned in lexical order.
 	//
 	// Note that ListFiles is generally silent in the case an arg is provided
-	// that does correspond to a VCS-controlled file. For example, calling
+	// that does not correspond to a VCS-controlled file. For example, calling
 	// with an arg of "BANANA" where no such file is controlled by VCS will
 	// result in no filepaths being returned.
 	ListFiles(ctx context.Context, dir string, paths ...string) ([]string, error)
@@ -50,7 +50,7 @@ type VCS interface {
 	// Status returns the current state of the repository holding the given paths.
 	// If paths is not provided it implies the state of
 	// the VCS repository in its entirety, including untracked files. paths are
-	// interpretted relative to the [VCS.Root].
+	// interpreted relative to the [VCS.Root].
 	Status(ctx context.Context, paths ...string) (Status, error)
 }
 
@@ -80,7 +80,7 @@ func New(vcsType string, dir string) (VCS, error) {
 }
 
 // findRoot inspects dir and its parents to find the VCS repository
-// signified the presence of one of the given root names.
+// signified by the presence of one of the given root names.
 //
 // If no repository is found, findRoot returns the empty string.
 func findRoot(dir string, rootNames ...string) string {

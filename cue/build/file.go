@@ -20,7 +20,7 @@ import (
 )
 
 // Note: the json tags in File correspond directly to names
-// used in the encoding/filetypes package, which unmarshals
+// used in the internal/filetypes package, which unmarshals
 // results from CUE into a build.File.
 
 // A File represents a file that is part of the build process.
@@ -46,7 +46,7 @@ type File struct {
 	Source        interface{}  `json:"-"` // TODO: swap out with concrete type.
 }
 
-// A Encoding indicates a file format for representing a program.
+// An Encoding indicates a file format for representing a program.
 type Encoding string
 
 const (

@@ -54,7 +54,7 @@ func (s *subsumer) values(a, b adt.Value) (result bool) {
 			return s.vertices(a, b)
 		}
 		if v, ok := b.BaseValue.(adt.Value); ok {
-			// Safe to ignore arcs of w.
+			// Safe to ignore arcs of b.
 			return s.values(a, v)
 		}
 		// Check based on first value.
@@ -170,7 +170,7 @@ func (s *subsumer) values(a, b adt.Value) (result bool) {
 			// A Conjunction subsumes another Conjunction if for all values a in
 			// x there is a value b in y such that a subsumes b.
 			//
-			// This assumes overlapping ranges in disjunctions are merged.If
+			// This assumes overlapping ranges in disjunctions are merged. If
 			// this is not the case, subsumes will return a false negative,
 			// which is allowed.
 		outerC:
@@ -209,11 +209,11 @@ func (s *subsumer) values(a, b adt.Value) (result bool) {
 		// This assumes that overlapping ranges in x are merged. If this is not
 		// the case, subsumes will return a false negative, which is allowed.
 		if y, ok := b.(*adt.Disjunction); ok {
-			// at least one value in x should subsume each value in d.
+			// at least one value in x should subsume each value in y.
 		outerD:
 			for i, b := range y.Values {
 				bDefault := i < y.NumDefaults
-				// v is subsumed if any value in x subsumes v.
+				// b is subsumed if any value in x subsumes b.
 				for j, a := range x.Values {
 					aDefault := j < x.NumDefaults
 					if (aDefault || !bDefault) && s.values(a, b) {
@@ -274,7 +274,7 @@ func (s *subsumer) bound(x *adt.BoundValue, v adt.Value) bool {
 		//
 		// x: <= a, y: <= b ==> a >= b
 		//
-		// x: != a, y: != b ==> a != b
+		// x: != a, y: != b ==> a == b
 		//
 		// x: op a, y: == b ==> b op a
 		// x: == a, y: op b ==> false, as y allows values other than a

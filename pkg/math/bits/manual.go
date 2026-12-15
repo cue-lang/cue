@@ -47,9 +47,9 @@ func At(x *big.Int, i uint) (uint, error) {
 	return x.Bit(int(i)), nil
 }
 
-// Set sets and returns x with x's i'th bit set to b (0 or 1).
-// That is, if b is 1 Set returns x with its i'th bit set;
-// if b is 0 Set returns x with its i'th bit cleared.
+// Set sets and returns x with x's i'th bit set to bit (0 or 1).
+// That is, if bit is 1 Set returns x with its i'th bit set;
+// if bit is 0 Set returns x with its i'th bit cleared.
 func Set(x *big.Int, i int, bit uint) *big.Int {
 	return x.SetBit(x, i, bit)
 }

@@ -24,7 +24,7 @@ import (
 
 // Map[K, V] is a hash-table based mapping from keys K to values V,
 // using the hash function and key-equivalence relation specified by
-// at construction.
+// the hasher at construction.
 //
 // A Map must be created with [NewMap].
 // Neither a nil pointer nor the zero value are valid maps.
@@ -34,7 +34,7 @@ import (
 // Do not use Map with a comparable key type K and its usual ==
 // equivalence relation; instead, use Go's built-in map type.
 // (If you need set operations such as Union and Intersection,
-// use the helpers in the container/mapset package.)
+// use the helpers in the proposed container/mapset package.)
 type Map[K, V any] struct {
 	seed   maphash.Seed
 	table  map[uint64][]entry[K, V] // maps hash to entries of that hash
@@ -234,7 +234,7 @@ func (m *Map[K, V]) Get2(key K) (K, V, bool) {
 	return *new(K), *new(V), false
 }
 
-// At returns the value corresponding the given key,
+// At returns the value corresponding to the given key,
 // or the zero value if the entry is not present.
 func (m *Map[K, V]) At(key K) V {
 	v, _ := m.Get(key)
@@ -313,7 +313,7 @@ func (*noCopy) Unlock() {}
 
 // every reports whether f(v) is true for every element in seq.
 // It stops at the first element where f returns false.
-// This is equivalent to the up-coming [iter.Seq.Every] method.
+// This is equivalent to the proposed iter.Seq.Every method.
 func every[V any](seq iter.Seq[V], f func(V) bool) bool {
 	every := true
 	seq(func(v V) bool {

@@ -40,16 +40,15 @@ import (
 //
 // TODO: implement dereferencing
 // TODO(perf): implement copy on write: instead of copying the entire tree, we
-// could get by with only copying arcs to that are modified in the copy.
+// could get by with only copying arcs that are modified in the copy.
 
 func newOverlayContext(ctx *OpContext) *overlayContext {
 	// [overlayContext.cloneRoot] creates the vertexMap.
 	return &overlayContext{ctx: ctx}
 }
 
-// An overlayContext keeps track of copied vertices, closeContexts, and tasks.
-// This allows different passes to know which of each were created, without
-// having to walk the entire tree.
+// An overlayContext keeps track of copied vertices. This allows different
+// passes to know which were created, without having to walk the entire tree.
 type overlayContext struct {
 	ctx *OpContext
 
@@ -138,7 +137,7 @@ func (m *vertexMap) origs() iter.Seq[*Vertex] {
 	}
 }
 
-// overlayFrom is used to store overlay information in the OpContext. This
+// overlayFrame is used to store overlay information in the OpContext. This
 // is used for dynamic resolution of vertices, which prevents data structures
 // from having to be copied in the overlay.
 //
@@ -189,7 +188,7 @@ func (c *OpContext) derefRoot(v *Vertex) *Vertex {
 }
 
 // deref reports a replacement of v or v itself if such a replacement does not
-// exists. It computes the transitive closure of the replacement graph.
+// exist. It computes the transitive closure of the replacement graph.
 // TODO(perf): it is probably sufficient to only replace one level. But we need
 // to prove this to be sure. Until then, we keep the code as is.
 //
@@ -248,7 +247,7 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 				before := t.blockedOn.node.node
 				after := ctx.vertexMap.deref(before)
 				// Tasks that are blocked on nodes outside the current scope
-				// of the disjunction should should be added to blocking queues.
+				// of the disjunction should be added to blocking queues.
 				if before == after {
 					continue
 				}
@@ -268,7 +267,7 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 // is more complicated and it would be worth measuring how much of a performance
 // benefit this gives. More importantly, we should first implement the filter
 // to eliminate disjunctions pre-copy based on discriminator fields and what
-// have you. This is not unlikely to eliminate
+// have you.
 func (ctx *overlayContext) cloneVertex(x *Vertex) *Vertex {
 	if v := ctx.cloneOf(x); v != nil {
 		return v
@@ -371,8 +370,6 @@ func (ctx *overlayContext) cloneNodeContext(n *nodeContext) *nodeContext {
 	// to correct results.
 	// d.cyclicConjuncts = append(d.cyclicConjuncts, n.cyclicConjuncts...)
 
-	// Do not clone cc in disjunctions, as it is identified by underlying.
-	// We only need to clone the cc in disjunctCCs.
 	d.disjunctions = append(d.disjunctions, n.disjunctions...)
 
 	return d
@@ -397,8 +394,8 @@ func (ctx *overlayContext) cloneScheduler(dst, src *nodeContext) {
 			t.defunct = true
 			t := ctx.cloneTask(t, ds, ss)
 			ds.tasks = append(ds.tasks, t)
-			// We add this task to ds.blocking and ctx.ctx.blocking in
-			// cloneRoot, after its node references have been rewritten.
+			// cloneRoot adds this task to the blocking list of the node it
+			// is blocked on, after its node references have been rewritten.
 
 		case taskREADY:
 			t.defunct = true

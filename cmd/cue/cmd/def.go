@@ -21,7 +21,7 @@ import (
 	"cuelang.org/go/internal/filetypes"
 )
 
-// newDefCmd creates a new eval command
+// newDefCmd creates a new def command
 func newDefCmd(c *Command) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "def [flags] [inputs]",

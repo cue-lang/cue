@@ -41,7 +41,7 @@ func main() {
 List all failed tests for the given evaluator version (e.g. v3).
 If multiple versions are given, it prints tests that fail for all
 those versions. If a version starts with a ! character,
-it excludes tests that do not fail for that version.
+it excludes tests that fail for that version.
 `)
 		os.Exit(2)
 	}

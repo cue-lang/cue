@@ -22,7 +22,7 @@ import (
 
 // # Overview
 //
-// This files contains the disjunction algorithm of the CUE evaluator. It works
+// This file contains the disjunction algorithm of the CUE evaluator. It works
 // in unison with the code in overlay.go.
 //
 // In principle, evaluating disjunctions is a matter of unifying each disjunct
@@ -86,7 +86,7 @@ import (
 // ## Issue: Closedness
 //
 // Two identical CUE values with identical field, values, and pattern
-// constraints, may still need to be consider as different, as they may exhibit
+// constraints, may still need to be considered as different, as they may exhibit
 // different closedness behavior. Consider, for instance, this example:
 //
 //  #def: {
@@ -109,7 +109,7 @@ import (
 // there is a difference. The second disjunct, which resulted from unifying
 //  `{c: "foo"}` with `{c: string}`, will remain valid. The first disjunct,
 // however, will fail after it is unified and completed with the `{}` of the
-// second disjunctions (D2): only at this point is it known that x was unified
+// second disjunction (D2): only at this point is it known that x was unified
 // with an empty closed struct, and that field `c` needs to be rejected.
 //
 // One possible solution would be to fully compute the cross product of `#def`
@@ -129,7 +129,7 @@ import (
 // Some tasks may not be completed until all conjuncts are known. For cross
 // products of disjunctions this may mean that such tasks cannot be completed
 // until all cross products are done. For instance, it is typically not possible
-// to evaluate a tasks that relies on taking a default value that may change as
+// to evaluate a task that relies on taking a default value that may change as
 // more disjuncts are added. A similar argument holds for comprehensions on
 // values that may still be changed as more disjunctions come in.
 //
@@ -178,7 +178,7 @@ import (
 // # Algorithm
 //
 // The evaluator accumulates all disjuncts of a Vertex in the nodeContext along
-// with the closeContext at which each was defined. A single task is scheduled
+// with the CloseInfo with which each was defined. A single task is scheduled
 // to process them all at once upon the first encounter of a disjunction.
 //
 // The algorithm is as follows:
@@ -442,7 +442,7 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 
 		case 1:
 			// TODO: consider injecting the disjuncts into the main nodeContext
-			// here. This would allow other values that this disjunctions
+			// here. This would allow other values that this disjunction
 			// depends on to be evaluated. However, we should investigate
 			// whether this might lead to a situation where the order of
 			// evaluating disjunctions matters. So to be safe, we do not allow
@@ -600,7 +600,7 @@ func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, e
 		switch len(disjuncts) {
 		case 0:
 			// If a default is not dropped in a higher priority, allow still to
-			// become a default, even if other other side has dropped defaults.
+			// become a default, even if the other side has dropped defaults.
 			if !rightDropsDefault && r.origDefaultMode == notDefault &&
 				priority < r.priority {
 				r.origDefaultMode = maybeDefault
@@ -620,7 +620,7 @@ func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, e
 
 				// TODO(defaults): using rightHasDefault instead of false here
 				// is not according to the spec, but may result in better user
-				// ergononmics. See Issue #1304.
+				// ergonomics. See Issue #1304.
 				x.defaultMode = combineDefault2(r.defaultMode, m, leftDropsDefault, false)
 				if x.defaultMode != maybeDefault {
 					hasNonMaybe = true
@@ -676,7 +676,8 @@ func (n *nodeContext) collectErrors(errs, userErrs []*Bottom, code ErrorCode) *B
 
 // doDisjunct computes a single disjunct. n is the current disjunct that is
 // augmented, whereas orig is the original node where disjunction processing
-// started. orig is used to clean up Environments.
+// started. While the disjunct is evaluated, the BaseValue of orig is set to
+// the disjunct, and restored afterwards.
 func (n *nodeContext) doDisjunct(c Conjunct, m defaultMode, mode runMode, orig *Vertex) (*nodeContext, *Bottom) {
 	ID := n.logDoDisjunct()
 	_ = ID // Do not remove, used for debugging.
@@ -690,7 +691,7 @@ func (n *nodeContext) doDisjunct(c Conjunct, m defaultMode, mode runMode, orig *
 	n.scheduler.blocking = n.scheduler.blocking[:0]
 
 	// TODO(perf): do not set to nil, but rather maintain an index to unwind
-	// to avoid allocting new arrays.
+	// to avoid allocating new arrays.
 	// TODO: ideally, we move unresolved tasks to the original vertex for
 	// disambiguated disjuncts.
 	saved := n.ctx.blocking
@@ -874,10 +875,8 @@ func appendDisjunct(ctx *OpContext, a []*nodeContext, x *nodeContext) []*nodeCon
 	nv := x.node.DerefValue()
 
 	// check uniqueness
-	// TODO: if a node is not finalized, we could check that the parent
-	// (overlayed) closeContexts are identical.
 	for i, xn := range a {
-		// TODO: for some reason, r may already have been added to dst in some
+		// TODO: for some reason, x may already have been added to a in some
 		// cases, so we need to check for this.
 		if xn == x {
 			return a
@@ -999,7 +998,7 @@ func equalPartialNode(ctx *OpContext, x, y *Vertex) bool {
 // isEqualNodeValue reports whether the two nodes are of the same type and have
 // the same value.
 //
-// TODO: this could be done much more cleanly if we are more deligent in early
+// TODO: this could be done much more cleanly if we are more diligent in early
 // evaluation.
 func isEqualNodeValue(x, y *nodeContext) bool {
 	if x.kind != y.kind {

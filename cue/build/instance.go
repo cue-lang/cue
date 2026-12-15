@@ -129,10 +129,9 @@ type Instance struct {
 	// input outside a module. It does not control parsing or evaluation.
 	targetLanguageVersion string
 
-	// Root is the root of the directory hierarchy, it may be "" if this an
+	// Root is the root of the directory hierarchy, it may be "" if this
 	// instance has no imports.
 	// If Module != "", this corresponds to the module root.
-	// Root/pkg is the directory that holds third-party packages.
 	Root string
 
 	// RootLoc holds FS location information for [Instance.Root].
@@ -154,7 +153,7 @@ type Instance struct {
 
 	// Dependencies
 
-	// ImportPaths gives the transitive dependencies of all imports.
+	// ImportPaths lists the import paths of the direct imports.
 	ImportPaths []string               `api:"alpha"`
 	ImportPos   map[string][]token.Pos `api:"alpha"` // line information for Imports
 
@@ -220,7 +219,7 @@ func appendDependencies(a []*Instance, inst *Instance, done map[*Instance]bool) 
 	return a
 }
 
-// Abs converts relative path used in the one of the file fields to an
+// Abs converts relative path used in one of the file fields to an
 // absolute one.
 func (inst *Instance) Abs(path string) string {
 	if filepath.IsAbs(path) {
@@ -244,8 +243,8 @@ func (inst *Instance) ReportError(err errors.Error) {
 }
 
 // Context defines the build context for this instance. All files defined
-// in Syntax as well as all imported instances must be created using the
-// same build context.
+// in [Instance.Files] as well as all imported instances must be created
+// using the same build context.
 func (inst *Instance) Context() *Context {
 	return inst.ctxt
 }
@@ -382,7 +381,7 @@ func dirToImportPath(dir string) string {
 }
 
 func makeImportValid(r rune) rune {
-	// Should match Go spec, compilers, and ../../go/parser/parser.go:/isValidImport.
+	// Should match Go spec, compilers, and ../parser/parser.go:/isValidImport.
 	const illegalChars = `!"#$%&'()*,:;<=>?[\]^{|}` + "`\uFFFD"
 	if !unicode.IsGraphic(r) || unicode.IsSpace(r) || strings.ContainsRune(illegalChars, r) {
 		return '_'

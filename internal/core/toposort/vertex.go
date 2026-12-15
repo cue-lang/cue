@@ -21,7 +21,7 @@ package toposort
 //
 //	x: {z: _, y: _}
 //
-// When considering x, there should be a edge from z to y (written
+// When considering x, there should be an edge from z to y (written
 // from now on as (z -> y)).
 //
 // 2. Explicit unification
@@ -107,10 +107,10 @@ package toposort
 //
 // 2. However, even after a topological analysis, we'll often have
 // many root StructInfos. We order these by source position (not the
-// soure position of the StructInfo's StructLit itself, but of the
+// source position of the StructInfo's StructLit itself, but of the
 // references (if any) that resolved to the StructInfo's StructLit),
 // then group them. If several StructInfos share the same position,
-// then they are batched together and considered to be explictly
+// then they are batched together and considered to be explicitly
 // unified. Then, consecutive batches of explicitly unified
 // StructInfos are grouped together.
 //
@@ -125,14 +125,14 @@ package toposort
 // for o, the StructInfos corresponding to a, b and c will all be
 // grouped together in a single batch and considered to be explicitly
 // unified. Also, structInfos that correspond to the same position
-// (including no position) will be treated as explicity unified.
+// (including no position) will be treated as explicitly unified.
 // Those with dynamic fields follow such a batch, ordered by the
 // further references which led to them and then by declaration, not
 // by their position within the Vertex's slice of StructInfos.
 //
 // TODO: Switch if possible to finding if a struct has been unified
 // with a definition and as much as possible taking order from the
-// definition. In order words, if a cycle is only created by edges
+// definition. In other words, if a cycle is only created by edges
 // that come from non-definitions, then we ignore those edges, and
 // thus don't end up dealing with a cycle.
 
@@ -332,7 +332,7 @@ func analyseStructs(v *adt.Vertex, builder *GraphBuilder, dynFieldsMap map[*adt.
 		}
 	}
 
-	// Explore our own conjuncts, and the decls from our StructList, to
+	// Explore our own conjuncts, and the decls from our StructLit, to
 	// find explicit unifications, and mark structMetas accordingly.
 	// Only & expressions are of interest, so the worklist holds nothing else.
 	var worklist []*adt.BinaryExpr

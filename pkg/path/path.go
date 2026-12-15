@@ -20,7 +20,7 @@
 // Parts of this file are derived from Go's path/filepath package.
 
 // Package path implements utility routines for manipulating filename paths as
-// defined by targetted operating systems, and also paths that always use
+// defined by targeted operating systems, and also paths that always use
 // forward slashes regardless of the operating system, such as URLs.
 package path
 

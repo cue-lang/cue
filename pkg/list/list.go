@@ -187,7 +187,7 @@ func Take(x []cue.Value, n int) ([]cue.Value, error) {
 }
 
 // Slice extracts the consecutive elements from list x starting from position i
-// up till, but not including, position j, where 0 <= i < j <= len(x).
+// up till, but not including, position j, where 0 <= i <= j <= len(x).
 //
 // For instance:
 //
@@ -230,7 +230,7 @@ func Reverse(x []cue.Value) []cue.Value {
 	return x
 }
 
-// MinItems reports whether a has at least n items.
+// MinItems reports whether list has at least n items.
 func MinItems(list pkg.List, n int) (pkg.Validator, error) {
 	count := iterutil.Count(list.Elems())
 	if count >= n {
@@ -246,7 +246,7 @@ func MinItems(list pkg.List, n int) (pkg.Validator, error) {
 	}}
 }
 
-// MaxItems reports whether a has at most n items.
+// MaxItems reports whether list has at most n items.
 func MaxItems(list pkg.List, n int) (pkg.Validator, error) {
 	count := iterutil.Count(list.Elems())
 	if count > n {

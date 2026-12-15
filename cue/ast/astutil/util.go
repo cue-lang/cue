@@ -57,7 +57,7 @@ func ParseImportSpec(spec *ast.ImportSpec) (ImportInfo, error) {
 		ID:      str,
 		Ident:   ip.Qualifier,
 		PkgName: ip.Qualifier,
-		// Note: this still leave the major version suffix in place
+		// Note: this still leaves the major version suffix in place
 		// so this "directory" isn't likely to correspond to any
 		// actual directory if there's a version present.
 		Dir: ip.Unqualified().String(),

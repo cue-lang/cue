@@ -20,7 +20,7 @@ import (
 
 var errNotCached = fmt.Errorf("not in cache")
 
-// readDiskModFile reads a cached go.mod file from disk,
+// readDiskModFile reads a cached cue.mod/module.cue file from disk,
 // returning the name of the cache file and the result.
 // If the read fails, the caller can use
 // writeDiskModFile(file, data) to write a new cache entry.
@@ -35,7 +35,7 @@ func (c *Cache) writeDiskModFile(ctx context.Context, file string, text []byte) 
 }
 
 // readDiskCache is the generic "read from a cache file" implementation.
-// It takes the revision and an identifying suffix for the kind of data being cached.
+// It takes the module version and an identifying suffix for the kind of data being cached.
 // It returns the name of the cache file and the content of the file.
 // If the read fails, the caller can use
 // writeDiskCache(file, data) to write a new cache entry.
@@ -88,7 +88,7 @@ func (c *Cache) writeDiskCache(ctx context.Context, file string, data []byte) (e
 	return robustio.Rename(f.Name(), file)
 }
 
-// downloadDir returns the directory for storing.
+// downloadDir returns the directory into which m is extracted.
 // An error will be returned if the module path or version cannot be escaped.
 // An error satisfying [errors.Is](err, [fs.ErrNotExist]) will be returned
 // along with the directory if the directory does not exist or if the directory
@@ -150,7 +150,7 @@ func (c *Cache) cachePath(m module.Version, suffix string) (string, error) {
 	return filepath.Join(c.dir, "download", esc, "/@v", encVer+"."+suffix), nil
 }
 
-// downloadDirPartialError is returned by DownloadDir if a module directory
+// downloadDirPartialError is returned by downloadDir if a module directory
 // exists but was not completely populated.
 //
 // downloadDirPartialError is equivalent to fs.ErrNotExist.

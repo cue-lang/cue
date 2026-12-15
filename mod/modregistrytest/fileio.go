@@ -10,7 +10,7 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-// txtarFileIO implements mod/zip.FileIO[txtar.File].
+// txtarFileIO implements modzip.FileIO[txtar.File].
 type txtarFileIO struct{}
 
 func (txtarFileIO) Path(f txtar.File) string {

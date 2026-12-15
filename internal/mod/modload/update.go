@@ -55,13 +55,11 @@ func UpdateVersions(ctx context.Context, fsys fs.FS, modRoot string, reg Registr
 
 	mversionsMap := make(map[string]module.Version)
 	for _, v := range mversions {
-		// Check existing membership of the map: if the same module has been specified
-		// twice, then choose t
 		if v1, ok := mversionsMap[v.Path()]; ok && v1.Version() != v.Version() {
 			// The same module has been specified twice with different requirements.
 			// Treat it as an error (an alternative approach might be to choose the greater
 			// version, but making it an error seems more appropriate to the "choose exact
-			// version" semantics of UpdateVersions.
+			// version" semantics of UpdateVersions).
 			return nil, fmt.Errorf("conflicting version update requirements %v vs %v", v1, v)
 		}
 		mversionsMap[v.Path()] = v
@@ -193,7 +191,7 @@ var errNoVersionsFound = fmt.Errorf("no versions found")
 //	$module@v1.2.3	- absolute version.
 //	$module			- latest version
 //	$module@v1		- latest version at v1
-//	$module@v1.2	- latest version within v1.1
+//	$module@v1.2	- latest version within v1.2
 //	$module@latest	- same as $module
 //	$module@v1.latest	- same as @v1
 //

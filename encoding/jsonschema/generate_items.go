@@ -523,7 +523,7 @@ func (i *itemFormat) apply(f func(internItem, *uniqueItems) internItem, u *uniqu
 
 // itemBytes represents a CUE bytes value. Bytes are base64-encoded on the
 // JSON wire, so it generates a string constrained by the dialect's encoding
-// `keyword: format: byte` for OpenAPI 3.0, `contentEncoding: base64` otherwise.
+// keyword: `format: byte` for OpenAPI 3.0, `contentEncoding: base64` otherwise.
 type itemBytes struct{}
 
 func (it *itemBytes) hash(h *maphash.Hash, u *uniqueItems) {
@@ -1210,7 +1210,7 @@ func (u *uniqueItems) Equal(x0, x1 item) bool {
 		return true
 	}
 	// TODO although this is typically only called when items are
-	// identical (because hash collisions are rare), it could made more
+	// identical (because hash collisions are rare), it could be made more
 	// efficient. It would be better to have custom equality methods for
 	// each type, or at least a reflect-based equality checker that
 	// avoids unexported fields and compares [anyunique.Handle] values

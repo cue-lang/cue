@@ -26,8 +26,8 @@ import (
 	"cuelang.org/go/internal/core/walk"
 )
 
-// AddInjection sets an injection value to be used for injection
-// of values with an @extern(kind) attribute where kind is i.Kind().
+// AddInjection registers i to inject values into fields with a @kind
+// attribute, where kind is i.Kind(), in files which declare @extern(kind).
 // If there's more than one injection registered for a given kind,
 // the results from all of them will be unified.
 func (r *Runtime) AddInjection(i Injection) {
@@ -66,7 +66,8 @@ type Injection interface {
 	Kind() string
 }
 
-// An Injector fills in an adt.Expr for fields marked with `@extern(kind)`.
+// An Injector fills in an adt.Expr for fields with a `@kind` attribute,
+// enabled by a file-level `@extern(kind)`.
 type Injector interface {
 	// InjectedValue returns a value to be unified at the position of
 	// the given external attribute. The scope argument
@@ -75,8 +76,8 @@ type Injector interface {
 	InjectedValue(attr *ExternAttr, scope *adt.Vertex) (adt.Expr, errors.Error)
 }
 
-// InjectImplementations modifies v to include implementations of functions
-// for fields associated with the @extern attributes.
+// InjectImplementations modifies v to include the values injected for fields
+// with extern attributes.
 //
 // TODO(mvdan): unexport again once cue.Instance.Build is no longer used by `cue cmd`
 // and can be removed entirely.
@@ -273,7 +274,7 @@ func (d *externDecorator) initInjector(kind string, pos token.Pos) errors.Error 
 
 type ExternAttrs struct {
 	// TopLevel holds all the extern attributes declared
-	// before the package directive, e.g. @extern(embed)
+	// in the file's preamble, e.g. @extern(embed)
 	TopLevel map[string]*internal.Attr
 
 	// Body holds a sequence of (node, attribute) pairs

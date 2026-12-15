@@ -192,7 +192,6 @@ func (p *printer) printValue(v cue.Value) {
 }
 
 func (p *printer) printFieldRun(es *EditScript, start, end int) {
-	// Determine max field len.
 	for i := start; i < end; i++ {
 		e := es.Edits[i]
 

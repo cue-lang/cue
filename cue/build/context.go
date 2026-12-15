@@ -12,17 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package build defines data types and utilities for defining CUE configuration
-// instances.
-//
-// This package enforces the rules regarding packages and instances as defined
-// in the spec, but it leaves any other details, as well as handling of modules,
-// up to the implementation.
-//
-// A full implementation of instance loading can be found in the loader package.
-//
-// WARNING: this packages may change. It is fine to use load and cue, who both
-// use this package.
 package build
 
 import (
@@ -156,10 +145,10 @@ func NewContext(opts ...Option) *Context {
 	return c
 }
 
-// Option define build options.
+// Option defines build options.
 type Option func(c *Context)
 
-// Loader sets parsing options.
+// Loader sets the function used to load imported instances.
 func Loader(f LoadFunc) Option {
 	return func(c *Context) { c.loader = f }
 }

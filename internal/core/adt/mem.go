@@ -33,7 +33,7 @@ package adt
 // field.
 //
 // Theoretically we should also not collect nodeContext values if they can still
-// be notified about changes. But other mechanisms already preven this from
+// be notified about changes. But other mechanisms already prevent this from
 // being an issue.
 //
 // TODO(mem): Finally, we need to have a mechanism to collect temporary Vertex
@@ -64,11 +64,11 @@ func (n *nodeContext) releaseProcess() *nodeContext {
 type reclaimer struct {
 	ctx *OpContext
 
-	// guard is used to precent reclaiming disjuncts that are still "in flight",
+	// guard is used to prevent reclaiming disjuncts that are still "in flight",
 	// or if nodeContext information, for instance, is still needed down the
-	// line, even if a values is finalized. This is the case, for instance, if a
+	// line, even if a value is finalized. This is the case, for instance, if a
 	// value is part of a disjunction that is still in flight or if another
-	// operation is still modify a nodeContext.
+	// operation is still modifying a nodeContext.
 	guard bool
 
 	// recurse is set if reclaiming should be done for all child arcs
@@ -83,13 +83,13 @@ type reclaimer struct {
 // freeDisjunct frees a node that has been used as a disjunct. We cannot free a
 // disjunct while unwinding the evaluation, because the closedness information
 // of the result needs to be merged into other disjuncts when deduping.
-// The additional advantage of handing disjuncts separately, though, is that
+// The additional advantage of handling disjuncts separately, though, is that
 // we can reclaim Vertex nodes, of which many are overallocated.
 func (n *nodeContext) freeDisjunct() {
 	n.ctx.reclaimRecursive(n.node)
 }
 
-// reclaimRecursive reclaims all buffers of.v and its children. It forces
+// reclaimRecursive reclaims all buffers of v and its children. It forces
 // buffers to be freed even if they are not finalized.
 func (c *OpContext) reclaimRecursive(v *Vertex) {
 	r := reclaimer{
@@ -142,7 +142,7 @@ func (c *OpContext) reclaimTempBuffers(v *Vertex) {
 		if n.node != nil {
 			// TODO(mem): we could free recursively here, and this will release
 			// some more nodes. But in this case it is rather rare, so we rather
-			// prevent having to do a recursive traversal here.s
+			// prevent having to do a recursive traversal here.
 			c.freeNodeContext(n)
 		}
 	}

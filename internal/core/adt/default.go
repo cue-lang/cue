@@ -163,7 +163,7 @@ func stripNonDefaults(elem Elem) (r Elem, stripped bool) {
 		return x, false
 
 	case *ConjunctGroup:
-		// NOTE: this code requires allocations unconditional. This should be
+		// NOTE: this code requires allocations unconditionally. This should be
 		// mitigated once we optimize conjunct groupings.
 		isNew := false
 		a := slices.Clone(*x)

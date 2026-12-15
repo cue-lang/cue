@@ -33,7 +33,7 @@ package adt
 //      T: a?: T
 //      T: a: {}
 //
-// - Reference cycles: cycles where a field, directly or indirectly, end up
+// - Reference cycles: cycles where a field, directly or indirectly, ends up
 //   referring to itself:
 //      a: a
 //
@@ -87,7 +87,7 @@ package adt
 //          conjuncts not marked as optional up to the point a cycle is detected
 //          (i.e. all conjuncts are cyclic).
 //      •   When a cycle is detected, the lists of referenced nodes are cleared
-//          for each conjuncts, which thereby are afforded one additional level
+//          for each conjunct, which thereby are afforded one additional level
 //          of cycles. This allows for any optional paths to terminate.
 //
 //
@@ -96,7 +96,7 @@ package adt
 // There are two key types of structural cycles: referencing an ancestor and
 // repeated mixing in of cyclic types. We track these separately.
 //
-// We also keep track the non-cyclicity of conjuncts a bit differently for these
+// We also keep track of the non-cyclicity of conjuncts a bit differently for these
 // cases.
 //
 // ### Ancestor References
@@ -110,7 +110,7 @@ package adt
 //
 // ### Reoccurring references
 //
-// For reoccuring references, we need to maintain a per-conjunct list of
+// For reoccurring references, we need to maintain a per-conjunct list of
 // references. When a reference was previously resolved in a conjunct, we may
 // have a cycle and will mark the conjunct as such.
 //
@@ -134,7 +134,7 @@ package adt
 // ## OPTIONAL PATHS
 //
 // Cyclic references for conjuncts that originate from an "optional" path, such
-// as optional fields and pattern constraints, may not necessary be cyclic, as
+// as optional fields and pattern constraints, may not necessarily be cyclic, as
 // on a next iteration such conjuncts _may_ still terminate.
 //
 // To allow for this kind of eventuality, optional conjuncts are processed in
@@ -158,7 +158,7 @@ package adt
 //
 // These are not cyclic:
 //
-//  1. The structure is cyclic, but he optional field needs to be "fed" to
+//  1. The structure is cyclic, but the optional field needs to be "fed" to
 //     continue the cycle:
 //
 //      a: b?: a        // a: {}
@@ -170,7 +170,7 @@ package adt
 //  2. The structure is cyclic. Conjunct `x: a` keeps detecting cycles, but
 //     is fed with new structure up until x.b.c.b.c.b. After this, this
 //     (optional) conjunct is allowed to proceed until the next cycle, which
-//     not be reached, as the `b?` is not unified with a concrete value.
+//     will not be reached, as the `b?` is not unified with a concrete value.
 //     So the result of `x` is `{b: c: b: c: b: c: {}}`.
 //
 //      a: b?: c: a
@@ -221,7 +221,7 @@ package adt
 // and evaluated before doing a lookup in such structs to be correct. For the
 // purpose of this algorithm, this especially pertains to structural cycles.
 //
-// Note that the scope in which scope the "helper" field is defined may
+// Note that the scope in which the "helper" field is defined may
 // determine whether or not there is a structural cycle. Consider, for instance,
 //
 //      X: {in: a, out: in}
@@ -241,11 +241,11 @@ package adt
 //          _b: X & {in: a}
 //      }
 //
-// The former prevents a structural cycle, the later results in a structural
+// The former prevents a structural cycle, the latter results in a structural
 // cycle.
 //
-// The current implementation takes the former approach, which more closely
-// mimics the V2 implementation. Note that other approaches are possible.
+// The current implementation takes the former approach. Note that other
+// approaches are possible.
 //
 // ### Examples
 //
@@ -317,12 +317,12 @@ package adt
 // detection of self-reference cycles.
 //
 // Self-reference cycles, like `a: a`, evaluate to top. The evaluator detects
-// this cases and drop such conjuncts, effectively treating them as top.
+// these cases and drops such conjuncts, effectively treating them as top.
 //
 // ### Self-referencing patterns
 //
 // Self-references in patterns are typically handled automatically. But there
-// are some edge cases where the are not:
+// are some edge cases where they are not:
 //
 // 		_self: x: [...and(x)]
 // 		_self
@@ -422,7 +422,7 @@ type RefNode struct {
 	//      a: x
 	//      x: b: {Y} | null
 	//
-	// In both cases there are not structural cycles and thus need to be
+	// In both cases there are no structural cycles and thus need to be
 	// distinguished from regular structural cycles.
 	Node *Vertex
 
@@ -448,11 +448,11 @@ type CyclicType uint8
 const (
 	NoCycle CyclicType = iota
 
-	// like newStructure, but derived from a reference. If this is set, a cycle
-	// will move to maybeCyclic instead of isCyclic.
+	// IsOptional marks a conjunct as optional; see [CloseInfo.setOptional].
+	// If this is set, a cycle will move to MaybeCyclic instead of IsCyclic.
 	IsOptional
 
-	// maybeCyclic is set if a cycle is detected within an optional field.
+	// MaybeCyclic is set if a cycle is detected within an optional field.
 	//
 	MaybeCyclic
 
@@ -582,7 +582,7 @@ func (n *nodeContext) detectCycle(arc *Vertex, env *Environment, x Resolver, ci 
 			// is optional, we allow this to continue one more cycle.
 			if !isFuncCall && ci.CycleType == IsOptional && n.hasNonCyclic {
 				ci.CycleType = MaybeCyclic
-				// There my still be a cycle if the optional field is a pattern
+				// There may still be a cycle if the optional field is a pattern
 				// that unifies with itself, as in:
 				//
 				//		[string]: c
@@ -711,8 +711,7 @@ func (n *nodeContext) markCyclic(arc *Vertex, env *Environment, x Resolver, ci C
 	n.hasAncestorCycle = true
 
 	if !n.hasNonCycle && env != nil {
-		// TODO: investigate if we can get rid of cyclicConjuncts in the new
-		// evaluator.
+		// TODO: investigate if we can get rid of cyclicConjuncts.
 		v := Conjunct{env, x, ci}
 		n.cyclicConjuncts = append(n.cyclicConjuncts, cyclicConjunct{v, arc})
 		return ci, true
@@ -726,8 +725,7 @@ func (n *nodeContext) markCyclicPath(arc *Vertex, env *Environment, x Resolver, 
 	n.hasAnyCyclicConjunct = true
 
 	if !n.hasNonCyclic && !n.hasNonCycle && env != nil {
-		// TODO: investigate if we can get rid of cyclicConjuncts in the new
-		// evaluator.
+		// TODO: investigate if we can get rid of cyclicConjuncts.
 		v := Conjunct{env, x, ci}
 		n.cyclicConjuncts = append(n.cyclicConjuncts, cyclicConjunct{v, arc})
 		return ci, true
@@ -806,7 +804,7 @@ func sharedTargetHasInProgressCycle(c *OpContext, w *Vertex) bool {
 }
 
 // hasAncestor checks whether a node is currently being processed. The code
-// still assumes that is includes any node that is currently being processed.
+// still assumes that it includes any node that is currently being processed.
 func (n *nodeContext) hasAncestor(arc *Vertex) bool {
 	if n.ctx.hasDepthCycle(arc) {
 		return true

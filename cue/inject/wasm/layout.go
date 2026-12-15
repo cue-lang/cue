@@ -43,7 +43,7 @@ const (
 	typStruct
 )
 
-// field represents a name struct field.
+// field represents a named struct field.
 type field struct {
 	typ
 	from string // the field name
@@ -87,7 +87,7 @@ func encodeStruct(i *instance, v cue.Value, l *structLayout) []*memory {
 	return ms
 }
 
-// encodeStruct serializes v into buf according to the layout.
+// encode serializes v into buf according to the layout.
 func encode(i *instance, v cue.Value, l *structLayout, buf []byte, ms []*memory) ([]byte, []*memory) {
 	for _, f := range l.fields {
 		arg := v.LookupPath(cue.ParsePath(f.from))

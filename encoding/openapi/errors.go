@@ -53,7 +53,7 @@ func (e *openapiError) Path() []string {
 	return pathToStrings(e.path)
 }
 
-// pathToString is a utility function for creating debugging info.
+// pathToStrings is a utility function for creating debugging info.
 func pathToStrings(p cue.Path) (a []string) {
 	for _, sel := range p.Selectors() {
 		a = append(a, sel.String())

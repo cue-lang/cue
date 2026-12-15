@@ -32,7 +32,7 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// Valid reports whether data is a valid JSON encoding.
+// Valid reports whether b is a valid JSON encoding.
 func Valid(b []byte) bool {
 	return json.Valid(b)
 }

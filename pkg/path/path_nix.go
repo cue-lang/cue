@@ -55,7 +55,7 @@ func (o unixInfo) splitList(path string) []string {
 }
 
 func (o unixInfo) join(elem []string) string {
-	// If there's a bug here, fix the logic in ./path_plan9.go too.
+	// If there's a bug here, fix the logic in ./path_p9.go too.
 	for i, e := range elem {
 		if e != "" {
 			return clean(strings.Join(elem[i:], string(unixSeparator)), unix)

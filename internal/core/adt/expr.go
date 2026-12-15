@@ -92,7 +92,7 @@ func (x *StructLit) evaluate(c *OpContext, state Flags) Value {
 	// to disjuncts being in a partially expanded state, leading to
 	// misaligned nodeContexts.
 
-	// TODO(evalv3): to be fully compatible correct, we should not always
+	// TODO(evalv3): to be fully correct, we should not always
 	// finalize the arcs here. This is a temporary fix. For now, we have to do
 	// this as we need a mechanism to set the arcTypeKnown bit without
 	// finalizing the arcs, as they may depend on the completion of sub fields.
@@ -163,7 +163,7 @@ func (x *LetField) Source() ast.Node {
 	return x.Src
 }
 
-// A BulkOptionalField represents a set of optional field.
+// A BulkOptionalField represents a set of optional fields.
 //
 //	[expr]: expr
 type BulkOptionalField struct {
@@ -180,7 +180,7 @@ func (x *BulkOptionalField) Source() ast.Node {
 	return x.Src
 }
 
-// A Ellipsis represents a set of optional fields of a given type.
+// An Ellipsis represents a set of optional fields of a given type.
 //
 //	...T
 type Ellipsis struct {
@@ -1124,7 +1124,7 @@ func (x *LetReference) resolve(ctx *OpContext, state Flags) *Vertex {
 // A SelectorExpr looks up a fixed field in an expression.
 //
 //	a.sel
-//	a.sel? (optional - returns OptionalUndefined if field doesn't exist)
+//	a.sel? (optional - discards the enclosing try body if the field is missing)
 type SelectorExpr struct {
 	Src      *ast.SelectorExpr
 	X        Expr
@@ -1164,7 +1164,7 @@ func (x *SelectorExpr) resolve(c *OpContext, state Flags) *Vertex {
 // IndexExpr is like a selector, but selects an index.
 //
 //	a[index]
-//	a[index]? (optional - returns OptionalUndefined if index doesn't exist)
+//	a[index]? (optional - discards the enclosing try body if the index is missing)
 type IndexExpr struct {
 	Src      *ast.IndexExpr
 	X        Expr
@@ -1346,7 +1346,7 @@ func (x *SliceExpr) evaluate(c *OpContext, state Flags) Value {
 type Interpolation struct {
 	Src   *ast.Interpolation
 	K     Kind   // string or bytes
-	Parts []Expr // odd: strings, even sources
+	Parts []Expr // even: strings, odd: sources
 }
 
 func (x *Interpolation) Source() ast.Node {
@@ -1642,7 +1642,7 @@ type FuncParam struct {
 //
 // Types holds the function types (bodyless signatures) the value has been
 // unified with; their parameter constraints and result constraints are
-// additionally enforced on every call (see [nodeContext.scheduleFuncCall]),
+// additionally enforced on every call (see [nodeContext.scheduleFuncCall]).
 // A plain name from an attached signature supplies the contract label of a
 // matched positional slot when that slot was otherwise unnamed.
 // For a bodyless FuncValue — itself a function type — Types holds the other
@@ -2713,7 +2713,7 @@ func (c *OpContext) validate(env *Environment, b *BinaryExpr, x Expr, flags Flag
 
 		if v.Concreteness() > Concrete {
 			// TODO: mimic comparison to bottom semantics. If it is a valid
-			// value, check for concreteness that this level only. This
+			// value, check for concreteness at this level only. This
 			// should ultimately be replaced with an exists and valid
 			// builtin.
 			match = op == EqualOp
@@ -2814,7 +2814,7 @@ func (c *OpContext) openedArg(x *OpenExpr) *Vertex {
 	return v
 }
 
-// A CallExpr represents a call to a builtin.
+// A CallExpr represents a call to a builtin or a function value.
 //
 //	len(x)
 //	strings.ToLower(x)
@@ -2998,7 +2998,6 @@ func (builtin *Builtin) rawCall(c *OpContext, call *CallExpr, state Flags) Value
 	for i, a := range call.Args {
 		saved := c.errs
 		c.errs = nil
-		// XXX: XXX: clear id.closeContext per argument and remove from runTask?
 
 		var expr, raw Value
 		if builtin.NonConcrete {
@@ -3099,7 +3098,7 @@ func (builtin *Builtin) rawCall(c *OpContext, call *CallExpr, state Flags) Value
 					Node: v.Node,
 				}
 			}
-			// TODO(errors): consider adding an argument index for this errors.
+			// TODO(errors): consider adding an argument index for these errors.
 			c.errs = CombineErrors(a.Source(), c.errs, v)
 
 		default:
@@ -3750,7 +3749,7 @@ func (f *ExternalValidator) validate(c *OpContext, v Value) *Bottom {
 	return f.Validate(c, v)
 }
 
-// A BuiltinValidator is a Value that results from evaluation a partial call
+// A BuiltinValidator is a Value that results from evaluating a partial call
 // to a builtin (using CallExpr).
 //
 //	strings.MinRunes(4)
@@ -3906,7 +3905,7 @@ type DisjunctionExpr struct {
 	HasDefaults bool
 }
 
-// A Disjunct is used in Disjunction.
+// A Disjunct is an element of [DisjunctionExpr.Values].
 type Disjunct struct {
 	Val     Expr
 	Default bool
@@ -4292,8 +4291,8 @@ func (x *LetClause) yield(s *compState) {
 // compensates for the differences.
 //
 // It can have two forms:
-//   - try { struct } - Value is set, Label/Expr are zero/nil
-//   - try x = expr   - Label/Expr are set, Value is nil
+//   - try { struct } - Label/Expr are zero/nil; the body is Comprehension.Value
+//   - try x = expr   - Label/Expr are set
 type TryClause struct {
 	Src   *ast.TryClause
 	Label Feature // identifier for assignment form (InvalidLabel for struct form)
@@ -4325,8 +4324,8 @@ func (x *TryClause) yield(s *compState) {
 	c := s.ctx
 	env := c.e
 
-	// Pre-evaluate the try body to detect OptionalUndefined errors from
-	// ?-marked references. If any ?-marked reference fails, the try block
+	// Pre-evaluate the try body to detect failures of ?-marked
+	// references. If any ?-marked reference fails, the try block
 	// is discarded and the else clause (if present) runs.
 	//
 	// Final (non-incomplete) errors are reported immediately as an optimization,

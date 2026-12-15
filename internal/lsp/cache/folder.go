@@ -48,7 +48,7 @@ func NewWorkspaceFolder(dir protocol.DocumentURI, name string, opts *settings.Op
 	}, nil
 }
 
-// UpdateOptions sets the folders options to opts. The caller should
+// UpdateOptions sets the folder's options to opts. The caller should
 // not modify the contents of opts after calling this method.
 func (wf *WorkspaceFolder) UpdateOptions(opts *settings.Options) {
 	wf.options = opts

@@ -61,7 +61,7 @@ type LocationResolver interface {
 	// ResolveToLocation resolves a base module path (without a version
 	// suffix, a.k.a. OCI repository name) and optional version to
 	// the location for that path. It reports whether it can find
-	// appropriate location for the module.
+	// an appropriate location for the module.
 	//
 	// If the version is empty, the Tag in the returned Location
 	// will hold the prefix that all versions of the module in its
@@ -81,7 +81,7 @@ type Host struct {
 	// square brackets ([, ]).
 	Name string
 	// Insecure holds whether this host should be connected
-	// to insecurely (with an HTTP rather than HTTP connection).
+	// to insecurely (with an HTTP rather than HTTPS connection).
 	Insecure bool
 }
 
@@ -99,7 +99,7 @@ type Location struct {
 
 	// Tag holds the tag for the module version.
 	// If an empty version was passed to
-	// Resolve, it holds the prefix shared by all version
+	// ResolveToLocation, it holds the prefix shared by all version
 	// tags for the module.
 	Tag string
 }
@@ -260,7 +260,7 @@ func ParseConfig(configFile []byte, filename string, catchAllDefault string) (Lo
 // A prefix only matches whole path elements.
 // In the above example, module myorg.com/foo/bar@v0 will be looked up
 // in myregistry.com in the repository m/myorg.com/foo/bar,
-// whereas github.com/x/y will be looked up in catchallregistry.example.com.
+// whereas github.com/x/y will be looked up in catchallregistry.example.org.
 //
 // The registry part is syntactically similar to a [docker reference]
 // except that the repository is optional and no tag or digest is allowed.
@@ -270,7 +270,7 @@ func ParseConfig(configFile []byte, filename string, catchAllDefault string) (Lo
 // else to secure.
 //
 // If s does not declare a catch-all registry location, catchAllDefault is
-// used. It is an error if s fails to declares a catch-all registry location
+// used. It is an error if s fails to declare a catch-all registry location
 // and no catchAllDefault is provided.
 //
 // [docker reference]: https://pkg.go.dev/github.com/distribution/reference
@@ -383,7 +383,7 @@ func (r *resolver) initHosts() error {
 	return nil
 }
 
-// AllHosts implements Resolver.AllHosts.
+// AllHosts implements [LocationResolver.AllHosts].
 func (r *resolver) AllHosts() []Host {
 	return r.allHosts
 }

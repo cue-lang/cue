@@ -65,7 +65,7 @@ func Min(xs []*adt.Num) (*adt.Num, error) {
 	return min, nil
 }
 
-// Product returns the product of a non empty list xs.
+// Product returns the product of a list xs (1 for an empty list).
 func Product(xs []*adt.Num) (*adt.Num, error) {
 	d := &adt.Num{X: *apd.New(1, 0), K: adt.IntKind}
 	for _, x := range xs {
@@ -126,7 +126,7 @@ func Range(start, limit, step *adt.Num) ([]*adt.Num, error) {
 	return vals, nil
 }
 
-// Sum returns the sum of a list non empty xs.
+// Sum returns the sum of a list xs (0 for an empty list).
 func Sum(xs []*adt.Num) (*adt.Num, error) {
 	d := &adt.Num{K: adt.IntKind}
 	for _, x := range xs {

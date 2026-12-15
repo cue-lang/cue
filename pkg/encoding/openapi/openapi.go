@@ -33,12 +33,12 @@ var (
 	infoPath             = cue.MakePath(cue.Str("info"))
 )
 
-// Marshal returns the OpenAPI encoding of schema for the given OpenAPI version.
-// The optional config value can be used to make further adjustments.
+// MarshalSchema returns the OpenAPI encoding of schema.
+// The config value selects the OpenAPI version and further adjustments.
 //
 // Experimental: this API may change.
 //
-// schema can have the following fields:
+// config can have the following fields:
 //
 //	#Config: {
 //	  // version holds the OpenAPI version to use when marshaling.
@@ -50,16 +50,19 @@ var (
 //	  selfContained?: bool
 //
 //	  // expandReferences replaces references with actual objects when generating
-//	  // OpenAPI Schema. It is an error for an CUE value to refer to itself
+//	  // OpenAPI Schema. It is an error for a CUE value to refer to itself
 //	  // if this option is used.
 //	  expandReferences?: bool
 //
-//	  // info specifies the info section of the OpenAPI document. To be a valid
-//	  // OpenAPI document, it must include at least the title and version fields.
+//	  // info specifies the info section of the OpenAPI document.
 //	  info?: {
-//	    title: string
-//	    description: string
-//	    version: string
+//	    title!:          string
+//	    version!:        string
+//	    summary?:        string
+//	    description?:    string
+//	    termsOfService?: string
+//	    contact?:        #Contact
+//	    license?:        #License
 //	  }
 //	}
 func MarshalSchema(config cue.Value, schema pkg.Schema) (string, error) {

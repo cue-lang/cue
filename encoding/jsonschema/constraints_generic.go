@@ -149,6 +149,9 @@ func cueLocationForRef(s *state, n cue.Value, u *url.URL, schemaRoot *state) (im
 	isAnchor := u.Fragment != "" && !strings.HasPrefix(u.Fragment, "/")
 	if !isAnchor {
 		// It's a JSON pointer reference.
+		// TODO: s.rootID is [Config.ID] rather than the root schema's own $id,
+		// so a reference to the latter from within a nested $id is treated
+		// as external.
 		if sameSchemaRoot(u, s.rootID) {
 			base = s.root
 		} else if sameSchemaRoot(u, schemaRoot.id) {
@@ -178,7 +181,7 @@ func cueLocationForRef(s *state, n cue.Value, u *url.URL, schemaRoot *state) (im
 		return "", cue.Path{}, fmt.Errorf("cannot determine CUE location for JSON Schema location %v: %v", loc, err)
 	}
 	// TODO we'd quite like to avoid invoking MapRef many times
-	// for the same reference, but in general we don't necessily know
+	// for the same reference, but in general we don't necessarily know
 	// the canonical URI of the schema until we've done at least one pass.
 	// There are potentially ways to do it, but leave it for now in favor
 	// of simplicity.

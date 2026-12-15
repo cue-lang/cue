@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package token defines constants representing the lexical tokens of the Go
-// programming language and basic operations on tokens (printing, predicates).
+// Package token defines constants representing the lexical tokens of the CUE
+// language and basic operations on tokens (printing, predicates).
 package token
 
 // Token is the set of lexical tokens of the CUE configuration language.
@@ -137,8 +137,8 @@ const (
 )
 
 // Precedence returns the operator precedence of the binary
-// operator op. If op is not a binary operator, the result
-// is LowestPrecedence.
+// operator tok. If tok is not a binary operator, the result
+// is [LowestPrec].
 func (tok Token) Precedence() int {
 	switch tok {
 	case OR:

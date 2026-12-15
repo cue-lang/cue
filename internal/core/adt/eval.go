@@ -123,7 +123,7 @@ func (c *OpContext) evaluate(v *Vertex, r Resolver, state Flags) Value {
 	return v
 }
 
-// unify unifies values of a Vertex to and stores the result in the Vertex. If
+// unify unifies values of a Vertex and stores the result in the Vertex. If
 // unify was called on v before it returns the cached results.
 // flags indicates to which extent processing should continue.
 func (c *OpContext) unify(v *Vertex, flags Flags) {
@@ -207,7 +207,7 @@ func (n *nodeContext) validateValue() {
 			if b := ctx.Validate(c, v); b != nil {
 				// TODO(errors): make Validate return boolean and generate
 				// optimized conflict message. Also track and inject IDs
-				// to determine origin location.s
+				// to determine origin location.
 				if e, _ := b.Err.(*ValueError); e != nil {
 					e.AddPosition(bound)
 					e.AddPosition(v)
@@ -252,7 +252,7 @@ type unifiedArc struct {
 
 // A nodeContext is used to collate all conjuncts of a value to facilitate
 // unification. Conceptually order of unification does not matter. However,
-// order has relevance when performing checks of non-monotic properties. Such
+// order has relevance when performing checks of non-monotonic properties. Such
 // checks should only be performed once the full value is known.
 type nodeContext struct {
 	nodeTransient
@@ -307,7 +307,7 @@ type nodeTransient struct {
 	// See [nodeContext.ancestorDefIDCache].
 	containsDefIDCache map[uint64]bool
 
-	// hasDisjunction marks wither any disjunct was added. It is listed here
+	// hasDisjunction marks whether any disjunct was added. It is listed here
 	// instead of in nodeContextState as it should be cleared when a disjunction
 	// is split off. TODO: find something more principled.
 	hasDisjunction bool
@@ -323,7 +323,7 @@ type nodeTransient struct {
 	// disjunctions.
 	isDisjunct bool
 
-	// refCount keeps track of the number points in the code where this
+	// refCount keeps track of the number of points in the code where this
 	// nodeContext is used for processing. A nodeContext that is being
 	// processed may not be freed yet. It is listed here to pack with the
 	// fields above.
@@ -400,7 +400,7 @@ type nodeContextState struct {
 	// progress.
 	isCompleting int32
 
-	// evalDept is a number that is assigned when evaluating arcs and is set to
+	// evalDepth is a number that is assigned when evaluating arcs and is set to
 	// detect structural cycles. This value may be temporarily altered when a
 	// node descends into evaluating a value that may be an error (pattern
 	// constraints, optional fields, etc.). A non-zero value always indicates
@@ -500,7 +500,7 @@ type nodeContextState struct {
 	// first case there is an ambiguity: if we start with evaluating 'a' and
 	// pick the default for 'b', we end up with a value of '1' for 'a'. If,
 	// conversely, we start evaluating 'b' and pick the default for 'a', we end
-	// up with {a: 0, b: 0}. In the seconds case, however, we do _will_ get the
+	// up with {a: 0, b: 1}. In the second case, however, we _will_ get the
 	// same answer regardless of order.
 	//
 	// In general, we will allow expressions on cyclic paths to be resolved if
@@ -514,11 +514,11 @@ type nodeContextState struct {
 	//      a: 0 | 1
 	//      a: b + 1
 	//      b: c - 1
-	//      c: a - 1
+	//      c: a
 	//      c: 1 | 2
 	//
 	// There the only consistent solution is {a: 1, b: 0, c: 1}. CUE, however,
-	// will not attempt this solve this as, in general, such solving would be NP
+	// will not attempt to solve this as, in general, such solving would be NP
 	// complete.
 	//
 	// NOTE(evalv4): note that this would be easier if we got rid of default

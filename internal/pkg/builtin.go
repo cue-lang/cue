@@ -77,7 +77,6 @@ func (p *Package) MustCompile(ctx *adt.OpContext, importPath string) *adt.Vertex
 		b.Pkg = pkgLabel
 
 		f := ctx.StringLabel(b.Name) // never starts with _
-		// n := &node{baseValue: newBase(imp.Path)}
 		var v adt.Expr
 		if b.Const != "" {
 			v = mustParseConstBuiltin(ctx, b.Name, b.Const)
@@ -194,8 +193,8 @@ func ToBuiltin(b *Builtin) *adt.Builtin {
 	return x
 }
 
-// newConstBuiltin parses and creates any CUE expression that does not have
-// fields.
+// mustParseConstBuiltin parses and creates any CUE expression that does
+// not have fields.
 func mustParseConstBuiltin(ctx adt.Runtime, name, val string) adt.Expr {
 	expr, err := parser.ParseExpr("<builtin:"+name+">", val)
 	if err != nil {

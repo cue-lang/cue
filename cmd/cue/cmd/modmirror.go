@@ -38,7 +38,7 @@ func newModMirrorCmd(c *Command) *cobra.Command {
 		Use:   "mirror [module...]",
 		Short: "mirror module content between registries",
 		Long: `
-This commmand ensures that a set of modules and their dependencies
+This command ensures that a set of modules and their dependencies
 are available ("mirrored") in a registry.
 
 For each module specified on the command line, it ensures that the module and
@@ -58,7 +58,7 @@ For example:
 	cue mod mirror --to my.registry.example foo.com/m1@v1.2.3 bar.org@v2
 
 will copy the exact module foo.com/m1@v1.2.3 but the latest version
-of bar.org@2, or all v2.x.y versions if --all-versions is given.
+of bar.org@v2, or all v2.x.y versions if --all-versions is given.
 If no major version is specified, the latest major version will be chosen.
 
 By default the latest version is chosen by consulting the source registry,

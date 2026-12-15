@@ -48,7 +48,7 @@ import (
 
 var ErrNotFound = fmt.Errorf("module not found")
 
-// Client represents a OCI-registry-backed client that
+// Client represents an OCI-registry-backed client that
 // provides a store for CUE modules.
 type Client struct {
 	resolver Resolver
@@ -60,7 +60,7 @@ type Resolver interface {
 	// ResolveToRegistry resolves a base module path (without a version)
 	// and optional version to the location for that path.
 	//
-	// If the version is empty, the Tag in the returned Location
+	// If the version is empty, the Tag in the returned [RegistryLocation]
 	// will hold the prefix that all versions of the module in its
 	// repository have. That prefix will be followed by the version
 	// itself.
@@ -87,7 +87,7 @@ type RegistryLocation struct {
 	// Repository holds the repository where the module is located.
 	Repository string
 	// Tag holds the tag for the module version. If an empty version
-	// was passed to Resolve, it holds the prefix shared by all
+	// was passed to ResolveToRegistry, it holds the prefix shared by all
 	// version tags for the module.
 	Tag string
 }
@@ -98,8 +98,7 @@ const (
 	moduleAnnotation    = "works.cue.module"
 )
 
-// NewClient returns a new client that talks to the registry at the given
-// hostname.
+// NewClient returns a new client that talks to the given registry.
 func NewClient(registry ociregistry.Interface) *Client {
 	return &Client{
 		resolver: singleResolver{registry},
@@ -323,8 +322,6 @@ func (c *Client) ModuleVersions(ctx context.Context, m string) (_req []string, _
 		// "invalid OCI request" error that a registry can return.
 		return nil, nil
 	}
-	// Note: do not use c.repoName because that always expects
-	// a module path with a major version.
 	for tag, err := range loc.Registry.Tags(ctx, loc.Repository, "") {
 		if err != nil {
 			if !isNotExist(err) {
@@ -358,7 +355,7 @@ type checkedModule struct {
 }
 
 // putCheckedModule is like [Client.PutModule] except that it allows the
-// caller to do some additional checks (see [CheckModule] for more info).
+// caller to do some additional checks (see [checkModule] for more info).
 func (c *Client) putCheckedModule(ctx context.Context, loc RegistryLocation, m *checkedModule, meta *Metadata) error {
 	var annotations map[string]string
 	if meta != nil {
@@ -476,7 +473,7 @@ func zipHash(z *zip.Reader) (string, error) {
 	})
 }
 
-// PutModule puts a module whose contents are held as a zip archive inside f.
+// PutModule puts a module whose contents are held as a zip archive inside r.
 // It assumes all the module dependencies are correctly resolved and present
 // inside the cue.mod/module.cue file.
 //
@@ -513,8 +510,8 @@ func (c *Client) PutModuleWithMetadata(ctx context.Context, m module.Version, r 
 // can be used to avoid doing duplicate work when an uploader
 // wishes to do more checks that are implemented by that method.
 //
-// Note that the returned [CheckedModule] value contains r, so will
-// be invalidated if r is closed.
+// Note that the returned [checkedModule] value contains blobr, so will
+// be invalidated if blobr is closed.
 func checkModule(m module.Version, blobr io.ReaderAt, size int64) (*checkedModule, error) {
 	zipr, modf, _, err := modzip.CheckZip(m, blobr, size)
 	if err != nil {
@@ -555,8 +552,8 @@ func checkModFile(m module.Version, f *zip.File) ([]byte, *modfile.File, error) 
 	}
 	wantMajor := semver.Major(m.Version())
 	if major := mf.MajorVersion(); major != wantMajor {
-		// This can't actually happen because the zip checker checks the major version
-		// that's being published to, so the above path check also implicitly checks that.
+		// This can't actually happen because the module path check above
+		// compares against m.Path, which includes the major version.
 		return nil, nil, fmt.Errorf("major version %q found in %s does not match version being published %q", major, f.Name, m.Version())
 	}
 	// Check that all dependency versions look valid.

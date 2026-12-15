@@ -58,7 +58,7 @@ import "cuelang.org/go/internal/pkg"
 // tooling that needs to present the standard library without
 // evaluating it, such as editor completion and hover documentation.
 
-// Source returns the CUE source of the generated definitions
+// Source returns the CUE source of the hand-maintained definitions
 // describing the API of the standard library package with the given
 // import path, such as "strings" or "encoding/json". It reports false
 // if there is no such package.

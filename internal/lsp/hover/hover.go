@@ -528,9 +528,9 @@ func (r *renderer) renderNodes(ns eval.NodeSet) ast.Expr {
 	return r.conjoin(conjuncts)
 }
 
-// conjunctOperands returns the operands of expr's conjunction spine,
-// in source order: for `a & b & c` the three operands, and for any
-// other expression just expr itself.
+// appendConjunctOperands appends to acc the operands of expr's
+// conjunction spine, in source order: for `a & b & c` the three
+// operands, and for any other expression just expr itself.
 func appendConjunctOperands(acc []ast.Expr, expr ast.Expr) []ast.Expr {
 	if bin, isBin := expr.(*ast.BinaryExpr); isBin && bin.Op == token.AND {
 		return appendConjunctOperands(appendConjunctOperands(acc, bin.X), bin.Y)

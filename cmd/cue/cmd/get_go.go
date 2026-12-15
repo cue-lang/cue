@@ -72,10 +72,10 @@ func newGoCmd(c *Command) *cobra.Command {
 		Long: `go converts Go types into CUE definitions
 
 The command "cue get go" is like "go get", but converts the retrieved Go
-packages to CUE. The retrieved packages are put in the CUE module's pkg
-directory at the import path of the corresponding Go package. The converted
-definitions are available to any CUE file within the CUE module by using
-this import path.
+packages to CUE. The retrieved packages are put in the CUE module's
+cue.mod/gen directory at the import path of the corresponding Go package.
+The converted definitions are available to any CUE file within the CUE
+module by using this import path.
 
 The Go type definitions are converted to CUE based on how they would be
 interpreted by Go's encoding/json package. Definitions for a Go file foo.go
@@ -216,7 +216,7 @@ contents to allow IP4String to assume only valid IP4 addresses:
 
 
 The "cue get go" command copies any cue files in the original Go package
-directory that has a package clause with the same name as the Go package to the
+directory that have a package clause with the same name as the Go package to the
 destination directory, replacing its .cue ending with _gen.cue.
 
 Alternatively, the additional native constraints can be added to the generated
@@ -587,9 +587,7 @@ func extract(cmd *Command, args []string) error {
 	//
 	// Enforcing this restriction also makes --local entirely redundant.
 
-	// command specifies a Go package(s) that belong to the main module
-	// and where for some reason the
-	// determine module root:
+	// Determine the CUE module root, under which the generated files are written.
 	langVersion, err := languageVersionFlag(cmd.Flags())
 	if err != nil {
 		return err

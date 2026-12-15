@@ -55,8 +55,7 @@ func runVersion(cmd *Command, args []string) error {
 		//   veryverylong.key value
 		//          short.key some-other-value
 		//
-		// Empirically, 16 is enough; the longest key seen outside our own "cue.lang.version"
-		// is "vcs.revision".
+		// Empirically, 16 is enough; the longest key seen is "DefaultGODEBUG".
 		fmt.Fprintf(w, "%16s %s\n", s.Key, s.Value)
 	}
 	return nil

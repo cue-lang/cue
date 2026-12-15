@@ -50,7 +50,7 @@ type Workspace struct {
 
 	// There is almost no relationship between workspace folders (which
 	// are an LSP concept, and for which we request the editor watches
-	// files/directorys within), and modules/packages (which are a CUE
+	// files/directories within), and modules/packages (which are a CUE
 	// concept).
 	//
 	// WorkspaceFolders can be nested. Modules can be nested. A single
@@ -73,7 +73,7 @@ type Workspace struct {
 	stdlibModule *Module
 
 	// These are cached values. Do not use these directly, instead, use
-	// [Workspace.ActiveFilesAndDirs]
+	// [Workspace.activeFilesAndDirs]
 	activeFiles map[protocol.DocumentURI][]packageOrModule
 	activeDirs  map[protocol.DocumentURI]struct{}
 
@@ -85,7 +85,7 @@ type Workspace struct {
 	standalone *Standalone
 
 	// diagnosticsCounter is incremented by
-	// [Workspace.reloadPackages]. It is used to ensure we only send
+	// [Workspace.DidModifyFiles]. It is used to ensure we only send
 	// diagnostics to the client after a period of inactivity.
 	diagnosticsCounter int
 
@@ -132,7 +132,7 @@ func (w *Workspace) debugLogf(format string, args ...any) {
 // within this workspace. The name is for display purposes only and
 // does not have any semantics attached to it. This method is
 // idempotent: if the workspace already includes a workspace folder at
-// dir, then this method is a noop and returns nil. A new folder starts
+// dir, then this method returns that existing folder. A new folder starts
 // with the options opts.
 func (w *Workspace) EnsureFolder(dir protocol.DocumentURI, name string, opts *settings.Options) (*WorkspaceFolder, error) {
 	inode1, err := os.Stat(dir.FilePath())
@@ -229,10 +229,10 @@ func (w *Workspace) FileWatchingGlobPatterns() map[string]struct{} {
 		return cmp.Compare(strings.Count(string(a), "/"), strings.Count(string(b), "/"))
 	})
 
-	// Overall, the number of workflow folders will not be huge, so the
-	// number of uris in needingSubdirs will also not be huge. So
+	// Overall, the number of workspace folders will not be huge, so the
+	// number of uris in wfDirs will also not be huge. So
 	// although this is not the most efficient approach, it should do
-	// ok; plus most of the time, workflow folders will not be nested.
+	// ok; plus most of the time, workspace folders will not be nested.
 	_, activeDirs := w.activeFilesAndDirs()
 	for activeDir := range activeDirs {
 		for _, wfDir := range wfDirs {
@@ -312,7 +312,7 @@ func (w *Workspace) DidModifyFiles(ctx context.Context, modifications []file.Mod
 		// may have loaded files from the parent directory (the ancestor
 		// import pattern). Such files will appear in activeFiles.
 		//
-		// But if we have a update for a file in that parent directory
+		// But if we have an update for a file in that parent directory
 		// it might mean the editor is directly working on such a file,
 		// and so we should ensure the parent package
 		// (i.e. foo.com@v0:a) is loaded, and not just some (potentially
@@ -350,7 +350,7 @@ func (w *Workspace) DidModifyFiles(ctx context.Context, modifications []file.Mod
 				needsInspecting = true
 			} else if _, found := activeDirs[uri.Dir()]; found {
 				// it's possible that this is a new file which will
-				// influence a sibling or descendant (neice/nephew?) file
+				// influence a sibling or descendant (niece/nephew?) file
 				// by being in the same package (ancestor imports pattern)
 				needsInspecting = true
 			} else if w.matchesUnknownEmbedding(uri) {
@@ -565,7 +565,7 @@ func (w *Workspace) updateOverlays(modifications []file.Modification) (map[proto
 				return err
 			}
 
-			// Add fh to the updateOverlays even if it's nil: if it's nil
+			// Add fh to updatedFiles even if it's nil: if it's nil
 			// then it's from a Close action, so the overlay has gone,
 			// but we now need to go inspect what's actually on
 			// disk. That's what a nil value in updatedFiles signifies.
@@ -599,7 +599,7 @@ func (w *Workspace) updateOverlays(modifications []file.Modification) (map[proto
 			// about via the overlays.
 			//
 			// For a delete action, if the file is in the overlays we
-			// keep using the overlay until the edtior/client closes that
+			// keep using the overlay until the editor/client closes that
 			// buffer.
 			_, err := txn.Get(mod.URI)
 
@@ -698,7 +698,8 @@ func (w *Workspace) reloadModules() {
 
 // reloadPackages reloads all dirty packages across all modules. A
 // package may be dirty because one of its own files has changed, or
-// because a package that it imports is dirty.
+// because a package that it imports or embeds was deleted or newly
+// appeared.
 //
 // The goal is to reach a point where all dirty files have been loaded
 // into at least one (re)loaded package.
@@ -1200,12 +1201,12 @@ func (w *Workspace) findPackage(modRootURI protocol.DocumentURI, ip ast.ImportPa
 }
 
 // ReadCUEFile attempts to read and parse the indicated file as a CUE
-// file as best as possbile. If it can be established that the file is
-// within a valid module, then the module's language version will
+// file as best as possible. If it can be established that the file is
+// within a valid module, then the module's language version will be
 // used. Otherwise the file will be parsed as a standalone file.
 func (w *Workspace) ReadCUEFile(fileUri protocol.DocumentURI) (*ast.File, *build.File, parser.Config, fscache.FileHandle, error) {
 	// We do not attempt to find and re-use cached ASTs in [w.files]
-	// because that state offers no access to the relevent
+	// because that state offers no access to the relevant
 	// [parser.Config]. The [w.overlayFS] will be caching the AST of
 	// any successfully parsed file anyway, so we will only go to disk
 	// for files which are not open in the editor / client and have

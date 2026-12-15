@@ -23,6 +23,6 @@ package load
 // - The package root is either the top of the file hierarchy or the first
 //   directory in which a cue.mod file is defined.
 //
-// The contents of a namespace depends on the directory that is selected as the
+// The contents of a namespace depend on the directory that is selected as the
 // starting point to load a package. An instance defines a package-directory
 // pair.

@@ -79,7 +79,7 @@ func (q QuoteInfo) Whitespace() string {
 }
 
 // ParseQuotes checks if the opening quotes in start matches the ending quotes
-// in end and reports its type as q or an error if they do not matching or are
+// in end and reports its type as q or an error if they do not match or are
 // invalid. nStart indicates the number of bytes used for the opening quote.
 func ParseQuotes(start, end string) (q QuoteInfo, nStart, nEnd int, err error) {
 	for i, c := range start {
@@ -259,7 +259,7 @@ func (q QuoteInfo) Unquote(s string) (string, error) {
 }
 
 // hasClosingDelimPrefix reports whether s begins with the closing delimiter
-// for the given quote info (e.g. “”” or “””## for a ##”””-quoted string).
+// for the given quote info (e.g. """ or """## for a ##"""-quoted string).
 func hasClosingDelimPrefix(s string, q QuoteInfo) bool {
 	if len(s) < int(q.numChar)+q.numHash {
 		return false
@@ -335,13 +335,11 @@ const (
 //  3. tail, the remainder of the string after the character; and
 //  4. an error that will be nil if the character is syntactically valid.
 //
-// The second argument, kind, specifies the type of literal being parsed
-// and therefore which kind of escape sequences are permitted.
-// For kind 's' only JSON escapes and \u{ are permitted.
-// For kind 'b' also hexadecimal and octal escape sequences are permitted.
-//
-// The third argument, quote, specifies that an ASCII quoting character that
-// is not permitted in the output.
+// The second argument, info, describes the literal being parsed.
+// Its quote character determines which escape sequences are permitted:
+// single-quoted bytes permit hexadecimal and octal escape sequences,
+// while double-quoted strings do not. Its quotes and number of '#'
+// characters determine the escape and closing delimiters.
 func unquoteChar(s string, info QuoteInfo) (value rune, multibyte bool, tail string, err error) {
 	// easy cases
 	if len(s) == 0 {

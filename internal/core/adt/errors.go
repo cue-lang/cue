@@ -123,7 +123,7 @@ func isError(v Value) bool {
 	return ok
 }
 
-// AddChildError updates x to record an error that occurred in one of
+// AddChildError updates n.node to record an error that occurred in one of
 // its descendent arcs. The resulting error records the worst error code of
 // the current error or recursive error, except that a typo takes the code of
 // recursive unless that is a structural cycle.

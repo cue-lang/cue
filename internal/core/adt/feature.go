@@ -48,16 +48,17 @@ var (
 	AnyIndex      Feature = makeLabel(MaxIndex, IntLabel)
 )
 
-// A StringIndexer coverts strings to and from an index that is unique for a
+// A StringIndexer converts strings to and from an index that is unique for a
 // given string.
 type StringIndexer interface {
-	// ToIndex returns a unique positive index for s (0 < index < 2^28-1).
+	// StringToIndex returns a unique positive index for s (0 < index < 2^28-1).
 	//
 	// For each pair of strings s and t it must return the same index if and
 	// only if s == t.
 	StringToIndex(s string) (index int64)
 
-	// ToString returns a string s for index such that ToIndex(s) == index.
+	// IndexToString returns a string s for index such that
+	// StringToIndex(s) == index.
 	IndexToString(index int64) string
 
 	// NextUniqueID returns a new identifier unique within the runtime,
@@ -181,7 +182,7 @@ func MakeIdentLabel(r StringIndexer, s, pkgpath string) Feature {
 	return f
 }
 
-// HiddenKey constructs the uniquely identifying string for a hidden fields and
+// HiddenKey constructs the uniquely identifying string for a hidden field and
 // its package.
 func HiddenKey(s, pkgPath string) string {
 	// TODO: Consider just using space instead of \x00.
@@ -251,7 +252,7 @@ func LabelFromValue(c *OpContext, src Expr, v Value) Feature {
 				// UnaryExpr is an approximation for a constant value here.
 				c.AddErrf("invalid index %v (index must be non-negative)", x)
 			default:
-				// Use a different message is it is the result of evaluation.
+				// Use a different message if it is the result of evaluation.
 				c.AddErrf("index %v out of range [%v]", src, x)
 			}
 			return InvalidLabel
@@ -341,11 +342,11 @@ func (f Feature) IsRegular() bool {
 	return t == IntLabel || t == StringLabel
 }
 
-// IsString reports whether a label represents a regular field.
+// IsString reports whether a label is a string label.
 func (f Feature) IsString() bool { return f.Typ() == StringLabel }
 
 // IsDef reports whether the label is a definition (an identifier starting with
-// # or _#.
+// # or _#).
 func (f Feature) IsDef() bool {
 	return f.Typ().IsDef()
 }
@@ -354,7 +355,7 @@ func (f Feature) IsDef() bool {
 func (f Feature) IsInt() bool { return f.Typ() == IntLabel }
 
 // IsHidden reports whether this label is hidden (an identifier starting with
-// _ or #_).
+// _ or _#).
 func (f Feature) IsHidden() bool {
 	return f.Typ().IsHidden()
 }
@@ -369,7 +370,7 @@ func (f Feature) Index() int {
 	return int(f >> indexShift)
 }
 
-// SafeIndex reports the abstract index associated with f, setting MaxIndex to 0.
+// safeIndex reports the abstract index associated with f, setting MaxIndex to 0.
 func (f Feature) safeIndex() int64 {
 	x := int(f >> indexShift)
 	if x == MaxIndex {

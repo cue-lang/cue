@@ -39,7 +39,7 @@ package flow
 
 // TODO:
 // Should we allow tasks to be a child of another task? Currently, the search
-// for tasks end once a task root is found.
+// for tasks ends once a task root is found.
 //
 // Semantically it is somewhat unclear to do so: for instance, if an $after
 // is used to refer to an explicit task dependency, it is logically
@@ -94,7 +94,7 @@ var (
 // A TaskFunc creates a Runner for v if v defines a task or reports nil
 // otherwise. It reports an error for illformed tasks.
 //
-// If TaskFunc returns a non-nil Runner the search for task within v stops.
+// If TaskFunc returns a non-nil Runner the search for tasks within v stops.
 // That is, subtasks are not supported.
 type TaskFunc func(v cue.Value) (Runner, error)
 
@@ -143,7 +143,7 @@ type Config struct {
 	// will only be included in the workflow if any of its fields is referenced
 	// by any of the tasks defined within Root.
 	//
-	// CAVEAT EMPTOR: this features is mostly provided for backwards
+	// CAVEAT EMPTOR: this feature is mostly provided for backwards
 	// compatibility with v0.2. A problem with this approach is that it will
 	// look for task structs within arbitrary data. So if not careful, there may
 	// be spurious matches.
@@ -193,7 +193,7 @@ type Controller struct {
 
 	// taskStats tracks counters for auxiliary operations done by tasks. It does
 	// not include the CUE operations done by the Controller on behalf of tasks,
-	// which is likely going to tbe the bulk of the operations.
+	// which is likely going to be the bulk of the operations.
 	taskStats stats.Counts
 
 	done atomic.Bool
@@ -350,7 +350,7 @@ const (
 	// theoretically move from the Running to Waiting state.
 	Waiting State = iota
 
-	// Ready means a tasks is ready to run, but currently not running.
+	// Ready means a task is ready to run, but currently not running.
 	Ready
 
 	// Running indicates a goroutine is currently active for a task and that
@@ -358,7 +358,7 @@ const (
 	Running
 
 	// Terminated means a task has stopped running either because it terminated
-	// while Running or was aborted by task on which it depends. The error
+	// while Running or was aborted by a task on which it depends. The error
 	// value of a Task indicates the reason for the termination.
 	Terminated
 )
@@ -508,8 +508,8 @@ func (t *Task) Fill(x interface{}) error {
 
 // Value reports the latest value of this task.
 //
-// This method may currently only be called before Run is called or after a
-// Task completed, or from within a call to UpdateFunc.
+// It may be called while the controller is running, for instance by a
+// running task reading the value of one of its dependencies.
 func (t *Task) Value() cue.Value {
 	t.mu.Lock()
 	defer t.mu.Unlock()

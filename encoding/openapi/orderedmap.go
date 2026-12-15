@@ -60,7 +60,7 @@ func (m *orderedMap) exists(key string) bool {
 	return m.find(key) != nil
 }
 
-// exists reports whether a key-value pair exists for the given key.
+// getMap returns the struct for key, or nil.
 func (m *orderedMap) getMap(key string) *orderedMap {
 	f := m.find(key)
 	if f == nil {

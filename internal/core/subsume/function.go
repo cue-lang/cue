@@ -35,10 +35,10 @@ import (
 // through future tightening is not enough.
 // Directionally, everything the subsumed signature
 // declares beyond the subsuming signature is admitted only against an open
-// subsuming signature (or when the extra parameter is optional and thus not
+// subsuming signature (or when the extra parameter is omittable and thus not
 // needed for a call to succeed), while the subsumed signature must declare
-// every non-optional parameter the subsuming signature declares: an extra
-// parameter is admitted against a closed signature iff it is optional, the
+// every non-omittable parameter the subsuming signature declares: an extra
+// parameter is admitted against a closed signature iff it is omittable, the
 // same rule the unification paths apply. Each matched parameter constraint
 // of the subsuming signature must subsume the corresponding constraint of
 // the subsumed one, and so must the result constraint.
@@ -250,21 +250,22 @@ func (s *subsumer) funcSignature(fn *adt.Function, env *adt.Environment, b *adt.
 // the concrete or selected head. funcSignature handles the additional
 // representation-invariance requirement for composite bodyless types.
 func (s *subsumer) funcSignatureHead(fn *adt.Function, env *adt.Environment, b *adt.FuncValue) bool {
-	// Every parameter of the signature must be declared by b. Positional
-	// parameters align by ordinal and their contract labels must agree when
-	// both are present; name-only (a!, a?) parameters match by label. Every
-	// plain label must already select its matched slot on b. A matched
-	// parameter of the signature must be at least as permissive about
-	// omission as b's, and its constraint must subsume b's.
+	// Every parameter of the signature which is not omittable must be
+	// declared by b. Positional parameters align by ordinal and their
+	// contract labels must agree when both are present; name-only (a!, a?)
+	// parameters match by label. Every plain label must already select its
+	// matched slot on b. A matched parameter of the signature must be at
+	// least as permissive about omission as b's, and its constraint must
+	// subsume b's.
 	matches := adt.MatchFuncValueParams(fn, b)
 	for i, p := range fn.Params {
 		j := matches[i]
 		if j < 0 {
 			if p.ArcType == adt.ArcOptional || p.Default != nil {
-				// An extra parameter is admitted against a closed signature
-				// iff it is omittable — optional or defaulted — mirroring
-				// the tightening and type-meet rules: calls through the
-				// signature never need to bind it.
+				// A parameter of the signature which b does not declare is
+				// admitted iff it is omittable — optional or defaulted —
+				// mirroring the tightening and type-meet rules: calls
+				// through the signature never need to bind it.
 				continue
 			}
 			return false

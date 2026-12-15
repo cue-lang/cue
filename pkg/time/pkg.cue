@@ -45,7 +45,7 @@ Hour: 3600000000000
 // Duration validates a duration string.
 //
 // Note: this format also accepts strings of the form '1h3m', '2ms', etc.
-// To limit this to seconds only, as often used in JSON, add the !~"hmuµn"
+// To limit this to seconds only, as often used in JSON, add the !~"[hmuµn]"
 // constraint.
 Duration: validator(string) | (func(s: string) -> bool)
 
@@ -161,8 +161,6 @@ FormatString: func(layout: string, value: string) -> string
 // and convenient representations of the reference time. For more information
 // about the formats and the definition of the reference time, see the
 // documentation for ANSIC and the other constants defined by this package.
-// Also, the executable example for Time.Format demonstrates the working
-// of the layout string in detail and is a good reference.
 //
 // Elements omitted from the value are assumed to be zero or, when
 // zero is impossible, one, so parsing "3:04pm" returns the time

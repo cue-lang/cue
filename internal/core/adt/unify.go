@@ -75,7 +75,7 @@ func (v *Vertex) getState(c *OpContext) *nodeContext {
 	return s
 }
 
-// initNode initializes a nodeContext for the evaluation of the given Vertex.
+// initBare initializes a nodeContext for the evaluation of the given Vertex.
 func (n *nodeContext) initBare() {
 	v := n.node
 	if v.Parent != nil && v.Parent.state != nil {
@@ -131,10 +131,6 @@ func (n *nodeContext) scheduleConjuncts() {
 }
 
 // TODO(evalv3): consider not returning a result at all.
-//
-//	func (v *Vertex) unify@(c *OpContext, needs condition, mode runMode) bool {
-//		return v.unifyC(c, needs, mode, true)
-//	}
 func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 	needs := flags.condition
 	mode := flags.mode
@@ -369,7 +365,7 @@ func (v *Vertex) unifyState(c *OpContext, n *nodeContext, flags Flags, foreign b
 			return true
 		}
 		// We unify here to proactively detect cycles. We do not need to,
-		// nor should we, if have have already found one.
+		// nor should we, if we have already found one.
 		v.unify(n.ctx, Flags{condition: needs, mode: mode, checkTypos: checkTypos})
 	}
 
@@ -610,7 +606,7 @@ func (n *nodeContext) completeNodeTasks(mode runMode) {
 		defer n.ctx.Un(n.ctx.Indentf(n.node, "(%v)", mode))
 	}
 
-	// TODO(pushdown): can be removed remove
+	// TODO(pushdown): can be removed
 	// In attemptOnly mode, don't assert initialization to allow processing
 	// of partially initialized vertices
 	if mode != attemptOnly {
@@ -725,7 +721,7 @@ func (n *nodeContext) runChecks(c *OpContext) {
 	for ; i < len(checks); i++ {
 		// TODO(errors): make Validate return bottom and generate
 		// optimized conflict message. Also track and inject IDs
-		// to determine origin location.s
+		// to determine origin location.
 		errs = CombineErrors(nil, errs, c.Validate(checks[i], n.node))
 	}
 	n.addBottom(errs)
@@ -761,7 +757,7 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 	n.incDepth()
 	defer n.decDepth()
 
-	// TODO: do something more principled here.s
+	// TODO: do something more principled here.
 	if n.hasDisjunction {
 		checkTypos = false
 	}
@@ -789,6 +785,9 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 
 		if a.ArcType == ArcPending {
 			// TODO: cancel tasks?
+			// TODO: updateArcType ignores this, so the arc stays pending.
+			// Assigning ArcNotPresent directly changes the results of some
+			// cycle and comprehension tests.
 			a.updateArcType(ArcNotPresent)
 			continue
 		}
@@ -921,7 +920,7 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 	n.finalizeSharing()
 
 	// TODO: This seems to be necessary, but enables structural cycles.
-	// Evaluator whether we still need this.
+	// Evaluate whether we still need this.
 	//
 	// pc := n.node.PatternConstraints
 	// if pc == nil {
@@ -943,6 +942,7 @@ func (n *nodeContext) evalArcTypes(mode runMode) {
 		// Ensure the arc is processed up to the desired level
 		if a.ArcType == ArcPending {
 			// TODO: cancel tasks?
+			// TODO: the arc stays pending; see [nodeContext.completeAllArcs].
 			a.updateArcType(ArcNotPresent)
 		}
 	}
@@ -981,7 +981,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 			}
 		}
 
-		// A lookup counts as new structure. See the commend in Section
+		// A lookup counts as new structure. See the comment in Section
 		// "Lookups in inline cycles" in cycle.go.
 		// TODO: this seems no longer necessary and setting this will cause some
 		// hangs. Investigate.
@@ -1149,7 +1149,7 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 			// errors. For now we only use it for let values. Let values are
 			// not normally finalized (they may be cached) and as such might
 			// not trigger the usual unblocking. Force unblocking may cause
-			// some values to be remain unevaluated.
+			// some values to remain unevaluated.
 
 			// If this arc is pending or optional and a parent task that may
 			// create or upgrade it is active, check whether the current task
@@ -1197,12 +1197,9 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 				// running. If a parent task (e.g. a comprehension) is still
 				// in progress, it may yet add this arc.
 				if !arcState.hasActiveParentTask() {
-					// updateArcType is the normal path, but for an arc
-					// currently at ArcPending it returns early without
-					// assigning because ArcNotPresent is "more restrictive"
-					// than ArcPending in the enum (see updateArcType). We
-					// force the transition here because no parent task is
-					// going to materialize this arc.
+					// updateArcType never sets ArcNotPresent. We force the
+					// transition here because no parent task is going to
+					// materialize this arc.
 					arc.ArcType = ArcNotPresent
 				}
 			}
@@ -1285,7 +1282,7 @@ func (v *Vertex) accept(ctx *OpContext, f Feature) bool {
 		return false
 	}
 
-	// TODO: parhaps use matchPattern again if we have an allowed.
+	// TODO: perhaps use matchPattern again if we have an allowed.
 	if matchPattern(ctx, pc.Allowed, f) {
 		return true
 	}

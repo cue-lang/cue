@@ -37,13 +37,13 @@ Compact: func(src: bytes | string) -> string
 // Each element in a JSON object or array begins on a new,
 // indented line beginning with prefix followed by one or more
 // copies of indent according to the indentation nesting.
-// The data appended to dst does not begin with the prefix nor
+// The result does not begin with the prefix nor
 // any indentation, to make it easier to embed inside other formatted JSON data.
 // Although leading space characters (space, tab, carriage return, newline)
 // at the beginning of src are dropped, trailing space characters
-// at the end of src are preserved and copied to dst.
-// For example, if src has no trailing spaces, neither will dst;
-// if src ends in a trailing newline, so will dst.
+// at the end of src are preserved and copied to the result.
+// For example, if src has no trailing spaces, neither will the result;
+// if src ends in a trailing newline, so will the result.
 Indent: func(src: bytes | string, prefix: string, indent: string) -> string
 
 // HTMLEscape returns the JSON-encoded src with <, >, &, U+2028 and

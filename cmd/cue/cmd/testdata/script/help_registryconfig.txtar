@@ -7,9 +7,9 @@ cmp stdout stdout.golden
 The registry configuration determines how CUE maps modules to their locations in
 OCI registries.
 
-Given a particular registry configuration, it's possible to work what registry a
-given module is stored in, and what repository within that registry, without
-making any network calls.
+Given a particular registry configuration, it's possible to work out what
+registry a given module is stored in, and what repository within that registry,
+without making any network calls.
 
 If no explicit registry configuration is present, a default Central Registry
 (registry.cue.works) is used for all modules.
@@ -116,7 +116,7 @@ definition:
 		moduleRegistries?: [#modulePath]: #registry
 
 		// defaultRegistry specifies a fallback registry to be used if no
-		// prefix from moduleRegistry matches.
+		// prefix from moduleRegistries matches.
 		// If it's not present, a system default will be used.
 		defaultRegistry?: #registry
 	}
@@ -156,7 +156,7 @@ definition:
 		// Possible values are:
 		// - "path": the repository is used as a prefix to the unencoded
 		// module path. The version of the module is used as a tag.
-		// - "hashAsPath": the hex-encoded SHA256 hash of the path is
+		// - "hashAsRepo": the hex-encoded SHA256 hash of the path is
 		// used as a suffix to the above repository value. The version
 		// of the module is used as a tag.
 		// - "hashAsTag": the repository is used as is: the hex-encoded

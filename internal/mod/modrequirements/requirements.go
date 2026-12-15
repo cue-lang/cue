@@ -26,7 +26,7 @@ type majorVersionDefault struct {
 
 // Requirements holds a set of module requirements. It does not
 // initially load the full module graph, as that can be expensive.
-// Instead the [Registry.Graph] method can be used to lazily construct
+// Instead the [Requirements.Graph] method can be used to lazily construct
 // that.
 type Requirements struct {
 	registry          Registry
@@ -38,7 +38,7 @@ type Requirements struct {
 	rootModules    []module.Version
 	maxRootVersion map[string]string
 
-	// origDefaultMajorVersions holds the original passed to New.
+	// origDefaultMajorVersions holds the original defaults passed to NewRequirements.
 	origDefaultMajorVersions map[string]string
 
 	// defaultMajorVersions is derived from the above information,
@@ -73,8 +73,8 @@ type cachedGraph struct {
 //
 // The rootModules slice must be sorted according to [module.Version.Compare].
 //
-// The defaultMajorVersions slice holds the default major version for (major-version-less)
-// mdule paths, if any have been specified. For example {"foo.com/bar": "v0"} specifies
+// The defaultMajorVersions map holds the default major version for (major-version-less)
+// module paths, if any have been specified. For example {"foo.com/bar": "v0"} specifies
 // that the default major version for the module `foo.com/bar` is `v0`.
 //
 // The caller must not modify rootModules or defaultMajorVersions after passing
@@ -170,8 +170,7 @@ func (rs *Requirements) initDefaultMajorVersions(defaultMajorVersions map[string
 }
 
 // RootSelected returns the version of the root dependency with the given module
-// path, or the zero module.Version and ok=false if the module is not a root
-// dependency.
+// path, or "" and ok=false if the module is not a root dependency.
 func (rs *Requirements) RootSelected(mpath string) (version string, ok bool) {
 	if mpath == rs.mainModuleVersion.Path() {
 		return "", true
@@ -200,7 +199,7 @@ const (
 // DefaultMajorVersion returns the default major version for the given
 // module path (which should not itself contain a major version).
 //
-//	It also returns information about the default.
+// It also returns information about the default.
 func (rs *Requirements) DefaultMajorVersion(mpath string) (string, MajorVersionDefaultStatus) {
 	d, ok := rs.defaultMajorVersions[mpath]
 	switch {

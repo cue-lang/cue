@@ -29,7 +29,7 @@ type Constraints struct {
 	Pairs []PatternConstraint // TODO(perf): move to Arcs?
 
 	// Allowed is a Value that defines the set of all allowed fields.
-	// To check if a field is allowed, its correpsonding CUE value can be
+	// To check if a field is allowed, its corresponding CUE value can be
 	// unified with this value.
 	Allowed Value
 }
@@ -40,9 +40,6 @@ type Constraints struct {
 //
 // The Vertex holds a list of conjuncts to represent the constraints. We use
 // a Vertex so that these can be evaluated and compared for equality.
-// Unlike for regular Vertex values, CloseInfo.closeContext is set for
-// constraints: it is needed when matching subfields to ensure that conjuncts
-// get inserted into the proper groups.
 type PatternConstraint struct {
 	Pattern    Value
 	Constraint *Vertex
@@ -110,10 +107,8 @@ func (v *Vertex) PatternConstraint(c *OpContext, i int) *Vertex {
 // insertConstraint ensures a given pattern constraint is present in the
 // constraints of n and reports whether the pair was added newly.
 //
-// The given conjunct must have a closeContext associated with it. This ensures
-// that different pattern constraints pairs originating from the same
-// closeContext will be collated properly in fields to which these constraints
-// are applied.
+// If an equal conjunct is already present, the defID of c is replaced by the
+// defID of that conjunct.
 func (n *nodeContext) insertConstraint(pattern Value, c Conjunct) bool {
 	ctx := n.ctx
 	v := n.node
@@ -196,7 +191,7 @@ func matchPattern(ctx *OpContext, pattern Value, f Feature) bool {
 
 // matchPatternValue matches a concrete value against f.
 //
-// This is an optimization an intended to be faster than regular CUE evaluation
+// This is an optimization and intended to be faster than regular CUE evaluation
 // for the majority of cases where pattern constraints are used.
 func matchPatternValue(ctx *OpContext, pattern Value, f Feature) (result bool) {
 	// Normally completePatternValue has already evaluated the pattern at

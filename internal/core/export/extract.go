@@ -25,7 +25,7 @@ import (
 
 // ExtractDoc collects documentation strings for a field.
 //
-// Comments are attached to a field with a field shorthand belong to the
+// Comments attached to a field with a field shorthand belong to the
 // child node. So in the following the comment is attached to field bar.
 //
 //	// comment
@@ -139,8 +139,8 @@ func ExtractFieldAttrs(v *adt.Vertex) (attrs []*ast.Attribute) {
 	return attrs
 }
 
-// extractFieldAttrs extracts the fields from n and appends unique entries to
-// attrs.
+// extractFieldAttrs extracts the attributes of the field n and appends unique
+// entries to attrs.
 //
 // The value of n should be obtained from the Conjunct.Field method if the
 // source for n is a Conjunct so that Comprehensions are properly unwrapped.

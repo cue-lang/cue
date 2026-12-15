@@ -21,7 +21,7 @@ import (
 	"cuelang.org/go/internal/filetypes"
 )
 
-// newExportCmd creates and export command
+// newExportCmd creates an export command
 func newExportCmd(c *Command) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "export [flags] [inputs]",
@@ -70,7 +70,7 @@ See "cue help filetypes" for more information on values accepted by --out.
   $ cue export cue.example/foo/bar --out yaml
 
 - Unify the contents of the "example" package (which exists alongside other
-  package in the current directory) with a YAML file, emitting the value of the
+  packages in the current directory) with a YAML file, emitting the value of the
   "aKey" field as JSON:
   $ cue export .:example path/to/data.yml --expression aKey
 
@@ -81,7 +81,7 @@ See "cue help filetypes" for more information on values accepted by --out.
 - Export the unified contents of multiple CUE files as CUE:
   $ cue export config.cue dir/extraData.cue --out cue
 
-- Unify the contents of a CUE package and a TOML file, emittting the values of
+- Unify the contents of a CUE package and a TOML file, emitting the values of
   multiple expressions (rather than the top-level of the evaluation) as JSON:
   $ cue export cue.example/some/package data.toml -e key1 -e key2
 

@@ -72,7 +72,7 @@ var existsN = &adt.Builtin{
 		ctx := call.OpContext()
 
 		// With RawFunc, args are not pre-evaluated, so we access expressions
-		// directly from call.Args and evaluate the bound manually.
+		// directly with call.Expr and evaluate the bound manually.
 		numArgs := call.NumArgs()
 		if numArgs < 1 {
 			return ctx.NewErrf("existsN requires at least 1 argument")

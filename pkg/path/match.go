@@ -51,8 +51,8 @@ var errStarStarDisallowed = errors.New("'**' is not supported in patterns as of 
 //		lo '-' hi   matches character c for lo <= c <= hi
 //
 // Match requires pattern to match all of name, not just a substring.
-// The only possible returned error is ErrBadPattern, when pattern
-// is malformed.
+// Match returns [ErrBadPattern] when pattern is malformed, and an error
+// when it contains '**'.
 //
 // On Windows, escaping is disabled. Instead, '\\' is treated as
 // path separator.

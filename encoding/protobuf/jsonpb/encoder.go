@@ -33,9 +33,6 @@ import (
 // An Encoder rewrites CUE values according to the Protobuf to JSON mappings,
 // based on a given CUE schema.
 //
-// It bases the mapping on the underlying CUE type, without consulting Protobuf
-// attributes.
-//
 // Mappings per CUE type:
 //
 //	for any CUE type:
@@ -54,10 +51,10 @@ func NewEncoder(schema cue.Value, options ...Option) *Encoder {
 	return &Encoder{schema: schema}
 }
 
-// RewriteFile modifies file, modifying it to conform to the Protocol buffer
-// to JSON mapping it in terms of the given schema.
+// RewriteFile modifies file to conform to the Protocol buffer to JSON mapping
+// in terms of the given schema.
 //
-// RewriteFile is idempotent, calling it multiples times on an expression gives
+// RewriteFile is idempotent, calling it multiple times on an expression gives
 // the same result.
 func (e *Encoder) RewriteFile(file *ast.File) error {
 	var enc encoder
@@ -65,10 +62,10 @@ func (e *Encoder) RewriteFile(file *ast.File) error {
 	return enc.errs
 }
 
-// RewriteExpr modifies file, modifying it to conform to the Protocol buffer
-// to JSON mapping it in terms of the given schema.
+// RewriteExpr modifies expr to conform to the Protocol buffer to JSON mapping
+// in terms of the given schema.
 //
-// RewriteExpr is idempotent, calling it multiples times on an expression gives
+// RewriteExpr is idempotent, calling it multiple times on an expression gives
 // the same result.
 func (e *Encoder) RewriteExpr(expr ast.Expr) (ast.Expr, error) {
 	var enc encoder

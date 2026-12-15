@@ -32,7 +32,7 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// valueSorter defines a sort.Interface; implemented in cue/builtinutil.go.
+// valueSorter implements [sort.Interface].
 type valueSorter struct {
 	ctx *adt.OpContext
 	a   []cue.Value
@@ -47,7 +47,7 @@ func (s *valueSorter) ret() ([]cue.Value, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
-	// The input slice is already a copy and that we can modify it safely.
+	// The input slice is already a copy, so we can modify it safely.
 	return s.a, nil
 }
 
@@ -169,7 +169,7 @@ func makeValueSorter(list []cue.Value, cmp cue.Value) (s valueSorter) {
 func Sort(list []cue.Value, cmp cue.Value) (sorted []cue.Value, err error) {
 	s := makeValueSorter(list, cmp)
 
-	// The input slice is already a copy and that we can modify it safely.
+	// The input slice is already a copy, so we can modify it safely.
 	sort.Stable(&s)
 	return s.ret()
 }

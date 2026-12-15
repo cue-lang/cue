@@ -52,7 +52,7 @@ type Decoder struct {
 
 	filename string
 
-	decoded bool // whether [Decoder.Decoded] has been called already
+	decoded bool // whether [Decoder.Decode] has been called already
 	parser  toml.Parser
 
 	// seenTableKeys tracks how each rooted key was declared,
@@ -137,7 +137,7 @@ func (arr *openTableArray) lastElemKey() rootedKey {
 
 // TODO(mvdan): support decoding comments
 
-// Decode parses the input stream as TOML and converts it to a CUE [*ast.File].
+// Decode parses the input stream as TOML and converts it to a CUE struct literal expression.
 // Because TOML files only contain a single top-level expression,
 // subsequent calls to this method may return [io.EOF].
 //

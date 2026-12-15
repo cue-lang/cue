@@ -85,7 +85,9 @@ type Package struct {
 	// module contains this package.
 	module *Module
 	// importPath for this package. It is always normalized and
-	// canonical. It will always have a non-empty major version
+	// canonical. It will always have a non-empty major version,
+	// except for standard library packages and packages of the old
+	// module system or of modules that could not be found.
 	importPath ast.ImportPath
 
 	// dirURIs are the "leaf" directories for the package. The package
@@ -123,7 +125,7 @@ type Package struct {
 	isDirty bool
 
 	// eval for the files in this package. This is updated
-	// whenever the package status transitions to splendid.
+	// whenever the package is (re)loaded.
 	eval *eval.Evaluator
 
 	// isCue records whether this package is made of regular ".cue"
@@ -189,7 +191,7 @@ func (pkg *Package) markDirty() {
 //
 // For example, if this pkg has an embed that uses a glob, and some
 // time after this pkg is loaded, new file is created which also
-// matches the glob, then this will method would return true.
+// matches the glob, then this method would return true.
 func (pkg *Package) matchesUnknownEmbedding(fileUri protocol.DocumentURI) bool {
 	filepath, wasCut := strings.CutPrefix(fileUri.Path(), pkg.module.rootURI.Path()+"/")
 	if !wasCut {
@@ -209,8 +211,9 @@ func (pkg *Package) matchesUnknownEmbedding(fileUri protocol.DocumentURI) bool {
 }
 
 // resetEvalComponent resets the evaluators of the connected component
-// containing member: every package reachable from it over the import
-// and embed relationships, followed in both directions.
+// containing member: every graph member (package or standalone file)
+// reachable from it over the import and embed relationships, followed
+// in both directions.
 //
 // Evaluators write into each other during evaluation: a package's
 // evaluator records usages within the evaluators of the packages it

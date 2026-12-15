@@ -24,9 +24,8 @@ var checkConcrete = &ValidateConfig{
 	Final:    true,
 }
 
-// errOnDiffType is a special value that is used as a source to BinOp to
-// indicate that the operation is not supported for the operands of different
-// kinds.
+// errOnDiffType is a node without a source, passed to [BinOpBool] by callers
+// that have no node of their own for the operation.
 var errOnDiffType = &UnaryExpr{}
 
 // BinOpBool is like [BinOp] but it avoids allocating a [Bool] for boolean operators
@@ -54,7 +53,7 @@ func BinOpBool(c *OpContext, node Node, op Op, left, right Value) bool {
 // A boolean result for a [BoundValue] node has no source, as its callers,
 // [BoundValue.validate] and [BinOpBool], only read whether it is true.
 //
-// BinOp returns nil if not both left and right are concrete.
+// BinOp returns an error if left or right is not concrete.
 func BinOp(c *OpContext, node Node, op Op, left, right Value) Value {
 	p := Pos(node)
 	leftKind := left.Kind()

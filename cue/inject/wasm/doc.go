@@ -84,7 +84,7 @@
 //
 // The CUE runtime may try to detect violations of the above rules,
 // but it cannot provide any guarantees that violations will be detected.
-// It is the responsability of the programmer to comply to the above
+// It is the responsibility of the programmer to comply with the above
 // requirements.
 //
 // # ABI requirements for Wasm modules
@@ -119,7 +119,7 @@
 // modules do not currently have access to a WASI environment. This
 // might change in the future.
 //
-// Compile your Rust crate using a cdynlib crate type as your [cargo target]
+// Compile your Rust crate using a cdylib crate type as your [cargo target]
 // targeting the installed Wasm target and make sure the functions you
 // are exporting are using the C ABI, like so:
 //

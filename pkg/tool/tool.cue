@@ -42,11 +42,11 @@ Command: {
 	//     mycmd [-n] names
 	$usage?: string
 
-	// $short is short description of what the command does.
+	// $short is a short description of what the command does.
 	$short?: string
 
 	// $long is a longer description that spans multiple lines and
-	// likely contain examples of usage of the command.
+	// likely contains examples of usage of the command.
 	$long?: string
 }
 
@@ -58,6 +58,9 @@ Command: {
 Tasks: Task | {
 	[Name]: Tasks
 }
+
+// TODO: \PL and \PN match a non-letter and a non-digit, so a name such as
+// "foo" does not match while "1-2" does; \pL and \pN were likely intended.
 
 // Name defines a valid task or command name.
 Name: =~#"^\PL([-](\PL|\PN))*$"#

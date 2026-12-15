@@ -70,7 +70,7 @@ func NumMul(x, y *Num) (*Num, error) {
 	return numOp((*internal.Context).Mul, numKind(x, y), x, y)
 }
 
-// NumQuo returns x / y; see [NumAdd].
+// NumQuo returns a / b; see [NumAdd].
 func NumQuo(a, b *Num) (*Num, error) {
 	// doc/ref/spec.md: the quotient of two integers is an integer when it
 	// can be represented as one, which a zero remainder reports. Testing a

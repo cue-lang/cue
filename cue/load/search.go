@@ -175,7 +175,7 @@ func (l *loader) matchPackages(pattern, pkgName string) *match {
 	return m
 }
 
-// matchPackagesInFS is like allPackages but is passed a pattern
+// matchPackagesInFS is like matchPackages but is passed a pattern
 // beginning ./ or ../, meaning it should scan the tree rooted
 // at the given directory. There are ... in the pattern too.
 // (See cue help inputs for pattern syntax.)
@@ -292,7 +292,7 @@ func noPackagesErr(err error) bool {
 }
 
 // importPaths returns the matching paths to use for the given command line.
-// It calls ImportPathsQuiet and then WarnUnmatched.
+// It calls importPathsQuiet and then warnUnmatched.
 func (l *loader) importPaths(patterns []string) []*match {
 	matches := l.importPathsQuiet(patterns)
 	warnUnmatched(matches)
@@ -673,7 +673,7 @@ func appendExpandedWildcardPackagePath(pkgPaths []resolvedPackageArg, origp stri
 }
 
 // cutModulePrefix strips the given module path from p and reports whether p is inside mod.
-// It returns a relative package path within m.
+// It returns a relative package path within mod.
 //
 // If p does not contain a major version suffix but otherwise matches mod, it counts as a match.
 func cutModulePrefix(p ast.ImportPath, mod string) (ast.ImportPath, bool) {

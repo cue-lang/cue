@@ -41,7 +41,7 @@
 	moduleRegistries?: [#modulePath]: #registry
 
 	// defaultRegistry specifies a fallback registry to be used if no
-	// prefix from moduleRegistry matches.
+	// prefix from moduleRegistries matches.
 	// If it's not present, a system default will be used.
 	defaultRegistry?: #registry
 }
@@ -81,7 +81,7 @@
 	// Possible values are:
 	// - "path": the repository is used as a prefix to the unencoded
 	// module path. The version of the module is used as a tag.
-	// - "hashAsPath": the hex-encoded SHA256 hash of the path is
+	// - "hashAsRepo": the hex-encoded SHA256 hash of the path is
 	// used as a suffix to the above repository value. The version
 	// of the module is used as a tag.
 	// - "hashAsTag": the repository is used as is: the hex-encoded

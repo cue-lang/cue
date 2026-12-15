@@ -34,7 +34,6 @@ import (
 
 // TODO:
 // - make this a public package at some point.
-// - add tests. Maybe adding Examples is sufficient.
 // - use text-based modification, instead of astutil. The latter is too brittle.
 // - allow updating position-based, instead of named, fields.
 // - implement skip, maybe match

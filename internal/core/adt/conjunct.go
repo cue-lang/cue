@@ -145,7 +145,7 @@ func (n *nodeContext) scheduleConjunct(c Conjunct, id CloseInfo) {
 
 		n.unshare()
 		// Even though disjunctions and conjunctions are excluded, the result
-		// must may still be list in the case of list arithmetic. This could
+		// may still be a list in the case of list arithmetic. This could
 		// be a scalar value only once this is no longer supported.
 		n.scheduleTask(handleExpr, env, x, id)
 
@@ -159,7 +159,7 @@ func (n *nodeContext) scheduleConjunct(c Conjunct, id CloseInfo) {
 	case *ListLit:
 		n.unshare()
 
-		// At this point we known we have at least an empty list.
+		// At this point we know we have at least an empty list.
 		n.updateCyclicStatus(id)
 
 		env := &Environment{
@@ -375,9 +375,6 @@ func (n *nodeContext) scheduleStruct(env *Environment,
 
 	n.hasStruct = true
 
-	// TODO: do we still need this?
-	// shouldClose := ci.cc.isDef || ci.cc.isClosedOnce
-
 	// Walk the env chain to find the comprehension firing whose body produced
 	// this struct, if any. Toposort uses this to group sibling decls inserted
 	// by the same comprehension body (see [StructInfo.CompID]).
@@ -476,8 +473,8 @@ func (n *nodeContext) markStructLit(s *StructLit, ci CloseInfo) {
 	n.updateNodeType(StructKind, s, ci)
 }
 
-// scheduleVertexConjuncts injects the conjuncst of src n. If src was not fully
-// evaluated, it subscribes dst for future updates.
+// scheduleVertexConjuncts injects the conjuncts of arc into n. If arc was not
+// fully evaluated, it subscribes n for future updates.
 func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo CloseInfo) {
 	// A function call reference carries its payload on the reference itself:
 	// the anchor arc it resolves to exists only to give the structural cycle
@@ -504,7 +501,7 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 	// be unified with another struct.
 	//
 	// We check this by checking if the result is not marked as Closed.
-	// Alternativley, we could always disable this for inlined structs.
+	// Alternatively, we could always disable this for inlined structs.
 	//
 	// TODO(#A...): this code could go if we had explicitly opened values.
 	if !arc.ClosedRecursive &&
@@ -516,7 +513,7 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 		n.embedClosed(closeInfo, arc.closing())
 	}
 
-	// disjunctions, we need to dereference he underlying node.
+	// disjunctions, we need to dereference the underlying node.
 	if deref(n.node) == deref(arc) {
 		n.linkCyclicResolver(arc, closeInfo)
 		if n.isShared {
@@ -595,21 +592,21 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 	}
 
 	// We need to ensure that each arc is only unified once (or at least) a
-	// bounded time, witch each conjunct. Comprehensions, for instance, may
+	// bounded time, with each conjunct. Comprehensions, for instance, may
 	// distribute a value across many values that get unified back into the
-	// same value. If such a value is a disjunction, than a disjunction of N
+	// same value. If such a value is a disjunction, then a disjunction of N
 	// disjuncts will result in a factor N more unifications for each
 	// occurrence of such value, resulting in exponential running time. This
-	// is especially common values that are used as a type.
+	// is especially common for values that are used as a type.
 	//
 	// However, unification is idempotent, so each such conjunct only needs
 	// to be unified once. This cache checks for this and prevents an
 	// exponential blowup in such case.
 	//
-	// TODO(perf): this cache ensures the conjuncts of an arc at most once
-	// per ID. However, we really need to add the conjuncts of an arc only
-	// once total, and then add the close information once per close ID
-	// (pointer can probably be shared). Aside from being more performant,
+	// TODO(perf): this cache ensures the conjuncts of an arc are added at
+	// most once per ID. However, we really need to add the conjuncts of an
+	// arc only once total, and then add the close information once per close
+	// ID (pointer can probably be shared). Aside from being more performant,
 	// this is probably the best way to guarantee that conjunctions are
 	// linear in this case.
 	//
@@ -645,9 +642,9 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 	closeInfo = n.splitPackage(arc, closeInfo)
 
 	if arc.Parent != nil && (!n.node.nonRooted || n.node.IsDynamic) {
-		// If the arc has a parent that for which the field conjuncts are not
+		// If the arc has a parent for which the field conjuncts are not
 		// fully known yet, we may not have collected all conjuncts yet. In that
-		// case we need ot add n to the notification list of arc to ensure
+		// case we need to add n to the notification list of arc to ensure
 		// we will get the notifications in the future.
 		//
 		// The same holds while a parent task of arc is pending. A pushed-down
@@ -921,11 +918,11 @@ func (n *nodeContext) insertValueConjunct(env *Environment, v Value, id CloseInf
 		// This check serves as simplifier, but also to remove duplicates.
 		cx := MakeConjunct(env, x, id)
 		kind := x.Kind()
-		// A validator that is inserted in a closeContext should behave like top
-		// in the sense that the closeContext should not be closed if no other
-		// value is present that would erase top (cc.hasNonTop): if a field is
-		// only associated with a validator, we leave it to the validator to
-		// decide what fields are allowed.
+		// A validator should behave like top in the sense that its conjunct
+		// does not close the struct unless another value is present that
+		// would erase top (see cHasTop): if a field is only associated with a
+		// validator, we leave it to the validator to decide what fields are
+		// allowed.
 		//
 		// A self-less validator, such as existsN, is not given the value it
 		// is embedded in, so it decides nothing about the fields allowed
@@ -952,7 +949,7 @@ func (n *nodeContext) insertValueConjunct(env *Environment, v Value, id CloseInf
 
 		n.checks = append(n.checks, cx)
 
-		// We use set the type of the validator argument here to ensure that
+		// We set the type of the validator argument here to ensure that
 		// validation considers the ultimate value of embedded validators,
 		// rather than assuming that the struct in which an expression is
 		// embedded is always a struct.

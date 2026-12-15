@@ -31,7 +31,7 @@ import (
 // file-type data is generated from — and converts it to the plain-data
 // form the internal registry consumes. The CUE evaluator dependency of
 // this whole feature lives here and nowhere else: the resolution path
-// in internal/filetypes never evaluates CUE (research.md §8.5).
+// in internal/filetypes never evaluates CUE.
 
 // template lazily compiles the embedded types.cue source and resolves
 // its #FileInfo template. Compiled once per process; each registration

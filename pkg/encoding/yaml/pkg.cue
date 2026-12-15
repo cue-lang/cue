@@ -34,7 +34,7 @@ Unmarshal: func(data: bytes | string) -> _
 // UnmarshalStream parses the YAML to a CUE list expression on success.
 UnmarshalStream: func(data: bytes | string) -> _
 
-// Validate validates YAML and confirms it is an instance of schema.
+// Validate validates YAML and confirms it is an instance of v.
 // If the YAML source is a stream, every object must match v.
 Validate: (func(v: _ @schema()) -> validator(bytes | string)) | (func(b: bytes | string, v: _ @schema()) -> bool)
 

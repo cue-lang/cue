@@ -438,9 +438,9 @@ func (e *exporter) builtin(x *adt.Builtin) ast.Expr {
 	return result
 }
 
-// withFuncTypes renders the function types a function value, function type,
-// or builtin has been unified with: the conjunction of the value itself and
-// every recorded signature, so that the exported expression carries the same
+// withFuncTypes renders the function types a function value or function type
+// has been unified with: the conjunction of the value itself and every
+// recorded signature, so that the exported expression carries the same
 // constraints as the value it represents. Each function literal is
 // parenthesized: an unparenthesized signature would otherwise absorb the &
 // operand into its result or body expression when parsed back.

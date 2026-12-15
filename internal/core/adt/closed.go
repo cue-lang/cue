@@ -21,36 +21,8 @@ import (
 	"cuelang.org/go/internal/core/layer"
 )
 
-// This file implements the closedness algorithm.
-
-// Outline of algorithm
-//
-// To compute closedness each Vertex is associated with a tree which has
-// leaf nodes with sets of allowed labels, and interior nodes that describe
-// how these sets may be combines: Or, for embedding, or And for definitions.
-//
-// Each conjunct of a Vertex is associated with such a leaf node. Each
-// conjunct that evaluates to a struct is added to the list of Structs, which
-// in the end forms this tree. If a conjunct is embedded, or references another
-// struct or definition, it adds interior node to reflect this.
-//
-// To test whether a feature is allowed, it must satisfy the resulting
-// expression tree.
-//
-// In order to avoid having to copy the tree for each node, the tree is linked
-// from leaf node to root, rather than the other way around. This allows
-// parent nodes to be shared as the tree grows and ensures that the growth
-// of the tree is bounded by the number of conjuncts. As a consequence, this
-// requires a two-pass algorithm:
-//
-//    - walk up to mark which nodes are required and count the number of
-//      child nodes that need to be satisfied.
-//    - verify fields in leaf structs and mark parent leafs as satisfied
-//      when appropriate.
-//
-// A label is allowed if all required root nodes are marked as accepted after
-// these two passes.
-//
+// This file implements the closedness algorithm, which is outlined at the top
+// of typocheck.go.
 
 // A note on embeddings: it is important to keep track which conjuncts originate
 // from an embedding, as an embedded value may eventually turn into a closed
@@ -272,7 +244,7 @@ func (c CloseInfo) Location(ctx *OpContext) token.Pos {
 	return ctx.positionTable[ctx.containments[c.defID].posIndex]
 }
 
-// IsDef reports whether an expressions is a reference that references a
+// IsDef reports whether an expression is a reference that references a
 // definition anywhere in its selection path.
 //
 // TODO(performance): this should be merged with resolve(). But for now keeping
@@ -298,9 +270,6 @@ func IsDef(x Expr) (isDef bool, depth int) {
 
 // isClosed reports whether v is closed at this level (so not recursively).
 func isClosed(v *Vertex) bool {
-	// We could have used IsRecursivelyClosed here, but (effectively)
-	// implementing it again here allows us to only have to iterate over
-	// Structs once.
 	if v.ClosedRecursive || v.ClosedNonRecursive {
 		return true
 	}

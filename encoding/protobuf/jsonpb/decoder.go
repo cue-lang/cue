@@ -55,9 +55,8 @@ type Option func()
 //	float:     string values are interpreted as numbers, and the values "NaN",
 //	           "Infinity", and "-Infinity" are allowed and converted
 //	           to corresponding error values.
-//	enums:     if a field is of type int and does not have a standard integer
-//	           type for its @protobuf attribute, this is assumed to represent
-//	           a protobuf enum value. Enum names are converted to integers
+//	enums:     a non-numeric string in a field of type int is assumed to
+//	           represent a protobuf enum value. Enum names are converted to integers
 //	           by interpreting the definitions of the disjunction constants
 //	           as the symbol names.
 //	           If CUE uses the string representation for enums, then an
@@ -97,7 +96,7 @@ func (d *Decoder) RewriteFile(file *ast.File) error {
 // according to the protocol buffer to JSON mapping defined in the
 // protocol buffer spec.
 //
-// RewriteExpr is idempotent, calling it multiples times on an expression gives
+// RewriteExpr is idempotent, calling it multiple times on an expression gives
 // the same result.
 func (d *Decoder) RewriteExpr(expr ast.Expr) (ast.Expr, error) {
 	var r rewriter

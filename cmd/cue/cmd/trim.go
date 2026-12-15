@@ -29,9 +29,7 @@ import (
 	"cuelang.org/go/tools/trim"
 )
 
-// TODO:
-// - remove the limitations mentioned in the documentation
-// - implement verification post-processing as extra safety
+// TODO: remove the limitations mentioned in the documentation.
 
 // newTrimCmd creates a trim command
 func newTrimCmd(c *Command) *cobra.Command {
@@ -53,7 +51,6 @@ Removal is on a best effort basis. Some caveats:
   they are included, but are only resolved on a best-effort basis.
 - Disjunctions that contain structs in implied content cannot be used to
   remove fields.
-- There is currently no verification step: manual verification is required.
 
 Examples:
 

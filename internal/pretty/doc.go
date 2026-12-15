@@ -569,7 +569,7 @@ func switchMode(broken, flat doc) doc {
 }
 
 // docTable renders its rows with aligned columns. In flat-mode we
-// render the rows inline, separated by their Sep, and join the cells
+// render the rows inline, separated by their sep, and join the cells
 // within each row by a single space. In broken-mode we partition the
 // rows into maximal aligned segments and pad each segment's columns
 // to that segment's maximum widths; see
@@ -580,7 +580,7 @@ type docTable struct {
 }
 
 // table returns a Doc that renders its rows with aligned columns. In
-// flat-mode we render the rows inline, separated by their [row.Sep],
+// flat-mode we render the rows inline, separated by their [row.sep],
 // and join the cells within each row by a single space. In
 // broken-mode we partition the rows into maximal aligned segments and
 // pad each segment's columns to that segment's maximum widths.
@@ -608,12 +608,12 @@ func table(rows []row) doc {
 
 // row represents one row of a table. A row is either:
 //
-//   - Raw: [row.Raw] is non-nil. We render the Doc as-is, without
+//   - Raw: [row.raw] is non-nil. We render the Doc as-is, without
 //     column alignment - typically because the row's content does not
 //     fit a column-aligned shape (e.g. a multi-line struct or list
 //     value sitting among aligned key/value rows), or because the
 //     caller wants this row to form its own segment.
-//   - Aligned: [row.Cells] holds one Doc per column. We lay the
+//   - Aligned: [row.cells] holds one Doc per column. We lay the
 //     columns out left-to-right, computing the max width for each
 //     column within an aligned segment, and pad each cell to that
 //     column's width so the cells line up across rows. When a row's
@@ -633,7 +633,7 @@ type row struct {
 	// group to break.
 	docComment doc
 
-	// hasComment is true when the row contains any // comment in Cells
+	// hasComment is true when the row contains any // comment in cells
 	// or embedded at positions 1-2. When true, we force an enclosing
 	// group to break, because a // comment runs to end of line and
 	// would otherwise swallow subsequent tokens in flat-mode.

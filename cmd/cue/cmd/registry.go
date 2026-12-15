@@ -10,8 +10,9 @@ import (
 	"cuelang.org/go/mod/modconfig"
 )
 
-// getRegistryResolver returns an implementation of [modregistry.Resolver]
-// that resolves to registries as specified in the configuration.
+// getRegistryResolver returns an implementation of
+// [cuelang.org/go/mod/modregistry.Resolver] that resolves to registries as
+// specified in the configuration.
 func getRegistryResolver() (*modconfig.Resolver, error) {
 	return modconfig.NewResolver(newModConfig(""))
 }

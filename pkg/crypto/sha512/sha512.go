@@ -54,13 +54,13 @@ func Sum384(data []byte) (sum384 []byte) {
 	return a[:]
 }
 
-// Sum512_224 returns the Sum512/224 checksum of the data.
+// Sum512_224 returns the SHA-512/224 checksum of the data.
 func Sum512_224(data []byte) (sum224 []byte) {
 	a := sha512.Sum512_224(data)
 	return a[:]
 }
 
-// Sum512_256 returns the Sum512/256 checksum of the data.
+// Sum512_256 returns the SHA-512/256 checksum of the data.
 func Sum512_256(data []byte) (sum256 []byte) {
 	a := sha512.Sum512_256(data)
 	return a[:]

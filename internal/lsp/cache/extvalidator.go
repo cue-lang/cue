@@ -35,7 +35,8 @@ func externalValidateCommand(uri protocol.DocumentURI) *protocol.Command {
 	}
 }
 
-// CodeLensExternalValidate returns the currently available code lenses.
+// CodeLensExternalValidate returns the code lens offering external
+// validation of the file, or nil if there is none to offer.
 func (w *Workspace) CodeLensExternalValidate(ctx context.Context, params *protocol.CodeLensParams) *protocol.CodeLens {
 	f := w.GetFile(params.TextDocument.URI)
 	if f != nil && f.extValidator != nil && f.extValidator.IsDirty() {

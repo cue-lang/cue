@@ -42,7 +42,7 @@ import (
 // fileSystem is an interface abstracting filesystem operations
 // needed by the loader. There are two implementations:
 //   - [overlayFileSystem] for the default OS filesystem with optional overlay
-//   - [fsFilesystem] for loading from an [io/fs.FS]
+//   - [iofsFileSystem] for loading from an [io/fs.FS]
 type fileSystem interface {
 	readDir(path string) ([]iofs.DirEntry, errors.Error)
 	stat(path string) (iofs.FileInfo, errors.Error)
@@ -107,7 +107,7 @@ func (fs *overlayFiles) getDir(dir string, create bool) map[string]*overlayFile 
 // a common root.
 //
 // Note also: the returned FS also implements
-// [modpkgload.OSRootFS] so that we can map
+// [module.OSRootFS] so that we can map
 // the resulting source locations back to the filesystem
 // paths required by most of the `cue/load` package
 // implementation.
@@ -312,7 +312,6 @@ func (fs *overlayFiles) getSource(cfg *Config, path string) (any, error) {
 	// TODO(perf): this causes an upfront "stat" syscall for every input file,
 	// which is wasteful given that in the majority of cases we deal with regular files.
 	// Consider doing the buffering the first time we open the file later on.
-	// whether the overlay provides the source.
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err

@@ -70,14 +70,11 @@ const (
 	// BytesKind is a blob of data.
 	BytesKind Kind = adt.BytesKind
 
-	// StructKind is a kev-value map.
+	// StructKind is a key-value map.
 	StructKind Kind = adt.StructKind
 
 	// ListKind indicates a list of values.
 	ListKind Kind = adt.ListKind
-
-	// _numberKind is used as a implementation detail inside
-	// Kind.String to indicate NumberKind.
 
 	// NumberKind represents any kind of number.
 	NumberKind Kind = adt.NumberKind
@@ -86,7 +83,7 @@ const (
 	TopKind Kind = adt.TopKind
 )
 
-// An structValue represents a JSON object.
+// A structValue represents a JSON object.
 //
 // TODO: remove
 type structValue struct {
@@ -260,8 +257,8 @@ func (i *Iterator) Next() bool {
 	}
 }
 
-// Value returns the current value in the list.
-// It will panic if [Iterator.Next] advanced past the last entry.
+// Value returns the current value in the list or struct.
+// It returns the zero Value if [Iterator.Next] advanced past the last entry.
 func (i *Iterator) Value() Value {
 	return i.cur
 }
@@ -336,8 +333,8 @@ func (i *Iterator) FieldType() SelectorType {
 	return featureToSelType(i.f, i.arcType)
 }
 
-// listAppendJSON iterates over the list and generates JSON output. HasNext
-// will return false after this operation.
+// listAppendJSON iterates over the list and generates JSON output.
+// [Iterator.Next] will return false after this operation.
 func listAppendJSON(b []byte, l *Iterator) ([]byte, error) {
 	b = append(b, '[')
 	if l.Next() {
@@ -448,7 +445,7 @@ var (
 	ErrInfinite = errors.New("infinite")
 )
 
-// Int converts the underlying integral number to an big.Int. It reports an
+// Int converts the underlying integral number to a big.Int. It reports an
 // error if the underlying value is not an integer type. If a non-nil *Int
 // argument z is provided, Int stores the result in z instead of allocating a
 // new Int.
@@ -607,7 +604,7 @@ type Value struct {
 
 // parent is a distinct type from Value to ensure more type safety: Value
 // is typically used by value, so taking a pointer to it has a high risk
-// or globbering the contents.
+// of clobbering the contents.
 type parent struct {
 	v *adt.Vertex
 	p *parent
@@ -654,10 +651,10 @@ func newErrValue(v Value, b *adt.Bottom) Value {
 
 func newVertexRoot(idx *runtime.Runtime, ctx *adt.OpContext, x *adt.Vertex) Value {
 	if ctx != nil {
-		// This is indicative of an zero Value. In some cases this is called
-		// with an error value.
 		x.Finalize(ctx)
 	} else {
+		// This is indicative of a zero Value, or of a concrete scalar which
+		// needs no evaluation. In some cases this is called with an error value.
 		x.ForceDone()
 	}
 	return makeValue(idx, x, nil)
@@ -802,7 +799,7 @@ func (v Value) Default() (Value, bool) {
 	return makeValue(v.idx, d, v.parent_), isDefault
 }
 
-// Label reports he label used to obtain this value from the enclosing struct.
+// Label reports the label used to obtain this value from the enclosing struct.
 //
 // TODO: get rid of this somehow. Probably by including a FieldInfo struct
 // or the like.
@@ -866,7 +863,7 @@ func (v Value) appendJSON(c *lazyCtx, b []byte) ([]byte, error) {
 		return nil, marshalErrf(v, x, adt.IncompleteError, "cannot convert incomplete value %q to JSON", str(c.get(), x))
 	}
 
-	// TODO: implement marshalles in value.
+	// TODO: implement marshalers in value.
 	switch k := x.Kind(); k {
 	case adt.NullKind:
 		return append(b, "null"...), nil
@@ -906,7 +903,7 @@ func (v Value) appendJSON(c *lazyCtx, b []byte) ([]byte, error) {
 }
 
 // Syntax converts the possibly partially evaluated value into syntax. This
-// can use used to print the value with package format.
+// can be used to print the value with package format.
 //
 // It honors the [All], [Attributes], [Concrete], [Definitions], [Docs],
 // [ErrorsAsValues], [Final], [Hidden], [InlineImports], [Optional], and [Raw]
@@ -1151,7 +1148,7 @@ func (v Value) IsClosedRecursively() bool {
 // To check whether there is a concrete default, use this method on [Value.Default].
 func (v Value) IsConcrete() bool {
 	if v.v == nil {
-		return false // any is neither concrete, not a list or struct.
+		return false // any is neither concrete, nor a list or struct.
 	}
 	w := v.v.DerefValue()
 	if b := w.Bottom(); b != nil {
@@ -1234,8 +1231,9 @@ func makeInt(v Value, x int64) Value {
 }
 
 // Len returns the number of items of the underlying value.
-// For lists it reports the capacity of the list. For structs it indicates the
-// number of fields, for bytes the number of bytes.
+// For lists it reports the number of elements, or a lower bound for open lists.
+// For bytes it reports the number of bytes, and for strings the number of runes.
+// Other kinds, including structs, result in an error.
 func (v Value) Len() Value {
 	c := lazyCtx{idx: v.idx}
 	if v.v != nil {
@@ -1337,7 +1335,7 @@ func (v Value) String() (string, error) {
 	return "", v.toErr(v.checkKind(&c, adt.StringKind))
 }
 
-// Bytes returns a byte slice if v represents a list of bytes or an error
+// Bytes returns a byte slice if v is a bytes or string value, or an error
 // otherwise.
 func (v Value) Bytes() ([]byte, error) {
 	v, _ = v.Default()
@@ -1369,7 +1367,7 @@ func (v hiddenValue) Reader() (io.Reader, error) {
 // is to mark options in context and have a single function for creating
 // a structVal.
 
-// structVal returns an structVal or an error if v is not a struct.
+// structValData returns a structValue or an error if v is not a struct.
 func (v Value) structValData(c *lazyCtx) (structValue, *adt.Bottom) {
 	return v.structValOpts(c, options{
 		omitHidden:      true,
@@ -1378,7 +1376,7 @@ func (v Value) structValData(c *lazyCtx) (structValue, *adt.Bottom) {
 	})
 }
 
-// structVal returns an structVal or an error if v is not a struct.
+// structValOpts returns a structValue or an error if v is not a struct.
 func (v Value) structValOpts(c *lazyCtx, o options) (s structValue, err *adt.Bottom) {
 	orig := v
 	v, _ = v.Default()
@@ -1491,7 +1489,7 @@ func (s *hiddenStruct) Len() int {
 	return s.structValue.Len()
 }
 
-// field reports information about the ith field, i < o.Len().
+// Field reports information about the ith field, i < s.Len().
 func (s *hiddenStruct) Field(i int) FieldInfo {
 	a := s.at(i)
 	opt := a.ArcType == adt.ArcOptional
@@ -1589,8 +1587,8 @@ func (v Value) Path() Path {
 	return Path{path: appendPath(nil, v)}
 }
 
-// Path computes the sequence of Features leading from the root to of the
-// instance to this Vertex.
+// appendPath appends the selectors leading from the root of the instance
+// to v.
 func appendPath(a []Selector, v Value) []Selector {
 	if p := v.parent(); p.v != nil {
 		a = appendPath(a, p)
@@ -1716,7 +1714,8 @@ func (v hiddenValue) Fill(x interface{}, path ...string) Value {
 // resolved as if they were defined at the path position.
 //
 // If x is a Value, it will be used as is. Otherwise, the given Go value
-// will be converted to CUE using the same rules as [Context.Encode].
+// will be converted to CUE using the same rules as [Context.Encode],
+// except that nil converts to _, as with [NilIsAny](true).
 //
 // Any reference in v referring to the value at the given path will resolve to x
 // in the newly created value. The resulting value is not validated.
@@ -1822,14 +1821,14 @@ func (v hiddenValue) Template() func(label string) Value {
 
 // Subsume reports nil when w is an instance of v or an error otherwise.
 //
-// Without options, the entire value is considered for assumption, which means
+// Without options, the entire value is considered for subsumption, which means
 // Subsume tests whether  v is a backwards compatible (newer) API version of w.
 //
-// Use the [Final] option to check subsumption if a w is known to be final, and
-// should assumed to be closed.
+// Use the [Final] option to check subsumption if w is known to be final, and
+// should be assumed to be closed.
 //
-// Use the [Raw] option to do a low-level subsumption, taking defaults into
-// account.
+// Use the [Raw] option to do a low-level subsumption, without taking defaults
+// into account.
 //
 // It honors the [Final], [Raw], and [Schema] options.
 func (v Value) Subsume(w Value, opts ...Option) error {
@@ -2186,7 +2185,8 @@ func Schema() Option {
 // For [Value.Validate] this means it returns an error if this is not the case.
 // In other cases a non-concrete value will be replaced with an error.
 //
-// It applies to [Value.Syntax], [Value.Fields], and [Value.Validate].
+// It applies to [Value.Syntax], [Value.Fields], [Value.Subsume], and
+// [Value.Validate]. For [Value.Subsume] it acts like [Final].
 func Concrete(concrete bool) Option {
 	return func(p *options) {
 		if concrete {
@@ -2351,10 +2351,11 @@ func (v Value) Validate(opts ...Option) error {
 	return v.toErrs(adt.ValidateAll(v.ctx(), v.v, cfg))
 }
 
-// Walk descends into all values of v, calling f. If f returns false, Walk
-// will not descent further. It only visits values that are part of the data
-// model, so this excludes definitions and optional, required, and hidden
-// fields.
+// Walk descends into all values of v, calling before and after for each value.
+// If before returns false for a struct or list, Walk will not descend into it,
+// nor call after for it; for any other value, the result of before is ignored.
+// It only visits values that are part of the data model, so this excludes
+// definitions and optional, required, and hidden fields.
 func (v Value) Walk(before func(Value) bool, after func(Value)) {
 	v.walk(&lazyCtx{idx: v.idx}, before, after)
 }
@@ -2483,7 +2484,7 @@ func (v Value) exprWith(c *lazyCtx) (Op, []Value) {
 
 process:
 
-	// TODO: replace appends with []Value{}. For not leave.
+	// TODO: replace appends with []Value{}. For now, leave.
 	a := []Value{}
 	op := NoOp
 	switch x := expr.(type) {

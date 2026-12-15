@@ -1,7 +1,6 @@
 // Package tool defines stateful operation types for cue commands.
 //
-// This package is only visible in cue files with a _tool.cue or _tool_test.cue
-// ending.
+// This package is only visible in cue files with a _tool.cue ending.
 //
 // CUE configuration files are not influenced by and do not influence anything
 // outside the configuration itself: they are hermetic. Tools solve

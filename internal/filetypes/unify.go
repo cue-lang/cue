@@ -259,8 +259,8 @@ func (a sval) resolve() string {
 	return a.value
 }
 
-// Aspect indices are lexical so additions and generated output remain easy to
-// audit against types.cue.
+// Aspect indices are lexical, except that aIncomplete precedes aImports,
+// so additions and generated output remain easy to audit against types.cue.
 const (
 	aAttributes = iota
 	aConstraints

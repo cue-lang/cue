@@ -61,7 +61,7 @@ type AuthConfig struct {
 	Use401InsteadOf403 bool `json:"always401"`
 }
 
-// ACL determines what endpoints an authenticated user can accesse
+// ACL determines what endpoints an authenticated user can access.
 // Both Allow and Deny hold a list of regular expressions that
 // are matched against an HTTP request formatted as a string:
 //

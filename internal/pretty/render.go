@@ -73,8 +73,8 @@ type renderer struct {
 	// mutable fields:
 
 	// col is the current column position on the current line, in
-	// visual columns (rune count of all emitted text (including
-	// indentation) since the last newline.
+	// visual columns (rune count of all emitted text, including
+	// indentation, since the last newline).
 	col int
 	// lastIndent is the indent level (in [docNest] units) of the most
 	// recent newline we emitted via r.newline. The table layer reads it
@@ -116,6 +116,11 @@ type walkState struct {
 	// rows and cells start fresh), so the "next group encountered while
 	// descending" semantics work even when the wrapped subtree's root is
 	// not literally a group node.
+	//
+	// TODO: a [docCat] copies an armed flag into both of its halves, so
+	// the first group on each branch is neutralized, not only the next
+	// group as documented here and on [docNextGroupNoop]. Either the
+	// documentation or the walkers should change.
 	nextGroupNoop bool
 }
 
@@ -486,7 +491,7 @@ func rowFlatWidth(ri rowInfo) int {
 
 // renderTableSegment renders a single sub-table with its own column
 // widths. info must have one entry per row with precomputed cell
-// widths. emitFirstSep controls whether we render the first row's Sep
+// widths. emitFirstSep controls whether we render the first row's sep
 // (true for segments after the first, so we honour the break between
 // sub-tables).
 func (r *renderer) renderTableSegment(indent int, infiniteWidth bool, rows []row, info []rowInfo, emitFirstSep bool) {
@@ -553,7 +558,7 @@ func (r *renderer) renderTableSegment(indent int, infiniteWidth bool, rows []row
 		// cell stayed flat at this segment's column maxes (sum of
 		// column maxes plus one inter-cell space per non-empty column
 		// past the first). If that fits in avail we render the segment
-		// aligned; if not, rows fall back to their MergedFirstCell.
+		// aligned; if not, rows fall back to their mergedFirstCell.
 		alignedWidth := 0
 		for c := range numCols {
 			if c > 0 && (colMaxW[c] > 0 || colCount[c] > 0) {
@@ -575,7 +580,7 @@ func (r *renderer) renderTableSegment(indent int, infiniteWidth bool, rows []row
 			continue
 		}
 		if row.docComment != nil {
-			// DocComment carries its own trailing separator (HardLine or
+			// docComment carries its own trailing separator (HardLine or
 			// BlankLine) so the blank-line-after-doc-comment case
 			// renders correctly when the node itself has NewSection.
 			r.renderInMode(indent, modeBreak, infiniteWidth, row.docComment)
@@ -594,7 +599,7 @@ func (r *renderer) renderTableSegment(indent int, infiniteWidth bool, rows []row
 		// cell 1 one level deeper than where cell 0 ended.
 		r.lastIndent = indent
 		// Merged-render path: when the segment doesn't fit aligned and
-		// this row has a MergedFirstCell, we render it in place of cells 0
+		// this row has a mergedFirstCell, we render it in place of cells 0
 		// and 1. The merged Doc folds cell 1 into cell 0's deepest Nest,
 		// so each split point inside cell 0's flat-fit decision includes
 		// cell 1. Wadler-Lindig breaks the outermost split first and only
@@ -621,11 +626,11 @@ func (r *renderer) renderTableSegment(indent int, infiniteWidth bool, rows []row
 		//
 		//   - we don't have infiniteWidth;
 		//   - the row didn't already break in measurement (ri.broken);
-		//   - AllowRowBreak is set (caller opt-in);
-		//   - the row has no MergedFirstCell (those go through the
+		//   - allowRowBreak is set (caller opt-in);
+		//   - the row has no mergedFirstCell (those go through the
 		//     merged-render path above);
-		//   - cell 1 is atomic - no Group/Table inside (this keeps `key:
-		//     {...}` hugging intact for struct/list values);
+		//   - cell 1 is atomic - it cannot break, being pure text (this
+		//     keeps `key: {...}` hugging intact for struct/list values);
 		//   - the row's total flat width exceeds avail.
 		//
 		// longestAlignedPrefix has already segmented around such rows,
@@ -829,7 +834,7 @@ func (r *renderer) longestAlignedPrefix(rows []row, avail int, infiniteWidth, fi
 	// budget AND its Doc could break; pure text running past the line
 	// is fine (e.g. a lone trailing // comment).
 	//
-	// An AllowRowBreak row whose own flat width exceeds avail is also
+	// An allowRowBreak row whose own flat width exceeds avail is also
 	// reported as not fitting, even when its cells are pure text. Such
 	// rows render via renderTableSegment's breakRow path and must form
 	// their own segment so siblings don't pad to the broken row's

@@ -43,7 +43,7 @@ func Simplify() Option {
 // commas between list elements on separate lines may be omitted. It has no
 // effect on the formatted output. An empty version string means the current
 // language version. The version must be a valid semantic version string as
-// checked by [semver.IsValid].
+// checked by [golang.org/x/mod/semver.IsValid].
 func Version(v string) Option {
 	return func(c *config) { c.languageVersion = v }
 }

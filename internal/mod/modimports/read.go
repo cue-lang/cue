@@ -150,7 +150,7 @@ func (r *importReader) readIdent() {
 }
 
 // readString reads a quoted string literal from the input.
-// If an identifier is not present, readString records a syntax error.
+// If a string literal is not present, readString records a syntax error.
 func (r *importReader) readString() {
 	switch r.nextByte(true) {
 	case '"':

@@ -29,7 +29,7 @@ import (
 // loaded Wasm instance that contains the function.
 //
 // This function is implemented as a higher-order function to solve a
-// bootstrapping issue. The user can specifies arbitrary types for the
+// bootstrapping issue. The user can specify arbitrary types for the
 // function's arguments, and these types can be arbitrary CUE types
 // defined in arbitrary places. This function is called before CUE
 // evaluation at a time where identifiers are not yet resolved. This
@@ -42,7 +42,7 @@ import (
 //
 // Additionally, resolving identifiers (and selectors) requires an
 // OpContext, and we do not have an OpContext at compile time. With
-// this higher-order design we get an appropiate OpContext when the
+// this higher-order design we get an appropriate OpContext when the
 // runtime calls the nullary builtin hence solving the bootstrapping
 // problem.
 func generateCallThatReturnsBuiltin(name string, scope adt.Value, args []string, i *instance) (adt.Expr, error) {

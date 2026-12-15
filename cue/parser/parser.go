@@ -386,7 +386,7 @@ func incChainLevel(p *parser) {
 	}
 }
 
-// Advance to the next
+// Advance to the next token.
 func (p *parser) next0() {
 	// Because of one-token look-ahead, print the previous token
 	// when tracing as it provides a more readable output. The
@@ -441,10 +441,9 @@ func (p *parser) consumeComment() (comment *ast.Comment, endline int) {
 	return
 }
 
-// Consume a group of adjacent comments, add it to the parser's
-// comments list, and return it together with the line at which
-// the last comment in the group ends. A non-comment token or n
-// empty lines terminate a comment group.
+// Consume a group of adjacent comments and return it together with
+// the line at which the last comment in the group ends. A non-comment
+// token or n empty lines terminate a comment group.
 func (p *parser) consumeCommentGroup(prevLine, n int) (comments *ast.CommentGroup, endline int) {
 	var list []*ast.Comment
 	var rel token.RelPos
@@ -469,8 +468,8 @@ func (p *parser) consumeCommentGroup(prevLine, n int) (comments *ast.CommentGrou
 	return
 }
 
-// Advance to the next non-comment  In the process, collect
-// any comment groups encountered, and refield the last lead and
+// Advance to the next non-comment token. In the process, collect
+// any comment groups encountered, and remember the last lead and
 // line comments.
 //
 // A lead comment is a comment group that starts and ends in a
@@ -632,7 +631,7 @@ func syncExpr(p *parser) {
 			// sync or if it has not reached 10 sync calls without
 			// progress. Otherwise consume at least one token to
 			// avoid an endless parser loop (it is possible that
-			// both parseOperand and parseStmt call syncStmt and
+			// both parseOperand and expectComma call syncExpr and
 			// correctly do not advance, thus the need for the
 			// invocation limit p.syncCnt).
 			if p.pos == p.syncPos && p.syncCnt < 10 {
@@ -954,7 +953,7 @@ func (p *parser) parseCallArgLabel() ast.Label {
 	return label
 }
 
-// TODO: inline this function in parseFieldList once we no longer user comment
+// TODO: inline this function in parseFieldList once we no longer use comment
 // position information in parsing.
 func (p *parser) consumeDeclComma() {
 	if p.atComma("struct literal", token.RBRACE, token.EOF) {
@@ -988,7 +987,7 @@ func (p *parser) parseFieldList() (list []ast.Decl) {
 		}
 
 		// TODO: handle next comma here, after disallowing non-colon separator
-		// and we have eliminated the need comment positions.
+		// and we have eliminated the need for comment positions.
 	}
 
 	return
@@ -1332,7 +1331,7 @@ func (p *parser) parseLabel(rhs bool) (label ast.Label, expr ast.Expr, decl ast.
 		case token.STRING, token.NULL, token.TRUE, token.FALSE, token.FUNC:
 			// Keywords that represent operands.
 
-			// Allowing keywords to be used as a labels should not interfere with
+			// Allowing keywords to be used as labels should not interfere with
 			// generating good errors: any keyword can only appear on the RHS of a
 			// field (after a ':'), whereas labels always appear on the LHS.
 
@@ -1506,10 +1505,10 @@ func (p *parser) parseComprehensionClauses() (clauses []ast.Clause, c *commentSt
 	}
 }
 
-// parseFallbackClause parses an else or fallback clause in a comprehension.
+// parseFallbackClause parses an else or otherwise clause in a comprehension.
 // It determines the appropriate keyword based on the clause composition:
-// - Single if or try clause: expects ELSE, errors on FALLBACK
-// - Everything else: expects FALLBACK, errors on ELSE
+// - Single if or try clause: expects ELSE, errors on OTHERWISE or FALLBACK
+// - Everything else: expects OTHERWISE (or legacy FALLBACK), errors on ELSE
 func (p *parser) parseFallbackClause(clauses []ast.Clause) *ast.FallbackClause {
 	if p.trace {
 		defer un(trace(p, "FallbackClause"))
@@ -2339,7 +2338,6 @@ func (p *parser) checkExpr(x ast.Expr) ast.Expr {
 	return x
 }
 
-// If lhs is set and the result is an identifier, it is not resolved.
 func (p *parser) parsePrimaryExpr() ast.Expr {
 	if p.trace {
 		defer un(trace(p, "PrimaryExpr"))
@@ -2444,7 +2442,6 @@ L:
 	return x
 }
 
-// If lhs is set and the result is an identifier, it is not resolved.
 func (p *parser) parseUnaryExpr() ast.Expr {
 	if p.trace {
 		defer un(trace(p, "UnaryExpr"))
@@ -2475,7 +2472,6 @@ func (p *parser) parseUnaryExpr() ast.Expr {
 	return p.parsePrimaryExpr()
 }
 
-// If lhs is set and the result is an identifier, it is not resolved.
 func (p *parser) parseBinaryExpr(prec1 int) ast.Expr {
 	if p.trace {
 		defer un(trace(p, "BinaryExpr"))

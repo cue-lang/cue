@@ -27,8 +27,8 @@
 // Package net provides net-related type definitions.
 //
 // The IP-related definitions can be represented as either a string or a list of
-// byte values. To allow one format over an other these types can be further
-// constraint using string or [...]. For instance,
+// byte values. To allow one format over another, these types can be further
+// constrained using string or [...]. For instance,
 //
 // 	// multicast defines a multicast IP address in string form.
 // 	multicast: net.MulticastIP & string
@@ -48,11 +48,9 @@ SplitHostPort: func(s: string) -> [...string]
 // JoinHostPort combines host and port into a network address of the
 // form "host:port". If host contains a colon, as found in literal
 // IPv6 addresses, then JoinHostPort returns "[host]:port".
-//
-// See func Dial for a description of the host and port parameters.
 JoinHostPort: func(host: #IP, port: string | bytes | int) -> string
 
-// FQDN reports whether is a valid fully qualified domain name.
+// FQDN reports whether s is a valid fully qualified domain name.
 //
 // FQDN allows only ASCII characters as prescribed by RFC 1034 (A-Z, a-z, 0-9
 // and the hyphen).
@@ -86,7 +84,7 @@ IP: validator(#IP) | (func(ip: #IP) -> bool)
 
 // IPCIDR reports whether ip is a valid IPv4 or IPv6 address with CIDR subnet notation.
 //
-// The address may be a string or list of bytes.
+// The subnet may be a string or bytes.
 IPCIDR: validator(#CIDR) | (func(ip: #CIDR) -> bool)
 
 // LoopbackIP reports whether ip is a loopback address.
@@ -125,12 +123,8 @@ ToIP4: func(ip: #IP) -> [...]
 // 16-byte representation.
 ToIP16: func(ip: #IP) -> [...]
 
-// IPString returns the string form of the IP address ip. It returns one of 4 forms:
-//
-// - "<nil>", if ip has length 0
-// - dotted decimal ("192.0.2.1"), if ip is an IPv4 or IP4-mapped IPv6 address
-// - IPv6 ("2001:db8::1"), if ip is a valid IPv6 address
-// - the hexadecimal form of ip, without punctuation, if no other cases apply
+// IPString returns the string form of the IP address ip: dotted decimal for
+// IPv4, and the RFC 5952 form for IPv6, including IPv4-mapped addresses.
 IPString: func(ip: #IP) -> string
 
 // AddIP adds a numerical offset to a given IP address.
@@ -148,7 +142,7 @@ AddIPCIDR: func(ip: #CIDR, offset: int) -> string
 // broadcast_addr is only set for IPv4 CIDRs.
 ParseCIDR: func(s: string) -> {...}
 
-// InCIDR reports whether an IP address is contained a CIDR subnet string.
+// InCIDR reports whether an IP address is contained in a CIDR subnet string.
 InCIDR: (func(cidr: #CIDR) -> validator(#IP)) | (func(ip: #IP, cidr: #CIDR) -> bool)
 
 // CompareIP compares two IP addresses and returns an integer:

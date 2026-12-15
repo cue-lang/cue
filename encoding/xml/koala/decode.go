@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package koala converts XML to and from CUE, as described in the proposal for the [koala] encoding.
+// Package koala converts XML to CUE, as described in the proposal for the [koala] encoding.
 // This encoding is inspired by the [BadgerFish] convention for translating XML to JSON.
 // It differs from this to better fit CUE syntax, (as "$" and "@" are special characters),
 // and for improved readability, as described in the koala proposal.
@@ -90,7 +90,7 @@ var predefinedNamespaces = map[string]string{
 	"xmlns": "http://www.w3.org/2000/xmlns/",
 }
 
-// The prefix used to model the inner text content within an XML element.
+// The field name used to model the inner text content within an XML element.
 const contentAttribute string = "$$"
 
 // The prefix used to model each attribute of an XML element.

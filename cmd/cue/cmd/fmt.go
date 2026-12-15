@@ -64,7 +64,7 @@ Examples:
   cue fmt -
 
   # Fail with a diff if a subset of packages needs formatting
-  cue fmt --diff ./foo/...
+  cue fmt --check --diff ./foo/...
 
   # Fail with a list of files if any CUE file in a whole repository needs formatting
   cue fmt --check --files .

@@ -67,7 +67,7 @@ func Files(cfg *Config, r adt.Runtime, pkgID string, files ...*ast.File) (*adt.V
 
 // Instance compiles the given instance.
 //
-// Files may return a completed parse even if it has errors.
+// Instance may return a compiled vertex even if there are errors.
 func Instance(cfg *Config, r adt.Runtime, inst *build.Instance) (*adt.Vertex, errors.Error) {
 	c := newCompiler(cfg, inst, r)
 
@@ -79,7 +79,7 @@ func Instance(cfg *Config, r adt.Runtime, inst *build.Instance) (*adt.Vertex, er
 	return v, nil
 }
 
-// Expr compiles the given expression into a conjunct. The pkgID must be a
+// Expr compiles the given expression into a conjunct. The pkgPath must be a
 // unique identifier for a package in a module, for instance as obtained from
 // build.Instance.ID.
 func Expr(cfg *Config, r adt.Runtime, pkgPath string, x ast.Expr) (adt.Conjunct, errors.Error) {
@@ -173,7 +173,7 @@ func (c *compiler) path() []string {
 
 type frame struct {
 	label labeler  // path name leading to this frame.
-	scope ast.Node // *ast.File or *ast.Struct
+	scope ast.Node // *ast.File or *ast.StructLit
 	field ast.Decl
 	// scope   map[ast.Node]bool
 	upCount int32 // 1 for field, 0 for embedding.
@@ -766,11 +766,8 @@ func (c *compiler) markAlias(d ast.Decl) {
 			c.insertAlias(a.Ident, e)
 		}
 
-		// Register postfix aliases for regular fields (not pattern constraints)
-		// Pattern constraints register aliases in value scope only
-		// Regular field: register in parent scope
-		// Store the Field in the label so we can find it later
-		// Skip _ (blank identifier)
+		// Register the field alias X or V of a postfix alias in the
+		// enclosing scope, skipping _.
 		if a := x.Alias; a != nil && isNonBlank(a.Field) {
 			c.insertAlias(a.Field, aliasEntry{source: a})
 		}
@@ -844,8 +841,8 @@ func (c *compiler) decl(d ast.Decl) adt.Decl {
 				elem = a.Expr
 			}
 
-			// For postfix aliases, use the Field identifier (X or V)
-			// For dual form ~(K,V), we use V as the primary label
+			// For the dual form ~(K,V), the label alias K names the matched
+			// label.
 			if a := x.Alias; a != nil && isNonBlank(a.Label) {
 				label = c.label(a.Label)
 			}
@@ -1384,10 +1381,10 @@ func (c *compiler) expr(expr ast.Expr) adt.Expr {
 
 	case *ast.SelectorExpr:
 		x := c.expr(n.X)
-		// TODO: check if x is an ImportReference, and if so, check if it a
-		// standard library, look up the builtin, and check its version. The
-		// index of standard libraries is available in c.index, which is really
-		// an adt.Runtime under the hood.
+		// TODO: check if x is an ImportReference, and if so, check if it is a
+		// standard library package, look up the builtin, and check its
+		// version. The index of standard libraries is available in c.index,
+		// which is really an adt.Runtime under the hood.
 		return &adt.SelectorExpr{
 			Src: n,
 			X:   x,
@@ -1576,9 +1573,7 @@ func (c *compiler) expr(expr ast.Expr) adt.Expr {
 			default:
 				// NOTE: as the parser already enforces correct use of ?, this
 				// can only happen if a user builds an incorrect AST
-				// programmatically. We do not generate errors for invalid
-				// references as this just leads to distracting additional error
-				// messages.
+				// programmatically.
 				return c.errf(n, "optional marker (?) can only be used on references")
 			}
 		default:

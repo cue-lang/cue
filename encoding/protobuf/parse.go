@@ -97,7 +97,7 @@ func (s *Extractor) parse(filename string, src interface{}) (p *protoConverter, 
 			if x.Name == "go_package" {
 				str, err := strconv.Unquote(x.Constant.SourceRepresentation())
 				if err != nil {
-					p.failf(x.Position, "unquoting package filed: %v", err)
+					p.failf(x.Position, "unquoting package field: %v", err)
 				}
 				split := strings.Split(str, ";")
 				switch {
@@ -320,7 +320,7 @@ func (p *protoConverter) resolve(pos scanner.Position, name string, options []*p
 // If the name is package-qualified, for this package, we trim the package prefix before searching.
 // If the name is dotted, we split the name and look for the first segment in the nearest lexical scope.
 // If the name is not found, we fail (panic with error).
-// scopes is a list of scopes to search, starting from the nearest scope;
+// scopes is ordered from outermost to nearest, and the nearest is searched first;
 // to limit the search to a specific scope, pass that scope alone.
 func (p *protoConverter) resolveUsingScopes(pos scanner.Position, name string, scopes []map[string]mapping) ast.Expr {
 	for i := 0; i < len(name); i++ {

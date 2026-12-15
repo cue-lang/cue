@@ -16,7 +16,7 @@ package jsonschema
 
 // TODO:
 // - replace converter from YAML to CUE to CUE (schema) to CUE.
-// - define OpenAPI definitions als CUE.
+// - define OpenAPI definitions as CUE.
 
 import (
 	"fmt"
@@ -114,7 +114,7 @@ type definedSchema struct {
 	comment *ast.CommentGroup
 }
 
-// addImport registers
+// addImport returns an identifier for an import of pkg, positioned at n.
 func (d *decoder) addImport(n cue.Value, pkg string) *ast.Ident {
 	spec := ast.NewImport(nil, pkg)
 	info, err := astutil.ParseImportSpec(spec)
@@ -694,7 +694,7 @@ type schemaInfo struct {
 	title       string
 	description string
 
-	// id holds the absolute URI of the schema if has a $id field .
+	// id holds the absolute URI of the schema if it has a $id field.
 	// It's the base URI for $ref or nested $id fields.
 	id         *url.URL
 	deprecated bool
@@ -772,7 +772,7 @@ const allTypes = cue.BoolKind |
 // finalize constructs CUE syntax from the collected constraints.
 func (s *state) finalize() (e ast.Expr) {
 	if s.allowedTypes == 0 {
-		// Nothing is possible. This isn't a necessarily a problem, as
+		// Nothing is possible. This isn't necessarily a problem, as
 		// we might be inside an allOf or oneOf with other valid constraints.
 		return s.disallowed()
 	}
@@ -864,7 +864,7 @@ func (s *state) finalize() (e ast.Expr) {
 		// already implied by s.all. As we've already checked that
 		// s.allowedTypes is non-zero (so we know that
 		// it's not bottom) and we need _some_ expression
-		// to be part of the subequent syntax, we use top.
+		// to be part of the subsequent syntax, we use top.
 		e = top()
 	} else {
 		e = ast.NewBinExpr(token.AND, conjuncts...)
@@ -997,13 +997,13 @@ func (s0 *state) schemaState(n cue.Value, types cue.Kind, init func(*state)) (ex
 		for _, f := range fields {
 			key, value := f.key, f.value
 			if pass == 0 && key == "$ref" {
-				// Before 2019-19, keywords alongside $ref are ignored so keep
+				// Before 2019-09, keywords alongside $ref are ignored so keep
 				// track of whether we've seen any non-$ref keywords so we can
 				// ignore those keywords. This could apply even when the schema
-				// is >=2019-19 because $schema could be used to change the version.
+				// is >=2019-09 because $schema could be used to change the version.
 				s.hasRefKeyword = true
 			}
-			// Convert each constraint into a either a value or a functor.
+			// Convert each constraint into either a value or a functor.
 			c := constraintMap[key]
 			if c == nil {
 				if strings.HasPrefix(key, "x-") {
@@ -1092,7 +1092,7 @@ func (s *state) warnUnrecognizedKeyword(key string, n cue.Value, msg string, arg
 }
 
 // maybeDefine checks whether we might need a definition
-// for n given its actual schema syntax expression. If
+// for s.pos given its actual schema syntax expression. If
 // it does, it creates the definition as appropriate and returns
 // an expression that refers to that definition; if not,
 // it just returns expr itself.
@@ -1247,8 +1247,9 @@ func (s *state) constValue(n cue.Value) ast.Expr {
 }
 
 // constValueKind reports the kind of values that [state.constValue] accepts
-// for n. Numbers are rendered as bounds, which match by mathematical value, so
-// a number admits both ints and floats regardless of how it is written.
+// for n. Numbers are rendered as a == comparison or a pair of bounds, which
+// match by mathematical value, so a number admits both ints and floats
+// regardless of how it is written.
 func constValueKind(n cue.Value) cue.Kind {
 	k := n.Kind()
 	if k&cue.NumberKind != 0 {
@@ -1257,11 +1258,7 @@ func constValueKind(n cue.Value) cue.Kind {
 	return k
 }
 
-// processMap processes a yaml node, expanding merges.
-//
-// TODO: in some cases we can translate merges into CUE embeddings.
-// This may also prevent exponential blow-up (as may happen when
-// converting YAML to JSON).
+// processMap calls f for each regular field of n.
 func (s *state) processMap(n cue.Value, f func(key string, n cue.Value)) {
 	// TODO: intercept references to allow for optimized performance.
 	for i, _ := n.Fields(); i.Next(); {

@@ -96,7 +96,7 @@ func FloatExpr(pos token.Pos, value string, explicitTag bool) (ast.Expr, error) 
 	if explicitTag && !strings.ContainsAny(value, ".eEiInN") {
 		// TODO: number(v) when we have conversions
 		//
-		// TODO(mvdan): would it be better to do turn `!!float 123` into `123.0`
+		// TODO(mvdan): would it be better to turn `!!float 123` into `123.0`
 		// rather than `number & 123`? Note that `float & 123` is an error.
 		return &ast.BinaryExpr{
 			X:     &ast.Ident{NamePos: pos, Name: "number"},

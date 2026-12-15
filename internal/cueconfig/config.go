@@ -17,7 +17,7 @@ import (
 	"cuelang.org/go/internal/robustio"
 )
 
-// Logins holds the login information as stored in $CUE_CONFIG_DIR/logins.cue.
+// Logins holds the login information as stored in $CUE_CONFIG_DIR/logins.json.
 type Logins struct {
 	// TODO: perhaps add a version string to simplify making changes in the future
 
@@ -215,10 +215,6 @@ func RegistryOAuthConfig(host modresolve.Host) oauth2.Config {
 // The encrypted form of logins.json can be logins.json.enc, for example.
 // If a user has an existing logins.json file and encryption is available,
 // we should replace the file with logins.json.enc transparently.
-
-// TODO: When running "cue login", try to prevent overwriting concurrent changes
-// when writing to the file on disk. For example, grab a lock, or check if the size
-// changed between reading and writing the file.
 
 func TokenFromLogin(login RegistryLogin) *oauth2.Token {
 	return &oauth2.Token{

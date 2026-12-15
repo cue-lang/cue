@@ -73,7 +73,8 @@ type rewriteFunc func(*ast.File) (file *ast.File, err error)
 
 func (i *Decoder) Filename() string { return i.filename }
 
-// Interpretation returns the current interpretation detected by Detect.
+// Interpretation returns the interpretation requested by the file or,
+// for [build.Auto], detected by [Detect].
 func (i *Decoder) Interpretation() build.Interpretation {
 	return i.interpretation
 }
@@ -311,9 +312,9 @@ type Config struct {
 	TargetLanguageVersion string
 }
 
-// NewDecoder returns a stream of non-rooted data expressions. The encoding
-// type of f must be a data type, but does not have to be an encoding that
-// can stream. stdin is used in case the file is "-".
+// NewDecoder returns a stream of non-rooted data expressions, or of whole
+// files for encodings such as CUE and Protobuf. The encoding of f does not
+// have to be an encoding that can stream. stdin is used in case the file is "-".
 //
 // NewDecoder may set f.Source to the raw bytes it reads, so that callers
 // can recover them without re-reading from disk. f must not be used
@@ -386,7 +387,7 @@ func NewDecoder(ctx *cue.Context, f *build.File, cfg *Config) *Decoder {
 	}
 
 	// Binary encodings should not be treated as UTF-8, so read directly from the file.
-	// Other encodings are interepted as UTF-8 with an optional BOM prefix.
+	// Other encodings are interpreted as UTF-8 with an optional BOM prefix.
 	//
 	// The built-in binary encoding bypasses the transform; a dynamically
 	// registered encoding bypasses it when it declared itself binary (see
@@ -613,12 +614,12 @@ func boolTagsForFile(f *build.File, interp build.Interpretation) map[string]bool
 	if len(defaultTags) == 0 {
 		return f.BoolTags
 	}
-	// We _could_ probably mutate f.Tags directly, but that doesn't
+	// We _could_ probably mutate f.BoolTags directly, but that doesn't
 	// seem quite right as it's been passed in from outside of internal/encoding.
 	// So go the extra mile and make a new map.
 
 	// Set values for tags that have a default value but aren't
-	// present in f.Tags.
+	// present in f.BoolTags.
 	var tags map[string]bool
 	for tag, val := range defaultTags {
 		if _, ok := f.BoolTags[tag]; ok {
@@ -725,7 +726,7 @@ func (v *validator) validate(n ast.Node) bool {
 		case token.MUL:
 			check(n, i.KeepDefaults, "default values", true)
 		case token.SUB, token.ADD:
-			// The parser represents negative numbers as an unary expression.
+			// The parser represents negative numbers as a unary expression.
 			// Allow one `-` or `+`.
 			_, ok := x.X.(*ast.BasicLit)
 			check(n, constraints, "expressions", !ok)

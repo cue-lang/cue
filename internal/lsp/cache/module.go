@@ -292,7 +292,7 @@ func (m *Module) EnsurePackage(ip ast.ImportPath, dirUris []protocol.DocumentURI
 // within this module that would include the given import path's
 // package's files due to the ancestor-import mechanism. The
 // ancestor-import mechanism is not available for the "old module"
-// system, so only call this unless you know the import path
+// system, so do not call this unless you know the import path
 // corresponds to the new module system.
 //
 // This method only returns existing packages; it does not create any
@@ -392,7 +392,7 @@ func (m *Module) activeFilesAndDirs(files map[protocol.DocumentURI][]packageOrMo
 // loadAllCuePackages looks for all regular cue files within the module's
 // root directory and if they're not already loaded, it attempts to
 // load them. Note that it ignores files with no package declaration;
-// it does not (currently) treat load them as standalone files.
+// it does not (currently) treat them as standalone files.
 func (m *Module) loadAllCuePackages() {
 	activeFiles, _ := m.workspace.activeFilesAndDirs()
 
@@ -469,7 +469,7 @@ func normalizeImportPath(pkg *modpkgload.Package) ast.ImportPath {
 }
 
 // moduleRootURI determines the URI for the package's module root
-// (i.e. the URI of the directory that contains the mod.cue
+// (i.e. the URI of the directory that contains the cue.mod
 // directory). This function will panic if pkg is stdlib.
 func moduleRootURI(pkg *modpkgload.Package) protocol.DocumentURI {
 	modRoot := pkg.ModRoot()

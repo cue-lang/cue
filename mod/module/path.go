@@ -54,7 +54,7 @@ func firstPathOK(r rune) bool {
 }
 
 // modPathOK reports whether r can appear in a module path element.
-// Paths can be ASCII letters, ASCII digits, and limited ASCII punctuation: - . _ and ~.
+// Paths can be lower case ASCII letters, ASCII digits, and limited ASCII punctuation: - . and _.
 func modPathOK(r rune) bool {
 	if r < utf8.RuneSelf {
 		return r == '-' || r == '.' || r == '_' ||
@@ -66,7 +66,7 @@ func modPathOK(r rune) bool {
 
 // importPathOK reports whether r can appear in a package import path element.
 //
-// Import paths are intermediate between module paths and file paths: we allow
+// Import paths are intermediate between module paths and file paths: we
 // disallow characters that would be confusing or ambiguous as arguments to
 // 'go get' (such as '@' and ' ' ), but allow certain characters that are
 // otherwise-unambiguous on the command line and historically used for some
@@ -186,9 +186,8 @@ func CheckPath(mpath string) (err error) {
 // The path part must not begin with nor end in a slash.
 //
 // A valid path element is a non-empty string made up of
-// lower case ASCII letters, ASCII digits, and limited ASCII punctuation: - . and _
-// Punctuation characters may not be adjacent and must be between non-punctuation
-// characters.
+// ASCII letters, ASCII digits, and limited ASCII punctuation: - . _ + and ~.
+// It must not end in a dot.
 //
 // The element prefix up to the first dot must not be a reserved file name
 // on Windows, regardless of case (CON, com1, NuL, and so on).

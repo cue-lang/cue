@@ -220,7 +220,7 @@ func (e *Encoder) header(s *encSection) (string, error) {
 		subsection := quoted && i == last
 		// Within the quotes, the escapes protect every byte but a line
 		// break.
-		if subsection && strings.ContainsAny(name, "\r\n") || !subsection && !e.plainSegment(name) {
+		if (subsection && strings.ContainsAny(name, "\r\n")) || (!subsection && !e.plainSegment(name)) {
 			return "", errorf(s.v, s.path, "section", "its header would not decode back to it", "")
 		}
 		keys[i] = e.cfg.sectionKey(name, subsection)

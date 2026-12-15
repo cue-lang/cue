@@ -128,18 +128,18 @@ const (
 )
 
 // Init prepares the scanner s to tokenize the text src by setting the
-// scanner at the beginning of src. The scanner uses the file set file
+// scanner at the beginning of src. The scanner uses file
 // for position information and it adds line information for each line.
 // It is ok to re-use the same file when re-scanning the same file as
 // line information which is already present is ignored. Init causes a
 // panic if the file size does not match the src size.
 //
-// Calls to Scan will invoke the error handler err if they encounter a
-// syntax error and err is not nil. Also, for each error encountered,
+// Calls to Scan will invoke the error handler eh if they encounter a
+// syntax error and eh is not nil. Also, for each error encountered,
 // the Scanner field ErrorCount is incremented by one. The mode parameter
 // determines how comments are handled.
 //
-// Note that Init may call err if there is an error in the first character
+// Note that Init may call eh if there is an error in the first character
 // of the file.
 func (s *Scanner) Init(file *token.File, src []byte, eh ErrorHandler, mode Mode) {
 	// Explicitly initialize all fields since a scanner may be reused.
@@ -644,7 +644,7 @@ func stripCR(b []byte) []byte {
 	return c[:i]
 }
 
-// scanAttribute scans aa full attribute of the form @foo(str). An attribute
+// scanAttribute scans a full attribute of the form @foo(str). An attribute
 // is a lexical entry and as such whitespace is treated as normal characters
 // within the attribute.
 func (s *Scanner) scanAttribute() (tok token.Token, lit string) {
@@ -721,12 +721,8 @@ func (s *Scanner) skipWhitespace(inc int) {
 	}
 }
 
-// Helper functions for scanning multi-byte tokens such as >> += >>= .
-// Different routines recognize different length tok_i based on matches
-// of ch_i. If a token ends in '=', the result is tok1 or tok3
-// respectively. Otherwise, the result is tok0 if there was no other
-// matching character, or tok2 if the matching character was ch2.
-
+// switch2 scans a token which may be followed by '=', such as += or >=.
+// The result is tok1 if the next character is '=', and tok0 otherwise.
 func (s *Scanner) switch2(tok0, tok1 token.Token) token.Token {
 	if s.ch == '=' {
 		s.next()
@@ -745,7 +741,7 @@ func (s *Scanner) popInterpolation() quoteInfo {
 // It should be called when the final parenthesis (RPAREN) of an expression
 // inside a string interpolation has been consumed, and returns
 // the next literal segment of the interpolation string, including
-// the closing parenthesis, and possible the opening parenthesis
+// the closing parenthesis, and possibly the opening parenthesis
 // of the next interpolation expression if there is one.
 func (s *Scanner) ResumeInterpolation() string {
 	s.quoteRuns = s.quoteRuns[:0]
@@ -788,7 +784,7 @@ func (s *hiddenScanner) QuoteRuns() []token.Pos {
 // and its literal string if applicable. The source end is indicated by
 // EOF.
 //
-// If the returned token is a literal (IDENT, INT, FLOAT, IMAG, CHAR,
+// If the returned token is a literal (IDENT, INT, FLOAT,
 // STRING, INTERPOLATION) or COMMENT or ATTRIBUTE, the literal
 // string has the corresponding value, but see below for more
 // information on INTERPOLATION.
@@ -797,7 +793,7 @@ func (s *hiddenScanner) QuoteRuns() []token.Pos {
 //
 // If the returned token is Comma, the corresponding
 // literal string is "," if the comma was present in the source,
-// and "\n" if the semicolon was inserted because of a newline or
+// and "\n" if the comma was inserted because of a newline or
 // at EOF.
 //
 // If the returned token is ILLEGAL, the literal string is the
@@ -812,9 +808,8 @@ func (s *hiddenScanner) QuoteRuns() []token.Pos {
 // must check the scanner's ErrorCount or the number of calls
 // of the error handler, if there was one installed.
 //
-// Scan adds line information to the file added to the file
-// set with Init. Token positions are relative to that file
-// and thus relative to the file set.
+// Scan adds line information to the file passed to Init.
+// Token positions are relative to that file.
 //
 // # String Interpolations
 //
@@ -842,11 +837,10 @@ func (s *hiddenScanner) QuoteRuns() []token.Pos {
 //
 //	INTERPOLATION `#"a\#(`
 //	LPAREN
-//	IDENT `b`
-//	LPAREN
 //	IDENT `foo`
 //	LPAREN
 //	INTERPOLATION `"c \(`
+//	LPAREN
 //	IDENT `d`
 //	RPAREN
 //	ResumeInterpolation -> `)"`

@@ -60,8 +60,9 @@ func SetComments(n Node, cgs []*CommentGroup) {
 // DocComments reports "// c" for b, and nothing for a.
 //
 // The result is only accurate after [ResolveComments] has run for the
-// enclosing (sub)tree; [parser.ParseFile] and [parser.ParseExpr] do
-// so automatically when [parser.ParseComments] is set.
+// enclosing (sub)tree; [cuelang.org/go/cue/parser.ParseFile] and
+// [cuelang.org/go/cue/parser.ParseExpr] do so automatically when
+// [cuelang.org/go/cue/parser.ParseComments] is set.
 func DocComments(n Node) []*CommentGroup {
 	c := n.commentInfo()
 	if c == nil {

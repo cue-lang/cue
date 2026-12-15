@@ -764,7 +764,7 @@ func (e *exporter) markLetDecls(decls []ast.Decl, topLevel bool) {
 	}
 }
 
-// prepareAliasField creates an aliased ast.Field. It is done so before
+// prepareAliasedField creates an aliased ast.Field. It is done so before
 // recursively processing any of the fields so that a processed field that
 // occurs earlier in a struct can already refer to it.
 //
@@ -904,7 +904,7 @@ func (e *exporter) lookupLetAlias(x *ast.LetClause) (*ast.LetClause, int) {
 	return nil, -1
 }
 
-// resolveLet actually parses the let expression.
+// resolveLet exports a reference to a let expression.
 // If there was no recorded let expression, it expands the expression in place.
 func (e *exporter) resolveLet(env *adt.Environment, x *adt.LetReference) ast.Expr {
 	letClause, _ := x.Src.Node.(*ast.LetClause)

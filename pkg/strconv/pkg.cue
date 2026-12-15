@@ -96,15 +96,15 @@ ParseUint: func(s: string, base: int, bitSize: int) -> int
 // If bitSize is negative, an error is returned.
 ParseInt: func(s: string, base: int, bitSize: int) -> int
 
-// Atoi is equivalent to ParseInt(s, 10, 0), converted to type int.
+// Atoi is equivalent to ParseInt(s, 10, 0).
 Atoi: func(s: string) -> int
 
 // FormatFloat converts the floating-point number f to a string,
-// according to the format fmt and precision prec. It rounds the
+// according to the format fmtVal and precision prec. It rounds the
 // result assuming that the original was obtained from a floating-point
 // value of bitSize bits (32 for float32, 64 for float64).
 //
-// The format fmt is a string or integer: one of
+// The format fmtVal is a string or integer: one of
 // "b" (-ddddp±ddd, a binary exponent),
 // "e" (-d.dddde±dd, a decimal exponent),
 // "E" (-d.ddddE±dd, a decimal exponent),

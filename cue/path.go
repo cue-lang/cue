@@ -193,9 +193,9 @@ func (sel Selector) Unquoted() string {
 	panic(fmt.Sprintf("unreachable %T", sel.sel))
 }
 
-// IsConstraint reports whether s is optional or a pattern constraint.
-// Fields that are constraints are considered non-existing and their
-// values may be erroneous for a configuration to be valid..
+// IsConstraint reports whether sel is an optional, required, or pattern
+// constraint. Fields that are constraints are considered non-existing and their
+// values may be erroneous for a configuration to be valid.
 func (sel Selector) IsConstraint() bool {
 	return sel.Type().ConstraintType() != 0
 }
@@ -203,13 +203,14 @@ func (sel Selector) IsConstraint() bool {
 // IsString reports whether sel represents an optional, required, or regular
 // member field.
 func (sel Selector) IsString() bool {
-	// TODO: consider deprecating this method. It is a bit wonkey now.
+	// TODO: consider deprecating this method. It is a bit wonky now.
 	t := sel.Type()
 	t &^= OptionalConstraint | RequiredConstraint
 	return t == StringLabel
 }
 
-// IsDefinition reports whether sel is a non-hidden definition and non-constraint label type.
+// IsDefinition reports whether sel is a definition, hidden or not, regardless
+// of whether it is a constraint.
 func (sel Selector) IsDefinition() bool {
 	return sel.Type().IsDefinition()
 }
@@ -233,9 +234,10 @@ func (sel Selector) ConstraintType() SelectorType {
 // It returns -1 if sel sorts before other, 0 if they are equal,
 // and +1 if sel sorts after other.
 //
-// Selectors are ordered first by their [SelectorType.LabelType],
-// then by their [SelectorType.ConstraintType],
-// then by the value within the same [Selector.Type].
+// Selectors are ordered first by kind: regular fields, definitions,
+// hidden fields and hidden definitions, indices, [AnyString] and [AnyIndex],
+// and pattern constraints. Selectors of the same kind are then ordered
+// by their [SelectorType.ConstraintType], then by value.
 func (sel Selector) Compare(other Selector) int {
 	return compareSel(sel.sel, other.sel)
 }
@@ -305,7 +307,7 @@ type selector interface {
 	isConstraint() bool
 }
 
-// A Path is series of selectors to query a CUE value.
+// A Path is a series of selectors to query a CUE value.
 // The zero value corresponds to an empty path.
 type Path struct {
 	path []Selector
@@ -318,7 +320,7 @@ func MakePath(selectors ...Selector) Path {
 	return Path{path: selectors}
 }
 
-// pathToString is a utility function for creating debugging info.
+// pathToStrings is a utility function for creating debugging info.
 //
 // TODO: share this with the copies in encoding/jsonschema, encoding/openapi
 // and tools/flow, for example as an exported method or an internal helper.
@@ -358,7 +360,7 @@ func (p Path) Append(sel ...Selector) Path {
 // a string literal.
 //
 // A path may not contain hidden fields. To create a path with hidden fields,
-// use MakePath and Ident.
+// use [MakePath] and [Hid].
 func ParsePath(s string) Path {
 	if s == "" {
 		return Path{}
@@ -586,7 +588,7 @@ type scopedSelector struct {
 	name, pkg string
 }
 
-// String returns the CUE representation of the definition.
+// String returns the CUE representation of the hidden label.
 func (s scopedSelector) String() string {
 	return s.name
 }
@@ -692,7 +694,7 @@ func (s anySelector) isConstraint() bool { return true }
 func (s anySelector) labelType() SelectorType {
 	// FeatureTypes are numbered sequentially. SelectorType is a bitmap. As they
 	// are defined in the same order, we can go from FeatureType to SelectorType
-	// by left shifting. As valid FeatureTypes starts at 1, we need to end with
+	// by left shifting. As valid FeatureTypes start at 1, we need to end with
 	// a final right shift.
 	return SelectorType((1 << adt.Feature(s).Typ()) >> 1)
 }
@@ -869,9 +871,9 @@ func compareSel(a, b selector) int {
 	return 0
 }
 
-// selectorOrd maps a selector to its sort position by label type.
-// The ordering follows Selector.String: regular fields, then definitions,
-// then hidden fields, then indices, then pattern-like selectors.
+// selectorOrd maps a selector to its sort position by kind:
+// regular fields, then definitions, then hidden fields, then indices,
+// then pattern-like selectors.
 func selectorOrd(s selector) int {
 	switch s.(type) {
 	case stringSelector:

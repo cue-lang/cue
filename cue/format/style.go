@@ -58,8 +58,8 @@ import (
 //
 // [ASTStyle.ClearPositions] and [ASTStyle.ClearComments] wipe, respectively,
 // every relative-position layout hint and every comment from the tree.
-// They run first, before the rewrites above, so the remaining passes see
-// a clean slate.
+// They run after Labels and before the other rewrites, so the remaining
+// passes see a clean slate.
 //
 // # RelPos heuristics
 //
@@ -150,6 +150,7 @@ type ASTStyle struct {
 	//   - the StructLit has exactly one element, and that element is
 	//     itself an [*ast.Field];
 	//   - the outer Field has no attributes;
+	//   - the outer Field has no doc comments;
 	//   - the inner Field has no attributes;
 	//   - the inner Field has no comments;
 	//   - the StructLit itself has no comments.
@@ -168,7 +169,8 @@ type ASTStyle struct {
 	// Ellipsis defers and merges `...` / `[string]: _` / `[_]: _`
 	// patterns within each struct body. We remove the intermediate
 	// patterns and append a single fresh [*ast.Ellipsis] at the end of
-	// the body, carrying the comments of the last removed marker.
+	// the body, carrying the comments of every removed marker, in source
+	// order.
 	Ellipsis bool
 
 	// ClearPositions discards every relative-position layout hint in the
@@ -177,9 +179,9 @@ type ASTStyle struct {
 	// treats the node as programmatic and lays it out using its
 	// width-driven heuristics rather than reproducing an authored layout.
 	//
-	// It runs before the other passes, so it composes with RelPos: enable
-	// both to wipe any authored layout and then apply the house style
-	// afresh.
+	// It runs after Labels and before the other passes, so it composes
+	// with RelPos: enable both to wipe any authored layout and then apply
+	// the house style afresh.
 	ClearPositions bool
 
 	// ClearComments removes every comment in the tree, including the

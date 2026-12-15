@@ -26,7 +26,7 @@ package openapi
 	selfContained: bool | *false
 
 	// expandReferences replaces references with actual objects when generating
-	// OpenAPI Schema. It is an error for an CUE value to refer to itself
+	// OpenAPI Schema. It is an error for a CUE value to refer to itself
 	// if this option is used.
 	expandReferences: bool | *false
 }

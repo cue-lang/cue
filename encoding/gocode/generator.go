@@ -30,7 +30,7 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// Config defines options for generation Go code.
+// Config defines options for generating Go code.
 type Config struct {
 	// Prefix is used as a prefix to all generated variables. It defaults to
 	// cuegen.
@@ -56,7 +56,7 @@ const defaultPrefix = "cuegen"
 // given package.
 //
 // Generate converts top-level declarations to corresponding Go code. By default,
-// it will only generate validation functions of methods for exported top-level
+// it will only generate validation functions or methods for exported top-level
 // declarations. The behavior can be altered with the @go attribute.
 //
 // The go attribute has the following form @go(<name>{,<option>}), where option
@@ -71,7 +71,7 @@ const defaultPrefix = "cuegen"
 //	                 name of the field.
 //	validate=<name>  Alternative name for the validation function or method
 //	                 Setting this to the empty string disables generation.
-//	complete=<name>  Alternative name for the validation function or method.
+//	complete=<name>  Alternative name for the complete function or method.
 //	                 Setting this to the empty string disables generation.
 //	func             Generate as a function instead of a method.
 //
@@ -85,7 +85,7 @@ const defaultPrefix = "cuegen"
 // code even if the user defines a Go type in the attribute that does not
 // exist.
 //
-// If a field selected for generation and the go name matches that the name of
+// If a field is selected for generation and the go name matches the name of
 // the Go type, the corresponding validate and complete code are generated as
 // methods by default. If not, it will be generated as a function. The default
 // function name is the default operation name with the Go name as a suffix.

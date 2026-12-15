@@ -42,7 +42,7 @@ type tagger struct {
 	// tagMap holds true for all the tags in cfg.Tags that
 	// are not associated with a value.
 	tagMap map[string]bool
-	// tags keeps a record of all the @tag attibutes found in files.
+	// tags keeps a record of all the @tag attributes found in files.
 	tags []*tag // tags found in files
 	// replacements maps each field value replaced by injecting a tag value
 	// to its field, so that references can be pointed at the final value.
@@ -50,7 +50,7 @@ type tagger struct {
 
 	// mu guards the usedTags map.
 	mu sync.Mutex
-	// usedTags keeps a record of all the tag attributes found in files.
+	// usedTags records the tag keys referenced by @if attributes.
 	usedTags map[string]bool
 }
 

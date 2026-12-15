@@ -28,7 +28,7 @@ import (
 
 // Extract converts OpenAPI definitions to an equivalent CUE representation.
 //
-// It currently only converts entries in #/components/schema and extracts some
+// It currently only converts entries in #/components/schemas and extracts some
 // meta data.
 //
 // The result can be converted to a [cue.Value] via [cue.Context.BuildFile].
@@ -124,7 +124,7 @@ func Extract(data cue.InstanceOrValue, c *Config) (*ast.File, error) {
 	if info := v.LookupPath(cue.MakePath(cue.Str("info"))); info.Exists() {
 		decls := []interface{}{}
 		if st, ok := info.Syntax().(*ast.StructLit); ok {
-			// Remove title.
+			// Make title and version defaults.
 			for _, d := range st.Elts {
 				if f, ok := d.(*ast.Field); ok {
 					switch name, _, _ := ast.LabelName(f.Label); name {

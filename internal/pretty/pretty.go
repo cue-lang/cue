@@ -45,7 +45,9 @@ type Config struct {
 	Width int
 
 	// Prefix is a verbatim string emitted at the start of every line,
-	// before any indentation. It counts towards the line width.
+	// before any indentation, except for blank lines and for the lines
+	// of a multi-line literal which are emitted verbatim. It counts
+	// towards the line width.
 	Prefix string
 }
 

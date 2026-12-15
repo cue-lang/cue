@@ -28,15 +28,14 @@ func (ld *loader) queryImport(ctx context.Context, pkgPath string, rs *modrequir
 		// in the build list.
 		//
 		// Moreover, the import path is reserved for the standard library, so
-		// QueryPattern cannot possibly find a module containing this package.
+		// no module can provide this package.
 		//
-		// Instead of trying QueryPattern, report an ImportMissingError immediately.
+		// Instead of querying the registry, report an ImportMissingError immediately.
 		return nil, false, &modpkgload.ImportMissingError{Path: pkgPath}
 	}
 
-	// Look up module containing the package, for addition to the build list.
-	// Goal is to determine the module, download it to dir,
-	// and return m, dir, ImportMissingError.
+	// Look up the candidate modules which may contain the package,
+	// for addition to the build list.
 
 	// TODO this should probably be a non-debug log message.
 	logf("cue: finding module for package %s", pkgPath)

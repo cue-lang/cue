@@ -46,7 +46,7 @@ import (
 // The verbs support the following flags:
 //
 //	#    print as schema and include definitions.
-//	     The result is printed as a self-contained file, instead of an the
+//	     The result is printed as a self-contained file, instead of the
 //	     expression format.
 //	+    evaluate: resolve defaults and error on incomplete errors
 //
@@ -59,7 +59,7 @@ import (
 // If the value kind corresponds to one of the following Go types, the
 // usual Go formatting verbs for that type can be used:
 //
-//	Int:          b,d,o,O,q,x,X
+//	Int:          b,d,o,O,x,X
 //	Float:        f,e,E,g,G
 //	String/Bytes: s,q,x,X
 //

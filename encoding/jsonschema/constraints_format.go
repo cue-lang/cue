@@ -89,7 +89,7 @@ func constraintFormat(key string, n cue.Value, s *state) {
 	// string-valued property, and can have any value" so even when
 	// StrictKeywords is true, we do not generate an error if we're
 	// using OpenAPI. TODO it would still be nice to have a mode
-	// that allows the use to find likely spelling mistakes in
+	// that allows the user to find likely spelling mistakes in
 	// format values in OpenAPI.
 	finfo, ok := formatFuncs()[formatStr]
 	if !ok {

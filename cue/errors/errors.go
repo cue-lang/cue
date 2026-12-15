@@ -64,7 +64,7 @@ func As(err error, target interface{}) bool {
 	return errors.As(err, target)
 }
 
-// A Message implements the error interface as well as Message to allow
+// A Message implements the error interface as well as Msg to allow
 // internationalized messages. A Message is typically used as an embedding
 // in a CUE message.
 type Message struct {
@@ -368,7 +368,7 @@ func appendToList(a list, err Error) list {
 }
 
 // list is a list of Errors.
-// The zero value for an list is an empty list ready to use.
+// The zero value for a list is an empty list ready to use.
 type list []Error
 
 // Unwrap returns the errors in the list, so that [errors.Is] and
@@ -522,11 +522,12 @@ func (e *mergedError) As(target any) bool   { return As(e.cueError, target) }
 func (e *mergedError) Unmerged() Error { return e.cueError }
 
 // A list implements the error interface by returning the
-// string for the first error in the list.
+// string for the first error in the list, followed by how many more
+// there are.
 func (p list) Error() string {
 	// TODO in general Error.Msg does not include the message
-	// from errors that are wrapped (see [wrapped.Msg] which does
-	// not include any text from the wrapped error, so this implementation
+	// from errors that are wrapped (see [wrapped.Msg], which does
+	// not include any text from the wrapped error), so this implementation
 	// of Error means that we might lose information when
 	// just printing an error list with regular %v.
 	format, args := p.Msg()

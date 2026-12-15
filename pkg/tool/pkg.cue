@@ -19,10 +19,9 @@
 
 // Package tool defines stateful operation types for cue commands.
 //
-// This package is only visible in cue files with a _tool.cue or
-// _tool_test.cue ending. It cannot be imported as a regular package;
-// its declarations form the schema of the top-level "command" map of
-// tool files.
+// This package is only visible in cue files with a _tool.cue ending.
+// It cannot be imported as a regular package; its declarations form the
+// schema of the top-level "command" map of tool files.
 package tool
 
 // A Command specifies a user-defined command.
@@ -43,11 +42,11 @@ Command: {
 	//     mycmd [-n] names
 	$usage?: string
 
-	// $short is short description of what the command does.
+	// $short is a short description of what the command does.
 	$short?: string
 
 	// $long is a longer description that spans multiple lines and
-	// likely contain examples of usage of the command.
+	// likely contains examples of usage of the command.
 	$long?: string
 }
 

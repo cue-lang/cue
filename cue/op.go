@@ -19,7 +19,7 @@ import (
 )
 
 // Op indicates the operation at the top of an expression tree of the expression
-// use to evaluate a value.
+// used to evaluate a value.
 type Op = adt.Op
 
 // Values of Op.

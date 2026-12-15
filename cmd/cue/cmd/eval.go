@@ -49,7 +49,9 @@ Examples:
   EOF
 
   $ cue eval foo.cue -e a[0] -e a[2]
+  // a[0]
   "a"
+  // a[2]
   "c"
 `,
 		RunE: mkRunE(c, runEval),

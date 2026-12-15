@@ -171,7 +171,7 @@ func (r *flowRunnerWithService) IsService() bool {
 }
 
 // ForkRunLoop is used to serve an external event. It makes a copy of the
-// configuration that results from the first phase and than patches the
+// configuration that results from the first phase and then patches the
 // task at path to run the given runner, instead of the initialization phase.
 func (c Context) ForkRunLoop(ctx context.Context, path cue.Path, v cue.Value, r Runner) *flow.Controller {
 	cfg := &flow.Config{
@@ -244,7 +244,7 @@ type Runner interface {
 	// validation before tasks are kicked off.
 	// Init(v cue.Value)
 
-	// Runner runs given the current value and returns a new value which is to
+	// Run runs given the current value and returns a new value which is to
 	// be unified with the original result.
 	Run(ctx *Context) (results interface{}, err error)
 }
@@ -260,7 +260,7 @@ var (
 // [StartBackground], such as to start accepting requests only once all the
 // handlers for a server are in place.
 // TODO: this is a hack. We should have a better way to indicate this. Also,
-// introduce mechanism to cancel and background tasks, detect when they are
+// introduce mechanism to cancel background tasks, detect when they are
 // done, and collect errors.
 // Maybe do something like put a sync.WaitGroup (or errgroup.Group) inside
 // task.Context and have a way to add to it (perhaps just expose a Go method)

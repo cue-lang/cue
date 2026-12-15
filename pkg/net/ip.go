@@ -173,7 +173,7 @@ func IP(ip cue.Value) (pkg.Validator, error) {
 
 // IPCIDR reports whether ip is a valid IPv4 or IPv6 address with CIDR subnet notation.
 //
-// The address may be a string or list of bytes.
+// The subnet may be a string or bytes.
 func IPCIDR(ip cue.Value) (pkg.Validator, error) {
 	_, err := netGetIPCIDR(ip)
 	return err == nil, err
@@ -274,12 +274,8 @@ func ToIP16(ip cue.Value) ([]uint, error) {
 	return netToList(as16[:]), nil
 }
 
-// IPString returns the string form of the IP address ip. It returns one of 4 forms:
-//
-// - "<nil>", if ip has length 0
-// - dotted decimal ("192.0.2.1"), if ip is an IPv4 or IP4-mapped IPv6 address
-// - IPv6 ("2001:db8::1"), if ip is a valid IPv6 address
-// - the hexadecimal form of ip, without punctuation, if no other cases apply
+// IPString returns the string form of the IP address ip: dotted decimal for
+// IPv4, and the RFC 5952 form for IPv6, including IPv4-mapped addresses.
 func IPString(ip cue.Value) (string, error) {
 	ipdata, err := netGetIP(ip)
 	if err != nil {
@@ -398,7 +394,7 @@ func ParseCIDR(s string) (*ParsedCIDR, error) {
 	return result, nil
 }
 
-// InCIDR reports whether an IP address is contained a CIDR subnet string.
+// InCIDR reports whether an IP address is contained in a CIDR subnet string.
 func InCIDR(ip, cidr cue.Value) (pkg.Validator, error) {
 	ipAddr, err := netGetIP(ip)
 	if err != nil {

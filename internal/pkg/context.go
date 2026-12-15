@@ -43,7 +43,7 @@ func (c *CallCtxt) Do() bool {
 	return c.Err == nil
 }
 
-// Schema returns the ith argument as is, without converting it to a cue.Value.
+// Schema returns the ith argument as a [cue.Value], without requiring it to be concrete.
 //
 // TODO: Schema should use [adt.BuiltinCallContext.Expr] to capture cycle information.
 // However, this only makes sense if functions also use the same OpContext for

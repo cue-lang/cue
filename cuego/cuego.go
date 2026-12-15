@@ -50,7 +50,7 @@ func Validate(x interface{}) error {
 }
 
 // Complete sets previously undefined values in x that can be uniquely
-// determined form the constraints defined on the type of x such that validation
+// determined from the constraints defined on the type of x such that validation
 // passes, or returns an error, without modifying anything, if this is not
 // possible.
 //
@@ -63,8 +63,6 @@ func Complete(x interface{}) error {
 
 // A Context holds type constraints that are only applied within a given
 // context.
-// Global constraints that are defined at the time a constraint is
-// created are applied as well.
 type Context struct {
 	typeCache sync.Map // map[reflect.Type]cue.Value
 }
@@ -72,8 +70,8 @@ type Context struct {
 // Validate checks whether x validates against the registered constraints for
 // the type of x.
 //
-// Constraints for x can be defined as field tags or through the Register
-// function.
+// Constraints for x can be defined as field tags or through
+// [Context.Constrain].
 func (c *Context) Validate(x interface{}) error {
 	a := c.load(x)
 	v, err := fromGoValue(x, false)
@@ -89,11 +87,11 @@ func (c *Context) Validate(x interface{}) error {
 }
 
 // Complete sets previously undefined values in x that can be uniquely
-// determined form the constraints defined on the type of x such that validation
+// determined from the constraints defined on the type of x such that validation
 // passes, or returns an error, without modifying anything, if this is not
 // possible.
 //
-// A value is considered undefined if it is pointer type and is nil or if it
+// A value is considered undefined if it is a pointer type and is nil or if it
 // is a field with a zero value and a json tag with the omitempty or omitzero tag.
 // Complete does a JSON round trip. This means that data not preserved in such a
 // round trip, such as the location name of a time.Time, is lost after a

@@ -83,11 +83,8 @@ package adt
 //
 // ALGORITHM
 //
-// When processing the conjuncts of a Vertex, subfields are tracked per
-// "grouping" (the list of conjuncts of the same origin). Each grouping keeps a
-// counter of the number of unprocessed conjuncts and subgroups associated with
-// it. Field inclusion (closedness) can be computed as soon as all subconjuncts
-// and subgroups are processed.
+// Field inclusion (closedness) is checked once all conjuncts of a Vertex have
+// been processed; see typocheck.go.
 //
 // Conjuncts of subfields are inserted in such a way that they reflect the same
 // grouping as the parent Vertex, plus any grouping that may be added by the
@@ -321,7 +318,7 @@ func allowedInClosed(f Feature) bool {
 	return f.IsHidden() || f.IsDef() || f.IsLet()
 }
 
-// insertConjunct inserts conjunct c into cc.
+// insertConjunct inserts conjunct c into v.
 func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode ArcType, check, checkClosed bool) (pos int, added bool) {
 	n := v.getBareState(ctx)
 	if n == nil {
@@ -345,7 +342,7 @@ func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode A
 	} else if srcRef := c2.CloseInfo.defID; srcRef != 0 {
 		if c2.CloseInfo.opID == n.ctx.opID {
 			// TODO: do we need this replacement? Most duplicates are deduped in
-			// insertVertexConjuncts by deduping the reference that brings in
+			// scheduleVertexConjuncts by deduping the reference that brings in
 			// conjuncts in the first place. However, with API calls, and in
 			// some cases possibly with structure sharing, it may be possible
 			// that different Vertices refer to the same conjuncts. In this
@@ -364,7 +361,7 @@ func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode A
 	for _, rec := range n.notify {
 		// TODO(evalv3): currently we get pending arcs here for some tests.
 		// That seems fine. But consider this again when most of evalv3 work
-		// is done. See test "pending.cue" in comprehensions/notify2.txtar
+		// is done. See test "pending.cue" in comprehensions/nested2.txtar
 		// It seems that only let arcs can be pending, though.
 
 		// TODO: we should probably only notify a conjunct once the root of the
@@ -464,7 +461,7 @@ func (n *nodeContext) insertArc(f Feature, mode ArcType, c Conjunct, id CloseInf
 // addConstraint adds a constraint to arc of n.
 //
 // In order to resolve LabelReferences, it is not always possible to walk up
-// the parent Vertex chain to determan the label, because a label reference
+// the parent Vertex chain to determine the label, because a label reference
 // may point past a point of referral. For instance,
 //
 //	test: [ID=_]: name: ID
@@ -527,7 +524,6 @@ func (n *nodeContext) insertPattern(pattern Value, c Conjunct) {
 	if n.insertConstraint(pattern, c) {
 		// Match against full set of arcs from root, but insert in current vertex.
 		// Hypothesis: this may not be necessary. Maybe for closedness.
-		// TODO: may need to replicate the closedContext for patterns.
 		// Also: Conjuncts for matching other arcs in this node may be different
 		// for matching arcs using v.foo?, if we need to ensure that conjuncts
 		// from arcs and patterns are grouped under the same vertex.
@@ -561,8 +557,8 @@ func (ctx *OpContext) addPositions(c Conjunct) {
 	}
 }
 
-// notAllowedError reports a field not allowed error in n and sets the value
-// for arc f to that error.
+// notAllowedError reports a field not allowed error and sets the value of arc
+// to that error.
 func (ctx *OpContext) notAllowedError(arc *Vertex) *Bottom {
 	defer ctx.PopArc(ctx.PushArc(arc))
 
@@ -577,7 +573,6 @@ func (ctx *OpContext) notAllowedError(arc *Vertex) *Bottom {
 	//  s.AddPositions(ctx)
 	// }
 
-	// TODO: use the arcType from the closeContext.
 	if arc.ArcType == ArcPending {
 		// arc.updateArcType(ArcNotPresent)
 		// We do not know yet whether the arc will be present or not. Checking

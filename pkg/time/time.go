@@ -32,7 +32,7 @@ import (
 	"cuelang.org/go/internal/pkg"
 )
 
-// These are predefined layouts for use in Time.Format and time.Parse.
+// These are predefined layouts for use in [FormatString] and [Parse].
 // The reference time used in the layouts is the specific time:
 //
 //	Mon Jan 2 15:04:05 MST 2006
@@ -48,7 +48,7 @@ import (
 // reference time looks like so that the Format and Parse methods can apply
 // the same transformation to a general time value.
 //
-// Some valid layouts are invalid time values for time.Parse, due to formats
+// Some valid layouts are invalid time values for [Parse], due to formats
 // such as _ for space padding and Z for zone information.
 //
 // Within the format string, an underscore _ represents a space that may be
@@ -85,9 +85,6 @@ import (
 // time is echoed verbatim during Format and expected to appear verbatim
 // in the input to Parse.
 //
-// The executable example for Time.Format demonstrates the working
-// of the layout string in detail and is a good reference.
-//
 // Note that the RFC822, RFC850, and RFC1123 formats should be applied
 // only to local times. Applying them to UTC times will use "UTC" as the
 // time zone abbreviation, while strictly speaking those RFCs require the
@@ -95,7 +92,7 @@ import (
 // In general RFC1123Z should be used instead of RFC1123 for servers
 // that insist on that format, and RFC3339 should be preferred for new protocols.
 // RFC3339, RFC822, RFC822Z, RFC1123, and RFC1123Z are useful for formatting;
-// when used with time.Parse they do not accept all the time formats
+// when used with [Parse] they do not accept all the time formats
 // permitted by the RFCs.
 // The RFC3339Nano format removes trailing zeros from the seconds field
 // and thus may not sort correctly once formatted.
@@ -190,8 +187,6 @@ func FormatString(layout, value string) (string, error) {
 // and convenient representations of the reference time. For more information
 // about the formats and the definition of the reference time, see the
 // documentation for ANSIC and the other constants defined by this package.
-// Also, the executable example for Time.Format demonstrates the working
-// of the layout string in detail and is a good reference.
 //
 // Elements omitted from the value are assumed to be zero or, when
 // zero is impossible, one, so parsing "3:04pm" returns the time
@@ -260,7 +255,8 @@ type Parts struct {
 	Hour   int `json:"hour"`
 	Minute int `json:"minute"`
 
-	// Second is equal to div(Nanosecond, 1_000_000_000)
+	// Second is the second within the minute; Nanosecond is the
+	// nanosecond offset within that second.
 	Second     int `json:"second"`
 	Nanosecond int `json:"nanosecond"`
 }

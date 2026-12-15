@@ -22,7 +22,7 @@ import (
 )
 
 // Notes:
-//   - Can optional fields of y can always be ignored here? Maybe not in the
+//   - Can optional fields of y always be ignored here? Maybe not in the
 //     schema case.
 //   - Definitions of y can be ignored in data mode.
 //
@@ -119,8 +119,6 @@ func (s *subsumer) vertices(x, y *adt.Vertex) bool {
 	if xClosed && !yClosed && !final {
 		return false
 	}
-
-	// From here, verticesDev differs significantly from vertices.
 
 	for _, a := range x.Arcs {
 		f := a.Label
@@ -257,7 +255,7 @@ func (s *subsumer) patterns(x, y *adt.Vertex, xClosed, yClosed, final bool) bool
 			return true
 		}
 		if yClosed || final {
-			// This is a special case where know that any allowed optional field
+			// This is a special case where we know that any allowed optional field
 			// in a must be bottom in y, which is strictly more specific.
 			return true
 		}
@@ -270,8 +268,8 @@ func (s *subsumer) patterns(x, y *adt.Vertex, xClosed, yClosed, final bool) bool
 	switch {
 	case len(apairs) > len(bpc.Pairs):
 		// Theoretically it is still possible for a to subsume b, but it will
-		// somewhat tricky and expensive to compute and it is probably not worth
-		// it.
+		// be somewhat tricky and expensive to compute and it is probably not
+		// worth it.
 		s.inexact = true
 		return false
 	case len(apairs) < len(bpc.Pairs) && xClosed && !final:

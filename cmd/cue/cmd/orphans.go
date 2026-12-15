@@ -112,7 +112,7 @@ func (b *buildPlan) placeOrphans(i *build.Instance, a []*decoderInfo) error {
 		// objs; see placeOrphans.
 		var srcs []ast.Expr
 
-		// Filter only need to filter files that can stream:
+		// Only files that can stream need to be filtered.
 		for ; !d.Done(); d.Next() {
 			var f *ast.File
 			if b.importing {
@@ -144,7 +144,7 @@ func (b *buildPlan) placeOrphans(i *build.Instance, a []*decoderInfo) error {
 		}
 		// TODO: consider getting rid of this requirement. It is important that
 		// import will catch conflicts ahead of time then, though, and report
-		// this messages as a possible solution if there are conflicts.
+		// this message as a possible solution if there are conflicts.
 		if b.importing && len(objs) > 1 && len(b.path) == 0 && !b.useList {
 			return fmt.Errorf(
 				"%s, %s, or %s flag needed to handle multiple objects in file %s",

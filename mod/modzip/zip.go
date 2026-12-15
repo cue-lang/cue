@@ -319,6 +319,11 @@ func checkFiles[F any](files []F, fio FileIO[F]) (cf CheckedFiles, validFiles []
 				addError(p, false, errCUEModuleCase)
 				continue
 			}
+			// TODO: this cuts topDir, which is always "cue.mod", rather than
+			// rest, so files under cue.mod/pkg, cue.mod/usr, and cue.mod/gen
+			// are never rejected. Fixing that would make "cue mod publish"
+			// fail for modules which contain those directories, such as the
+			// output of "cue get go" under cue.mod/gen.
 			switch topDir, _, _ := strings.Cut(topDir, "/"); topDir {
 			case "pkg", "usr", "gen":
 				// TODO(rogpeppe) link to explanation.
@@ -431,13 +436,12 @@ func CheckZipFile(m module.Version, zipFile string) (CheckedFiles, error) {
 // CheckZip returns an error if the returned CheckedFiles does not describe
 // a valid module zip file (according to CheckedFiles.Err). The returned
 // CheckedFiles is still populated when an error is returned. CheckZip will
-// also return an error if the module path or version is malformed or if it
-// encounters an error reading the zip file.
+// also return an error if it encounters an error reading the zip file.
 //
 // It also returns the file entry for the module.cue file.
 //
-// Note that checkZip does not read individual files, so zip.Unzip may still fail
-// when checkZip is successful due to I/O errors.
+// Note that CheckZip does not read individual files, so Unzip may still fail
+// when CheckZip is successful due to I/O errors.
 func CheckZip(m module.Version, r io.ReaderAt, zipSize int64) (*zip.Reader, *zip.File, CheckedFiles, error) {
 	if zipSize > MaxZipFile {
 		cf := CheckedFiles{SizeError: fmt.Errorf("module zip file is too large (%d bytes; limit is %d bytes)", zipSize, MaxZipFile)}
@@ -536,9 +540,6 @@ func CheckZip(m module.Version, r io.ReaderAt, zipSize int64) (*zip.Reader, *zip
 // Create builds a zip archive for module m from an abstract list of files
 // and writes it to w, after first sorting the slice of files in a path-aware
 // lexical fashion (files first, then directories, both sorted lexically).
-//
-// Note that m.Version is checked for validity but only the major version
-// is used for checking correctness of the cue.mod/module.cue file.
 //
 // Create verifies the restrictions described in the package documentation
 // and should not produce an archive that Unzip cannot extract. Create does not

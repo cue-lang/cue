@@ -42,8 +42,8 @@ func (c *Config) hasOptions() bool {
 	return c != nil && (c.Scope != nil || c.Imports != nil || c.ImportPath != "")
 }
 
-// Build builds b and all its transitive dependencies, insofar they have not
-// been build yet. The options in cfg apply to b alone. It assumes that the
+// Build builds b and all its transitive dependencies, insofar as they have
+// not been built yet. The options in cfg apply to b alone. It assumes that the
 // imports have no cycles, as [build.Instance.Imports] requires.
 //
 // Only a build without options is shared with later builds and importers of

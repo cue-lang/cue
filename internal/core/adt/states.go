@@ -17,7 +17,7 @@ package adt
 // TODO: clean up following notes:
 
 // Used in expr.go:
-// - ctx.value  (uses: noncrete scalar allowed, concrete scalar, concrete composite)
+// - ctx.value  (uses: non-concrete scalar allowed, concrete scalar, concrete composite)
 //   - evalState
 // - ctx.node (need to know all fields)
 // - ctx.lookup
@@ -168,9 +168,9 @@ const (
 		allTasksCompleted |
 		disjunctionTask
 
-	// The xConjunct condition sets indicate a conjunct MAY contribute the to
+	// The xConjunct condition sets indicate a conjunct MAY contribute to the
 	// final result. For some conjuncts it may not be known what the
-	// contribution will be. In such a cases the set that reflects all possible
+	// contribution will be. In such cases the set that reflects all possible
 	// contributions should be used. For instance, an embedded reference may
 	// resolve to a scalar or struct.
 	//
@@ -184,10 +184,10 @@ const (
 		valueKnown |
 		fieldConjunctsKnown
 
-	// genericDisjunction is used to record processDisjunction tasks.
+	// genericDisjunction is used to record processDisjunctions tasks.
 	genericDisjunction = genericConjunct | disjunctionTask
 
-	// a fieldConjunct is on that only adds a new field to the struct.
+	// a fieldConjunct is one that only adds a new field to the struct.
 	fieldConjunct = allTasksCompleted |
 		fieldConjunctsKnown | valueKnown
 
@@ -239,7 +239,7 @@ func _() {
 }
 
 // schedConfig configures a taskContext with the states needed for the
-// CUE evaluator. It is used in OpContext.New as a template for creating
+// CUE evaluator. It is used in [NewContext] as a template for creating
 // new taskContexts.
 var schedConfig = taskContext{
 	counterMask: conditionsUsingCounters,

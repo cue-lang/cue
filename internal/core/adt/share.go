@@ -28,9 +28,9 @@ import "iter"
 //     #def: sub: reg
 //
 // By tracking closedness inside the CloseInfo, we can still share the
-// structure and only have to change
+// structure of reg in #def.sub.
 //
-// Maybe this is okay, though, as #Def itself can be shared, at least.
+// Maybe this is okay, though, as #def itself can be shared, at least.
 
 // sharedConjunct is a conjunct a shared node holds without having scheduled
 // it: the reference that started the sharing, one resolving to the same
@@ -137,7 +137,7 @@ func (n *nodeContext) finalizeSharing() {
 		// is not rooted and that it can safely be shared. Because it is
 		// not-rooted, though, it will not have a path location, resulting in
 		// bad error messages, and in some cases dropped errors. To avoid this,
-		// we reset the parent and label of the Vertex so that its path reflects
+		// we reset the parent of the Vertex so that its path reflects
 		// its assigned location.
 		if v.state != nil && v.state.parent != nil {
 			v.Parent = v.state.parent
@@ -202,7 +202,7 @@ func (n *nodeContext) share(c Conjunct, arc *Vertex, id CloseInfo) {
 		// the evaluator uses the Parent field during evaluation, setting the
 		// field directly here can result in incorrect evaluation results.
 		// Setting the parent in the state instead allows us to defer setting
-		// Parent until it is safe to do so..
+		// Parent until it is safe to do so.
 		if s := arc.getState(n.ctx); s != nil {
 			s.parent = n.node
 		}
@@ -215,7 +215,7 @@ func (n *nodeContext) shareIfPossible(c Conjunct, arc *Vertex, id CloseInfo) boo
 	}
 
 	// We disallow sharing for any Arcs, even pending ones, to be defensive.
-	// CUE currently does not always unwind sharing properly in the precense of
+	// CUE currently does not always unwind sharing properly in the presence of
 	// pending arcs. See, for instance:
 	//
 	// 		a: X
@@ -225,7 +225,7 @@ func (n *nodeContext) shareIfPossible(c Conjunct, arc *Vertex, id CloseInfo) boo
 	// 		X: b: Y
 	// 		Y: c: d: int
 	//
-	// TODO: allow sharing in the precense of pending or not present arcs.
+	// TODO: allow sharing in the presence of pending or not present arcs.
 	if len(n.node.Arcs) > 0 {
 		return false
 	}
@@ -237,7 +237,7 @@ func (n *nodeContext) shareIfPossible(c Conjunct, arc *Vertex, id CloseInfo) boo
 		return false
 	}
 
-	// We do not allowing sharing if the conjunct has a cycle. Sharing is only
+	// We do not allow sharing if the conjunct has a cycle. Sharing is only
 	// possible if there is a single conjunct. We want to further evaluate this
 	// conjunct to force recognition of a structural cycle.
 	if id.CycleType == IsCyclic && (n.node.nonRooted || n.node.IsDynamic) {
@@ -334,7 +334,8 @@ func (v *Vertex) DerefDisjunct() *Vertex {
 	}
 }
 
-// DerefNonDisjunct indirects a node that points to a disjunction.
+// DerefNonDisjunct follows the indirections of v as long as they point to a
+// node that is not a disjunct.
 func (v *Vertex) DerefNonDisjunct() *Vertex {
 	for {
 		arc, ok := v.BaseValue.(*Vertex)

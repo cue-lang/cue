@@ -39,7 +39,7 @@ func separator(os pkgpath.OS) byte {
 	return '/'
 }
 
-// An importMode controls the behavior of the Import method.
+// An importMode controls how files are added to a package.
 type importMode uint
 
 const (

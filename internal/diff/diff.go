@@ -25,12 +25,12 @@ import (
 type Profile struct {
 	Concrete bool
 
-	// Hidden fields are only useful to compare when a values are from the same
+	// Hidden fields are only useful to compare when values are from the same
 	// package.
 	SkipHidden bool
 
 	// TODO: Use this method instead of SkipHidden. To do this, we need to have
-	// access the package associated with a hidden field, which is only
+	// access to the package associated with a hidden field, which is only
 	// accessible through the Iterator API. And we should probably get rid of
 	// the cue.Struct API.
 	//
@@ -90,8 +90,8 @@ type EditScript struct {
 // Edit represents a single operation within an edit-script.
 type Edit struct {
 	Kind Kind
-	XSel cue.Selector // valid if UniqueY
-	YSel cue.Selector // valid if UniqueX
+	XSel cue.Selector // valid unless UniqueY
+	YSel cue.Selector // valid unless UniqueX
 	Sub  *EditScript  // non-nil if Modified
 }
 

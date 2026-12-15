@@ -126,7 +126,7 @@ func encBytes(i *instance, b []byte) *memory {
 // function, which must be loadable by the instance, and must be of
 // the specified sig type, will be called by the runtime after its
 // arguments will be converted according to the ABI. The result of the
-// call will be then also be converted back into a Go value and handed
+// call will then also be converted back into a Go value and handed
 // to the runtime.
 func cABIFunc(i *instance, name string, sig []cue.Value) func(pkg.CallCtxt) (any, error) {
 	// Compute the layout of all encountered structs (arguments

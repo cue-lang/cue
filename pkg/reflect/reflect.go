@@ -91,7 +91,7 @@ func Allows(s cue.Value, label cue.Value) (bool, error) {
 // optional field a is concrete, whereas isConcrete(s.a) reports on the
 // member itself and is false while a is absent. Field alone cannot
 // distinguish an absent field from a present one whose value is _; combine
-// it with exists or allows to disambiguate.
+// it with exists or [Allows] to disambiguate.
 func Field(s cue.Value, name string) (cue.Value, error) {
 	if err := s.Err(); err != nil {
 		// A broken value has no kind to report: say what is wrong with it.

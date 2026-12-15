@@ -145,8 +145,8 @@ type mermaidVertex struct {
 	processed bool
 }
 
-// CreateMermaidGraph creates an analysis of relations and values involved in
-// nodes with unbalanced increments. The graph is in Mermaid format.
+// CreateMermaidGraph creates a graph of the tasks and closedness information
+// of v and the vertices it depends on. The graph is in Mermaid format.
 func CreateMermaidGraph(ctx *OpContext, v *Vertex) string {
 	buf := &strings.Builder{}
 
@@ -163,8 +163,8 @@ func CreateMermaidGraph(ctx *OpContext, v *Vertex) string {
 
 	indent(m.w, 1)
 	fmt.Fprintf(m.w, "style %s stroke-width:5\n\n", m.vertexID(v))
-	// Trigger descent on first vertex. This may include other vertices when
-	// traversing closeContexts if they have dependencies on such vertices.
+	// Trigger descent on first vertex. This may include other vertices that
+	// its tasks or required defIDs depend on.
 	m.vertex(v, true)
 
 	// get parent context, if there is relevant closedness information.
@@ -191,41 +191,11 @@ func CreateMermaidGraph(ctx *OpContext, v *Vertex) string {
 	return buf.String()
 }
 
-// vertex creates a blob of Mermaid graph representing one vertex. It has
-// the following shape (where ptr(x) means pointer of x):
-//
-//		subgraph ptr(v)
-//		   %% root note if ROOT has not been decremented.
-//		   root((cc1)) -|R|-> ptr(cc1)
-//
-//		   %% closedness graph dependencies
-//		   ptr(cc1)
-//		   ptr(cc2) -|P|-> ptr(cc1)
-//		   ptr(cc2) -|E|-> ptr(cc1) %% mid schedule
-//
-//		   %% tasks
-//		   subgraph tasks
-//		      ptr(cc3)
-//		      ptr(cc4)
-//		      ptr(cc5)
-//		   end
-//
-//		   %% outstanding tasks and the contexts they depend on
-//		   ptr(cc3) -|T|-> ptr(cc2)
-//
-//		   subgraph notifications
-//		      ptr(cc6)
-//		      ptr(cc7)
-//		   end
-//		end
-//		%% arcs from nodes to nodes in other vertices
-//		ptr(cc1) -|A|-> ptr(cc10)
-//		ptr(vx) -|N|-> ptr(cc11)
-//
-//
-//	 A vertex has the following name: path(v); done
-//
-//	 Each closeContext has the following info: ptr(cc); cc.count
+// vertex creates a blob of Mermaid graph representing one vertex. Its
+// subgraph, named after the path and status of v, holds the tasks of v, its
+// required defIDs, its conjuncts with their defIDs and flags, and its defID
+// replacements. Edges to other vertices, such as an R edge from a required
+// defID to the vertex that defines it, go in the top-level graph.
 func (m *mermaidContext) vertex(v *Vertex, recursive bool) *mermaidVertex {
 	vc := m.roots[v]
 	if vc != nil {

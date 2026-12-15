@@ -21,7 +21,7 @@ type ModuleFile struct {
 	// relative to the root of the fs. This will be
 	// valid even if there's an associated error.
 	//
-	// If there's an error, it might not a be CUE file.
+	// If there's an error, it might not be a CUE file.
 	FilePath string
 
 	// Syntax (and SyntaxError) are the results from invoking
@@ -35,7 +35,7 @@ type ModuleFile struct {
 // in canonical form.
 //
 // If the modFilesIter yields an err then AllImports immediately stops
-// and returns the accumulated package paths.
+// and returns that error.
 func AllImports(modFilesIter iter.Seq2[ModuleFile, error]) ([]string, error) {
 	pkgPaths := make(map[string]bool)
 	for mf, err := range modFilesIter {

@@ -274,8 +274,7 @@ Erfcinv: func(x: number) -> number
 // 	Exp(+Inf) = +Inf
 // 	Exp(NaN) = NaN
 //
-// Very large values overflow to 0 or +Inf.
-// Very small values underflow to 1.
+// Results outside the supported exponent range are an error.
 Exp: func(x: number) -> number
 
 // Exp2 returns 2**x, the base-2 exponential of x.
@@ -374,8 +373,7 @@ Jn: func(n: int, x: number) -> number
 // 	Yn(n, NaN) = NaN
 Yn: func(n: int, x: number) -> number
 
-// Ldexp is the inverse of Frexp.
-// It returns frac × 2**exp.
+// Ldexp returns frac × 2**exp.
 //
 // Special cases are:
 //

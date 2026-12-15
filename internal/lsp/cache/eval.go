@@ -61,12 +61,6 @@ func (w *Workspace) Definition(file *File, fe *eval.FileEvaluator, srcMapper *pr
 }
 
 func (w *Workspace) References(file *File, fe *eval.FileEvaluator, srcMapper *protocol.Mapper, params *protocol.ReferenceParams) []protocol.Location {
-	// If UsagesForOffset returns no results, and if it's safe to
-	// do so, we back off the Character offset (column number) by 1 and
-	// try again. This can help when the caret symbol is a | (as
-	// opposed to a block - i.e. it's *between* two characters rather
-	// than *over* a single character) and is placed straight after the
-	// end of a path element.
 	offset, err := srcMapper.PositionOffset(params.Position)
 	if err != nil {
 		w.debugLog(err.Error())
@@ -212,7 +206,7 @@ func (w *Workspace) hoverBuiltinSig(fe *eval.FileEvaluator, offset int) string {
 // builtinSig returns the signature of the standard library function
 // the node declares, or "" if it declares none. A name can be declared
 // several times, and any one of its declarations may be the signature:
-// the standard library's generated definition files declare each
+// the standard library's hand-maintained definition files declare each
 // function as its signature — a function type, or for a builtin usable
 // as a validator a disjunction of its validator and call forms — so
 // the signature is that declaration rendered back to source. See
@@ -350,8 +344,9 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 		// error because it got a : where it expected a newline or ,
 		// ). Completions that we offer here will want to try to replace
 		// y, but the cursor is on the previous line. It's also very
-		// unlikely this is what the user wants. So in this case, we
-		// just treat it as a simple insert at the cursor position.
+		// unlikely this is what the user wants. So in this case, the
+		// evaluator offers its completions as a simple insert at the
+		// cursor position.
 
 		// Testing shows, and general advice seems to be, that the
 		// completions should have their range finish at the current

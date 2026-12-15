@@ -34,7 +34,7 @@ func ParseImportPath(p string) ImportPath {
 // ImportPath holds the various components of an import path.
 type ImportPath struct {
 	// Path holds the base package/directory path, similar
-	// to that returned by [Version.BasePath].
+	// to that returned by [cuelang.org/go/mod/module.Version.BasePath].
 	Path string
 
 	// Version holds the version of the import
@@ -136,7 +136,8 @@ func impliedQualifier(path string) string {
 // prefix+"@"+version == path.
 //
 // SplitPackageVersion returns (path, "", false) when there is no `@`
-// character splitting the path or if the version is empty.
+// character splitting the path, and (prefix, "", false) if the version
+// is empty.
 //
 // It does not check that the version is valid in any way other than
 // checking that it is not empty.
@@ -146,7 +147,7 @@ func impliedQualifier(path string) string {
 // SplitPackageVersion("foo.com/bar@v0.1") returns ("foo.com/bar", "v0.1", true).
 // SplitPackageVersion("foo.com/bar@badvers") returns ("foo.com/bar", "badvers", true).
 // SplitPackageVersion("foo.com/bar") returns ("foo.com/bar", "", false).
-// SplitPackageVersion("foo.com/bar@") returns ("foo.com/bar@", "", false).
+// SplitPackageVersion("foo.com/bar@") returns ("foo.com/bar", "", false).
 func SplitPackageVersion(path string) (prefix, version string, ok bool) {
 	prefix, vers, ok := strings.Cut(path, "@")
 	if vers == "" {

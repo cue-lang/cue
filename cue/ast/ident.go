@@ -33,7 +33,7 @@ func isDigit(ch rune) bool {
 	return '0' <= ch && ch <= '9' || ch >= utf8.RuneSelf && unicode.IsDigit(ch)
 }
 
-// IsValidIdent reports whether str is a valid identifier.
+// IsValidIdent reports whether ident is a valid identifier.
 // Note that the underscore "_" string is considered valid, for top.
 func IsValidIdent(ident string) bool {
 	if ident == "" {
@@ -101,7 +101,7 @@ func LabelName(l Label) (name string, isIdent bool, err error) {
 	}
 	switch n := l.(type) {
 	case *ListLit:
-		// An expression, but not one that can evaluated.
+		// An expression, but not one that can be evaluated.
 		return "", false, errors.Newf(l.Pos(),
 			"cannot reference fields with square brackets labels outside the field value")
 

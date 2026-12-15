@@ -48,8 +48,8 @@ Sum512: func(data: bytes | string) -> bytes
 // Sum384 returns the SHA384 checksum of the data.
 Sum384: func(data: bytes | string) -> bytes
 
-// Sum512_224 returns the Sum512/224 checksum of the data.
+// Sum512_224 returns the SHA-512/224 checksum of the data.
 Sum512_224: func(data: bytes | string) -> bytes
 
-// Sum512_256 returns the Sum512/256 checksum of the data.
+// Sum512_256 returns the SHA-512/256 checksum of the data.
 Sum512_256: func(data: bytes | string) -> bytes

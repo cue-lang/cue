@@ -68,7 +68,8 @@ type Config struct {
 	ShowConjuncts bool
 }
 
-// AppendNode writes a string representation of the node to w.
+// AppendNode appends a string representation of the node to dst and returns
+// the extended buffer.
 func AppendNode(dst []byte, i adt.StringIndexer, n adt.Node, config *Config) []byte {
 	if config == nil {
 		config = &Config{}

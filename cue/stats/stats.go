@@ -48,7 +48,7 @@ type Counts struct {
 	// single disjunct, so Disjuncts is always greater than or equal to the
 	// number of Unifications.
 	//
-	// If Disjuncts is much larger than Unification, this may indicate room
+	// If Disjuncts is much larger than Unifications, this may indicate room
 	// for optimization. In particular, most practical uses of disjunctions
 	// should allow for near-linear processing.
 	Disjuncts int64
@@ -103,7 +103,7 @@ type Counts struct {
 
 	// Dependency resolution counters
 
-	// ResolveDep counts the number calls to markResolver in dep.go.
+	// ResolveDep counts the number of calls to markResolver in internal/core/dep.
 	ResolveDep int64
 
 	// Field ordering counters

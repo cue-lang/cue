@@ -130,7 +130,7 @@ func (r *Runtime) Init() {
 	r.SetVersion(internal.DefaultVersion)
 
 	// By default we follow the environment's CUE_DEBUG settings,
-	// which can be overriden via [Runtime.SetDebugOptions],
+	// which can be overridden via [Runtime.SetDebugOptions],
 	// such as with the API option [cuelang.org/go/cue/cuecontext.CUE_DEBUG].
 	cuedebug.Init()
 	r.SetDebugOptions(&cuedebug.Flags)

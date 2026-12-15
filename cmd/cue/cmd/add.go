@@ -63,8 +63,7 @@ func runAdd(cmd *Command, args []string) (err error) {
 }
 
 func doAdd(cmd *Command, args []string) (err error) {
-	// Offsets at which to restore original files, if any, if any of the
-	// appends fail.
+	// Original files to restore if any of the appends fail.
 	// Ideally this is placed below where it is used, but we want to make
 	// absolutely sure that the error variable used in defer is the named
 	// returned value and not some shadowed value.

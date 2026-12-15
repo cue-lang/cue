@@ -53,8 +53,7 @@ func (w *Workspace) ensureStdlibPkg(importPath ast.ImportPath) *Package {
 	filename := "cue-stdlib/" + importPath.Path + ".cue"
 	file, err := parser.ParseFile(filename, src, parser.ParseComments)
 	if err != nil {
-		// The embedded definition files are generated and tested: they
-		// always parse.
+		// The embedded definition files are tested, so they always parse.
 		w.debugLogf("cannot parse %v: %v", filename, err)
 		return nil
 	}

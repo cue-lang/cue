@@ -33,7 +33,7 @@ package base64
 EncodedLen: func(encoding: null, n: int) -> int
 
 // DecodedLen returns the maximum length in bytes of the decoded data
-// corresponding to n bytes of base64-encoded data. Encoding needs to be set to
+// corresponding to x bytes of base64-encoded data. Encoding needs to be set to
 // null as only StdEncoding is supported for now.
 DecodedLen: func(encoding: null, x: int) -> int
 

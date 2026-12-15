@@ -16,7 +16,6 @@
 // outside of the main module. For the module.cue file in a main module, the schema
 // is less restrictive, because wherever #Semver is used, a less specific version may be
 // used instead, which will be rewritten to the canonical form by the cue command tooling.
-// To check against that form,
 
 // versions holds an element for each supported version
 // of the schema. The version key specifies that
@@ -109,7 +108,7 @@ versions: "v0.17.0": {
 			// not set for exactly one of them.
 			default?: bool
 
-			// replaceWith specifies a replacement for this dependency
+			// replaceWith specifies a replacement for this dependency.
 			// Directory replacements use a relative path starting "./"
 			// or "../" or an absolute path.
 			// Any other value is a module path with a major version

@@ -42,10 +42,11 @@ func walkList[N NilableNode](list []N, before func(Node) bool, after func(Node))
 	}
 }
 
-// Walk traverses an AST in depth-first order: It starts by calling f(node);
-// node must not be nil. If before returns true, Walk invokes f recursively for
-// each of the non-nil children of node, followed by a call of after. Both
-// functions may be nil. If before is nil, it is assumed to always return true.
+// Walk traverses an AST in depth-first order: It starts by calling
+// before(node); node must not be nil. If before returns true, Walk invokes
+// itself recursively for each of the non-nil children of node, followed by
+// a call of after. Both functions may be nil. If before is nil, it is
+// assumed to always return true.
 func Walk(node Node, before func(Node) bool, after func(Node)) {
 	if before != nil && !before(node) {
 		return

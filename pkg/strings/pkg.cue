@@ -34,7 +34,7 @@
 //
 // 	myString: strings.MaxRunes(5)
 //
-// specifies that the myString should be at most 5 code points.
+// specifies that myString should be at most 5 code points.
 package strings
 
 // ByteAt reports the ith byte of the underlying byte slice.
@@ -56,7 +56,7 @@ Repeat: func(s: string, count: int) -> string
 MinRunes: (func(min: int) -> validator(string)) | (func(s: string, min: int) -> bool)
 
 // MaxRunes reports whether the number of runes (Unicode codepoints) in a string
-// exceeds a certain maximum. MaxRunes can be used as a validator to
+// is at most a certain maximum. MaxRunes can be used as a validator to
 // accept all strings for which this property holds.
 MaxRunes: (func(max: int) -> validator(string)) | (func(s: string, max: int) -> bool)
 
@@ -75,7 +75,6 @@ SliceRunes: func(s: string, start: int, end: int) -> string
 // Compare returns an integer comparing two strings lexicographically.
 // The result will be 0 if a==b, -1 if a < b, and +1 if a > b.
 //
-// Compare is included only for symmetry with package bytes.
 // It is usually clearer and always faster to use the built-in
 // string comparison operators ==, <, >, and so on.
 Compare: func(a: string, b: string) -> int

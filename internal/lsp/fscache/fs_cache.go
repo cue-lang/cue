@@ -210,8 +210,9 @@ func (entry *diskFileEntry) ModTime() time.Time { return entry.modTime }
 // a URI, and our own module code (e.g. modpkgload) which is built
 // around [iofs.FS] and related interfaces.
 //
-// Note that CUECacheFS will return errors when reading files which
-// are not understood by [filetypes.ParseFileAndType].
+// Note that files which are not understood by
+// [filetypes.ParseFileAndType] can still be read, but their
+// [FileHandle.ReadCUE] returns no syntax and no error.
 type CUECacheFS struct {
 	mu sync.Mutex
 	// Due to symlinks etc, multiple uris/paths may map to the same
@@ -340,7 +341,7 @@ func (fs *CUECacheFS) ReadFile(uri protocol.DocumentURI) (FileHandle, error) {
 }
 
 func readFile(uri protocol.DocumentURI, mtime time.Time) (*diskFileEntry, error) {
-	// NB filePath is GOOS-appropriate (uri.Path() calls [filepath.FromSlash])
+	// NB filePath is GOOS-appropriate (uri.FilePath() calls [filepath.FromSlash])
 	filePath := uri.FilePath()
 
 	content, err := os.ReadFile(filePath)
@@ -420,7 +421,7 @@ func (fs *rootedCUECacheFS) OSRoot() string {
 	return fs.root
 }
 
-// Sub implements [iofs.Sub]
+// Sub implements [iofs.SubFS]
 func (fs *rootedCUECacheFS) Sub(dir string) (iofs.FS, error) {
 	root := filepath.Join(fs.root, filepath.FromSlash(dir))
 	return fs.cuecachefs.IoFS(root), nil

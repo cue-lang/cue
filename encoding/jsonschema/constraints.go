@@ -23,7 +23,7 @@ import (
 type constraint struct {
 	key string
 
-	// phase indicates on which pass c constraint should be added. This ensures
+	// phase indicates on which pass a constraint should be added. This ensures
 	// that constraints are applied in the correct order. For instance, the
 	// "required" constraint validates that a listed field is contained in
 	// "properties". For this to work, "properties" must be processed before

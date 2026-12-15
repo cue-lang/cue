@@ -359,7 +359,8 @@ type Config struct {
 	// or also yes, no, on, off, 1 and 0 ([BooleansExtended]). It has no
 	// effect until [ValuesTyped] asks for values to be typed.
 	//
-	// It affects acceptance only; true and false are what gets written.
+	// When writing, true and false are what gets written, and a number or
+	// string that would read back as a boolean is quoted or rejected.
 	Booleans BooleanMode
 }
 

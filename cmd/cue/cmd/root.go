@@ -255,10 +255,6 @@ func (c *Command) newContext() (*cue.Context, error) {
 // and there's no point in continuing to run a command.
 var rootWorkingDir = func() string { panic("must be replaced by a sync.OnceValue") }
 
-// TODO(mvdan): remove this error return at some point.
-// The API could also be made clearer if we want to keep cmd public,
-// such as not leaking *cobra.Command via embedding.
-
 // handleChdirFlag consumes a leading -C flag from args, if any, and changes
 // the working directory accordingly. The flag must be the first argument, in
 // one of the forms "-C dir", "-C=dir", "--chdir dir", or "--chdir=dir". Modeled
@@ -292,10 +288,10 @@ func handleChdirFlag(args []string) ([]string, error) {
 	return args, nil
 }
 
-// chdirFlag is a [pflag.Value] that always rejects assignment. The actual -C
-// handling happens in [handleChdirFlag] before cobra parses; cobra only sees
-// -C if it appears after another argument or is repeated, both of which are
-// errors.
+// chdirFlag is a [github.com/spf13/pflag.Value] that always rejects
+// assignment. The actual -C handling happens in [handleChdirFlag] before
+// cobra parses; cobra only sees -C if it appears after another argument or
+// is repeated, both of which are errors.
 type chdirFlag struct{}
 
 func (chdirFlag) String() string { return "" }
@@ -303,6 +299,10 @@ func (chdirFlag) Type() string   { return "string" }
 func (chdirFlag) Set(string) error {
 	return fmt.Errorf("must be the first argument")
 }
+
+// TODO(mvdan): remove this error return at some point.
+// The API could also be made clearer if we want to keep cmd public,
+// such as not leaking *cobra.Command via embedding.
 
 // New creates the top-level command.
 // The returned error is always nil, and is a historical artifact.

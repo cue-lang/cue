@@ -76,7 +76,7 @@ type Decl interface {
 	declNode()
 }
 
-// An Elem represents all value ListLit elements.
+// An Elem represents all valid ListLit elements.
 //
 // All Elem values can be used as a Decl.
 type Elem interface {
@@ -99,7 +99,7 @@ type BaseValue interface {
 
 // A Value represents a node in the evaluated data graph.
 //
-// All Values values can also be used as a Expr.
+// All Values can also be used as an Expr.
 type Value interface {
 	Expr
 	Concreteness() Concreteness
@@ -244,7 +244,7 @@ func (*OpenExpr) expr()      {}
 func (*CallExpr) expr()      {}
 func (*Function) expr()      {}
 
-// Decl and Expr (so allow attaching original source in Conjunct)
+// Decl and Expr (to allow attaching original source in Conjunct)
 
 func (*Field) declNode()                {}
 func (x *Field) expr() Expr             { return x.Value }
@@ -255,7 +255,7 @@ func (x *BulkOptionalField) expr() Expr { return x.Value }
 func (*DynamicField) declNode()         {}
 func (x *DynamicField) expr() Expr      { return x.Value }
 
-// Decl, Elem, and Expr (so allow attaching original source in Conjunct)
+// Decl, Elem, and Expr (to allow attaching original source in Conjunct)
 
 func (*Ellipsis) elemNode() {}
 func (*Ellipsis) declNode() {}

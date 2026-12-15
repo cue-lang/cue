@@ -131,8 +131,8 @@ func (f *File) Experiments() []string {
 }
 
 // NewFile parses the given comma-separated list of experiments for
-// the given version and returns a PerFile struct with the experiments enabled.
-// A empty version indicates the default version.
+// the given version and returns a [File] with the experiments enabled.
+// An empty version indicates the default version.
 func NewFile(version string, experiments ...string) (*File, error) {
 	m := parseExperiments(experiments...)
 	if m == nil {
@@ -218,7 +218,7 @@ func (e *experimentInfo) isStableForVersion(version string) bool {
 }
 
 // CanApplyFix validates whether an experiment fix can be applied
-// to a file with the given version.
+// to a file at language version version, upgraded to target.
 func CanApplyFix(experiment, version, target string) error {
 	return canApplyExperimentFix(experiment, version, target, File{})
 }

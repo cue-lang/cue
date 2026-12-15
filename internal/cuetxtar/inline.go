@@ -132,7 +132,7 @@ type inlineRunner struct {
 	nestedPosFills map[int]*nestedPosEntry
 
 	// pendingInlineFillWrites accumulates inline @test attribute rewrites
-	// (fill, force overwrite, regression guard, stale-skip cleanup) to apply
+	// (fill, force overwrite, todo promotion, stale-skip cleanup) to apply
 	// after all subtests have run (CUE_UPDATE mode only).
 	pendingInlineFillWrites []inlineFillWrite
 
@@ -174,13 +174,13 @@ func (r *inlineRunner) sinkOrT() testing.TB {
 	return r.t
 }
 
-// failCapture wraps *testing.T and captures failures without propagating them.
+// failCapture wraps a [testing.TB] and captures failures without propagating them.
 // It is used for @test(todo) XFAIL mode: all directives run, but failures are
 // logged rather than reported as test errors.
 //
-// failCapture embeds *testing.T to satisfy the testing.TB interface (via the
-// promoted unexported private() method). Only Errorf and Error are overridden;
-// all other methods delegate to the embedded T.
+// failCapture embeds testing.TB to satisfy that interface (via the promoted
+// unexported private() method). Only Errorf and Error are overridden; all
+// other methods delegate to the embedded TB.
 type failCapture struct {
 	testing.TB
 	failed bool
@@ -221,7 +221,7 @@ func (c *FailCapture) Failed() bool { return c.msgs.Len() > 0 }
 func (c *FailCapture) Messages() string { return c.msgs.String() }
 
 // runDirectivesForPath runs all directives for a single path; @test(todo)
-// wraps all other directives in a todoCapture to suppress failures.
+// wraps all other directives in a failCapture to suppress failures.
 // Paths under a @test(skip) never reach here, as runArchive drops them.
 //
 // path is used both as the argument to runDirective and in log messages;
@@ -453,11 +453,8 @@ func (r *inlineRunner) handleErrorsTxtSection(val cue.Value) {
 		return
 	}
 
-	// Collect all errors (including incomplete) from the evaluated value.
-	// Do not pass Cwd: cueerrors.Print prepends "./" to relative paths for
-	// IDE compatibility, which we don't want in the golden section. Strip the
-	// directory prefix manually instead, consistent with how the rest of the
-	// inline runner normalizes paths.
+	// Collect all errors (including incomplete) from the evaluated value,
+	// with their positions relative to the archive directory.
 	var buf strings.Builder
 	core := val.Core()
 	if core.V != nil {
@@ -577,7 +574,7 @@ func (r *inlineRunner) errorsInsertIdx() int {
 // subTestName returns the sub-test name for a root.
 // Always uses the field name. @test(desc="...") is purely a human-readable
 // description annotation and does not affect the sub-test name.
-// TODO: use a name directive to allow an explicit name separate from desc, and support
+// TODO: use a name directive to allow an explicit name separate from desc.
 func (r *inlineRunner) subTestName(root testCaseRoot, _ []attrRecord) string {
 	return root.sel.String()
 }
@@ -858,7 +855,7 @@ func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 	case "debug":
 		r.runDebugOutputInline(t, path, val, pa)
 	case "todo":
-		// @test(todo) is handled at the loop level in runInline; no-op here.
+		// @test(todo) is handled by runDirectivesForPath; no-op here.
 	case "permute":
 		// Handled by permute-group collection in runInline; no-op here.
 	case "shareID":

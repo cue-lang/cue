@@ -80,7 +80,7 @@ import (
 // with the result is checked against, and calls are constrained by, each
 // recorded signature separately. A parameter that is optional in one
 // signature and plain in the other is plain (the stricter form) in effect,
-// as calls bind against the value's signature.
+// as requiredness combines to the strictest marking (see [FuncParamArcType]).
 
 // A FuncType records a function type that a function value or another
 // function type has been unified with. The type's parameter constraints and
@@ -2653,11 +2653,11 @@ type captureKey struct {
 // sameCaptures reports whether the literal fn refers to the same values from
 // the environments ex and ey: each reference by which it escapes to its
 // environment (see [walkEscapes]) resolves from both to the same value or to
-// equal data (see [isData]), and each label reference to the same label. A
-// construct that walkEscapes does not model, or a value that may still be
-// refined (see [OpContext.unsettled]), makes the two distinct. A comparison
-// already in progress, as for a closure that refers to itself, counts as
-// equal.
+// equal data (see [OpContext.equalData]), and each label reference to the
+// same label. A construct that walkEscapes does not model, or a value that may
+// still be refined (see [OpContext.unsettled]), makes the two distinct. A
+// comparison already in progress, as for a closure that refers to itself,
+// counts as equal.
 func (c *OpContext) sameCaptures(fn *Function, ex, ey *Environment) bool {
 	key := captureKey{fn, ex, ey}
 	if c.capturesCompared[key] {

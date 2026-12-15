@@ -130,7 +130,7 @@ type ResponseHandler interface {
 	// validation request is made before any results are received.
 	Result(*extproto.EvalResultMsg)
 	// Finished is called once all validation results have been
-	// received by the server. NB this may never be called if a new
+	// received from the server. NB this may never be called if a new
 	// validation request is made before the server indicates it has
 	// sent all the results.
 	Finished(*extproto.EvalFinishedMsg)
@@ -267,7 +267,7 @@ func (v *Validator) runGit(args ...string) ([]byte, error) {
 
 // MarkDirty ensures the [Validator] is considered dirty. If it was
 // previously clean, the onDirtyChange callback will be invoked, if it
-// was supplied to [EnsureExtValidator].
+// was supplied to [Manager.EnsureValidator].
 func (v *Validator) MarkDirty() {
 	v.setDirty(true)
 }
@@ -351,9 +351,8 @@ func (v *Validator) evalFinished(msg *extproto.EvalFinishedMsg) error {
 	return nil
 }
 
-// addFS adds the trackedFiles (and their directories) to the supplied
-// [zip.Writer]. trackedFiles must be /-separated paths, relative to
-// rootURI.
+// addFS adds the trackedFiles to the supplied [zip.Writer]. trackedFiles must
+// be /-separated paths, relative to rootURI.
 func addFS(w *zip.Writer, fs *fscache.OverlayFS, rootURI protocol.DocumentURI, trackedFiles []string) (map[protocol.DocumentURI]int32, error) {
 	rootFilePath := rootURI.FilePath()
 

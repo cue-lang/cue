@@ -53,8 +53,9 @@ func newModUploadCmd(c *Command) *cobra.Command {
 		Short: "publish the current module to a registry",
 		Long: `Publish the current module to an OCI registry. It consults
 $CUE_REGISTRY to determine where the module should be published (see
-"cue help environment" for details). Also note that this command does
-no dependency or other checks at the moment.
+"cue help environment" for details). The module must be tidy (see
+"cue help mod tidy"), and, unless its source kind is "self", its VCS
+state must be clean.
 
 When the --dry-run flag is specified, nothing will actually be written
 to a registry, but all other checks will take place.

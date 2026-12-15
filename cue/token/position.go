@@ -348,11 +348,11 @@ type index int
 // A File has a name, size, and line offset table.
 type File struct {
 	mutex sync.RWMutex
-	name  string // file name as provided to AddFile
+	name  string // file name as provided to NewFile
 	// base is deprecated and stored only so that [File.Base]
 	// can continue to return the same value passed to [NewFile].
 	base index
-	size index // file size as provided to AddFile
+	size index // file size as provided to NewFile
 
 	// lines, infos, content, and revision are protected by [File.mutex]
 	lines    []index // lines contains the offset of the first character for each line (the first entry is always 0)
@@ -429,7 +429,7 @@ func (f *hiddenFile) SetFSLoc(loc FSLoc) {
 	f.fsLoc = loc
 }
 
-// Name returns the file name of file f as registered with AddFile.
+// Name returns the file name of file f as registered with [NewFile].
 func (f *File) Name() string {
 	return f.name
 }
@@ -562,7 +562,7 @@ func (f *hiddenFile) SetContent(content []byte) {
 	f.mutex.Unlock()
 }
 
-// Content retrievs the file's content, which may be nil. The returned
+// Content retrieves the file's content, which may be nil. The returned
 // content must not be altered.
 func (f *hiddenFile) Content() []byte {
 	f.mutex.RLock()
@@ -631,7 +631,7 @@ func (f *File) Pos(offset int, rel RelPos) Pos {
 //
 // If p is before the file's start position (or if p is NoPos),
 // the result is 0; if p is past the file's end position, the
-// the result is the file size (see also go.dev/issue/57490).
+// result is the file size (see also go.dev/issue/57490).
 //
 // The following invariant, though not true for offset values
 // in general, holds for the result offset:

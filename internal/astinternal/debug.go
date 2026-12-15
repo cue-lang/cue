@@ -64,7 +64,7 @@ type DebugConfig struct {
 	// and references will be printed as pointers.
 	IncludePointers bool
 
-	// AllPositions causes all [ast.Node] implementions to emit their start
+	// AllPositions causes all [ast.Node] implementations to emit their start
 	// and end positions.
 	AllPositions bool
 

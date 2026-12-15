@@ -23,7 +23,7 @@ import (
 	"cuelang.org/go/cue"
 )
 
-// Encode encode the given list of lists to CSV.
+// Encode encodes the given list of lists to CSV.
 func Encode(x cue.Value) (string, error) {
 	var b strings.Builder
 	w := csv.NewWriter(&b)

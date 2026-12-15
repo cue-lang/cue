@@ -65,7 +65,8 @@ func matchBySymbol(v cue.Value, name string, x *ast.BasicLit) bool {
 	return false
 }
 
-// MatchByInt finds a symbol for a given enum value and sets it in x.
+// MatchByInt finds a symbol for a given enum value and returns it, or ""
+// if none.
 func MatchByInt(v cue.Value, val int64) string {
 	if op, a := v.Expr(); op == cue.AndOp {
 		for _, v := range a {

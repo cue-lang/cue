@@ -40,7 +40,7 @@ import (
 
 // Decoder decodes the documents of a YAML stream into CUE expressions.
 type Decoder interface {
-	// Decode consumes a YAML value and returns it in CUE syntax tree node.
+	// Decode consumes a YAML value and returns it as a CUE syntax tree node.
 	Decode() (ast.Expr, error)
 }
 
@@ -515,7 +515,7 @@ func stripComments(toks ytoken.Tokens, onlyFlow bool) ytoken.Tokens {
 	return out
 }
 
-// Decode consumes a YAML value and returns it in CUE syntax tree node.
+// Decode consumes a YAML value and returns it as a CUE syntax tree node.
 //
 // A nil node with an io.EOF error is returned once no more YAML values
 // are available for decoding.

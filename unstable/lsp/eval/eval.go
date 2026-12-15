@@ -202,14 +202,14 @@
 //	a: l₁=b: c: l₂.x
 //	a: x: l₃.c
 //
-// Here, `l₃` resolves to `l₁`, or `b`. So the rule that if the the first
+// Here, `l₃` resolves to `l₁`, or `b`. So the rule that if the first
 // element of any path is an ident, then it can only be resolved
 // lexically, must be implemented. This means that this evaluator must
 // model "lexical bindings" which are candidates for resolving the
 // first element of a path, separately from "navigable bindings" which
 // are candidates for resolving the rest of the path (as you navigate
 // the path...). The lexical bindings do not have the "merging"
-// behaviour of algorithm 1, for example:
+// behavior of algorithm 1, for example:
 //
 //	x₁: y₁: 6
 //	x₂: y₂: 7
@@ -331,7 +331,7 @@
 //
 // # Independence from the language server
 //
-// The package describes what it finds in terms of its own, such as
+// The package describes what it finds in terms of its own types, such as
 // [CompletionKind], and exposes no type of the Language Server
 // Protocol. A program can therefore use it without linking the
 // language server's implementation of that protocol.
@@ -356,8 +356,8 @@ import (
 )
 
 // EvaluatorForPackageFunc is a callback function used to resolve
-// package evals by their import path. It returns the Evals for the
-// given import path, or nil if the package cannot be resolved.
+// package evals by their import path. It returns the [Evaluator] for
+// the given import path, or nil if the package cannot be resolved.
 type EvaluatorForPackageFunc = func(importPath ast.ImportPath) *Evaluator
 
 // EvaluatorsForEmbedAttrFunc is a callback function used to resolve
@@ -384,9 +384,9 @@ type Evaluator struct {
 	config Config
 	// pkgFrame is the top level (or root) lexical scope
 	pkgFrame *frame
-	// pkgDecls contains every package declaration with the files
-	// passed to [New]. This is not the same as the
-	// [pkgFrame.navigable] (which is the entire package scope).
+	// pkgDecls contains every package declaration within the files
+	// passed to [New]. This is not the same as the navigable of
+	// pkgFrame (which is the entire package scope).
 	pkgDecls *navigable
 	// fileFramesNav is the navigable shared by all of the package's
 	// file frames. It aggregates the package's top-level bindings,
@@ -404,7 +404,7 @@ type Config struct {
 	// suffix) import paths for every import spec within the current
 	// package. The LSP always uses canonical import paths, but
 	// individual cue files can have import statements that (1) elide
-	// major version suffices; (2) have explicit but unnecessary
+	// major version suffixes; (2) have explicit but unnecessary
 	// qualifiers. Being able to map such paths from import statements
 	// to canonical ImportPaths is necessary when (1) grouping together
 	// common imports (perhaps different files within this package
@@ -417,7 +417,7 @@ type Config struct {
 	// PkgImporters is a callback function to fetch the evaluator for
 	// all packages that directly import this package.
 	PkgImporters ImportersFunc
-	// ForEmbedAttribute is callback function to resolve embed
+	// ForEmbedAttribute is a callback function to resolve embed
 	// attributes.
 	ForEmbedAttribute EvaluatorsForEmbedAttrFunc
 	// PkgEmbedders is a callback function to fetch the evaluators for
@@ -452,8 +452,7 @@ func (c *Config) init() {
 // construction; instead, construction is cheap, so the intention is
 // you replace the whole Evaluator value.
 //
-// For the ip, importCanonicalisation, forPackage, and pkgImporters
-// parameters, see the corresponding fields in [Definitions].
+// See [Config] for the meaning of each configuration field.
 func New(config Config, files ...*ast.File) *Evaluator {
 	config.init()
 	evaluator := &Evaluator{
@@ -492,13 +491,17 @@ func New(config Config, files ...*ast.File) *Evaluator {
 	return evaluator
 }
 
-// Reset clears all cached evaluation from Evaluator. The Evaluation
+// Reset clears all cached evaluation from Evaluator. The Evaluator
 // is returned to the same state as after initial construction, before
 // any evaluation has taken place. This is useful for when foreign
 // packages (which are (transitively) imported by this package, or
 // import this package) have been modified but this package itself has
 // not been.
 func (e *Evaluator) Reset() {
+	// TODO: unlike New, this sets the end of an empty file's frame, and
+	// it orders the file frames by map iteration rather than in the
+	// order of the files passed to New.
+
 	// pkgFrame, and its navigable, are the roots. They have no parents.
 	pkgFrame := &frame{}
 	pkgFrame.navigable = &navigable{
@@ -567,7 +570,7 @@ func (e *Evaluator) bootFiles() {
 // parseImportSpec attempts to extract the path from the given import
 // spec, and return its canonical form with major-version suffix if at
 // all possible. It makes use of the
-// [Evaluator.importCanonicalisation] field.
+// [Config.ImportCanonicalisation] field.
 func (e *Evaluator) parseImportSpec(spec *ast.ImportSpec) *ast.ImportPath {
 	str, err := strconv.Unquote(spec.Path.Value)
 	if err != nil {
@@ -1128,7 +1131,7 @@ func (fe *FileEvaluator) UsagesForOffset(offset int, includeDefinitions bool) []
 			// We have resolved the offset to package declarations of
 			// some remote package. From this we can infer that the user
 			// is actually asking for usages of an import, so we hunt
-			// through the usedBy looking for a import spec that's from
+			// through the usedBy looking for an import spec that's from
 			// this file.
 			navs = navs[:0]
 			for n, fr := range nav.usedBy {
@@ -1225,8 +1228,10 @@ func (n *navigable) readLabels() {
 // root is the navigable whose frames, and their descendants, the
 // search evaluates, and targets are the navigables from n up to, but
 // excluding, root, whose uses the search inspects. exported reports
-// whether n is reachable from the package root by field names, so
-// that packages importing this one may use it.
+// whether the walk from n reaches the package root, so that packages
+// importing this one may use n. It over-approximates reachability by
+// field names: unnamed top-level navigables, such as lets and pattern
+// constraints, reach the root too.
 //
 // The walk up from n stops at the transition from an unnamed navigable
 // to a named parent:
@@ -1388,9 +1393,9 @@ func usages(navsWorklist []*navigable) {
 
 		if isExported {
 			// For all the packages that import us, find where usages of
-			// this package appears.
+			// this package appear.
 			//
-			// Yes, after booting the remotePkg, our pkg decls, will be
+			// Yes, after booting the remotePkg, our pkg decls will be
 			// "usedBy" the relevant import spec in remotePkg. And yes,
 			// those import specs themselves would be usedBy paths that
 			// make use of the import. But only after those paths have
@@ -1698,8 +1703,8 @@ type navigable struct {
 	// resolvesTo field of x's navigable.
 	resolvesTo map[*navigable]struct{}
 	// resolvesToObservers contains paths, each with an index, that
-	// should be informed whenever the [resolvesTo] set for this
-	// navigable changes.
+	// should be informed whenever the [navigable.resolvesTo] set for
+	// this navigable changes.
 	resolvesToObservers map[*path]int
 	// usedBy maps [ast.Node]s to [frame]s when the ast.Node resolves
 	// to this nav. The ast.Node will be some part of the frame's own
@@ -1795,11 +1800,11 @@ func (n *navigable) ensureResolvesTo(navs []*navigable) {
 	}
 }
 
-// ensureResolvesToObserver ensures that the path p with index i are
+// ensureResolvesToObserver ensures that the path p with index i is
 // registered in this navigable as a resolvesTo observer. Once
 // registered, any subsequent change to the navigable's resolvesTo set
-// will result in the path's [resolvesToChanged] method being invoked,
-// with the index i.
+// will result in the path's [path.resolvesToChanged] method being
+// invoked, with the index i.
 func (n *navigable) ensureResolvesToObserver(p *path, i int) {
 	resolvesToObservers := n.resolvesToObservers
 	if resolvesToObservers == nil {
@@ -1811,7 +1816,7 @@ func (n *navigable) ensureResolvesToObserver(p *path, i int) {
 
 // recordUsage records that the [ast.Node] node (which will occur
 // somewhere within the [frame] fr.node) is considered to resolve to
-// nav (i.e. be a use of nav).
+// n (i.e. be a use of n).
 func (n *navigable) recordUsage(node ast.Node, fr *frame) {
 	if n.usedBy == nil {
 		n.usedBy = make(map[ast.Node]*frame)
@@ -2008,7 +2013,7 @@ type frame struct {
 	//
 	// Bindings are used for the resolution of the first element of a
 	// path, if that element is an ident. Thus to some extent they (and
-	// an frame itself) correspond to a lexical scope. Bindings are
+	// a frame itself) correspond to a lexical scope. Bindings are
 	// more general than fields: they include aliases and
 	// comprehensions as well as normal fields.
 	bindings map[string][]*frame
@@ -2077,7 +2082,7 @@ func (f *frame) noFieldForm() bool {
 // addRange records that the frame covers the range from the node's
 // start file-offset to its end file-offset. Because the AST is
 // non-recursive in a few areas (e.g. comprehensions), it's sometimes
-// necessary to explicitly extend the range of an frame so that
+// necessary to explicitly extend the range of a frame so that
 // navigation-by-offset evaluates the correct frames.
 func (f *frame) addRange(node ast.Node) {
 	start := node.Pos()
@@ -2157,7 +2162,7 @@ func (f *frame) addUnknownRangesBetweenChildren() {
 
 // newFrame creates a new [frame] which is a child of the current
 // frame f. This is a light wrapper around
-// [fileEvaluator.newFrame]. See those docs for more details on the
+// [FileEvaluator.newFrame]. See those docs for more details on the
 // arguments to this function.
 func (f *frame) newFrame(node ast.Node, nav *navigable, embedded bool) *frame {
 	child := f.fileEvaluator.newFrame(f, node, nav)
@@ -2325,7 +2330,7 @@ func (f *frame) eval() {
 
 				// Any path that actually traverses into the remote pkg
 				// can do so by following the resolvesTo of this frame's
-				// navigable. Rather than resolving to the remove pkg
+				// navigable. Rather than resolving to the remote pkg
 				// declarations, we must resolve to the files that make up
 				// the remote pkg.
 				remotePkgFileFrames := remotePkgEvaluator.pkgFrame.childFrames
@@ -2441,10 +2446,11 @@ func (f *frame) eval() {
 				childFr.docsNode = node
 			}
 			childFr.addRange(node)
-			// The navigable needs a name so that [UsagesForOffset] will
-			// traverse up out of it and thus we'll evaluate frames
-			// outside of the scope (f), which may lead to the recording
-			// of uses of the ellipsis (or frames within it).
+			// The navigable needs a name so that
+			// [FileEvaluator.UsagesForOffset] will traverse up out of
+			// it and thus we'll evaluate frames outside of the scope
+			// (f), which may lead to the recording of uses of the
+			// ellipsis (or frames within it).
 			//
 			// However, ellipses are not unified together, e.g. in
 			//
@@ -2784,7 +2790,7 @@ func (f *frame) eval() {
 			// we have converted to pkgs with evaluators. Booting
 			// them means their pkgDecls have frames.
 			//
-			// The behaviour here is very similar to processing an
+			// The behavior here is very similar to processing an
 			// ImportSpec.
 			remotePkgEvaluator.bootFiles()
 
@@ -2821,7 +2827,7 @@ func (f *frame) eval() {
 				fr.childPaths = append(fr.childPaths, p)
 
 				// Ensure that the frame resolves to the file navs from
-				// the remote package. This allows paths that travels
+				// the remote package. This allows paths that travel
 				// through the embed and into the remote pkg to resolve
 				// correctly.
 				remotePkgFileFrames := remotePkgEvaluator.pkgFrame.childFrames
@@ -2838,7 +2844,7 @@ func (f *frame) eval() {
 	}
 }
 
-// fieldNames analysis the field's label, returning a populated
+// fieldNames analyzes the field's label, returning a populated
 // [fieldDeclExpr].
 func fieldNames(field *ast.Field) *fieldDeclExpr {
 	var result fieldDeclExpr
@@ -3195,10 +3201,10 @@ func (f *frame) newPathFromAncestralNames(key ast.Node, keyName string) {
 	f.childPaths = append(f.childPaths, p)
 }
 
-// createPath creates a path from the expression expr. If the
-// expression is considered to be embeddded, then receiver should be
-// the navigable of the frame into which the expression is embedded.
-// The new path is added to the frame's childPaths.
+// createPath creates a path from the expression expr. If receiver is
+// non-nil, it is called with the navigables that the path's final
+// component resolves to, such as for an expression embedded into the
+// frame. The new path is added to the frame's childPaths.
 func (f *frame) createPath(expr ast.Expr, receiver func([]*navigable)) {
 	var components []pathComponent
 	var rootNav *navigable
@@ -3265,7 +3271,7 @@ func (f *frame) createPath(expr ast.Expr, receiver func([]*navigable)) {
 			}
 			lit, ok := idx.(*ast.BasicLit)
 			if !ok {
-				// If it's a not a basic lit (i.e. it's path/ident etc),
+				// If it's not a basic lit (i.e. it's path/ident etc),
 				// we don't attempt to calculate the dynamic index.
 				components = components[:0]
 				receiver = nil
@@ -3526,7 +3532,7 @@ type path struct {
 	// components is the list of components of this path.
 	//
 	// For simple paths which start with an ident, components is always
-	// one longer than the number of parts of the path so that that the
+	// one longer than the number of parts of the path so that the
 	// last pathComponent captures the results of the final path part.
 	//
 	// For paths that start with an inline struct (or list), the
@@ -3572,12 +3578,12 @@ type path struct {
 //     unexpanded: the resulting navs from (2) (i.e. the navs for `b.y` and `c.x.y`);
 //     expanded: nil.
 type pathComponent struct {
-	// node is the part of the path modelled by this pathComponent.
+	// node is the part of the path modeled by this pathComponent.
 	node ast.Node
 	// unexpanded is the set of navigables that the previous path
 	// component resolves to.
 	unexpanded []*navigable
-	// expanded is the set of navs that can be reached from the
+	// expanded is the set of navs that can be reached by
 	// expanding the unexpanded navs by following their resolvesTo
 	// fields transitively. This set should never decrease in
 	// size. Whenever it increases in size, we re-resolve the current
@@ -3821,7 +3827,7 @@ func newWorkqueue[T comparable](items ...T) *workqueue[T] {
 // items provides an iterator over every item in the todo list. It is
 // safe to enqueue items whilst iterating over them (within the same
 // Go-routine): if the enqueued item has never been enqueued before
-// then it will eventually emitted by the sequence.
+// then it will eventually be emitted by the sequence.
 func (wq *workqueue[T]) items() iter.Seq[T] {
 	return func(yield func(T) bool) {
 		for i := 0; i < len(wq.todo); i++ {
@@ -3844,7 +3850,7 @@ func (wq *workqueue[T]) enqueue(items ...T) {
 	}
 }
 
-// enqueue eagerly iterates through the sequence of items provided,
+// enqueueSeq eagerly iterates through the sequence of items provided,
 // adding each to the todo list if it has not already been enqueued.
 func (wq *workqueue[T]) enqueueSeq(items iter.Seq[T]) {
 	for item := range items {

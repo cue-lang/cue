@@ -72,9 +72,10 @@ import (
 //
 //	Type          Restrictions
 //	BasicLit
+//	UnaryExpr     only - applied to a number literal
 //	File          no imports, aliases, or definitions
-//	StructLit     no embeddings, aliases, or definitions
-//	List
+//	StructLit     no aliases or definitions; one embedded value only if no fields
+//	ListLit
 //	Field         must be regular; label must be a BasicLit or Ident
 //	CommentGroup
 //

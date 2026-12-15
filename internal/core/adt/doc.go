@@ -22,8 +22,8 @@
 //
 // The following types describe the place where a value may be used:
 //
-//	Decl       a value than can be used as a StructLit element.
-//	Elem       a value than can be used as a ListLit element.
+//	Decl       a value that can be used as a StructLit element.
+//	Elem       a value that can be used as a ListLit element.
 //	Expr       represents an Expr in the CUE grammar.
 //	Value      a fully evaluated value that has no references (except for
 //	           children in composite values).
@@ -52,7 +52,7 @@
 //	  e: f
 //	}
 //	f: 4
-//	g: a.b { // d.c points to inside the referred value; e.f, not.
+//	g: a.b & { // d.c points to inside the referred value; e.f, not.
 //	  c: 3
 //	}
 //

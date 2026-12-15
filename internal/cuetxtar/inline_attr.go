@@ -39,7 +39,7 @@ import (
 // parsedTestAttr holds the result of parsing a single @test(...) attribute.
 type parsedTestAttr struct {
 	// directive is the primary directive name, e.g. "eq", "err", "kind",
-	// "closed", "skip", "permute", "file", "desc".
+	// "closed", "skip", "permute", "desc".
 	directive string
 
 	// version is the optional version suffix from directive:vN, e.g. "v3".
@@ -97,7 +97,7 @@ type parsedTestAttr struct {
 }
 
 // parseTestAttr parses the body of a @test(...) attribute node.
-// It returns a parsedTestAttr for each logical directive in the attribute.
+// It returns a parsedTestAttr for the attribute's directive.
 // A single @test(...) contains exactly one directive (the first positional
 // argument or the key of the first key=value pair).
 func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
@@ -128,7 +128,7 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 	if f0.Key() != "" {
 		dir := f0.Key()
 		result.value = f0.Value()
-		// Key-based directives may carry a version suffix: "shareID" → directive="shareID", version="v3".
+		// Key-based directives may carry a version suffix: "shareID:v3" → directive="shareID", version="v3".
 		if idx := strings.LastIndex(dir, ":"); idx >= 0 {
 			result.directive = dir[:idx]
 			result.version = dir[idx+1:]

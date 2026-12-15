@@ -21,7 +21,7 @@
 // module paths cannot currently contain upper case characters because
 // OCI registries forbid that, versions can. That
 // is, we cannot rely on the file system to keep foo.com/v@v1.0.0-PRE and
-// foo.com/v@v1.0.0-PRE separate. Windows and macOS don't. Instead, we must
+// foo.com/v@v1.0.0-pre separate. Windows and macOS don't. Instead, we must
 // never require two different casings of a file path.
 //
 // One possibility would be to make the escaped form be the lowercase
@@ -100,11 +100,8 @@ type Version struct {
 }
 
 // Path returns the module path part of the Version,
-// which always includes the major version suffix
-// unless a module path, like "github.com/foo/bar@v0".
-// Note that in general the path should include the major version suffix
-// even though it's implied from the version. The Canonical
-// method can be used to add the major version suffix if not present.
+// such as "github.com/foo/bar@v0", which always includes
+// the major version suffix unless m is the "local" module.
 // The BasePath method can be used to obtain the path without
 // the suffix.
 func (m Version) Path() string {

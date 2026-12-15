@@ -47,7 +47,7 @@ type Graph[V comparable] struct {
 }
 
 // NewGraph returns an incremental MVS graph containing only a set of root
-// dependencies and using the given max function for version strings.
+// dependencies and using the given cmp function to compare version strings.
 //
 // The caller must ensure that the root slice is not modified while the Graph
 // may be in use.

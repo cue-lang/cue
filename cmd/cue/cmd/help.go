@@ -28,7 +28,7 @@ import (
 
 // TODO: intersperse the examples at the end of the texts in the
 // body of text to make things more concrete for the user early on?
-// The current approach works will if users just print the text without
+// The current approach works well if users just print the text without
 // "more" or "less", in which case the examples show more prominently.
 // The user can then scroll up to get a more in-depth explanation. But is
 // this how users use it?
@@ -190,7 +190,7 @@ excluded from the result. "..." is not currently supported in external
 import paths.
 
 Directory and file names that begin with "." or "_" are ignored,
-unless explicitly listed as inputs. File with names ending "_tool.cue"
+unless explicitly listed as inputs. Files with names ending "_tool.cue"
 are ignored unless running "cue cmd" and they are in packages
 explicitly mentioned on the command line. Files with names ending
 "_test.cue" are ignored for the time being; they are reserved for
@@ -219,7 +219,7 @@ For JSON Schema the -d flag specifies a schema defined in
 "definitions". In all other cases, the -d flag is a CUE
 expression that is evaluated within the package.
 
-Examples (also see also "flags" and "filetypes" help topics):
+Examples (see also "flags" and "filetypes" help topics):
 
 # Show the definition of each package named foo for each
 # directory dir under path.
@@ -286,7 +286,7 @@ var environmentHelp = &cobra.Command{
 	Short: "environment variables",
 	Long: `
 The cue command consults environment variables for configuration.
-If an environment variable is unset or empty, sensible default setting is used.
+If an environment variable is unset or empty, a sensible default is used.
 
 	CUE_CACHE_DIR
 		A directory structure to hold files which are reused between operations.
@@ -369,9 +369,9 @@ var registryConfigHelp = &cobra.Command{
 	Long: `The registry configuration determines how CUE maps modules to their locations in
 OCI registries.
 
-Given a particular registry configuration, it's possible to work what registry a
-given module is stored in, and what repository within that registry, without
-making any network calls.
+Given a particular registry configuration, it's possible to work out what
+registry a given module is stored in, and what repository within that registry,
+without making any network calls.
 
 If no explicit registry configuration is present, a default Central Registry
 (` + modconfig.DefaultRegistry + `) is used for all modules.
@@ -470,13 +470,13 @@ var flagsHelp = &cobra.Command{
 	Use:   "flags",
 	Short: "common flags for composing packages",
 	Long: `Non-CUE files are merged at their roots by default.
-The can be combined differently or treated as different files
+They can be combined differently or treated as different files
 by using a combination of the following flags.
 
 
 Individual files
 
-To treat non-cue files as individual files, use --no-merge flag.
+To treat non-cue files as individual files, use the --merge=false flag.
 This is the default for vet. This flag only applies to data files
 when used in combination with the --schema/-d flag.
 
@@ -610,8 +610,8 @@ in any data format using the same notation:
 	cue def jsonschema: bar.cue foo.yaml openapi+yaml: baz.def
 
 interprets the files bar.cue and foo.yaml as data in the
-respective formats encoding an JSON Schema, while 'baz.def' is
-defined to be a YAML file which contents encode OpenAPI
+respective formats encoding a JSON Schema, while 'baz.def' is
+defined to be a YAML file whose contents encode OpenAPI
 definitions.
 
 A qualifier applies to all files following it on the command line
@@ -844,7 +844,7 @@ Examples:
 
 In this simple example, we define a workflow command called
 "hello", which declares a single task called "print" which uses
-"tool/exec.Run" to execute a shell command that echos output to
+"tool/exec.Run" to execute a shell command that echoes output to
 the terminal:
 
 	$ cat <<EOF > hello_tool.cue
@@ -872,12 +872,12 @@ We run the "hello" workflow command like this:
 	Hello Jan! Welcome to Amsterdam.
 
 
-In this example we declare the "prompted" workflow command which
+In this example we declare the "prompter" workflow command which
 has four tasks. The first task prompts the user for a string
-input. The second task depends on the first, and echos the
+input. The second task depends on the first, and echoes the
 response back to the user with a friendly message. The third task
 pipes the output from the second to a file. The fourth task pipes
-the output from the second to standard output (i.e. it echos it
+the output from the second to standard output (i.e. it echoes it
 again).
 
 	package foo
@@ -940,11 +940,11 @@ cuelang.org/go/pkg/tool/tool.cue.
 		//     mycmd [-n] names
 		$usage?: string
 
-		// $short is short description of what the command does.
+		// $short is a short description of what the command does.
 		$short?: string
 
 		// $long is a longer description that spans multiple lines and
-		// likely contain examples of usage of the command.
+		// likely contains examples of usage of the command.
 		$long?: string
 	}
 

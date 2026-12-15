@@ -12,5 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package build defines collections of CUE files to build an instance.
+// Package build defines data types and utilities for defining CUE configuration
+// instances.
+//
+// This package enforces the rules regarding packages and instances as defined
+// in the spec, but it leaves any other details, as well as handling of modules,
+// up to the implementation.
+//
+// A full implementation of instance loading can be found in the
+// [cuelang.org/go/cue/load] package.
+//
+// WARNING: this package may change. It is fine to use load and cue, who both
+// use this package.
 package build

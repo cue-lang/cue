@@ -15,8 +15,8 @@
 // Package net provides net-related type definitions.
 //
 // The IP-related definitions can be represented as either a string or a list of
-// byte values. To allow one format over an other these types can be further
-// constraint using string or [...]. For instance,
+// byte values. To allow one format over another, these types can be further
+// constrained using string or [...]. For instance,
 //
 //	// multicast defines a multicast IP address in string form.
 //	multicast: net.MulticastIP & string

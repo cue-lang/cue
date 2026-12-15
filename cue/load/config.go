@@ -45,7 +45,7 @@ const (
 )
 
 // FromArgsUsage is a partial usage message that applications calling
-// FromArgs may wish to include in their -help output.
+// [Instances] may wish to include in their -help output.
 //
 // Some of the aspects of this documentation, like flags and handling '--' need
 // to be implemented by the tools.
@@ -104,7 +104,7 @@ const FromArgsUsage = `
    up to the module root, with the same package name. The package name must
    be either uniquely determined by the files in the given directory, or
    explicitly defined using a package name qualifier. For instance, ./...:foo
-   selects all packages named foo in the any subdirectory of the current
+   selects all packages named foo in any subdirectory of the current
    working directory.
 
 3. An import path referring to a directory within the current module
@@ -153,7 +153,7 @@ type Config struct {
 	// LanguageVersion sets the fallback language version for input outside a
 	// CUE module, such as standalone CUE files or standard input. For example,
 	// "v0.17.0" selects that version. An empty value defaults to
-	// [cue.LanguageVersion].
+	// [cuelang.org/go/cue.LanguageVersion].
 	//
 	// It is only a fallback: files of a module that declares a language
 	// version keep the module's version, and it is not an error if the
@@ -237,8 +237,7 @@ type Config struct {
 	// are conditionally included if expr resolves to true, where expr refers to
 	// boolean values in Tags.
 	//
-	// It is an error for a file to have more than one @if attribute or to
-	// have a @if attribute without or after a package clause.
+	// It is an error for a file to have more than one @if attribute.
 	//
 	//
 	// Value injection
@@ -303,7 +302,7 @@ type Config struct {
 	// SkipImports causes the loading to ignore all imports and dependencies.
 	// The registry will never be consulted. Any external package paths
 	// mentioned on the command line will result in an error.
-	// The [cue/build.Instance.Imports] field will be empty.
+	// The [build.Instance.Imports] field will be empty.
 	SkipImports bool
 
 	// If DataFiles is set, the loader includes entries for directories that
@@ -313,7 +312,7 @@ type Config struct {
 
 	// ParseFile is called to read and parse each file when preparing a
 	// package's syntax tree. It must be safe to call ParseFile simultaneously
-	// from multiple goroutines. If ParseFile is nil, the loader will uses
+	// from multiple goroutines. If ParseFile is nil, the loader will use
 	// parser.ParseFile.
 	//
 	// ParseFile should parse the source from src and use filename only for
@@ -333,7 +332,7 @@ type Config struct {
 	// the overlaid file contents will be used in its place.
 	// If an overlaid file does not exist in the host filesystem,
 	// the loader behaves as if the overlaid file exists with its contents,
-	// and that that all of its parent directories exist too.
+	// and that all of its parent directories exist too.
 	Overlay map[string]Source
 
 	// FS, if non-nil, provides the filesystem used by the loader
@@ -414,14 +413,12 @@ func addImportQualifier(pkg importPath, name string) (importPath, error) {
 	return importPath(ip.String()), nil
 }
 
-// Complete updates the configuration information. After calling complete,
+// complete updates the configuration information. After calling complete,
 // the following invariants hold:
 //   - c.Dir is an absolute path.
 //   - c.ModuleRoot is an absolute path
 //   - c.Module is set to the module import prefix if there is a cue.mod file
 //     with the module property.
-//   - c.loader != nil
-//   - c.cache != ""
 //
 // It does not initialize c.Context, because that requires the
 // loader in order to use for build.Loader.
@@ -662,8 +659,8 @@ func (c *Config) loadModule() error {
 		c.modFile = localMF
 	} else if !errors.Is(cerr, fs.ErrNotExist) && runtime.GOOS != "windows" {
 		// On Windows we cannot reliably distinguish "does not exist" from
-		// "is not a directory" (see the module.cue handling above), so we
-		// treat any open failure there as an absent (optional) file.
+		// "is not a directory", so we treat any open failure there as an
+		// absent (optional) file.
 		return cerr
 	}
 
@@ -814,8 +811,8 @@ func (c *Config) newErrInstance(err error) *build.Instance {
 	return i
 }
 
-// insideCueModFS reports whether absDir is inside a cue.mod directory
-// using forward-slash paths. This is equivalent to [modpkgload.InsideCueMod]
+// insideCueMod reports whether absDir is inside a cue.mod directory,
+// using pathOS to interpret it. This is equivalent to [modpkgload.InsideCueMod]
 // but not reliant on filepath.
 // TODO rewrite modpkgload.InsideCueMod like this?
 func insideCueMod(absDir string, pathOS pkgpath.OS) bool {

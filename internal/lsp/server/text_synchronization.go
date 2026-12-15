@@ -52,10 +52,6 @@ var openRange = &protocol.Range{
 }
 
 func (s *server) DidOpen(ctx context.Context, params *protocol.DidOpenTextDocumentParams) error {
-	// TODO(myitcv): we need to report an error/problem/something in case the user opens a file
-	// that is not part of the CUE module. For now we will not support that, because it massively
-	// opens up a can of worms in terms of single-file support, ad hoc workspaces etc.
-	//
 	// TODO(ms) Compare with the upstream gopls which potentially adds a
 	// new workspacefolder if there are currently none.
 
@@ -100,7 +96,7 @@ func (s *server) DidClose(ctx context.Context, params *protocol.DidCloseTextDocu
 
 func (s *server) DidSave(ctx context.Context, params *protocol.DidSaveTextDocumentParams) error {
 	// In [server.Initialize], we explicitly tell the client to not
-	// sent us the file text on save. So here we completely ignore
+	// send us the file text on save. So here we completely ignore
 	// params.Text.
 	mods := []file.Modification{{
 		URI:    params.TextDocument.URI,

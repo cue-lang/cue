@@ -31,11 +31,11 @@ const (
 	// Concrete indicates a concrete scalar value, list or struct.
 	Concrete
 
-	// Constraint indicates a non-concrete scalar value that is more specific,
+	// Constraint indicates a non-concrete scalar value that is more specific
 	// than a top-level type.
 	Constraint
 
-	// PrimitiveType indicates a top-level specific type, for instance, string,
+	// Type indicates a top-level specific type, for instance, string,
 	// bytes, number, or bool.
 	Type
 
@@ -111,7 +111,7 @@ func kind(v Value) Kind {
 
 // IsAnyOf reports whether k is any of the given kinds.
 //
-// For instances, k.IsAnyOf(String|Bytes) reports whether k overlaps with
+// For instance, k.IsAnyOf(String|Bytes) reports whether k overlaps with
 // the String or Bytes kind.
 func (k Kind) IsAnyOf(of Kind) bool {
 	return k&of != BottomKind
@@ -124,7 +124,7 @@ func (k Kind) IsAnyOf(of Kind) bool {
 //
 // will return:
 //
-//	(int|[...])
+//	(int|list)
 func (k Kind) String() string {
 	return toString(k, kindStrs)
 }

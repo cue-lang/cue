@@ -32,7 +32,7 @@ type Profile struct {
 	// value.
 	Defaults bool
 
-	// LeftDefaults indicates that the default value of the subsuming value
+	// LeftDefault indicates that the default value of the subsuming value
 	// needs to be taken. This is necessary for simplifications like trim
 	// and simplifying disjunctions.
 	LeftDefault bool

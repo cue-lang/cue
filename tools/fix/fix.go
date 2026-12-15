@@ -179,7 +179,6 @@ func file(f *ast.File, version string, outsideModule bool, pkgNames []map[string
 		}
 	}
 
-	// TODO: should this error be wrapped better to not panic?
 	wantExps, err := cueexperiment.NewFile(targetVersion, keep...)
 	if err != nil {
 		return nil, errors.Wrapf(err, token.NoPos, "fix: invalid experiment")
@@ -484,7 +483,8 @@ func fixExperiment(fn func(*ast.File) (*ast.File, bool), f *ast.File, exp, versi
 	result, hasChanges := fn(f)
 	var expAttr *ast.Attribute
 
-	// If we made any changes, add the @experiment(explicitopen) attribute at the top
+	// If we made any changes, add an @experiment(exp) attribute near the top,
+	// unless exp is stable at version.
 	if hasChanges {
 		// A @version attribute must stay the first file attribute, so the
 		// new attribute goes after it.

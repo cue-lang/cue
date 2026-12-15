@@ -69,7 +69,7 @@ func Interpreter(i ExternInterpreter) Option {
 
 // WithInjection associates an injection for external code with this context.
 // Note that several injections can be associated with the same extern
-// kind; if so, all apply and their results are unifed.
+// kind; if so, all apply and their results are unified.
 func WithInjection(i Injection) Option {
 	return Option{func(r *runtime.Runtime) {
 		r.AddInjection(i)
@@ -79,13 +79,10 @@ func WithInjection(i Injection) Option {
 type EvalVersion = internal.EvaluatorVersion
 
 const (
-	// EvalDefault is the default version of the evaluator, which is selected based on
-	// the CUE_EXPERIMENT environment variable described in [cue help environment].
-	//
-	// [cue help environment]: https://cuelang.org/docs/reference/command/cue-help-environment/
+	// EvalDefault is the default version of the evaluator, currently [EvalV3].
 	EvalDefault EvalVersion = internal.DefaultVersion
 
-	// EvalDefault is the latest stable version of the evaluator, currently [EvalV3].
+	// EvalStable is the latest stable version of the evaluator, currently [EvalV3].
 	EvalStable EvalVersion = internal.StableVersion
 
 	// EvalExperiment refers to the latest in-development version of the evaluator,
@@ -99,7 +96,7 @@ const (
 )
 
 // EvaluatorVersion indicates which version of the evaluator to use. Currently
-// only experimental versions can be selected as an alternative.
+// every version selects [EvalV3].
 func EvaluatorVersion(v EvalVersion) Option {
 	return Option{func(r *runtime.Runtime) {
 		r.SetVersion(v)

@@ -123,7 +123,7 @@ package adt
 //  #A: #B
 //  #B: { b: int }
 //
-// In this case, for `a`, we need find evidence that all fields of `#A` are
+// In this case, for `a`, we need to find evidence that all fields of `#A` are
 // allowed. If `a` were to be referenced by another field, we would also
 // need to check that the struct with the embedded definition, which is
 // closed after unification, is valid.
@@ -145,10 +145,10 @@ package adt
 //
 // After `a` is fully unified, field `b` will be marked with `3` and thus has
 // evidence for both requirements. Field `c`, however, is marked with `2`, which
-// is only supports the second requirement, and thus will result in a typo
+// only supports the second requirement, and thus will result in a typo
 // error.
 //
-// NOTE 1: that the second set is strictly more permissive then the first
+// NOTE 1: that the second set is strictly more permissive than the first
 // requirement and could be elided.
 // NOTE 2: a reference to the same node within one field is only assigned a
 // single ID and only needs to be processed once per node.
@@ -160,7 +160,7 @@ package adt
 // checking is disabled if a field has:
 //
 // - a "naked" top `_` (so not, for instance `{_}`), - an ellipsis `...`, or -
-// it has a "non-concrete" validator, like matchn.
+// it has a "non-concrete" validator, like matchN.
 //
 // In the latter case, the builtin takes over the responsibility of checking the
 // type.
@@ -219,7 +219,7 @@ func (c *OpContext) internPosition(p token.Pos) uint32 {
 	}
 	idx := uint32(len(c.positionTable))
 	if int(idx) != len(c.positionTable) {
-		// If we manage to overflow, fall back index zero for [token.NoPos].
+		// If we manage to overflow, fall back to index zero for [token.NoPos].
 		return 0
 	}
 	c.positionTable = append(c.positionTable, p)
@@ -312,7 +312,7 @@ func (n *nodeContext) addReplacement(x replaceID) {
 	n.replaceIDs = append(n.replaceIDs, x)
 }
 
-// invalidateReqSets forces the next [nodeContext.getReqSets] to recompute
+// invalidateReqSets forces the next [getReqSets] to recompute
 // the requirement sets.
 func (n *nodeContext) invalidateReqSets() {
 	n.computedCloseInfo = false
@@ -448,7 +448,7 @@ func (n *nodeContext) addResolver(p Node, v *Vertex, id CloseInfo, closes Closin
 		// the embedding for mutual compatibility.
 		// is a definition:
 		// 		a: {
-		// 			// Even though #A and #B do not constraint `a` individually,
+		// 			// Even though #A and #B do not constrain `a` individually,
 		// 			// they need to be checked for mutual consistency within
 		// 			// the embedding.
 		// 			#A & #B
@@ -488,9 +488,9 @@ func (n *nodeContext) addResolver(p Node, v *Vertex, id CloseInfo, closes Closin
 	if dstID == 0 || id.enclosingEmbed != 0 || direct {
 		next := n.ctx.getNextDefID(p)
 		if dstID != 0 {
-			// If we need to activate an enclosing embed group, and the added
-			// resolver was already before, we need to allocate a new ID and
-			// add the original ID to the set of the new one.
+			// If we need to activate an enclosing embed group, and the resolver
+			// was already added, we need to allocate a new ID and add the
+			// original ID to the set of the new one.
 			n.addReplacement(replaceID{from: next, to: dstID})
 		}
 		dstID = next
@@ -882,7 +882,7 @@ func (n *nodeContext) checkTypos() {
 		// TODO: do not descend on optional?
 
 		if OpenGraphs {
-			openDebugGraph(ctx, a, "NOT ALLOWED") // Uncomment for debugging.
+			openDebugGraph(ctx, a, "NOT ALLOWED")
 		}
 
 		if b := ctx.notAllowedError(a); b != nil && a.ArcType <= ArcRequired {
@@ -981,7 +981,7 @@ outer:
 func (n *nodeContext) containsDefID(node, child defID) bool {
 	c := n.ctx
 
-	// Build sortedReplaceIDs once per nodeContext by traversing the parent chain.
+	// Build flatReplaceIDs once per nodeContext by traversing the parent chain.
 	if !n.computedFlatReplaceIDs {
 		for p := n; p != nil; p = p.node.Parent.state {
 			if p.ctx != c {
@@ -1140,11 +1140,6 @@ type reqSets []reqSet
 // A single reqID might be satisfied by multiple defIDs, if the definition
 // associated with the reqID embeds other definitions, for instance. In this
 // case we keep a list of defIDs that may also be satisfied.
-//
-// This type is used in [nodeContext.equivalences] as follows:
-//   - if an embedding is used by a definition, it is inserted in the list
-//     pointed to by its refInfo. Similarly,
-//     refInfo is added to the list
 type reqSet struct {
 	id     defID
 	parent defID
@@ -1154,14 +1149,15 @@ type reqSet struct {
 	// once indicates that a reqSet closes only one level, i.e. closedness
 	// is the result of a close()
 	once bool
-	// ignored indicates whether this reqSet should be used to check closedness.
+	// ignored indicates whether this reqSet should not be used to check
+	// closedness.
 	// A group can be ignored while still needed to determine the scope of
 	// an outer struct or embedding group.
 	// The value of ignored may flip from true to false (e.g. with an embedded
 	// definition) or false to true (e.g. getting out of scope of a close()
 	// builtin).
 	ignored bool
-	// removed is like ignore, but is permanent. Once removed, a reqSet cannot
+	// removed is like ignored, but is permanent. Once removed, a reqSet cannot
 	// be "unremoved". In many cases we cannot actually remove a reqSet as
 	// we still need to track the group memberships for embeddings or enclosing
 	// structs.
@@ -1653,7 +1649,7 @@ func markIgnored(a reqSets) {
 	}
 }
 
-// filter keeps all reqSets e in a for which f(e) and removes the rest.
+// filterSets keeps all reqSets e in a for which f(e) and removes the rest.
 func filterSets(a reqSets, f func(e *reqSet) bool) reqSets {
 	temp := a[:0]
 	for i := range a {
@@ -1675,7 +1671,8 @@ func (a reqSets) elemPtrs() iter.Seq[*reqSet] {
 	}
 }
 
-// lookupSet returns the set in a with the given id or nil if no such set.
+// lookupSet returns the set in a with the given id, and reports whether there
+// is such a set.
 func (a reqSets) lookupSet(id defID) (reqSet, bool) {
 	if id != 0 {
 		for i := range a {

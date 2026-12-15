@@ -20,7 +20,7 @@
 // considerably between them.
 //
 // Also, the standard text proto parsing libraries are rather buggy. Please
-// verify that a parsing issues is not related these libraries before filing
+// verify that a parsing issue is not related to these libraries before filing
 // bugs with CUE.
 //
 // API Status: DRAFT: API may change without notice.

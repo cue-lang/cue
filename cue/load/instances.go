@@ -264,8 +264,8 @@ func loadAbsPackage(
 	return ip.String(), mf, pkgs, nil
 }
 
-// loadPackages returns packages loaded from the given package list and also
-// including imports from the given build files.
+// loadPackagesFromArgs returns packages loaded from the given package list
+// and also including imports from the given build files.
 func loadPackagesFromArgs(
 	ctx context.Context,
 	cfg *Config,

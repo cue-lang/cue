@@ -93,7 +93,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 		t.Fatalf("%s: no in/ sections", filePath)
 	}
 
-	// ctx holds the values that are constant across all applySection calls.
+	// ctx holds the values that are constant across all sectionCtx.apply calls.
 	ctx := &sectionCtx{
 		t:                 t,
 		outerForce:        cuetest.ForceUpdateGoldenFiles(),

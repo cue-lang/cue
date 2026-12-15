@@ -303,7 +303,7 @@ func (o *encodeOptions) process(option []EncodeOption) {
 
 // NilIsAny indicates whether a nil value is interpreted as null or _.
 //
-// The default is to interpret nil as _.
+// The default is to interpret nil as null.
 func NilIsAny(isAny bool) EncodeOption {
 	return func(o *encodeOptions) { o.nilIsTop = isAny }
 }
@@ -397,7 +397,7 @@ func NilIsAny(isAny bool) EncodeOption {
 // null CUE value.
 //
 // Interface values encode as the value contained in the interface. A nil
-// interface value encodes as the null CUE value. The NilIsAny EncodingOption
+// interface value encodes as the null CUE value. The [NilIsAny] option
 // can be used to interpret nil as any (_) instead.
 //
 // Channel, complex, and function values cannot be encoded in CUE. Attempting to
@@ -456,8 +456,6 @@ func (c *Context) EncodeType(x any, option ...EncodeOption) Value {
 }
 
 // NewList creates a Value that is a list of the given values.
-//
-// All Values must be created by c.
 func (c *Context) NewList(v ...Value) Value {
 	a := make([]adt.Value, len(v))
 	for i, x := range v {

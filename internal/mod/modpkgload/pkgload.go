@@ -63,8 +63,8 @@ const (
 	// is also trivially marked PkgFromRoot.)
 	PkgFromRoot
 
-	// PkgImportsLoaded indicates that the Imports field of a
-	// Pkg have been populated.
+	// PkgImportsLoaded indicates that the imports of a
+	// Package have been populated.
 	PkgImportsLoaded
 )
 
@@ -112,10 +112,10 @@ type Package struct {
 	// Populated at construction time:
 	path string // import path
 
-	// Populated at construction time and updated by [loader.applyPkgFlags]:
+	// Populated at construction time and updated by [Packages.applyPkgFlags]:
 	flags atomicLoadPkgFlags
 
-	// Populated by [loader.load].
+	// Populated by [Packages.load].
 	mod           module.Version   // module providing package
 	modRoot       module.SourceLoc // root location of module
 	files         []modimports.ModuleFile
@@ -304,7 +304,7 @@ func (pkgs *Packages) addCanonicalPaths() {
 // are part of the original root set have pkg.stack == nil,
 // and other packages have pkg.stack pointing at the next
 // package up the import stack in their minimal chain.
-// As a side effect, buildStacks also constructs ld.pkgs,
+// As a side effect, buildStacks also constructs pkgs.pkgs,
 // the list of all packages loaded.
 func (pkgs *Packages) buildStacks() {
 	for _, pkg := range pkgs.rootPkgs {
@@ -529,7 +529,7 @@ func (pkgs *Packages) applyPkgFlags(pkg *Package, flags Flags) {
 	}
 }
 
-// An atomicLoadPkgFlags stores a loadPkgFlags for which individual flags can be
+// An atomicLoadPkgFlags stores a Flags value for which individual flags can be
 // added atomically.
 type atomicLoadPkgFlags struct {
 	bits atomic.Int32

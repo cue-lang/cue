@@ -41,7 +41,7 @@ import (
 //   field: Conjunct
 //             |
 //           Expr                       Conjunct Expression
-//             |- Reference             A reference to led to a target
+//             |- Reference             A reference that led to a target
 //             |-    \- Target Node     Pointed to by Reference
 //             |-         \- UsedPath   The sole path used within Node
 
@@ -54,7 +54,7 @@ import (
 // Reference:
 //     The reference that resolved to the dependency.
 //     Replacing this reference in the conjuncts of the source vertex with a
-//     link to the target vertex yields the same result if there only a single
+//     link to the target vertex yields the same result if there is only a single
 //     dependency matching this reference.
 // Conjunct:
 //     The conjunct in which the Reference was found.
@@ -82,21 +82,22 @@ import (
 //
 
 type Config struct {
-	// Dynamic enables evaluting dependencies Vertex Arcs, recursively
+	// Dynamic enables evaluating the dependencies of Vertex arcs, recursively
 	Dynamic bool
 
 	// Descend enables recursively descending into fields. This option is
 	// implied by Dynamic.
 	Descend bool
 
-	// Cycles allows a Node to reported more than once. This includes the node
-	// passed to Visit, which is otherwise never reported. This option can be
-	// used to disable cycle checking. TODO: this is not yet implemented.
+	// AllowCycles allows a Node to be reported more than once. This includes
+	// the node passed to Visit, which is otherwise never reported. This option
+	// can be used to disable cycle checking. TODO: this is not yet implemented.
 	AllowCycles bool
 
 	// Rootless enables reporting nodes that do not have a path from the root.
 	// This includes variables of comprehensions and fields of composite literal
 	// values that are part of expressions, such as {out: v}.out.
+	// TODO: this is not yet implemented.
 	Rootless bool
 
 	// TODO:
@@ -104,7 +105,7 @@ type Config struct {
 	// even when there are errors.
 	// ContinueOnError bool
 
-	//  pkg indicates the main package for which the analyzer is configured,
+	// Pkg indicates the main package for which the analyzer is configured,
 	// which is used for reporting purposes.
 	Pkg *adt.ImportReference
 }
@@ -154,8 +155,7 @@ func (d *Dependency) Import() *adt.ImportReference {
 }
 
 // IsRoot reports whether the dependency is referenced by the root of the
-// original Vertex passed to any of the Visit* functions, and not one of its
-// descendent arcs. This always returns true for [Visit].
+// original Vertex passed to [Visit], and not one of its descendant arcs.
 func (d *Dependency) IsRoot() bool {
 	return d.top
 }
@@ -262,9 +262,9 @@ type visitor struct {
 	// recurse indicates whether, during static analysis, to process references
 	// that will be unified into different fields.
 	recurse bool
-	// all indicates wether to process references that would be unified into
-	// different fields. This similar to recurse, but sometimes gets temporarily
-	// overridden to deal with special cases.
+	// all indicates whether to process references that would be unified into
+	// different fields. This is similar to recurse, but sometimes gets
+	// temporarily overridden to deal with special cases.
 	all       bool
 	top       bool
 	topRef    adt.Resolver
@@ -411,7 +411,7 @@ func (c *visitor) markExpr(env *adt.Environment, expr adt.Elem) {
 	}
 }
 
-// markResolve resolves dependencies.
+// markResolver resolves dependencies.
 func (c *visitor) markResolver(env *adt.Environment, r adt.Resolver) {
 	if c.resolved[refEntry{env, r}] {
 		// TODO: this seems to still not remove everything. Consider a
@@ -493,7 +493,7 @@ func (c *visitor) reportDependency(env *adt.Environment, ref adt.Resolver, v *ad
 		// structure sharing. Nonetheless, this information is lost in the
 		// internal API when traversing.
 
-		// As an alternative we now do not skip processing the node if we
+		// As an alternative we now do not skip processing the node if
 		// an inlined, non-rooted node is associated with another node than
 		// the one we are currently processing.
 
@@ -593,7 +593,7 @@ func hasLetParent(v *adt.Vertex) bool {
 	return false
 }
 
-// markConjuncts transitively marks all reference of the current node.
+// markConjuncts transitively marks all references of the current node.
 func (c *visitor) markConjuncts(v *adt.Vertex) {
 	for x := range v.LeafConjuncts() {
 		// Use Elem instead of Expr to preserve the Comprehension to, in turn,

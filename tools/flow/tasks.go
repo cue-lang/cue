@@ -184,7 +184,7 @@ func (c *Controller) getTask(scope *Task, v cue.Value) *Task {
 		var errs errors.Error
 		if err != nil {
 			if !c.inRoot(w) {
-				// Must be in InferTask mode. In this case we ignore the error.
+				// Must be in InferTasks mode. In this case we ignore the error.
 				r = nil
 			} else {
 				c.addErr(err, "invalid task")
@@ -240,12 +240,12 @@ func (c *Controller) tagChildren(n *adt.Vertex, t *Task) {
 	}
 }
 
-// findImpliedTask determines the task of corresponding to node n, if any. If n
+// findImpliedTask determines the task corresponding to node n, if any. If n
 // is not already associated with a task, it tries to determine whether n is
 // part of a task by checking if any of the parent nodes is a task.
 //
 // TODO: it is actually more accurate to check for tasks from top down. TODO:
-// What should be done if a subtasks is referenced that is embedded in another
+// What should be done if a subtask is referenced that is embedded in another
 // task. Should the surrounding tasks be added as well?
 func (c *Controller) findImpliedTask(d dep.Dependency) *Task {
 	n := d.Node
@@ -285,8 +285,8 @@ func (c *Controller) findImpliedTask(d dep.Dependency) *Task {
 // markTaskDependencies traces through all conjuncts of a Task and marks
 // any dependencies on other tasks.
 //
-// The dependencies for a node by traversing the nodes of a task and then
-// traversing the dependencies of the conjuncts.
+// The dependencies for a node are found by traversing the nodes of a task
+// and then traversing the dependencies of the conjuncts.
 //
 // This terminates because:
 //

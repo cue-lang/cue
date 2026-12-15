@@ -95,7 +95,7 @@ func (a *Attr) hasPos(p int) error {
 }
 
 // String reports the possibly empty string value at the given position or
-// an error the attribute is invalid or if the position does not exist.
+// an error if the attribute is invalid or if the position does not exist.
 func (a *Attr) String(pos int) (string, error) {
 	if err := a.hasPos(pos); err != nil {
 		return "", err
@@ -127,7 +127,7 @@ func (a *Attr) Int(pos int) (int64, error) {
 }
 
 // Flag reports whether an entry with the given name exists at position pos or
-// onwards or an error if the attribute is invalid or if the first pos-1 entries
+// onwards or an error if the attribute is invalid or if the first pos entries
 // are not defined.
 func (a *Attr) Flag(pos int, key string) (bool, error) {
 	if err := a.hasPos(pos - 1); err != nil {
@@ -143,7 +143,7 @@ func (a *Attr) Flag(pos int, key string) (bool, error) {
 
 // Lookup searches for an entry of the form key=value from position pos onwards
 // and reports the value if found. It reports an error if the attribute is
-// invalid or if the first pos-1 entries are not defined.
+// invalid or if the first pos entries are not defined.
 func (a *Attr) Lookup(pos int, key string) (val string, found bool, err error) {
 	if err := a.hasPos(pos - 1); err != nil {
 		return "", false, err
@@ -190,7 +190,7 @@ func ParseAttr(astAttr *ast.Attribute) *Attr {
 		}
 		switch tok {
 		case token.EOF:
-			// Empty field.
+			// Final field, without a key.
 			a.appendField("", body[start:], body[start:])
 			return a
 		case token.COMMA:

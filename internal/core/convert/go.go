@@ -544,7 +544,8 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 			v.Arcs = append(v.Arcs, ensureArcVertex(ctx, env, sub, f))
 		}
 
-		// There is no closedness or cycle info for Go structs, so we pass an empty CloseInfo.
+		// There is no closedness or cycle info for Go structs, so we pass no
+		// comprehension ID and no definition flag.
 		v.AddStruct(sl, 0, false)
 		v.SetValue(&adt.StructMarker{})
 		return v
@@ -598,8 +599,8 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 		}
 		fallthrough
 	case reflect.Array:
-		// Grow the slices to match the number of fields in the Go struct,
-		// avoiding repeated slice growth in append calls below.
+		// Grow the slices to match the number of elements in the Go slice or
+		// array, avoiding repeated slice growth in append calls below.
 		numElems := val.Len()
 		src, _ := src.(*ast.ListLit)
 		// Without a source of its own, the list belongs to the file of the

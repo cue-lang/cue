@@ -113,8 +113,9 @@ type closeInfo struct {
 	// by nested scopes.
 	aliases []*ast.Alias
 
-	// The scope is lexically inside a comprehension value. Unlike the
-	// rest of closeInfo, it is inherited by nested scopes (see pushScope).
+	// The scope is lexically inside a comprehension value. Like
+	// inDefinition and aliases, it is inherited by nested scopes (see
+	// pushScope).
 	inComprehension bool
 
 	// An embedding declared directly in the struct literal being

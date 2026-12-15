@@ -257,7 +257,7 @@ func (l *loader) scanDir(dir string) cachedDirFiles {
 			// The name "-" has a special significance to the file types
 			// logic, but only when specified directly on the command line.
 			// We don't want an actual file named "-" to have special
-			// significant, so avoid that by making sure we don't see a naked "-"
+			// significance, so avoid that by making sure we don't see a naked "-"
 			// even when a file named "-" is present in a directory.
 			name = "./-"
 		}
@@ -468,7 +468,7 @@ func (l *loader) moduleFile(mv module.Version) (*modfile.File, error) {
 	return mf, nil
 }
 
-// absDirFromImportPath converts a giving import path to an absolute directory
+// absDirFromImportPath converts a given import path to an absolute directory
 // and a package name. The root directory must be set.
 //
 // The returned directory may not exist.

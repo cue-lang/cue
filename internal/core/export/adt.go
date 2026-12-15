@@ -289,8 +289,8 @@ func (e *exporter) adt(env *adt.Environment, expr adt.Elem) ast.Expr {
 	}
 }
 
-// sortBinaryTree converte x to a binary tree and sorts it's elements
-// using sortLeafAdt.
+// sortBinaryTree flattens the operands of x, which share its operator, and
+// sorts them using [cmpLeafNodes].
 func (e *exporter) sortBinaryTree(env *adt.Environment, x *adt.BinaryExpr) (b ast.Expr) {
 	var exprs []adt.Node
 
@@ -333,8 +333,9 @@ func cmpConjuncts(a, b adt.Conjunct) int {
 	return cmpLeafNodes(a.Expr(), b.Expr())
 }
 
-// cmpLeafNodes compares two adt.Expr values. The values may not be a binary
-// expressions. It returns true if a is less than b.
+// cmpLeafNodes compares two adt.Expr values. The values may not be binary
+// expressions. It returns a negative number, zero, or a positive number as a
+// sorts before, with, or after b.
 func cmpLeafNodes[T adt.Node](a, b T) int {
 	if c := cmp.Compare(typeOrder(a), typeOrder(b)); c != 0 {
 		return c

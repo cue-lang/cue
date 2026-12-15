@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// This file contains the exported entry points for invoking the
+// This file contains the exported entry points for invoking the parser.
 
 package parser
 
@@ -197,14 +197,13 @@ func FileOffset(pos int) Option {
 // If src == nil, ParseFile parses the file specified by filename.
 //
 // The mode parameter controls the amount of source text parsed and other
-// optional parser functionality. Position information is recorded in the
-// file set fset, which must not be nil.
+// optional parser functionality.
 //
 // If the source couldn't be read, the returned AST is nil and the error
 // indicates the specific failure. If the source was read but syntax
 // errors were found, the result is a partial AST (with Bad* nodes
 // representing the fragments of erroneous source code). Multiple errors
-// are returned via a ErrorList which is sorted by file position.
+// are returned via an [errors.Error] list which is sorted by file position.
 func ParseFile(filename string, src any, mode ...Option) (f *ast.File, err error) {
 
 	// get source
@@ -277,10 +276,6 @@ func ParseExpr(filename string, src any, mode ...Option) (expr ast.Expr, err err
 	if !p.setExperiments(p.cfg.Version) {
 		return nil, p.errors
 	}
-	// Set up pkg-level scopes to avoid nil-pointer errors.
-	// This is not needed for a correct expression x as the
-	// parser will be ok with a nil topScope, but be cautious
-	// in case of an erroneous x.
 	expr = p.parseRHS()
 
 	// If a comma was inserted, consume it;

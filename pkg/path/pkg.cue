@@ -24,7 +24,7 @@
 @experiment(functions)
 
 // Package path implements utility routines for manipulating filename paths as
-// defined by targetted operating systems, and also paths that always use
+// defined by targeted operating systems, and also paths that always use
 // forward slashes regardless of the operating system, such as URLs.
 package path
 
@@ -47,8 +47,7 @@ package path
 // 		lo '-' hi   matches character c for lo <= c <= hi
 //
 // Match requires pattern to match all of name, not just a substring.
-// The only possible returned error is ErrBadPattern, when pattern
-// is malformed.
+// Match returns an error when pattern is malformed or contains '**'.
 //
 // On Windows, escaping is disabled. Instead, '\\' is treated as
 // path separator.

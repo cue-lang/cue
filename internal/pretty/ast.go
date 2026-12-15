@@ -339,8 +339,8 @@ func (c *converter) analyse(root ast.Node) {
 
 // file renders a [ast.File].
 func (c *converter) file(f *ast.File) doc {
-	// We partition f.Decls into a header (longest prefix of Package /
-	// ImportDecl / CommentGroup decls) and a body (everything after).
+	// We partition f.Decls into a header, the [ast.File.Preamble],
+	// and a body (everything after).
 	// The CUE parser guarantees Package occupies decl 0 (if present)
 	// and every ImportDecl precedes every non-import non-comment decl.
 	// Header decls are not field-value pairs and never align in a
@@ -388,7 +388,7 @@ func (c *converter) file(f *ast.File) doc {
 			// off the first body decl's leading RelPos, so a blank line
 			// in the source stays a BlankLine, a Newline stays a
 			// HardLine, and programmatic source (NoSpace) gets a
-			// lineBreakComma.
+			// lineBreakOrComma.
 			parts = append(parts, c.declSep(f.Decls[len(preamble)], f.Decls[len(preamble)-1]))
 		}
 	}
@@ -559,11 +559,9 @@ func (c *converter) declSlice(decls []ast.Decl) doc {
 // simpleFieldChain returns the field chain (x: y: z: val -> [x,y,z])
 // when f is eligible for table alignment, or nil otherwise. A chain
 // is eligible when it is a braceless single-element StructLit chain
-// whose leaf value:
-//
-//   - exists and has no doc comment,
-//   - has no Newline/NewSection RelPos, and
-//   - has no Position=2 comment.
+// whose leaf value exists, has no doc comment, and has no
+// Newline/NewSection RelPos, and whose leaf Field has no Position=2
+// comment.
 //
 // A StructLit or ListLit value still qualifies: whether it renders
 // without newlines is decided at render time by the table's row
@@ -637,7 +635,7 @@ func unchainField(f *ast.Field) []*ast.Field {
 // we promote the separator to NewSection when prev is a Definition
 // (#Foo) or any non-field, non-comment decl, except between two
 // ImportDecls, which keep their source layout. Inside an [infiniteWidth]
-// wrap a lineBreakComma would otherwise be rewritten to stringLit(", ")
+// wrap a lineBreakOrComma would otherwise be rewritten to stringLit(", ")
 // and the `//` would absorb the next decl. Promoting also keeps the
 // parse/format cycle idempotent when the comment migrates from prev's
 // trailing slot into the next decl's doc on reparse.
@@ -1648,9 +1646,8 @@ func (c *converter) applyBracketed(b bracketedLayout, p bracketedPolicy) doc {
 		// emits it in the indented shape. Both ListLit and CallExpr
 		// accept a trailing comma before their closer in CUE;
 		// emitting it keeps the indented shape idempotent under the
-		// standard re-render path. allowsTrailingComma is true for
-		// the brackets that reach this branch (lists and calls), so
-		// we can pass commaLit unconditionally.
+		// standard re-render path. A list whose elements omit their
+		// commas has allowsTrailingComma false, and gets no comma.
 		var trailingComma doc
 		if b.allowsTrailingComma {
 			trailingComma = commaLit
@@ -1766,7 +1763,7 @@ func (c *converter) elementRows(elems []ast.Expr, trailingComma, wrapLinked, omi
 // listElemRow builds a Row for a list element (or call argument).
 // The Row has cells [value+comma, trailing-comment] so trailing
 // comments align in a column across rows when the list is rendered
-// broken. Doc comments become Row.DocComment and render above the
+// broken. Doc comments become row.docComment and render above the
 // value without contributing to column widths.
 //
 // For the last element, the separator depends on trailing: when
@@ -1774,7 +1771,8 @@ func (c *converter) elementRows(elems []ast.Expr, trailingComma, wrapLinked, omi
 // so an inline list does not acquire a spurious comma; when trailing
 // is false no comma is emitted at all.
 //
-// Comments attached to e at Position 1/2 with Line=false are
+// Comments attached to e which are not on the element's line, at
+// Position 1/2 or in the trailing slots (Position >= 3), are
 // "post-element" comments: own-line comments after the element that
 // cannot be folded into the element's cell (the trailing comma would
 // land after the `//` and be absorbed). They are returned in the
@@ -1805,13 +1803,13 @@ func (c *converter) listElemRow(label ast.Label, e ast.Expr, last, trailing, omi
 		comma = commaWhenBroken
 	}
 
-	// For StructLit/ListLit/BinaryExpr, exprCore already placed
-	// prefix/suffix (interior) comments inside the brackets so those
-	// slots are skipped here. The doc slot becomes the row's
-	// DocComment; the trailing slot is split by Line into trailing-
+	// For the [nodeManagesInteriorComments] kinds, exprCore already
+	// placed prefix/suffix (interior) comments inside the node so
+	// those slots are skipped here. The doc slot becomes the row's
+	// docComment; the trailing slot is split by Line into trailing-
 	// comment cell content (Line=true) vs post-element rows
 	// (Line=false), the latter returned to the caller for emission as
-	// Raw rows after this row's own Sep+comma so the trailing comma
+	// Raw rows after this row's own sep+comma so the trailing comma
 	// stays glued to the value rather than being swallowed by a `//`
 	// comment.
 	slots := classifyComments(e)
@@ -2056,12 +2054,12 @@ func (c *converter) binaryChainTable(x *ast.BinaryExpr, arms []chainArm, fieldTr
 	return c.arithChainTableExpr(x, arms, fieldTrailing)
 }
 
-// chainArm holds one operand of a flattened | or & chain together
+// chainArm holds one operand of a flattened binary chain together
 // with any comments attached to the BinaryExpr whose operator follows
 // this arm (i.e. the "| // trailing" belonging to this row's op).
 type chainArm struct {
 	expr     ast.Expr
-	trailing []*ast.CommentGroup // Position>=2, Line=true: goes in this row's comment column
+	trailing []*ast.CommentGroup // all but Position==1: goes in this row's comment column
 	interior []*ast.CommentGroup // Position==1: interior of next arm (inject if possible)
 }
 
@@ -2527,17 +2525,17 @@ func (c *converter) injectInteriorComments(x ast.Expr, extra []*ast.CommentGroup
 //
 // (Algorithm suggestion by Russ Cox.)
 //
-//	7             *  /  % quo rem div mod
+//	7             *  /
 //	6             +  -
-//	5             ==  !=  <  <=  >  >=
+//	5             ==  !=  <  <=  >  >=  =~  !~
 //	4             &&
 //	3             ||
 //	2             &
 //	1             |
 //
-// Spaces are always used at precedence 5 and below. At levels 6-7,
-// spaces are used when there's a mix of precedences (to distinguish
-// them visually).
+// Every level is spaced, except that level 7 is not when mixed with
+// level 6, to distinguish them visually (`a*b + c`), and neither 6 nor
+// 7 is in compact mode.
 func (c *converter) binaryExprPrec(x *ast.BinaryExpr) doc {
 	prec := x.Op.Precedence()
 	co := c.binaryCutoff(x)
@@ -3811,7 +3809,7 @@ func (c *converter) field(f *ast.Field) doc {
 //
 // Comment routing:
 //
-//   - Doc comments (Position 0) are placed in [row.DocComment] on the
+//   - Doc comments (Position 0) are placed in [row.docComment] on the
 //     first row, before the key, not affecting column widths.
 //   - Position 1 (prefix) comments are ignored - the parser does not
 //     generate them on Fields (see [converter.field]).
@@ -4011,9 +4009,9 @@ func (c *converter) fieldRow(chain []*ast.Field) ([]row, []*ast.CommentGroup) {
 	// of the chain. The renderer uses this when the segment as a
 	// whole can't fit flat, so each split point's flat-fit check
 	// includes the value and partial chain breaks land the value on
-	// the chain's actual deepest line. When valDoc is complex
-	// ([docGroup] / [docTable] / [docLineBreakBare] inside) we leave
-	// mergedFirstCell nil so its own break point handles overflow.
+	// the chain's actual deepest line. When valDoc can break (it is
+	// not pure text, see [doc.canBreak]) we leave mergedFirstCell nil
+	// so its own break point handles overflow.
 	//
 	// The loop below weaves the same fk into both the chain key
 	// (without valDoc) and, when set, mergedFirstCell (with valDoc
@@ -4641,9 +4639,9 @@ func attrsSpaced(attrs []*ast.Attribute) doc {
 // nodeManagesInteriorComments reports whether a node's conversion
 // bakes its interior (PosPrefix / PosSuffix) comments into the
 // returned Doc, leaving doc and trailing comments for the caller to
-// wrap. True for StructLit, ListLit, and BinaryExpr - each places its
-// interior comments inside its own rendering, so withComments must skip
-// the prefix and suffix slots for these nodes to avoid double-rendering.
+// wrap. Each such node places its interior comments inside its own
+// rendering, so withComments must skip the prefix and suffix slots
+// for it to avoid double-rendering.
 func nodeManagesInteriorComments(n ast.Node) bool {
 	switch n.(type) {
 	case *ast.StructLit, *ast.ListLit, *ast.BinaryExpr, *ast.SelectorExpr:
@@ -4882,10 +4880,9 @@ func isContiguousOpener(e ast.Expr) bool {
 	return false
 }
 
-// nodeIsContiguousOpener reports whether n's rendering begins with
-// an opening `{`, `[`, or `(`. For Exprs that's a StructLit, ListLit,
-// or ParenExpr; for Decls only an EmbedDecl wrapping such an Expr
-// qualifies (fields always begin with a label).
+// nodeIsContiguousOpener reports whether n is a contiguous opener, as
+// defined by [isContiguousOpener]. For Decls only an EmbedDecl
+// wrapping such an Expr qualifies (fields always begin with a label).
 func nodeIsContiguousOpener(n ast.Node) bool {
 	switch e := n.(type) {
 	case *ast.EmbedDecl:
@@ -5044,10 +5041,9 @@ func hasPostComment(n ast.Node) bool {
 		if !isCandidate(cg) {
 			continue
 		}
-		// Bracketed nodes (StructLit/ListLit/BinaryExpr) handle their
-		// own PosPrefix/PosSuffix interior comments - those don't
-		// count as "post-element" because they're inside the body -
-		// unless the comment trails the node; see
+		// The PosPrefix/PosSuffix comments of a node which manages
+		// its interior comments don't count as "post-element", being
+		// inside the body, unless the comment trails the node; see
 		// [trailingPrefixComments].
 		if nManagesInteriorComments &&
 			(cg.Position == PosPrefix || cg.Position == PosSuffix) &&
@@ -5154,7 +5150,7 @@ func listOmitsCommas(elems []ast.Expr, lbrack, rbrack token.Pos) bool {
 //
 // The hazard arises only when the operand starts with an operator
 // character, which happens only when the operand is itself a
-// UnaryExpr. All other operand begins with a digit, letter, quote, or
+// UnaryExpr. All other operands begin with a digit, letter, quote, or
 // bracket (a binary operand is parenthesised by [converter.wrapForPrecedence],
 // so it begins with `(`) and can never merge.
 //
@@ -5292,9 +5288,9 @@ func commentTrailsBracket(cg *ast.CommentGroup, close token.Pos, bracketed bool)
 // [commentTrailsBracket] can tell them apart.
 //
 // We lift such a comment to the trailing-comment column, and n's own
-// renderer skips it. Only the [nodeManagesInteriorComments] kinds need
-// this: a BinaryExpr, whose final operand is the candidate bracket, and
-// a StructLit or ListLit.
+// renderer skips it. Of the [nodeManagesInteriorComments] kinds, only
+// a BinaryExpr, whose final operand is the candidate bracket, and a
+// StructLit or ListLit need this.
 func trailingPrefixComments(n ast.Node) []*ast.CommentGroup {
 	var close token.Pos
 	var bracketed bool

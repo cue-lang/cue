@@ -12,23 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package jsonschema implements the JSON schema standard.
-//
-// # Mapping and Linking
-//
-// JSON Schema are often defined in a single file. CUE, on the other hand
-// idiomatically defines schema as a definition.
-//
-// CUE:
-//
-//	$schema: which schema is used for validation.
-//	$id: which validation does this schema provide.
-//
-//	Foo: _ @jsonschema(sc)
-//	@source(https://...) // What schema is used to validate.
-//
-// NOTE: JSON Schema is a draft standard and may undergo backwards incompatible
-// changes.
 package jsonschema
 
 import (
@@ -246,15 +229,16 @@ type Config struct {
 	// $ref keywords in order of appearance (no guarantees are made
 	// about the actual order or number of calls to MapRef):
 	//
-	//	ID                                      RootRel
-	//	https://other.org/properties/a          https://my.schema.org/hello#/$defs/foo/properties/a
-	//	https://my.schema.org/hello#/$defs/foo  https://my.schema.org/hello#/$defs/foo
-	//	https://other.org                       https://my.schema.org/hello#/$defs/foo
-	//	https://external.ref                    <nil>
+	//	ID                               IsLocal  Path
+	//	https://other.org#/properties/a  true     $defs.foo.properties.a
+	//	https://other.org                true     $defs.foo
+	//	https://other.org                true     $defs.foo
+	//	https://other.org                true     $defs.foo
+	//	https://external.ref             false
 	//
 	// It will also be called for the named schema in #/$defs/foo with these arguments:
 	//
-	//	https://other.org                       https://my.schema.org/hello#/$defs/foo
+	//	https://other.org                true     $defs.foo
 	//
 	// MapRef should return the desired CUE location for the schema with
 	// the provided IDs, consisting of the import path of the package
@@ -322,8 +306,8 @@ type Config struct {
 	// OpenOnlyWhenExplicit requires a schema to be explicitly opened before a
 	// `...` will be added to a struct. A schema is considered
 	// explicitly opened when `additionalProperties` is present (unless
-	// its value is false) or, when the version is
-	// [VersionKubernetesCRD], when
+	// its value is false) or, in the Kubernetes versions
+	// [VersionKubernetesAPI] and [VersionKubernetesCRD], when
 	// `x-kubernetes-preserve-unknown-fields` is set.
 	//
 	// Set to true when you'd like non-explicitly specified fields

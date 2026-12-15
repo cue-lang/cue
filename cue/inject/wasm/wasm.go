@@ -69,7 +69,8 @@ type wasmInjector struct {
 }
 
 // InjectedValue searches for a Wasm function described by the given
-// extern attribute and returns it as an [adt.Builtin].
+// extern attribute and returns an expression which evaluates to it
+// as an [adt.Builtin].
 func (c *wasmInjector) InjectedValue(attr *coreruntime.ExternAttr, scope *adt.Vertex) (adt.Expr, errors.Error) {
 	a := attr.Attr
 

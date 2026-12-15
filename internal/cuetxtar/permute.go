@@ -172,9 +172,10 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 }
 
 // runPermuteAssertion evaluates all N! field-order permutations of the struct
-// at structPath and asserts that every ordering produces an identical result.
+// at structPath and asserts that every ordering passes the @test directives
+// within that struct, as the source ordering does.
 // fieldNames lists the fields to permute; nil means permute all fields.
-// Uses Heap's algorithm to enumerate permutations without allocating N! slices.
+// Uses Heap's algorithm to enumerate the permutations by in-place swaps.
 // Returns the total number of permutations evaluated (N!), or 0 if skipped
 // (fewer than 2 permutable fields).
 func (r *inlineRunner) runPermuteAssertion(t testing.TB, structPath cue.Path, fieldNames []string, records []attrRecord, version string) int {

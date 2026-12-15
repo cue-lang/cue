@@ -587,7 +587,7 @@ func enumFromConst(it0 internItem, u *uniqueItems) internItem {
 		}
 		// All items are const. We can make an enum from this.
 		// TODO this doesn't cover cases where there are some
-		// const values and some noncrete values.
+		// const values and some non-concrete values.
 		it1 := &itemEnum{
 			values: make([]ast.Expr, 0, len(it.elems)),
 		}
@@ -806,7 +806,7 @@ func (g *generator) makeItem0(v cue.Value, mode closedMode) item {
 			}
 		}
 		// TODO technically the closedness mode should be passed down
-		// through conjunctions, but we don't do that because have the
+		// through conjunctions, but we don't do that because we have the
 		// case above for passing it down for struct kinds, and when the
 		// kind isn't a struct kind, closedness either doesn't matter
 		// (it's a scalar) or it's some kind of disjunction, in which
@@ -1074,14 +1074,14 @@ func unfollowedRef(v cue.Value) adt.Expr {
 //	[true]
 //
 // There's some overlap here with the unary == treatment
-// in [generator.makeItem] but in that case we know that
-// the argument must be constant, and this case we don't.
+// in [generator.makeItem0] but in that case we know that
+// the argument must be constant, and in this case we don't.
 func (g *generator) constExpr(v cue.Value, mode closedMode) (ast.Expr, bool) {
 	// Check for unary == operator (e.g., ==1, ==true)
 	op, args := v.Expr()
 	if op == cue.EqualOp && len(args) == 1 {
 		// It's a unary equals: the argument must be concrete and
-		// there's no need to use [constExpr] any more.
+		// there's no need to use [generator.constExpr] any more.
 		syntax := args[0].Syntax()
 		expr, ok := syntax.(ast.Expr)
 		return expr, ok
@@ -1467,7 +1467,7 @@ func (g *generator) makeCallItem(v cue.Value, args []cue.Value, mode closedMode)
 			// Unfortunately https://github.com/cue-lang/cue/issues/4132 means
 			// that we cannot iterate over elements of the list with listVal.List
 			// when there are error elements (which there could be, as [Extract]
-			// can generate explicit errors, but we _can_ use [Value.LookupPath]
+			// can generate explicit errors), but we _can_ use [cue.Value.LookupPath]
 			// to look up explicit indexes.
 			v := listVal.LookupPath(cue.MakePath(cue.Index(i)))
 			if !v.Exists() {
@@ -1698,7 +1698,7 @@ func (g *generator) makeStructItem(v cue.Value, mode closedMode) item {
 	if ellipsis.Exists() && !hasUniversalConstraint {
 		constraint := g.makeItem(ellipsis, mode.descend())
 		if admitsAny(constraint) {
-			// `... _` is indistingishable from `[_]: _` so set it as a
+			// `... _` is indistinguishable from `[_]: _` so set it as a
 			// pattern property so we can treat it uniformly.
 			addPatternProperty("", constraint)
 		} else {
@@ -1722,7 +1722,7 @@ func (g *generator) makeStructItem(v cue.Value, mode closedMode) item {
 	}
 	if mode != open && !recursive && !g.cfg.ExplicitOpen && props.additionalProperties.Value() == nil {
 		// Note: additionalProperties is lexical (applies only to fields
-		// it's directly adjacent too) so it only makes sense to apply it
+		// it's directly adjacent to) so it only makes sense to apply it
 		// when the struct is genuinely empty or there are properties locally.
 		if len(props.properties) > 0 || len(allOf.elems) == 0 {
 			props.additionalProperties = g.unique.intern(&itemFalse{})
@@ -2358,8 +2358,8 @@ func (g *generator) widens(it item) bool {
 	return false
 }
 
-// DefaultNameFunc holds the default function used by [Generate]
-// to generate a JSON Schema definition name from a reference path
+// DefaultNameFunc is a [GenerateConfig.NameFunc] which generates
+// a JSON Schema definition name from a reference path
 // within the value inst, where inst is usually a CUE package value.
 //
 // Deprecated: use [DefaultNamesFunc] instead.
@@ -2577,7 +2577,7 @@ func nameStats(states []*nameState) (distinct, empty int) {
 // pkgQualifier returns the package qualifier (the final path element) for
 // the instance that a reference belongs to, or the empty string if the
 // value is not a package, as is the case for the top-level document passed
-// to [openapi.GenerateV2].
+// to [cuelang.org/go/encoding/openapi.GenerateV2].
 func pkgQualifier(inst cue.Value) string {
 	bi := inst.BuildInstance()
 	if bi == nil {

@@ -82,7 +82,7 @@ import (
 // yet, we could allow structural cycle detection to be optionally disabled.
 
 // An Environment links the parent scopes for identifier lookup to a composite
-// node. Each conjunct that make up node in the tree can be associated with
+// node. Each conjunct that makes up a node in the tree can be associated with
 // a different environment (although some conjuncts may share an Environment).
 //
 // An Environment must not be modified once in use, as it may be shared;
@@ -297,7 +297,7 @@ type Vertex struct {
 	IsPatternConstraint bool
 
 	// nonRooted indicates that this Vertex originates within the context of
-	// a dynamic, or inlined, Vertex (e.g. `{out: ...}.out``). Note that,
+	// a dynamic, or inlined, Vertex (e.g. `{out: ...}.out`). Note that,
 	// through reappropriation, this Vertex may become rooted down the line.
 	// Use the !IsDetached method to determine whether this Vertex became
 	// rooted.
@@ -305,7 +305,7 @@ type Vertex struct {
 
 	// anonymous indicates that this Vertex is being computed without an
 	// addressable context, or in other words, a context for which there is
-	// np path from the root of the file. Typically, the only addressable
+	// no path from the root of the file. Typically, the only addressable
 	// contexts are fields. Examples of fields that are not addressable are
 	// the for source of comprehensions and let fields or let clauses.
 	anonymous bool
@@ -505,7 +505,8 @@ func (ctx *OpContext) initInlineVertex(n *Vertex, v BaseValue, a []Conjunct) *Ve
 
 }
 
-// updateArcType updates v.ArcType if t is more restrictive.
+// updateArcType updates v.ArcType if t is more restrictive, that is, if it
+// sorts before the current type. It hence never sets [ArcNotPresent].
 func (v *Vertex) updateArcType(t ArcType) {
 
 	s := v.state
@@ -732,7 +733,7 @@ const (
 	evaluating
 
 	// partial indicates that the result was only partially evaluated. It will
-	// need to be fully evaluated to get a complete results.
+	// need to be fully evaluated to get a complete result.
 	//
 	// TODO: this currently requires a renewed computation. Cache the
 	// nodeContext to allow reusing the computations done so far.
@@ -743,11 +744,11 @@ const (
 	conjuncts
 
 	// finalized means that this node is fully evaluated and that the results
-	// are save to use without further consideration.
+	// are safe to use without further consideration.
 	finalized
 )
 
-// Wrap creates a Vertex that takes w as a shared value. This allows users
+// Wrap creates a Vertex that takes v as a shared value. This allows users
 // to set different flags for a wrapped Vertex.
 func (c *OpContext) Wrap(v *Vertex, id CloseInfo) *Vertex {
 	w := c.newInlineVertex(nil, nil, v.Conjuncts...)
@@ -826,7 +827,7 @@ func (v *Vertex) SingleConjunct() (c Conjunct, count int) {
 }
 
 // ConjunctAt assumes a Vertex represents a top-level Vertex, such as one
-// representing a file or a let expressions, where all conjuncts appear at the
+// representing a file or a let expression, where all conjuncts appear at the
 // top level. It may panic if this condition is not met.
 func (v *Vertex) ConjunctAt(i int) Conjunct {
 	return v.Conjuncts[i]
@@ -863,8 +864,7 @@ func (v *Vertex) isUndefined() bool {
 // IsFinal reports whether this node may no longer be modified.
 func (v *Vertex) IsFinal() bool {
 	// TODO(deref): the accounting of what is final should be recorded
-	// in the original node. Remove this dereference once the old
-	// evaluator has been removed.
+	// in the original node, so that no dereference is needed.
 	return v.Status() == finalized
 }
 
@@ -927,7 +927,7 @@ func (v *Vertex) toDataAllRec(ctx *OpContext, processed map[*Vertex]*Vertex) *Ve
 	w.arcIndex = nil
 	w.isData = true
 
-	// Converting to dat drops constraints and non-regular fields. This means
+	// Converting to data drops constraints and non-regular fields. This means
 	// that the domain on which they are defined is reduced, which will change
 	// closedness properties. We therefore remove closedness. Note that data,
 	// in general and JSON specifically, is not closed.
@@ -995,7 +995,7 @@ func toDataAllBaseValue(ctx *OpContext, v BaseValue, processed map[*Vertex]*Vert
 	}
 }
 
-// IsFinal reports whether value v can still become more specific, when only
+// IsFinal reports whether value v can no longer become more specific, when only
 // considering regular fields.
 //
 // TODO: move this functionality as a method on cue.Value.
@@ -1059,7 +1059,7 @@ func (v *Vertex) Err(c *OpContext) *Bottom {
 	return v.Bottom()
 }
 
-// Bottom reports whether v is currently erroneous It does not finalize the
+// Bottom reports whether v is currently erroneous. It does not finalize the
 // value, so it is possible that v may become erroneous after this call.
 func (v *Vertex) Bottom() *Bottom {
 	// TODO: should we consider errors recorded in the state?
@@ -1140,7 +1140,7 @@ func addConjuncts(ctx *OpContext, dst *Vertex, src Value) {
 		// Even if a node is marked as ClosedRecursive, it may be that this
 		// is the first node that references a definition.
 		// We approximate this to see if the path leading up to this
-		// value is a defintion. This is not fully accurate. We could
+		// value is a definition. This is not fully accurate. We could
 		// investigate the closedness information contained in the parent.
 		if enclosingDef(v) != nil {
 			c.CloseInfo.TopDef = true
@@ -1590,15 +1590,12 @@ func (v *Vertex) Accept(ctx *OpContext, f Feature) bool {
 
 // MatchAndInsert finds the conjuncts for optional fields, pattern
 // constraints, and additional constraints that match f and inserts them in
-// arc. Use f is 0 to match all additional constraints only.
+// arc.
 func (v *Vertex) MatchAndInsert(ctx *OpContext, arc *Vertex) {
 	if !v.Accept(ctx, arc.Label) {
 		return
 	}
 
-	// Go backwards to simulate old implementation.
-
-	// This is the equivalent for the new implementation.
 	if pcs := v.PatternConstraints; pcs != nil {
 		for i := range pcs.Pairs {
 			pc := &pcs.Pairs[i]
@@ -1617,8 +1614,8 @@ func (v *Vertex) MatchAndInsert(ctx *OpContext, arc *Vertex) {
 	}
 
 	if len(arc.Conjuncts) == 0 && v.HasEllipsis {
-		// TODO: consider adding an Ellipsis fields to the Constraints struct
-		// to record the original position of the elllipsis.
+		// TODO: consider adding an Ellipsis field to the Constraints struct
+		// to record the original position of the ellipsis.
 		c := MakeRootConjunct(nil, &Top{})
 		arc.insertConjunct(ctx, c, c.CloseInfo, ArcOptional, false, false)
 	}
@@ -1762,8 +1759,7 @@ func (v *Vertex) hasConjunct(c Conjunct) (added bool) {
 
 // findConjunct reports the position of c within cs or -1 if it is not found.
 //
-// NOTE: we are not comparing closeContexts. The intended use of this function
-// is only to add to list of conjuncts within a closeContext.
+// NOTE: the CloseInfo of the conjuncts is not compared.
 func findConjunct(ctx *OpContext, cs []Conjunct, c Conjunct) (int, Conjunct) {
 	for i, x := range cs {
 		// TODO: disregard certain fields from comparison (e.g. Refs)?
@@ -1794,7 +1790,7 @@ func (v *Vertex) AddStruct(s *StructLit, compID uint32, fromDef bool) {
 	v.Structs = append(v.Structs, info)
 }
 
-// Path computes the sequence of Features leading from the root to of the
+// Path computes the sequence of Features leading from the root of the
 // instance to this Vertex.
 //
 // NOTE: this is for debugging purposes only.
@@ -1807,8 +1803,8 @@ func appendPath(a []Feature, v *Vertex) []Feature {
 		return a
 	}
 	a = appendPath(a, v.Parent)
-	// Skip if the node is a structure-shared node that has been assingned to
-	// the parent as it's new location: in this case the parent node will
+	// Skip if the node is a structure-shared node that has been assigned to
+	// the parent as its new location: in this case the parent node will
 	// have the desired label.
 	if v.Label != 0 && v.Parent.BaseValue != v {
 		// A Label may be 0 for programmatically inserted nodes.
@@ -1818,13 +1814,13 @@ func appendPath(a []Feature, v *Vertex) []Feature {
 }
 
 // A Conjunct is an Environment-Expr pair. The Environment is the starting
-// point for reference lookup for any reference contained in X.
+// point for reference lookup for any reference contained in x.
 type Conjunct struct {
 	Env *Environment
 	x   Node
 
-	// CloseInfo is a unique number that tracks a group of conjuncts that need
-	// belong to a single originating definition.
+	// CloseInfo holds the closedness information of the conjunct, such as
+	// the defID of the definition it originates from.
 	CloseInfo CloseInfo
 }
 

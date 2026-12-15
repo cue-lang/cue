@@ -60,7 +60,7 @@ func (p *PackageError) Error() string {
 	return "package " + strings.Join(p.ImportStack, "\n\timports ") + ": " + p.Message.Error()
 }
 
-// NoFilesError is the error used by Import to describe a directory
+// NoFilesError is the error used by [Instances] to describe a directory
 // containing no usable source files. (It may still contain
 // tool files, files hidden by build tags, and so on.)
 type NoFilesError struct {

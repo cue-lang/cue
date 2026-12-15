@@ -276,7 +276,7 @@ func constraintIfThenElse(s *state) {
 }
 
 // matchN creates a matchN call expression and makes sure the first
-// argument (which is often a lexcially-short constraint) is kept on
+// argument (which is often a lexically-short constraint) is kept on
 // the same line as the matchN token itself.
 func matchN(args ...ast.Expr) *ast.CallExpr {
 	if len(args) > 0 {

@@ -55,7 +55,7 @@
 //	// Serve launches a task that listens on the given port and serves HTTP
 //	// requests. (EXPERIMENTAL)
 //	//
-//	// Serve support HTTP multiplexing. Multiple tasks can be configured to be
+//	// Serve supports HTTP multiplexing. Multiple tasks can be configured to be
 //	// served from the same address. Serve will multiplex these different instances
 //	// based on the serving path and, optionally, method.
 //	//

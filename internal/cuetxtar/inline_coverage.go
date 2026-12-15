@@ -20,7 +20,7 @@ package cuetxtar
 // tested sibling field (transitively). The check applies recursively: any
 // struct whose sub-fields include at least one @test is subject to the check.
 //
-// Coverage propagation within a struct follows three mechanisms:
+// Coverage propagation within a struct follows four mechanisms:
 //
 //  1. Identifier reference: if field F references field G by its name (e.g.
 //     `F: G & {...}`), coverage propagates from F to G.
@@ -75,8 +75,8 @@ type fieldEntry struct {
 // covered.
 //
 // rootNames is the map of top-level selectors that have at least one @test
-// attribute somewhere in their subtree. It must not be modified after this
-// call returns.
+// attribute somewhere in their subtree. It is not retained after this call
+// returns.
 //
 // allRecords is the complete set of @test records for the archive, used to
 // drive the recursive coverage checks into nested struct literals.

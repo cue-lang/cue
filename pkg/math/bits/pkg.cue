@@ -35,9 +35,9 @@ Rsh: func(x: int, n: int) -> int
 // At returns the value of the i'th bit of x.
 At: func(x: int, i: int) -> int
 
-// Set sets and returns x with x's i'th bit set to b (0 or 1).
-// That is, if b is 1 Set returns x with its i'th bit set;
-// if b is 0 Set returns x with its i'th bit cleared.
+// Set sets and returns x with x's i'th bit set to bit (0 or 1).
+// That is, if bit is 1 Set returns x with its i'th bit set;
+// if bit is 0 Set returns x with its i'th bit cleared.
 Set: func(x: int, i: int, bit: int) -> int
 
 // And sets and returns a to the bitwise "and" of a and b.

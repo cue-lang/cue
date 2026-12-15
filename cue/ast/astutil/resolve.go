@@ -32,14 +32,14 @@ type ErrFunc func(pos token.Pos, msg string, args ...interface{})
 //
 // Resolution currently assigns values along the table below. This is based on
 // Go's resolver and is not quite convenient for CUE's purposes. For one, CUE
-// allows manually setting resolution and than call astutil.Sanitize to
+// allows manually setting resolution and then call astutil.Sanitize to
 // normalize the ast.File. Manually assigning resolutions according to the
 // below table is rather tedious though.
 //
 // Instead of using the Scope and Node fields in identifiers, we suggest the
 // following assignments:
 //
-//    Reference Node // an Decl or Clause
+//    Reference Node // a Decl or Clause
 //    Ident *Ident   // The identifier in References (optional)
 //
 // References always refers to the direct element in the scope in which the

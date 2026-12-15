@@ -30,7 +30,7 @@ import (
 // The methods Replace, Delete, InsertBefore, and InsertAfter
 // can be used to change the AST without disrupting Apply.
 // Delete, InsertBefore, and InsertAfter are only defined for modifying
-// a StructLit and will panic in any other context.
+// a StructLit or File and will panic in any other context.
 type Cursor interface {
 	// Node returns the current Node.
 	Node() ast.Node
@@ -75,7 +75,7 @@ type Cursor interface {
 	Modified() bool
 
 	// ClearEnclosingModified resets the Modified flag of the cursor so that
-	// the processing of enclosing nodes do not observe the modification.
+	// the processing of enclosing nodes does not observe the modification.
 	ClearEnclosingModified()
 
 	self() *cursor
@@ -182,20 +182,20 @@ func (c *cursor) InsertBefore(n ast.Node) { panic("unsupported") }
 func (c *cursor) Delete()                 { panic("unsupported") }
 
 // Apply traverses a syntax tree recursively, starting with root,
-// and calling pre and post for each node as described below.
+// and calling before and after for each node as described below.
 // Apply returns the syntax tree, possibly modified.
 //
-// If pre is not nil, it is called for each node before the node's
-// children are traversed (pre-order). If pre returns false, no
-// children are traversed, and post is not called for that node.
+// If before is not nil, it is called for each node before the node's
+// children are traversed (pre-order). If before returns false, no
+// children are traversed, and after is not called for that node.
 //
-// If post is not nil, and a prior call of pre didn't return false,
-// post is called for each node after its children are traversed
-// (post-order). If post returns false, traversal is terminated and
+// If after is not nil, and a prior call of before didn't return false,
+// after is called for each node after its children are traversed
+// (post-order). If after returns false, traversal is terminated and
 // Apply returns immediately.
 //
 // Only fields that refer to AST nodes are considered children;
-// i.e., token.Pos, Scopes, Objects, and fields of basic types
+// i.e., token.Pos and fields of basic types
 // (strings, etc.) are ignored.
 //
 // Children are traversed in the order in which they appear in the
@@ -219,7 +219,7 @@ func Apply(node ast.Node, before, after func(Cursor) bool) ast.Node {
 }
 
 // A applyVisitor's Before method is invoked for each node encountered by Walk.
-// If the result applyVisitor w is true, Walk visits each of the children
+// If the result applyVisitor w is non-nil, Walk visits each of the children
 // of node with the applyVisitor w, followed by a call of w.After.
 // The Mapping method records a node which was replaced by another, so that
 // identifiers bound to the old node are bound to the new one.
@@ -364,10 +364,10 @@ func applyList[N ast.NilableNode](v applyVisitor, parent Cursor, list []N) {
 }
 
 // applyCursor traverses an AST in depth-first order: It starts by calling
-// v.Visit(node); node must not be nil. If the visitor w returned by
-// v.Visit(node) is not nil, apply is invoked recursively with visitor
-// w for each of the non-nil children of node, followed by a call of
-// w.Visit(nil).
+// v.Before(c); the cursor's node must not be nil. If the visitor w returned
+// by v.Before(c) is not nil, apply is invoked recursively with visitor
+// w for each of the non-nil children of the node, followed by a call of
+// w.After(c).
 func applyCursor(v applyVisitor, c Cursor) {
 	if v = v.Before(c); v == nil {
 		return

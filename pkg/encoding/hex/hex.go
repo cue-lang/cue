@@ -40,8 +40,7 @@ func DecodedLen(x int) int {
 //
 // Decode expects that s contains only hexadecimal
 // characters and that s has even length.
-// If the input is malformed, Decode returns
-// the bytes decoded before the error.
+// If the input is malformed, Decode fails.
 func Decode(s string) ([]byte, error) {
 	return hex.DecodeString(s)
 }

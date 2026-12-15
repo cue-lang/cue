@@ -121,11 +121,11 @@ type buildPlan struct {
 	// If orphanFiles are mixed with CUE files and/or if placement flags are used,
 	// the instance is also included in insts.
 	importing      bool
-	mergeData      bool // do not merge individual data files.
+	mergeData      bool // merge individual data files.
 	orphaned       []*decoderInfo
 	orphanInstance *build.Instance
 	// imported files are files that were orphaned in the build instance, but
-	// were placed in the instance by using one the --files, --list or --path
+	// were placed in the instance by using one of the --files, --list or --path
 	// flags.
 	imported []*ast.File
 

@@ -24,8 +24,6 @@ import (
 
 // Formatting formats the params.TextDocument.URI as canonical cue.
 //
-// The file must be within a cue module.
-//
 // Formatting implements [protocol.Server]
 func (s *server) Formatting(ctx context.Context, params *protocol.DocumentFormattingParams) ([]protocol.TextEdit, error) {
 	uri := params.TextDocument.URI

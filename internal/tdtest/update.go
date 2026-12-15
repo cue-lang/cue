@@ -85,8 +85,8 @@ func (i *info) load(testName, file string) error {
 		return fmt.Errorf("could not find test %q", testName)
 	}
 
-	// Find CompositLit table used for the test:
-	// - find call to which CompositLit was passed,
+	// Find CompositeLit table used for the test:
+	// - find call to which CompositeLit was passed,
 	a := findCalls(fn.Body, "", "Run", 3)
 	if len(a) != 1 {
 		// TODO: allow more than one.

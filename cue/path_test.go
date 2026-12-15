@@ -574,9 +574,8 @@ func TestPathAppend(t *testing.T) {
 }
 
 func TestSelectorCompare(t *testing.T) {
-	// ordered is a list of selectors in expected sorted order.
-	// Selectors on the same line (separated by the test logic below)
-	// are expected to compare as equal.
+	// ordered is a list of selectors in strictly increasing order;
+	// each compares as equal only to itself.
 	ordered := []cue.Selector{
 		// String selectors, alphabetical; then optional, then required.
 		cue.Str("a"),

@@ -88,7 +88,7 @@ func TestFSGlob(t *testing.T) {
 		pattern:   "foo[/x]bar",
 		wantError: `syntax error in pattern`,
 	}, {
-		testName: "EmptyPatternMatches",
+		testName: "EmptyFSNoMatches",
 		paths:    []string{},
 		pattern:  "*.txt",
 		want:     nil,

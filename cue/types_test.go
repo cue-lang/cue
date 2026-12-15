@@ -2603,7 +2603,7 @@ func TestSubsume(t *testing.T) {
 		// does not subsume an open struct. One could argue that the default
 		// of an open struct is the closed struct with the minimal number
 		// of fields that is an instance of it, though.
-		want: true, // open struct is not subsumed by closed if not final.
+		want: true,
 	}, {
 		// Issue #566
 		// Closed struct subsuming open struct.
@@ -3927,9 +3927,8 @@ func TestIssue4093(t *testing.T) {
 }
 
 func TestIssue3985(t *testing.T) {
-	// We run the evaluator twice with different versions of the evaluator. Each
-	// results in the use of emptyNode. Ensure that the it does not get
-	// assigned a nodeContext.
+	// Evaluating this uses emptyNode. Ensure that it does not get assigned
+	// a nodeContext.
 	cuecontext.New(cuecontext.EvaluatorVersion(cuecontext.EvalV3)).CompileString(`a!: _, b: [for c in a if a != _|_ {}]`)
 
 }
@@ -5931,11 +5930,11 @@ package lib
 		input: `v: { a, #b: 1 }, a: 2`,
 		want:  `&(.(〈〉 "a") {int,#b:1})`,
 	}, {
-		// Result is an error, no need to split off.
+		// The result is an error, but the reference is still split off.
 		input: `v: { a, b: 1 }, a: 2`,
 		want:  `&(.(〈〉 "a") {b:1})`,
 	}, {
-		// Don't split of concrete values.
+		// Don't split off concrete values.
 		input: `v: { "foo", #def: 1 }`,
 		want:  `{"foo",#def:1}`,
 	}, {

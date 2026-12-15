@@ -983,7 +983,7 @@ func TestASTStyleLabels(t *testing.T) {
 	cfg := format.ASTStyle{Labels: true}
 
 	t.Run("SafeBasicLitBecomesIdent", func(t *testing.T) {
-		// "foo": 1 - no other reference in scope - becomes foo: 1.
+		// "foo": int - no other reference in scope - becomes foo: int.
 		f := &ast.File{Decls: []ast.Decl{
 			stringLabelField("foo", "int"),
 		}}
@@ -997,7 +997,7 @@ func TestASTStyleLabels(t *testing.T) {
 	})
 
 	t.Run("StringLabelStaysWhenReferenced", func(t *testing.T) {
-		// foo: "foo": 1 - a field whose value references the label
+		// foo: foo, "foo": int - a field whose value references the label
 		// inhibits unquoting, because the bare ident `foo` would
 		// resolve to that field rather than the string-keyed one.
 		f := &ast.File{Decls: []ast.Decl{
@@ -1012,7 +1012,7 @@ func TestASTStyleLabels(t *testing.T) {
 	})
 
 	t.Run("InvalidIdentifierStays", func(t *testing.T) {
-		// "foo bar": 1 - the string is not a valid identifier
+		// "foo bar": int - the string is not a valid identifier
 		// (contains space), so it cannot be unquoted.
 		f := &ast.File{Decls: []ast.Decl{
 			stringLabelField("foo bar", "int"),
@@ -1025,8 +1025,8 @@ func TestASTStyleLabels(t *testing.T) {
 	})
 
 	t.Run("ScopeNesting", func(t *testing.T) {
-		// outer struct { "foo": 1 } - inner reference to foo in a
-		// nested scope still inhibits unquoting at the outer level.
+		// A reference to foo in a nested scope keeps the file-scope
+		// label "foo" quoted, as the reference would otherwise bind to it.
 		f := &ast.File{Decls: []ast.Decl{
 			stringLabelField("foo", "int"),
 			&ast.Field{Label: ident("inner"), Value: bracedStruct(
@@ -1034,8 +1034,6 @@ func TestASTStyleLabels(t *testing.T) {
 			)},
 		}}
 		annotate(t, cfg, f)
-		// We expect foo at file scope to stay quoted: the inner
-		// reference to `foo` would otherwise bind to it.
 		fld := f.Decls[0].(*ast.Field)
 		if _, ok := fld.Label.(*ast.BasicLit); !ok {
 			t.Errorf("outer label = %T, want *ast.BasicLit", fld.Label)

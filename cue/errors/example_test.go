@@ -39,7 +39,7 @@ func Example() {
 	}
 	fmt.Printf("\n")
 
-	// [errors.Positions] lists the positions of all errors encountered.
+	// [errors.Positions] lists the positions of the first error encountered.
 	fmt.Printf("positions via errors.Positions:\n")
 	for _, pos := range errors.Positions(err) {
 		fmt.Printf("  * %s\n", pos)

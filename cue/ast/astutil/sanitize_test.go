@@ -430,8 +430,8 @@ c: {
 }
 `,
 	}, {
-		desc: "Add let clause to shadowed field",
-		// Resolve both identifiers to same clause.
+		desc: "Add alias to shadowed field referenced twice",
+		// Resolve both identifiers to the same alias.
 		file: func() *ast.File {
 			field := &ast.Field{
 				Label: ast.NewIdent("a"),
@@ -443,7 +443,6 @@ c: {
 					Label: ast.NewIdent("c"),
 					Value: ast.NewStruct(
 						ast.NewIdent("a"), ast.NewStruct(),
-						// Remove this reference.
 						ast.NewIdent("b"), &ast.Ident{
 							Name: "a",
 							Node: field.Value,
@@ -468,7 +467,7 @@ c: {
 	}, {
 		desc:    "Reuse the label alias of a shadowed field",
 		version: "v0.17.0",
-		// Resolve both identifiers to same clause.
+		// Resolve both references to the first field to its alias X.
 		file: func() *ast.File {
 			fieldX := &ast.Field{
 				Label: &ast.Alias{
@@ -520,8 +519,8 @@ c: {
 }
 `[1:],
 	}, {
-		desc: "Add let clause to nested shadowed field",
-		// Resolve both identifiers to same clause.
+		desc: "Add alias to nested shadowed field",
+		// Resolve both identifiers to the same alias.
 		file: func() *ast.File {
 			field := &ast.Field{
 				Label: ast.NewIdent("a"),
@@ -649,7 +648,6 @@ c: {
 `,
 	}, {
 		desc: "Avoid joining file doc comment to added import declaration",
-		// Resolve both identifiers to same clause.
 		file: func() *ast.File {
 			f := &ast.File{
 				Decls: []ast.Decl{
@@ -708,7 +706,8 @@ a: list.Min
 				},
 			}}
 		}(),
-		// The names are left as they are, so the result does not parse.
+		// Both names are renamed so that the result parses, skipping the
+		// taken in_1.
 		want: `let in_2 = 1
 g~(for_1): 2
 in_1:      3

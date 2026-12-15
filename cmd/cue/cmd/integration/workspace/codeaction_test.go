@@ -305,9 +305,14 @@ foo: #{
 		}
 		actions, err := env.Editor.CodeAction(env.Ctx, cursor, nil)
 		qt.Assert(t, qt.IsNil(err))
+		var titles []string
 		for _, a := range actions {
-			qt.Check(t, qt.Not(qt.Equals(a.Title, "Remove surrounding struct braces")))
+			titles = append(titles, a.Title)
 		}
+		// The braces of a closed struct cannot be removed, but its field
+		// can still be wrapped in a new struct.
+		qt.Check(t, qt.SliceContains(titles, "Add surrounding struct braces"))
+		qt.Check(t, qt.Not(qt.SliceContains(titles, "Remove surrounding struct braces")))
 	})
 }
 

@@ -605,6 +605,7 @@ x: p2 & p3 & p4
 			name:  "crlf_not_mixed",
 			input: "package p1\r\n\r\nimport (\r\n\t\"mod.com/p3\"\r\n\t\"mod.com/p2\"\r\n)\r\n\r\nx: p2 & p3\r\n",
 			check: func(t *testing.T, after string) {
+				qt.Check(t, qt.StringContains(after, "import (\r\n\t\"mod.com/p2\"\r\n\t\"mod.com/p3\"\r\n)"))
 				qt.Check(t, qt.Equals(strings.Count(after, "\n"), strings.Count(after, "\r\n")),
 					qt.Commentf("organized buffer mixes line endings: %q", after))
 			},
@@ -621,6 +622,7 @@ import (
 )
 `[1:] + outsideBody,
 			check: func(t *testing.T, after string) {
+				qt.Check(t, qt.StringContains(after, "import (\n\t\"mod.com/p2\"\n\t\"mod.com/p3\"\n)"))
 				qt.Check(t, qt.StringContains(after, outsideBody))
 				qt.Check(t, qt.Equals(strings.HasPrefix(after, "package p1\n"), true))
 			},

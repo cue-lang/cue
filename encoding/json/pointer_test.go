@@ -184,7 +184,7 @@ func TestPointerFromCUEPath(t *testing.T) {
 		name    string
 		path    string
 		want    string
-		wantErr bool
+		wantErr string
 	}{
 		{
 			name: "empty_path",
@@ -221,6 +221,21 @@ func TestPointerFromCUEPath(t *testing.T) {
 			path: "arr[0][1][2]",
 			want: "/arr/0/1/2",
 		},
+		{
+			name: "empty_string_field",
+			path: `""`,
+			want: "/",
+		},
+		{
+			name:    "definition",
+			path:    "#foo",
+			wantErr: "cannot convert selector #foo to JSON pointer",
+		},
+		{
+			name:    "definition_after_field",
+			path:    "foo.#Bar",
+			wantErr: "cannot convert selector #Bar to JSON pointer",
+		},
 	}
 
 	for _, tt := range tests {
@@ -231,33 +246,13 @@ func TestPointerFromCUEPath(t *testing.T) {
 			}
 
 			got, err := PointerFromCUEPath(path)
-			if tt.wantErr {
-				qt.Check(t, qt.IsNotNil(err))
+			if tt.wantErr != "" {
+				qt.Check(t, qt.ErrorMatches(err, tt.wantErr))
+				qt.Check(t, qt.Equals(string(got), ""))
 				return
 			}
 			qt.Check(t, qt.IsNil(err))
 			qt.Check(t, qt.Equals(string(got), tt.want))
 		})
 	}
-}
-
-func TestPointerFromCUEPathEdgeCases(t *testing.T) {
-	t.Run("empty_string_field", func(t *testing.T) {
-		path := cue.ParsePath(`""`)
-		qt.Check(t, qt.IsNil(path.Err()))
-
-		got, err := PointerFromCUEPath(path)
-		qt.Check(t, qt.IsNil(err))
-		qt.Check(t, qt.Equals(string(got), "/"))
-	})
-
-	t.Run("error_case", func(t *testing.T) {
-		// Test that unsupported selector types return an error
-		path := cue.MakePath(cue.Def("foo")) // Definition selector should error
-
-		got, err := PointerFromCUEPath(path)
-		qt.Assert(t, qt.IsNotNil(err))
-		qt.Check(t, qt.Equals(string(got), ""))
-		qt.Check(t, qt.StringContains(err.Error(), "cannot convert selector"))
-	})
 }

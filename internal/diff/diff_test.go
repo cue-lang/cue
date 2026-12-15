@@ -617,15 +617,19 @@ a: x: "hello"
 			if kind != tc.kind {
 				t.Fatalf("got %d; want %d", kind, tc.kind)
 			}
-			if script != nil {
-				w := &bytes.Buffer{}
-				err := Print(w, script)
-				if err != nil {
-					t.Fatal(err)
+			if script == nil {
+				if tc.diff != "" {
+					t.Fatalf("got no edit script; want\n%s", tc.diff)
 				}
-				if got := w.String(); got != tc.diff {
-					t.Errorf("\ngot\n%s;\nwant\n%s", got, tc.diff)
-				}
+				return
+			}
+			w := &bytes.Buffer{}
+			err := Print(w, script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := w.String(); got != tc.diff {
+				t.Errorf("\ngot\n%s;\nwant\n%s", got, tc.diff)
 			}
 		})
 	}

@@ -5240,16 +5240,86 @@ func TestReferencePathNonIntegerIndex(t *testing.T) {
 	qt.Assert(t, qt.Equals(p.String(), "_|_"))
 }
 
-// TestDereferenceDefault checks that Dereference leaves a disjunction alone
-// even when only one disjunct, a reference, survives [Value.Expr]'s filtering
-// of subsumed defaults: following the reference would drop the default.
-func TestDereferenceDefault(t *testing.T) {
-	v := cuecontext.New().CompileString("v: *1 | a, a: int").LookupPath(cue.ParsePath("v"))
-	d := cue.Dereference(v)
-	qt.Assert(t, qt.Equals(fmt.Sprint(d), "*1 | int"))
-	def, ok := d.Default()
-	qt.Assert(t, qt.IsTrue(ok))
-	qt.Assert(t, qt.Equals(fmt.Sprint(def), "1"))
+func TestDereference(t *testing.T) {
+	testCases := []struct {
+		desc string
+		in   string
+
+		// path is looked up in the last disjunct of #E if there is one,
+		// or otherwise in the root.
+		path string
+
+		want string
+
+		// wantExpr, if set, is the expected operator and operands
+		// of [cue.Value.Expr] on the looked-up value.
+		wantExpr string
+	}{{
+		// Following the reference, the only disjunct which survives the
+		// filtering of subsumed defaults in [cue.Value.Expr], would drop
+		// the default, so the disjunction is left alone.
+		desc: "DisjunctionWithDefault",
+		in:   "v: *1 | a, a: int",
+		path: "v",
+		want: "*1 | int",
+	}, {
+		// TODO: want int; #T resolves in the original #E, which holds the
+		// disjunction rather than the fields of its disjuncts.
+		desc: "FieldOfEmbeddedDisjunct",
+		in:   "#E: {#T: int, {} | {d: #T}}",
+		path: "d",
+		want: "_|_ // undefined field: #T",
+	}, {
+		// TODO: want int, as for FieldOfEmbeddedDisjunct.
+		desc: "NestedFieldOfEmbeddedDisjunct",
+		in:   "#E: {#T: int, {} | {d: {x: #T}}}",
+		path: "d.x",
+		want: "_|_ // undefined field: #T",
+	}, {
+		// TODO: want "& [int int]"; the operand #T is an error, as it
+		// resolves in the original #E.
+		desc:     "ExprOfFieldOfEmbeddedDisjunct",
+		in:       "#E: {#T: int, {} | {d: #T & int}}",
+		path:     "d",
+		want:     "int",
+		wantExpr: "& [#T int]",
+	}, {
+		// TODO: want int, as for FieldOfEmbeddedDisjunct.
+		desc: "FieldOfCrossProductDisjunct",
+		in:   "#E: {#T: int, ({} | {a: 1}) & ({} | {d: #T})}",
+		path: "d",
+		want: "_|_ // undefined field: #T",
+	}, {
+		// TODO: want int, as for FieldOfEmbeddedDisjunct.
+		desc: "FieldOutsideEmbeddedDisjunct",
+		in:   "#E: {#T: int, u: #T, {} | {d: 1}}",
+		path: "u",
+		want: "_|_ // undefined field: #T",
+	}, {
+		// TODO: want 1; #T resolves in the original s, which the disjunct
+		// does not refine.
+		desc: "FieldOfStructRefinedByDisjunct",
+		in:   "#E: {s: {#T: int, u: #T}, {} | {s: #T: 1}}",
+		path: "s.u",
+		want: "int",
+	}}
+	for _, tc := range testCases {
+		cuetdtest.FullMatrix.Run(t, tc.desc, func(t *testing.T, m *cuetdtest.M) {
+			v := getValue(m, tc.in)
+			if e := v.LookupPath(cue.ParsePath("#E")); e.Exists() {
+				op, ds := e.Eval().Expr()
+				qt.Assert(t, qt.Equals(op, cue.OrOp))
+				v = ds[len(ds)-1]
+			}
+			v = v.LookupPath(cue.ParsePath(tc.path))
+			d := cue.Dereference(v)
+			qt.Assert(t, qt.Equals(fmt.Sprint(d), tc.want))
+			if tc.wantExpr != "" {
+				op, args := v.Expr()
+				qt.Assert(t, qt.Equals(fmt.Sprint(op, args), tc.wantExpr))
+			}
+		})
+	}
 }
 
 func TestZeroValue(t *testing.T) {

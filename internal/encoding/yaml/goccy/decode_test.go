@@ -1047,7 +1047,7 @@ func TestDecoder(t *testing.T) {
 					break
 				}
 				if err != nil {
-					t.Errorf("err should be nil, was %v", err)
+					t.Fatalf("err should be nil, was %v", err)
 				}
 				values = append(values, cueStr(expr))
 			}

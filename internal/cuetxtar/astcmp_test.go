@@ -63,6 +63,10 @@ func TestAstCompare_Scalars(t *testing.T) {
 		// Floats
 		{name: "float match", expr: "3.14", val: "3.14"},
 		{name: "float mismatch", expr: "3.14", val: "2.71", wantErr: "expected 3.14, got 2.71"},
+		{name: "float trailing zeros", expr: "2.0", val: "2.00"},
+		{name: "int vs float", expr: "1", val: "1.0", wantErr: "expected 1, got 1.0"},
+		{name: "float vs int", expr: "1.0", val: "1", wantErr: "expected 1.0, got 1"},
+		{name: "int vs float quotient", expr: "2", val: "6.0 / 3", wantErr: "expected 2, got 2.0"},
 
 		// Strings
 		{name: "string match", expr: `"hello"`, val: `"hello"`},
@@ -566,6 +570,29 @@ func TestAstCompare_Disjunctions(t *testing.T) {
 			expr:    "{\na: 2 @test(final)\n}",
 			val:     `{a: *1 | 2}`,
 			wantErr: "a: expected 2, got 1",
+		},
+		{
+			name:    "final list with int vs float",
+			expr:    "{\na: [1] @test(final)\n}",
+			val:     `{a: [1.0]}`,
+			wantErr: "a: expected [1], got [1.0]",
+		},
+		{
+			name:    "final struct with float vs int",
+			expr:    "{\na: {b: {c: 1.0}} @test(final)\n}",
+			val:     `{a: b: c: 1}`,
+			wantErr: "a: expected {b: {c: 1.0}}, got",
+		},
+		{
+			name:    "final struct with a default of another number kind",
+			expr:    "{\na: {b: 1} @test(final)\n}",
+			val:     `{a: b: *1.0 | 2}`,
+			wantErr: "a: expected {b: 1}, got",
+		},
+		{
+			name: "final struct with matching number kinds",
+			expr: "{\na: {b: [1, 2.0]} @test(final)\n}",
+			val:  `{a: b: [1, 2.0]}`,
 		},
 
 		// Disjunction count mismatch.

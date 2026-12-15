@@ -47,7 +47,7 @@ k2: 4 / 2 & int @test(eq, 2) @test(kind=int)
 k3: 7 / 2       @test(eq, 3.5) @test(kind=float)
 k4: 1 / 3       @test(kind=float)
 k5: 4.0 / 2.0   @test(eq, 2.0) @test(kind=float)
-k6: 6.00 / 3    @test(eq, 2) @test(kind=float)
+k6: 6.00 / 3    @test(eq, 2.00) @test(kind=float)
 // Whether the quotient of two integers is one itself must not be decided by
 // rounding the division to the decimal context's precision first, as that
 // would report a rounded quotient as an exact integer.
@@ -57,7 +57,7 @@ k9:  100000000000000000000000000000000001 / 3 @test(kind=float)
 k10: -4 / 2  @test(eq, -2) @test(kind=int)
 k11: 4 / -2  @test(eq, -2) @test(kind=int)
 k12: 0 / -3  @test(eq, 0) @test(kind=int) @test(debugCheck, "(int){ 0 }")
-k13: 1.0T / 2 @test(eq, 5.0e+11) @test(kind=int) @test(debugCheck, "(int){ 500000000000 }")
+k13: 1.0T / 2 @test(eq, 500000000000) @test(kind=int) @test(debugCheck, "(int){ 500000000000 }")
 
 // An infinite operand is divided as a decimal, as it has no integer value.
 let inf = math.Exp(math.Ldexp(1, 1024))

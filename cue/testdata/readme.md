@@ -102,7 +102,8 @@ simple: 42 @test(eq, 42)   // inline: argument is a CUE expression
 
 Comparison uses `internal/core/diff`.  Insignificant differences (field
 ordering, let-binding substitution, comment presence) are ignored.  Error
-*message text* is ignored; error *kind* and *code* are compared.
+*message text* is ignored; error *kind* and *code* are compared.  An `int`
+and a `float` are different values, so `1` does not match `1.0`.
 
 #### Pattern and element constraints
 

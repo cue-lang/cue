@@ -198,7 +198,12 @@ func cmpFinal(path cue.Path, expr ast.Expr, val cue.Value) error {
 // differences. This is necessary because values from optional/required
 // fields have a different ArcType than compiled values, which causes
 // cue.Value.Equals to return false even when the values are identical.
+//
+// Unlike CUE equality, an int never equals a float, such as 1 and 1.0.
 func valuesEqual(a, b cue.Value) bool {
+	if !sameNumberKinds(a, b) {
+		return false
+	}
 	if a.Equals(b) {
 		return true
 	}
@@ -222,6 +227,36 @@ func valuesEqual(a, b cue.Value) bool {
 	}
 
 	return false
+}
+
+// sameNumberKinds reports whether no int in a is a float in b, or the other
+// way around, including within the elements and fields which both have.
+// Like [cue.Value.Equals], it takes defaults at every level.
+func sameNumberKinds(a, b cue.Value) bool {
+	a, _ = a.Default()
+	b, _ = b.Default()
+	switch ak, bk := a.Kind(), b.Kind(); {
+	case ak&cue.NumberKind != 0 && bk&cue.NumberKind != 0:
+		return ak == bk
+	case ak == cue.ListKind && bk == cue.ListKind:
+		// On an error, the iterators are empty.
+		ai, _ := a.List()
+		bi, _ := b.List()
+		for ai.Next() && bi.Next() {
+			if !sameNumberKinds(ai.Value(), bi.Value()) {
+				return false
+			}
+		}
+	case ak == cue.StructKind && bk == cue.StructKind:
+		ai, _ := a.Fields(cue.All())
+		for ai.Next() {
+			bf := b.LookupPath(cue.MakePath(ai.Selector()))
+			if bf.Exists() && !sameNumberKinds(ai.Value(), bf) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // IsDisjunction reports whether expr represents a disjunction (| or *).

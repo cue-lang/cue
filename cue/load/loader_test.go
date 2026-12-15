@@ -960,6 +960,9 @@ func TestOverlays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(insts) != len(want) {
+		t.Fatalf("got %d instances; want %d", len(insts), len(want))
+	}
 	for i, inst := range insts {
 		if err := inst.Err(); err != nil {
 			t.Error(err)

@@ -108,11 +108,11 @@ func TestModuleFetch(t *testing.T) {
 			})
 			return
 		}
-		writeInstanceInfo(t.T, t.Writer("instance-info"), inst, 0)
-		writeDuplicateInstances(t, inst)
 		qt.Assert(t, qt.Not(qt.IsNil(inst.ModuleFile)))
 		qt.Assert(t, qt.Equals(inst.ModuleFile.QualifiedModule(), inst.Module))
 		qt.Assert(t, qt.Equals(inst.ModuleFile.Language.Version, "v0.9.0-main"))
+		writeInstanceInfo(t.T, t.Writer("instance-info"), inst, inst.ModuleFile.Language.Version, 0)
+		writeDuplicateInstances(t, inst)
 		v := ctx.BuildInstance(inst)
 		if err := v.Validate(); err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestModuleFetch(t *testing.T) {
 	})
 }
 
-func writeInstanceInfo(t *testing.T, w io.Writer, inst *build.Instance, depth int) {
+func writeInstanceInfo(t *testing.T, w io.Writer, inst *build.Instance, mainVersion string, depth int) {
 	t.Helper()
 	m := inst.Module
 	versionStr := ""
@@ -143,13 +143,18 @@ func writeInstanceInfo(t *testing.T, w io.Writer, inst *build.Instance, depth in
 	}
 	fmt.Fprintf(w, "%s%s module=%s%s%s\n", strings.Repeat("\t", depth), inst.ImportPath, m, versionStr, errStr)
 	for _, inst := range inst.Imports {
-		writeInstanceInfo(t, w, inst, depth+1)
+		writeInstanceInfo(t, w, inst, mainVersion, depth+1)
 	}
 
-	// Check that the source files have actually been parsed with
-	// the expected version.
+	// Check that the source files have actually been parsed with the
+	// version of their module, or with that of the main module for a
+	// package which belongs to none, as the loader does.
+	want := mainVersion
+	if inst.ModuleFile != nil {
+		want = inst.ModuleFile.Language.Version
+	}
 	for _, f := range inst.Files {
-		qt.Check(t, qt.Equals(f.Pos().LanguageVersion(), inst.ModuleFile.Language.Version), qt.Commentf("pkg %v", inst.ImportPath))
+		qt.Check(t, qt.Equals(f.Pos().LanguageVersion(), want), qt.Commentf("pkg %v", inst.ImportPath))
 	}
 }
 

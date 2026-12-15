@@ -184,6 +184,10 @@ func TestSiblingDirWithModuleRootPrefix(t *testing.T) {
 			done := make(chan string, 1)
 			go func() {
 				insts := Instances([]string{test.arg}, &Config{Dir: rooted("r/foo"), Overlay: overlay})
+				if len(insts) != 1 {
+					done <- fmt.Sprintf("got %d instances; want 1", len(insts))
+					return
+				}
 				done <- fmt.Sprint(insts[0].Err)
 			}()
 			got := timedOut

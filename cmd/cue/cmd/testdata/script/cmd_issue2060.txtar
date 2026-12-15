@@ -1,6 +1,5 @@
-# TODO(evalv3): make this test work on evalv3
-# exec cue cmd tangle_sublime
-# cmp stdout stdout1.golden
+exec cue cmd tangle_sublime
+cmp stdout stdout1.golden
 
 exec cue cmd ts
 cmp stdout stdout2.golden

@@ -308,16 +308,16 @@ func TestStore_Make_DifferentStores(t *testing.T) {
 	qt.Assert(t, qt.Equals(u1.Value(), "hello"))
 	qt.Assert(t, qt.Equals(u2.Value(), "hello"))
 
-	// Hashes from different stores will be different due to different seeds
+	// Each store hashes its values with a seed of its own, so the same
+	// value hashes differently in each, barring a 64-bit collision.
 	var h1, h2 maphash.Hash
-	h1.SetSeed(maphash.MakeSeed())
-	h2.SetSeed(maphash.MakeSeed())
+	seed := maphash.MakeSeed()
+	h1.SetSeed(seed)
+	h2.SetSeed(seed)
 
 	s1.WriteHash(&h1, u1)
 	s2.WriteHash(&h2, u2)
-
-	// Very unlikely to be equal with different seeds
-	// (This test might occasionally fail due to hash collision, but extremely rare)
+	qt.Assert(t, qt.Not(qt.Equals(h1.Sum64(), h2.Sum64())))
 }
 
 func TestStore_WriteHash_ConsistentWithMake(t *testing.T) {

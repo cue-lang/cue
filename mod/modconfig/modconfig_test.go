@@ -46,6 +46,13 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("DOCKER_CONFIG", dir)
+	// Nor must they read the user's CUE logins. Tests that need
+	// logins of their own override this via t.Setenv.
+	configDir := filepath.Join(dir, "cue-config")
+	if err := os.Mkdir(configDir, 0o777); err != nil {
+		panic(err)
+	}
+	os.Setenv("CUE_CONFIG_DIR", configDir)
 	// Remove it when we're done.
 	defer os.RemoveAll(dir)
 

@@ -1,0 +1,76 @@
+# Test that a failing cue mod rename changes no file.
+# It currently writes module.cue first and rewrites each package as
+# it goes, so every case renames the module, and the first two also
+# the import in package a.
+
+# A package which does not load.
+cd $WORK/syntax
+! exec cue mod rename other.org
+stderr 'expected ''}'', found ''EOF'''
+cmp cue.mod/module.cue $WORK/want/module.cue
+cmp a/a.cue $WORK/want/a.cue
+
+# An import which cannot be renamed, after a package which can be.
+cd $WORK/badimport
+! exec cue mod rename other.org
+stderr 'import path "main.org/1x" has no implied package qualifier'
+cmp cue.mod/module.cue $WORK/want/module.cue
+cmp a/a.cue $WORK/want/a.cue
+cmp b/b.cue $WORK/want/b.cue
+
+# A module with no packages.
+cd $WORK/empty
+! exec cue mod rename other.org
+stderr '"./..." matched no packages'
+cmp cue.mod/module.cue $WORK/want/module.cue
+
+-- want/module.cue --
+module: "other.org"
+language: version: "v0.9.0"
+-- want/a.cue --
+package a
+
+import "other.org/c"
+
+a: c.c
+-- want/b.cue --
+package b
+
+import "main.org/1x"
+
+b: 1
+-- syntax/cue.mod/module.cue --
+module: "main.org"
+language: version: "v0.9.0"
+-- syntax/a/a.cue --
+package a
+
+import "main.org/c"
+
+a: c.c
+-- syntax/c/invalid.cue --
+package c
+
+c: {
+-- badimport/cue.mod/module.cue --
+module: "main.org"
+language: version: "v0.9.0"
+-- badimport/a/a.cue --
+package a
+
+import "main.org/c"
+
+a: c.c
+-- badimport/b/b.cue --
+package b
+
+import "main.org/1x"
+
+b: 1
+-- badimport/c/c.cue --
+package c
+
+c: 1
+-- empty/cue.mod/module.cue --
+module: "main.org"
+language: version: "v0.9.0"

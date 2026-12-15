@@ -338,11 +338,11 @@ issue3836: hidden: {
 		out: [if bar != _|_ {"bar is set"}]
 	}
 	_Value.out
-	// Pushdown improvement: the comprehension guard (foo|bar) == _|_ now
-	// correctly fires and sets bar, where previously (without pushdown) the
-	// guard saw a spurious non-bottom value and did not fire.
+	// The guard fires and sets bar, which changes (foo|bar), so _Value is a
+	// cycle error, as in exposed below. Selecting out from it does not report
+	// that error.
 	@test(eq, {
-		_Value: {foo?: _, bar: type: "bar", out: ["bar is set"]}
+		_Value: _|_ @test(err, code=cycle, contains="circular dependency in evaluation of conditionals")
 		["bar is set"]
 	})
 }

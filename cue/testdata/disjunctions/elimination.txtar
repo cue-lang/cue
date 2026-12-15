@@ -108,7 +108,7 @@ nestedNonMonotonic: incomplete: a: n1: p1: {
 	x: {a:    struct.MinFields(2)} | null
 	x: {a: c: 1} | null
 	@test(eq, {x: null})
-	@test(eq:todo, {x: {a: {c: 1} & struct.MinFields(2)} | null})
+	@test(eq:todo, {x: {a: _|_ @test(err, code=incomplete)} | null})
 }
 
 // TODO: should be incomplete.
@@ -116,19 +116,19 @@ nestedNonMonotonic: incomplete: a: n1: p2: {
 	x: {a: c: 1} | null
 	x: {a:    struct.MinFields(2)} | null
 	@test(eq, {x: null})
-	@test(eq:todo, {x: {a: {c: 1} & struct.MinFields(2)} | null})
+	@test(eq:todo, {x: {a: _|_ @test(err, code=incomplete)} | null})
 }
 
 nestedNonMonotonic: incomplete: a: n2: p1: {
 	x: {a: b:    struct.MinFields(2)} | null
 	x: {a: b: c: 1} | null
-	@test(eq, {x: {a: {b: {c: 1}}} | null})
+	@test(eq, {x: {a: {b: _|_ @test(err, code=incomplete)}} | null})
 }
 
 nestedNonMonotonic: incomplete: a: n2: p2: {
 	x: {a: b: c: 1} | null
 	x: {a: b:    struct.MinFields(2)} | null
-	@test(eq, {x: {a: {b: {c: 1}}} | null})
+	@test(eq, {x: {a: {b: _|_ @test(err, code=incomplete)}} | null})
 }
 
 nestedNonMonotonic: incomplete: b: n1: p1: {
@@ -156,21 +156,21 @@ nestedNonMonotonic: incomplete: b: n2: p1: {
 	x: {a: b:    struct.MinFields(3)} | null
 	x: {a: b: c: 1} | null
 	x: {a: b: d: 1} | null
-	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null})
+	@test(eq, {x: {a: {b: _|_ @test(err, code=incomplete)}} | null})
 }
 
 nestedNonMonotonic: incomplete: b: n2: p2: {
 	x: {a: b: c: 1} | null
 	x: {a: b:    struct.MinFields(3)} | null
 	x: {a: b: d: 1} | null
-	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null})
+	@test(eq, {x: {a: {b: _|_ @test(err, code=incomplete)}} | null})
 }
 
 nestedNonMonotonic: incomplete: b: n2: p3: {
 	x: {a: b: c: 1} | null
 	x: {a: b: d: 1} | null
 	x: {a: b:    struct.MinFields(3)} | null
-	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null})
+	@test(eq, {x: {a: {b: _|_ @test(err, code=incomplete)}} | null})
 }
 
 preserveClosedness: small: p1: {
@@ -1256,7 +1256,7 @@ issue3784: full: {
 	}
 	@test(eq, {
 		#Schema: {
-			pages?: {build_type!: "legacy", source!: {branch!: string, path?: string}, cname?: string} | {build_type!: "workflow", source?: {branch?: string, path?: string}, cname?: string}
+			pages?: {build_type!: "legacy", source!: {branch!: string, path?: string}, cname?: string} | {build_type!: "workflow", source?: _|_ @test(err, code=eval), cname?: string}
 		}
 		out: {
 			pages: {

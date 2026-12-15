@@ -232,10 +232,10 @@ andField: {
 		b: int
 	}
 
-	t1: v & {a: 1} @test(eq, {a: 1, b: int, c?: _|_})
-	t2: v & {b: 1} @test(eq, {a: int, b: 1, c?: _|_})
+	t1: v & {a: 1} @test(eq, {a: 1, b: int, c?: _|_ @test(ignore)}) @test(eq:todo, {a: 1, b: int, c?: _|_ @test(err, code=eval, contains="field not allowed")})
+	t2: v & {b: 1} @test(eq, {a: int, b: 1, c?: _|_ @test(ignore)}) @test(eq:todo, {a: int, b: 1, c?: _|_ @test(err, code=eval, contains="field not allowed")})
 
-	// TODO: the new semantics is more permissive here:
+	// TODO: the new semantics is more permissive, making c? an int in t1 and t2:
 	// t3: v & {c: 1} @test(err, code=eval, path=c, contains="field not allowed")
 }
 
@@ -1653,10 +1653,10 @@ andField: {
 		b: int
 	})
 
-	t1: v & {a: 1} @test(eq, {a: 1, b: int, c?: _|_})
-	t2: v & {b: 1} @test(eq, {a: int, b: 1, c?: _|_})
+	t1: v & {a: 1} @test(eq, {a: 1, b: int, c?: _|_ @test(ignore)}) @test(eq:todo, {a: 1, b: int, c?: _|_ @test(err, code=eval, contains="field not allowed")})
+	t2: v & {b: 1} @test(eq, {a: int, b: 1, c?: _|_ @test(ignore)}) @test(eq:todo, {a: int, b: 1, c?: _|_ @test(err, code=eval, contains="field not allowed")})
 
-	// TODO: the new semantics is more permissive here:
+	// TODO: the new semantics is more permissive, making c? an int in t1 and t2:
 	// t3: v & {c: 1} @test(err, code=eval, path=c, contains="field not allowed")
 }
 

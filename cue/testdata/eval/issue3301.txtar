@@ -6,7 +6,7 @@
 -- in.cue --
 @experiment(predicates)
 objectA: #LeafA & {} @test(eq, {extra?: {}, more?: int}) @test(closed)
-objectB: #LeafB & {} @test(eq, {extra?: {}, more?: int}) @test(closed)
+objectB: #LeafB & {} @test(err, code=incomplete, contains="cannot reference optional field: extra") @test(closed)
 
 #Base: {
 	extra?: {...}
@@ -39,19 +39,20 @@ objectB: #LeafB & {} @test(eq, {extra?: {}, more?: int}) @test(closed)
 	#Mid...
 	extra?:  {...}
 	more?: int
+	// exists is incomplete when it navigates through the absent extra.
 	if exists(extra.foo) {
 		if exists(more) {
 			foo: "bar"
 		}
 	}
-	@test(eq, {extra?: {}, more?: int})
+	@test(err, code=incomplete, contains="cannot reference optional field: extra")
 	@test(closed)
 }
 -- out/errors.txt --
 [incomplete] objectB: cannot reference optional field: extra:
-    ./in.cue:36:12
+    ./in.cue:37:12
 [incomplete] #LeafB: cannot reference optional field: extra:
-    ./in.cue:36:12
+    ./in.cue:37:12
 -- out/eval/stats --
 Leaks:  2
 Freed:  11

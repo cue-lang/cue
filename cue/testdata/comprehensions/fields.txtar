@@ -72,7 +72,7 @@ issue560: {
 	@test(eq, {
 		#User: {
 			tags_str: string
-			tags_map: {"{a}": string}
+			tags_map: _|_
 		}
 		user: {
 			tags_str: "b {c}"

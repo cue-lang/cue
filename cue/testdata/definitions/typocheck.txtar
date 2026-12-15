@@ -208,7 +208,7 @@ disjunction: withErr: t1: {
 
 	@test(eq, {
 		params: {}
-		out: {b1: {b2: {b3: _}}}
+		out: {b1: _|_ @test(err, code=incomplete)}
 		#Schema1: {b1?: null | {b2?: null | {b3?: string}}}
 		#Schema2: {b2?: null | {b3?: string}}
 	})

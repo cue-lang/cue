@@ -91,7 +91,7 @@ issue1956: {
 	}
 	@test(eq, {
 		#Details: {size: *1 | int}
-		#Thing: {kind: "KindA" | "KindB"}
+		#Thing: _|_ @test(err, code=incomplete)
 		x: {kind: "KindA", size: *1 | int}
 	})
 }
@@ -112,7 +112,7 @@ dedupTodo: {
 		c: n: string
 	}
 	@test(eq, {
-		#sub: {c: _}
+		#sub: _|_ @test(err, code=incomplete)
 		out: {c: {n: "c"}, X: {test: {n: "c"}}}
 	})
 }

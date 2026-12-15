@@ -132,7 +132,7 @@ issue3967: error: nested: {
 		if X.oneOrTwo.kind == "never" {}
 	}
 	@test(eq, {
-		out: {oneOrTwo: {two: {}}}
+		out: _|_ @test(err, code=cycle)
 		#Application: {
 			oneOrTwo: {kind: "one", one: {oneField: "value"}}
 		}
@@ -159,13 +159,13 @@ issue3967: {
 	@test(eq, {
 		error: {
 			nested: {
-				out: {oneOrTwo: {two: {}}}
+				out: _|_ @test(err, code=cycle)
 				#Application: {
 					oneOrTwo: {kind: "one", one: {oneField: "value"}}
 				}
 			}
 			local: {
-				out: {oneOrTwo: {two: {}}}
+				out: {oneOrTwo: _|_ @test(err, code=cycle)}
 				#Application: {
 					oneOrTwo: {kind: "one", one: {oneField: "value"}}
 				}

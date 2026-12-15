@@ -33,6 +33,7 @@ objectB: #LeafB & {}
 	#Mid...
 	extra?:  {...}
 	more?: int
+	// exists is incomplete when it navigates through the absent extra.
 	if exists(extra.foo) {
 		if exists(more) {
 			foo: "bar"

@@ -1031,6 +1031,10 @@ func measureDoc(d doc, startMode mode, budget int) (width int, broken, canBreak 
 			if !f.infWidth {
 				canBreak = true
 			}
+			// Rows and cells start fresh, like the renderer's
+			// renderTableInMode, which issues new renderInMode calls
+			// with only the mode and infWidth.
+			f.walkState = walkState{mode: f.mode, infWidth: f.infWidth}
 			for i, row := range d.rows {
 				if row.hasComment || row.docComment != nil {
 					return 0, true, true
@@ -1053,10 +1057,6 @@ func measureDoc(d doc, startMode mode, budget int) (width int, broken, canBreak 
 					stack.push(f)
 				}
 			}
-			// Rows and cells start fresh, like the renderer's
-			// renderTableInMode, which issues new renderInMode calls
-			// that do not carry an armed nextGroupNoop.
-			f.nextGroupNoop = false
 		case *docBodyShape:
 			// measureDoc sees docBodyShape as a break point: its render
 			// decision depends on the surrounding mode and column, so

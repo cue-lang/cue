@@ -82,10 +82,12 @@ func (s *subsumer) structural(a, b adt.Conjunct) bool {
 		}
 
 	case *adt.DynamicReference:
-		if y, ok := b.Elem().(*adt.FieldReference); ok {
-			if s.node(a.Env, x.UpCount) == s.node(b.Env, y.UpCount) {
-				return true
-			}
+		if y, ok := b.Elem().(*adt.DynamicReference); ok &&
+			s.node(a.Env, x.UpCount) == s.node(b.Env, y.UpCount) &&
+			s.conjunct(
+				s.c(a.Env.Ancestor(x.UpCount), x.Label),
+				s.c(b.Env.Ancestor(y.UpCount), y.Label)) {
+			return true
 		}
 
 	case *adt.ImportReference:
@@ -102,7 +104,7 @@ func (s *subsumer) structural(a, b adt.Conjunct) bool {
 		}
 
 	case *adt.SelectorExpr:
-		if y, ok := a.Elem().(*adt.SelectorExpr); ok &&
+		if y, ok := b.Elem().(*adt.SelectorExpr); ok &&
 			x.Sel == y.Sel &&
 			s.conjunct(s.c(a.Env, x.X), s.c(b.Env, y.X)) {
 			return true

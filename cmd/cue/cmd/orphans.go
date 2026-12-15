@@ -415,7 +415,7 @@ func parseFullPath(exprs string, version parser.Option) (p []ast.Label, err erro
 		field, ok := d.(*ast.Field)
 		if !ok {
 			// This should never happen
-			return p, errors.New("%q not a sequence of labels")
+			return p, fmt.Errorf("path %q is not a sequence of labels", exprs)
 		}
 
 		switch x := field.Label.(type) {

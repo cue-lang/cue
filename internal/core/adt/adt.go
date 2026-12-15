@@ -15,6 +15,8 @@
 package adt
 
 import (
+	"fmt"
+
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/token"
 )
@@ -56,9 +58,9 @@ func Resolve(ctx *OpContext, c Conjunct) *Vertex {
 		v, _ = ctx.Evaluate(env, expr.(Expr))
 
 	default:
-		// Unknown type.
-		v = ctx.NewErrf(
-			"could not evaluate expression %s of type %T", c.Elem(), c)
+		// Unknown type. Format it here, as NewErrf wraps nodes.
+		v = ctx.NewErrf("could not evaluate expression %s of type %s",
+			expr, fmt.Sprintf("%T", expr))
 	}
 
 	return ToVertex(v)

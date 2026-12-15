@@ -1206,8 +1206,8 @@ outer:
 		nv.conjunctInfo = append(nv.conjunctInfo, wci)
 		if nw.ctx != nil {
 			nw.ctx.stats.ConjunctInfos++
-			if len(nw.conjunctInfo) > int(nw.ctx.stats.MaxConjunctInfos) {
-				nw.ctx.stats.MaxConjunctInfos = int64(len(nw.conjunctInfo))
+			if len(nv.conjunctInfo) > int(nw.ctx.stats.MaxConjunctInfos) {
+				nw.ctx.stats.MaxConjunctInfos = int64(len(nv.conjunctInfo))
 			}
 		}
 	}

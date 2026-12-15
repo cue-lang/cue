@@ -1076,9 +1076,9 @@ func (c *compiler) comprehension(x *ast.Comprehension, inList bool) adt.Elem {
 	}
 
 	// TODO: make x.Value an *ast.StructLit and this is redundant.
-	if y, ok := x.Value.(*ast.StructLit); !ok {
+	if _, ok := x.Value.(*ast.StructLit); !ok {
 		return c.errf(x.Value,
-			"comprehension value must be struct, found %T", y)
+			"comprehension value must be struct, found %T", x.Value)
 	}
 
 	// Enable try context for struct form try clause body

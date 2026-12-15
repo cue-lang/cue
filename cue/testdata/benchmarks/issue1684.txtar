@@ -68,7 +68,7 @@ Disjuncts:    582
 NumCloseIDs: 397
 
 ConjunctInfos:       647
-MaxConjunctInfos:    4
+MaxConjunctInfos:    7
 MaxReqSets:          9
 MaxRedirect:         6
 -- out/todo.txt --

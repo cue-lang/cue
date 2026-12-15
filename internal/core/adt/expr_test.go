@@ -16,9 +16,11 @@ package adt_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/internal/core/adt"
+	"cuelang.org/go/internal/core/runtime"
 )
 
 func TestNilSource(t *testing.T) {
@@ -104,5 +106,21 @@ func TestNumBigInt(t *testing.T) {
 				t.Errorf("BigInt() = %v; want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestResolveUnsupported(t *testing.T) {
+	// A comprehension is a list element, but not an expression to evaluate.
+	ctx := adt.NewContext(runtime.New(), nil)
+	v := adt.Resolve(ctx, adt.MakeRootConjunct(nil, &adt.Comprehension{
+		Value: &adt.StructLit{},
+	}))
+	b := v.Bottom()
+	if b == nil {
+		t.Fatal("expected an error")
+	}
+	const want = "of type *adt.Comprehension"
+	if got := b.Err.Error(); !strings.Contains(got, want) {
+		t.Errorf("got error %q; want it to contain %q", got, want)
 	}
 }

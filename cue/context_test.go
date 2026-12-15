@@ -358,6 +358,14 @@ func TestEncodeSyntax(t *testing.T) {
 		name: "FileInMap",
 		x:    map[string]any{"f": file(`x: close({}) & {b: 2}`)},
 		err:  `x.b: field not allowed`,
+	}, {
+		// The parser never produces this, but a built syntax tree may.
+		name: "ComprehensionValueNotStruct",
+		x: &ast.StructLit{Elts: []ast.Decl{&ast.Comprehension{
+			Clauses: []ast.Clause{&ast.IfClause{Condition: ast.NewBool(true)}},
+			Value:   ast.NewString("x"),
+		}}},
+		err: `comprehension value must be struct, found \*ast.BasicLit`,
 	}}
 	ctx := cuecontext.New()
 	for _, tc := range testCases {

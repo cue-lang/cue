@@ -7310,7 +7310,9 @@ z: _ @embed(file=z.json)
 			for completion, names := range completions {
 				qt.Check(t, qt.Equals(completion.Start, tc.wantStart), qt.Commentf("%#v", completion))
 				qt.Check(t, qt.Equals(completion.End, tc.wantEnd), qt.Commentf("%#v", completion))
-				_, found = names[tc.want]
+				if _, ok := names[tc.want]; ok {
+					found = true
+				}
 			}
 			qt.Assert(t, qt.IsTrue(found))
 		})

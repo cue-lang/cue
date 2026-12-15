@@ -37,7 +37,5 @@ _D: int
 name: foo
 -- stdout-foo --
 foo
--- stdout-name --
-"foo"
 -- expect-stdout --
 foo

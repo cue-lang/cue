@@ -11,18 +11,46 @@ exec cue refactor imports example.com/foo@v3
 cmp x.cue x.cue-1
 cmp y/y.cue y/y.cue-1
 
+# Add the v3 dependency, keeping v0 as the default major version.
+cp cue.mod/module.cue module.cue-0
+exec cue mod get example.com@v3.0.1
+cmp cue.mod/module.cue want-module-1
+exec cue export
+cmp stdout want-export-x-1
+exec cue export ./y
+cmp stdout want-export-y-1
+
 # Providing the --all-major flag causes the remaining
 # imports to be changed too
 exec cue refactor imports --all-major example.com/foo@v3
 cmp x.cue x.cue-2
 cmp y/y.cue y/y.cue-2
 
+# Starting again from the original dependencies, tidy adds v3
+# from the imports and drops the now unused v0 and v2.
+cp module.cue-0 cue.mod/module.cue
 exec cue mod tidy
+cmp cue.mod/module.cue want-module-2
 exec cue export
 cmp stdout want-export-x-2
 exec cue export ./y
 cmp stdout want-export-y-2
 
+-- want-module-1 --
+module: "main.org@v0"
+language: version: "v0.9.0-alpha.0"
+deps: {
+	"example.com@v0": {
+		v:       "v0.0.1"
+		default: true
+	}
+	"example.com@v2": v: "v2.0.1"
+	"example.com@v3": v: "v3.0.1"
+}
+-- want-module-2 --
+module: "main.org@v0"
+language: version: "v0.9.0-alpha.0"
+deps: "example.com@v3": v: "v3.0.1"
 -- want-export-x-0 --
 {
     "self": {

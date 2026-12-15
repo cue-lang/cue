@@ -41,8 +41,6 @@ import (
 command: foo: cli.Print & {
  text: "test \(sub.User)"
 }
--- cue_eval.golden --
-x: "sub"
 -- cue_cmd_foo_both.golden --
 test sub
 -- bad/bad.cue --

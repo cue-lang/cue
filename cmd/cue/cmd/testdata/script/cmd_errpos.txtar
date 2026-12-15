@@ -1,9 +1,9 @@
 ! exec cue cmd prompter
+! stdout .
 cmp stderr expect-stderr
 
 # Issue #479
 
--- expect-stdout --
 -- expect-stderr --
 command.prompter.contents: invalid bytes argument: non-concrete value string:
     ./task_tool.cue:9:10

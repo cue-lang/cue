@@ -8,9 +8,6 @@ cmp stdout eval_conc.yaml
 message: "Hello World!"
 -- eval_conc.yaml --
 message: Hello World!
--- cmd_echo.out --
-Hello World!
-
 -- data.cue --
 package hello
 

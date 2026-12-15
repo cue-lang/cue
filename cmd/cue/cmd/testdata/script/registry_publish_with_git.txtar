@@ -104,8 +104,6 @@ annotations!: {
 	"org.cuelang.vcs-commit-time"!: time.Time
 	"org.cuelang.vcs-commit"!: =~"^[a-f0-9]+$"
 }
--- expect-publish-stdout --
-published x.example/e@v0.0.1
 -- expect-eval-stdout --
 root: true
 a:    true

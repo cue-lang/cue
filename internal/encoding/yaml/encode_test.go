@@ -17,7 +17,6 @@ package yaml
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-quicktest/qt"
 	"go.yaml.in/yaml/v3"
@@ -559,12 +558,11 @@ a: 1
 		`,
 		out: `yaml: conflicting tags "!A" and "!B"`,
 	}, {
-		// TODO: yaml.v3 loops forever on a tag which is not valid UTF-8.
 		name: "yaml_tag_invalid_utf8",
 		in: `
 		a: "x" @yaml(,tag='!a\xffb')
 		`,
-		out: `hang`,
+		out: `yaml: invalid tag "!a\xffb": not valid UTF-8`,
 	}, {
 		name: "yaml_attribute_without_tag",
 		in: `
@@ -580,22 +578,12 @@ field: value
 			if err != nil {
 				t.Fatal(err)
 			}
-			var b []byte
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				b, err = Encode(f)
-			}()
+			b, err := Encode(f)
 			var got string
-			select {
-			case <-done:
-				if err != nil {
-					got = err.Error()
-				} else {
-					got = strings.TrimSpace(string(b))
-				}
-			case <-time.After(time.Second):
-				got = "hang"
+			if err != nil {
+				got = err.Error()
+			} else {
+				got = strings.TrimSpace(string(b))
 			}
 			want := strings.TrimSpace(tc.out)
 			qt.Assert(t, qt.Equals(got, want))

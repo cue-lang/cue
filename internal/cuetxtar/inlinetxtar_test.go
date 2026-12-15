@@ -113,6 +113,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 		prefix:      "out/run/errors.txt",
 		content:     singleFile(runErrors),
 		shouldExist: runErrors != "",
+		staleMsg:    "out/run/errors.txt present but the plain run passes (run with CUE_UPDATE=1 to remove)",
 	})
 
 	// --- Regular update (CUE_UPDATE=1) ---
@@ -238,6 +239,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 		prefix:      "out/status.txt",
 		content:     singleFile(statusContent),
 		shouldExist: statusContent != "",
+		staleMsg:    "out/status.txt present but there is no status to record (run with CUE_UPDATE=1 to remove)",
 	})
 
 	// Write the outer testdata file if any sections were updated.
@@ -269,7 +271,7 @@ type section struct {
 	prefix      string
 	content     *txtar.Archive
 	shouldExist bool
-	staleMsg    string // optional; ctx.filePath is prepended automatically
+	staleMsg    string // ctx.filePath is prepended automatically
 }
 
 // apply manages the lifecycle of one output section group in ctx.outer and
@@ -280,8 +282,8 @@ type section struct {
 //     present and shouldExist; remove if present but !shouldExist. Under
 //     CUE_UPDATE=diff, the final [cuetest.WriteGoldenFile] reports these
 //     changes instead.
-//   - default: validate if shouldExist; log staleMsg (if non-empty) when the
-//     section exists but should not.
+//   - default: validate if shouldExist; report staleMsg when the section
+//     exists but should not.
 func (ctx *sectionCtx) apply(s section) {
 	ctx.t.Helper()
 	exists := hasTxtarSectionPrefix(ctx.outer, s.prefix)
@@ -307,7 +309,7 @@ func (ctx *sectionCtx) apply(s section) {
 	default:
 		if s.shouldExist {
 			compareTxtarSections(ctx.t, ctx.outer, s.prefix, s.content, ctx.filePath)
-		} else if exists && s.staleMsg != "" {
+		} else if exists {
 			ctx.t.Error(ctx.filePath + ": " + s.staleMsg)
 		}
 	}

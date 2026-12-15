@@ -222,6 +222,11 @@ func TestMkdir(t *testing.T) {
 	if !fi2.IsDir() {
 		t.Fatal("not a directory")
 	}
+	// Windows has no Unix permission bits, and a umask such as 077 makes
+	// the default mode equal to the requested one.
+	if runtime.GOOS != "windows" && dirPerm(t, baseDir, 0o777) != 0o700 {
+		qt.Assert(t, qt.Equals(fi2.Mode().Perm(), 0o700))
+	}
 
 	// file at same path
 	f, err := os.CreateTemp(baseDir, "")
@@ -234,6 +239,23 @@ func TestMkdir(t *testing.T) {
 	if err == nil {
 		t.Fatal("should not create directory at existing filepath")
 	}
+}
+
+// dirPerm returns the permissions of a new directory created with perm.
+func dirPerm(t *testing.T, parent string, perm os.FileMode) os.FileMode {
+	d, err := os.MkdirTemp(parent, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d = filepath.Join(d, "probe")
+	if err := os.Mkdir(d, perm); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Mode().Perm()
 }
 
 func TestMkdirTemp(t *testing.T) {

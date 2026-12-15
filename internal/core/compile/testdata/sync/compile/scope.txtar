@@ -14,7 +14,9 @@ c: s
 
 // s is technically in a new struct here so it will have a one higher count than
 // the one before.
-d: [s]: 3
+d: {
+	[s]: 3
+}
 
 e: {}
 

@@ -319,50 +319,11 @@ func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
 			ex.processAttr(e, path, true, false, structBaseLine)
 
 		case *ast.Field:
-			subPath := path.Append(labelSelector(e.Label, ex.hidPkg))
-			if subPath.Err() == nil {
+			// A field with a dynamic label, such as (k) or a pattern
+			// constraint, has no path to check an assertion at; it is not
+			// walked, so the unreachable-attr check reports its @test attrs.
+			if subPath := path.Append(labelSelector(e.Label, ex.hidPkg)); subPath.Err() == nil {
 				ex.walkField(e, subPath)
-			} else {
-				// Non-static label (e.g. string interpolation): cannot
-				// register a path from the AST. Still process
-				// @test(shareID=name, at=sel) where at= is a non-integer
-				// field name giving the resolved key, so the shareID check
-				// can look it up in the evaluated value.
-				for _, a := range e.Attrs {
-					k, _ := a.Split()
-					if k != "test" {
-						continue
-					}
-					// Mark as seen regardless of whether it is added to records,
-					// so the unreachable-attr check does not flag it as an error.
-					ex.visited[a] = true
-					pa, err := parseTestAttr(a)
-					if err != nil {
-						ex.records = append(ex.records, attrRecord{
-							path:     path,
-							parsed:   parsedTestAttr{srcAttr: a, srcFileName: ex.fileName},
-							parseErr: err,
-						})
-						continue
-					}
-					if pa.directive != "shareID" || len(pa.raw.Fields) == 0 {
-						continue
-					}
-					// Require a non-integer at= giving the resolved field name.
-					// applyShareIDAt (called in collectDirectShareIDs) will
-					// append it to the parent path stored here.
-					if !hasShareIDAtSel(pa) {
-						continue // no usable at=sel for dynamic key
-					}
-					pa.baseLine = a.Pos().Line()
-					pa.srcFileName = ex.fileName
-					// Store the parent path; applyShareIDAt in
-					// collectDirectShareIDs appends the at= selector.
-					ex.records = append(ex.records, attrRecord{
-						path:   path,
-						parsed: pa,
-					})
-				}
 			}
 
 			// EmbedDecl and other element types are not recursed into.
@@ -376,7 +337,7 @@ func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
 //     and file-level decl attrs.
 //  2. Reports any @test attrs not reached by the walk as errors. This catches
 //     attributes in unreachable positions (e.g. inside binary-expression operands
-//     or bare embedding expressions).
+//     or bare embedding expressions, or on or within a field with a dynamic label).
 //  3. Preserves all non-@test attributes.
 //
 // Returns the collected records.
@@ -424,7 +385,7 @@ func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 		ex.records = append(ex.records, attrRecord{
 			path:     cue.Path{},
 			parsed:   parsedTestAttr{srcAttr: a, srcFileName: fileName},
-			parseErr: fmt.Errorf("@test attribute is not reachable by the test runner; @test is only valid on top-level fields, fields inside struct literals, or as decl attributes in a struct"),
+			parseErr: fmt.Errorf("@test attribute is not reachable by the test runner; @test is only valid as a field or decl attribute reached through static labels, at the top level or inside struct literals"),
 		})
 		return true
 	}, nil)
@@ -620,23 +581,6 @@ func applyShareIDAt(base cue.Path, pa parsedTestAttr) cue.Path {
 		break
 	}
 	return base
-}
-
-// hasShareIDAtSel reports whether pa contains at= with a non-integer value,
-// i.e. a field-name selector for use with dynamic-key fields.
-func hasShareIDAtSel(pa parsedTestAttr) bool {
-	for _, kv := range pa.raw.Fields[1:] {
-		if kv.Key() != "at" {
-			continue
-		}
-		val := kv.Value()
-		if val == "" {
-			return false
-		}
-		_, err := strconv.Atoi(val)
-		return err != nil
-	}
-	return false
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

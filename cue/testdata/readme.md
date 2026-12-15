@@ -39,6 +39,12 @@ Do not attach a field attribute after a closing brace — `} @test(eq, ...)`.
 Write it as a trailing decl attribute inside the struct instead, as
 `struct_eq.txtar` does.
 
+A field with a dynamic label, such as `(k): v` or a pattern constraint
+`[string]: v`, has no fixed path, so the runner reports any `@test` within it.
+Assert on the enclosing struct instead, with `at=` naming a field that a dynamic
+label resolves to. Note that `a: [string]: v @test(...)` attaches the attribute
+to the pattern, not to `a`.
+
 ---
 
 ## File-level form

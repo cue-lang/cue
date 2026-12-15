@@ -803,6 +803,21 @@ func TestUnreachableTestAttr(t *testing.T) {
 			name: "decl attr in plain struct is valid",
 			src:  "f: {\n\t@test(eq, {v: 1})\n\tv: 1\n}\n",
 		},
+		{
+			name:        "field attr on pattern constraint",
+			src:         "f: {\n\t[string]: 1 @test(eq, 1)\n}\n",
+			wantErrFrag: "not reachable by the test runner",
+		},
+		{
+			name:        "field attr on dynamic field",
+			src:         "f: {\n\t(s): 1 @test(shareID=A, at=foo)\n}\n",
+			wantErrFrag: "not reachable by the test runner",
+		},
+		{
+			name:        "field attr on top-level dynamic field",
+			src:         "(s): 1 @test(eq, 1)\n",
+			wantErrFrag: "not reachable by the test runner",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

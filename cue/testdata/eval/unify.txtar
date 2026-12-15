@@ -13,7 +13,7 @@ a: [string]~(Name,_): {
 	#info: {
 		X: "foo"
 	}
-} @test(closed=false)
+}
 -- out/eval/stats --
 Leaks:  0
 Freed:  8

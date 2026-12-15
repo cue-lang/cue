@@ -42,11 +42,13 @@ g2: {x: 1}
 outer1: {inner: g2 @test(shareID=W)}
 outer2: {inner: g2 @test(shareID=W)}
 
-// at=selector for dynamic key: def and dyn_a share the same vertex
+// A field with a dynamic label is reached by at= from a decl attr of its
+// struct: def and dyn_a share the same vertex
 k: "a"
 X: {
 	def: {x: 1} @test(shareID=D)
-	"dyn_\(k)": def @test(shareID=D, at=dyn_a)
+	"dyn_\(k)": def
+	@test(shareID=D, at=dyn_a)
 }
 
 // Sharing across different nesting depths

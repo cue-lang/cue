@@ -4,7 +4,9 @@
 -- in.cue --
 #Foo: {
 	let X = or([for k, _ in {} {k}])
-	connection: [X]: X
+	connection: {
+		[X]: X
+	}
 }
 #A: {
 	foo: "key"

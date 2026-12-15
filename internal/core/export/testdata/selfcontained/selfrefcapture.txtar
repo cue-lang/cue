@@ -1,7 +1,8 @@
 # A hoisted value which refers to itself does so through the field which
 # wraps it. A declaration of that name within the value must not capture the
 # reference, also where it is not among the fields of the value: a field of a
-# let or of the source of a comprehension, or an alias.
+# let, or of the source of a comprehension within one, or an alias. A wrapper
+# is never given a name used outside of a let, such as #x in #F.
 #path: out
 
 -- in.cue --
@@ -10,12 +11,17 @@ y: string
 let L = {_x: {a: 5}, d: _h.s.a}
 _h: {s: {a: y, m: L}}
 
+let M = {for k, v in {_x_1: {a: 5}, q: _i.t.a} {(k): v}}
+_i: {t: {a: y, m: M}}
+
 #F: {a: y, for k, v in {#x: {a: 5}, q: #F.a} {(k): v}}
-#A: {a: y, b~#x: "\(a)!", c: #x, d: {e: #A.a}}
+#A: {a: y, b~#x_1: "\(a)!", c: #x_1, d: {e: #A.a}}
 
 out: {
 	viaLet:     _h.s
 	viaLet2:    _h.s
+	letSource:  _i.t
+	letSource2: _i.t
 	forSource:  #F
 	forSource2: #F
 	alias:      #A
@@ -24,18 +30,20 @@ out: {
 -- out/self-v3/default --
 viaLet:     S
 viaLet2:    S
-forSource:  F.#x
-forSource2: F.#x
-alias:      A.#x
-alias2:     A.#x
+letSource:  T
+letSource2: T
+forSource:  F.#x_1
+forSource2: F.#x_1
+alias:      A.#x_1
+alias2:     A.#x_1
 
 //cue:path: _h.s
 let S = {
-	_x~(_x_1): {
+	_x~(_x_2): {
 		a: Y
 		m: {
 			_x: a: 5
-			d: _x_1.a
+			d: _x_2.a
 		}
 	}
 }._x
@@ -43,9 +51,22 @@ let S = {
 //cue:path: y
 let Y = string
 
+//cue:path: _i.t
+let T = {
+	_x_1~(_x_1_1): {
+		a: Y
+		m: {for k, v in {
+			_x_1: a: 5
+			q: _x_1_1.a
+		} {
+			(k): v
+		}}
+	}
+}._x_1
+
 //cue:path: #F
 let F = {
-	#x~(#x_1): {
+	#x_1: {
 		a: Y
 		for k, v in {
 			#x: a: 5
@@ -57,22 +78,24 @@ let F = {
 }
 
 //cue:path: #A
-let A = {#x~(#x_3): {a: Y, b~(#x_2): "\(a)!", c: #x_2, d: e: #x_3.a}}
+let A = {#x_1~(#x_1_2): {a: Y, b~(#x_1_1): "\(a)!", c: #x_1_1, d: e: #x_1_2.a}}
 -- out/self-v3-noshare/default --
 viaLet:     S
 viaLet2:    S
-forSource:  F.#x
-forSource2: F.#x
-alias:      A.#x
-alias2:     A.#x
+letSource:  T
+letSource2: T
+forSource:  F.#x_1
+forSource2: F.#x_1
+alias:      A.#x_1
+alias2:     A.#x_1
 
 //cue:path: _h.s
 let S = {
-	_x~(_x_1): {
+	_x~(_x_2): {
 		a: Y
 		m: {
 			_x: a: 5
-			d: _x_1.a
+			d: _x_2.a
 		}
 	}
 }._x
@@ -80,9 +103,22 @@ let S = {
 //cue:path: y
 let Y = string
 
+//cue:path: _i.t
+let T = {
+	_x_1~(_x_1_1): {
+		a: Y
+		m: {for k, v in {
+			_x_1: a: 5
+			q: _x_1_1.a
+		} {
+			(k): v
+		}}
+	}
+}._x_1
+
 //cue:path: #F
 let F = {
-	#x~(#x_1): {
+	#x_1: {
 		a: Y
 		for k, v in {
 			#x: a: 5
@@ -94,4 +130,4 @@ let F = {
 }
 
 //cue:path: #A
-let A = {#x~(#x_3): {a: Y, b~(#x_2): "\(a)!", c: #x_2, d: e: #x_3.a}}
+let A = {#x_1~(#x_1_2): {a: Y, b~(#x_1_1): "\(a)!", c: #x_1_1, d: e: #x_1_2.a}}

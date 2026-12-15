@@ -9,7 +9,7 @@ a: Foo: _ @testfn(file1.xx, abi=c, sig="func(int)int")
 
 a: Rename: _ @testfn(file1.xx, name=Emaner, abi=c, sig="func(int)int")
 
-// A field in the source of a comprehension is not injected, which is wrong.
+// A field in the source of a comprehension is injected too.
 a: Source: [for v in {Src: _ @testfn(file1.xx, abi=c, sig="func(int)int")} {v}]
 
 -- file2.cue --
@@ -30,7 +30,7 @@ a: foo: Bar: {
 	a: {
 		Foo:    implFoo1
 		Rename: implEmaner1
-		Source: [_]
+		Source: [implSrc1]
 		foo: Bar: impl2
 	}
 }

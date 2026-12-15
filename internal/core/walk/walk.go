@@ -199,6 +199,7 @@ func (w *Visitor) node(n adt.Node) {
 	case *adt.ForClause:
 		w.feature(x.Key, x)
 		w.feature(x.Value, x)
+		w.node(x.Src)
 
 	case *adt.IfClause:
 		w.node(x.Condition)

@@ -12,8 +12,8 @@ import "math"
 	y: float64
 }
 
-magnitude2: _ @extern("struct.wasm", abi=c, sig="func(#vector2): float64")
-magnitude3: _ @extern("struct.wasm", abi=c, sig="func(#vector3): float64")
+magnitude2: _ @wasm("struct.wasm", abi=c, sig="func(#vector2): float64")
+magnitude3: _ @wasm("struct.wasm", abi=c, sig="func(#vector3): float64")
 
 _v0: {x: 1, y: 1}
 _v1: {x: math.Sqrt2, y: math.Sqrt2}
@@ -23,7 +23,7 @@ m0: magnitude2(_v0)
 m1: magnitude2(_v1)
 m2: magnitude2(_v2)
 
-normalize2: _ @extern("struct.wasm", abi=c, sig="func(#vector2): #vector2")
+normalize2: _ @wasm("struct.wasm", abi=c, sig="func(#vector2): #vector2")
 n2: normalize2(_v1)
 n2m: magnitude2(n2)
 
@@ -41,7 +41,7 @@ m3: magnitude3(_v3)
 m4: magnitude3(_v4)
 m5: magnitude3(_v5)
 
-double3: _ @extern("struct.wasm", abi=c, sig="func(#vector3): #vector3")
+double3: _ @wasm("struct.wasm", abi=c, sig="func(#vector3): #vector3")
 d4: double3(_v4)
 -- struct.wasm --
 -- out/wasm --
@@ -49,12 +49,12 @@ d4: double3(_v4)
     x: float64
     y: float64
 }
-magnitude2: magnitude2()
-magnitude3: magnitude3()
+magnitude2: __magnitude2()
+magnitude3: __magnitude3()
 m0:         1.4142135623730951
 m1:         2.0
 m2:         798.6121211702211
-normalize2: normalize2
+normalize2: __normalize2
 n2: {
     x: 0.7071067811865476
     y: 0.7071067811865476
@@ -68,7 +68,7 @@ n2m: 1.0
 m3:      1.7320508075688772
 m4:      2.8284271247461903
 m5:      6.666666666666667
-double3: double3
+double3: __double3
 d4: {
     x: 0.0
     y: 4.0

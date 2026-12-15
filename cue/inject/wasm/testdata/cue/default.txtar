@@ -7,10 +7,10 @@ cmp stdout out/wasm
 @extern("wasm")
 package p
 
-add: _ @extern("basic.wasm", abi=c, sig="func(int64, int64): int64")
+add: _ @wasm("basic.wasm", abi=c, sig="func(int64, int64): int64")
 
 x0: add(*1 | string, *2 | string)
 -- basic.wasm --
 -- out/wasm --
-add: add
+add: __add
 x0:  3

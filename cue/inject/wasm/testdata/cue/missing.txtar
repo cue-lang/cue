@@ -9,8 +9,8 @@ cmp stderr out/wasm
 @extern("wasm")
 package p
 
-add: _ @extern("foo.wasm", abi=c, sig="func(int64, int64): int64")
-sub: _ @extern("foo.wasm1", abi=c, sig="func(int64, int64): int64")
+add: _ @wasm("foo.wasm", abi=c, sig="func(int64, int64): int64")
+sub: _ @wasm("foo.wasm1", abi=c, sig="func(int64, int64): int64")
 
 x: add(1, 2)
 -- out/wasm --

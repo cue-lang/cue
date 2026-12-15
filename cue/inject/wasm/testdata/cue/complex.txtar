@@ -7,7 +7,7 @@ cmp stdout out/wasm
 @extern("wasm")
 package p
 
-cornucopia: _ @extern("struct.wasm", abi=c, sig="func(#cornucopia): int64")
+cornucopia: _ @wasm("struct.wasm", abi=c, sig="func(#cornucopia): int64")
 
 #cornucopia: {
 	b: bool
@@ -27,7 +27,7 @@ c2: cornucopia(_c2)
 c3: cornucopia(_c3)
 -- struct.wasm --
 -- out/wasm --
-cornucopia: cornucopia()
+cornucopia: __cornucopia()
 #cornucopia: {
     b:  bool
     n0: int16

@@ -8,9 +8,9 @@ cmp stderr out/wasm
 -- a.cue --
 package p
 
-add: _ @extern("foo.wasm", abi=c, sig="func(int64, int64): int64")
+add: _ @wasm("foo.wasm", abi=c, sig="func(int64, int64): int64")
 
 x00: add(1, 2)
 -- out/wasm --
-x00: cannot call non-function add (type _):
-    ./a.cue:5:6
+@wasm attribute requires a file-level @extern(wasm) declaration:
+    ./a.cue:3:8

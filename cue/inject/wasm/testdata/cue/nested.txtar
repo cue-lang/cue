@@ -27,7 +27,7 @@ package p
 	vec: #vector2
 }
 
-mag: _ @extern("struct.wasm", abi=c, name=magnitude_foo, sig="func(#foo): float64")
+mag: _ @wasm("struct.wasm", abi=c, name=magnitude_foo, sig="func(#foo): float64")
 
 mb0: mag({b: false, bar: {b: true, baz: {vec: {x: 1, y: 1}}, n: 0}})
 mb1: mag({b: true, bar: {b: false, baz: {vec: {x: 3, y: 4}}, n: 1}})
@@ -43,30 +43,24 @@ mb3: mag({b: false, bar: {b: false, baz: {vec: {x: 3.33, y: 5.55}}, n: 110}})
     b: bool
     bar: {
         b: bool
-        baz: {
-            vec: {
-                x: float64
-                y: float64
-            }
+        baz: vec: {
+            x: float64
+            y: float64
         }
         n: uint16
     }
 }
 #bar: {
     b: bool
-    baz: {
-        vec: {
-            x: float64
-            y: float64
-        }
-    }
-    n: uint16
-}
-#baz: {
-    vec: {
+    baz: vec: {
         x: float64
         y: float64
     }
+    n: uint16
+}
+#baz: vec: {
+    x: float64
+    y: float64
 }
 mag: magnitude_foo()
 mb0: 1.4142135623730951

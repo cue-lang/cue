@@ -7,9 +7,9 @@ cmp stdout out/wasm
 @extern("wasm")
 package p
 
-add: _ @extern("basic.wasm", abi=c, sig="func(int64, int64): int64")
-mul: _ @extern("basic.wasm", abi=c, sig="func(float64, float64): float64")
-not: _ @extern("basic.wasm", abi=c, sig="func(bool): bool")
+add: _ @wasm("basic.wasm", abi=c, sig="func(int64, int64): int64")
+mul: _ @wasm("basic.wasm", abi=c, sig="func(float64, float64): float64")
+not: _ @wasm("basic.wasm", abi=c, sig="func(bool): bool")
 
 x0: add(1, 2)
 x1: add(-1, 2)
@@ -22,9 +22,9 @@ y2: mul(1.234, 5.678)
 z: not(true)
 -- basic.wasm --
 -- out/wasm --
-add: add
-mul: mul
-not: not()
+add: __add
+mul: __mul
+not: __not()
 x0:  3
 x1:  1
 x2:  101

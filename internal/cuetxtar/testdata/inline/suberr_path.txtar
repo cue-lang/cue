@@ -1,0 +1,30 @@
+# A suberr=(...) spec whose contains= and pos= match a sub-error still fails
+# when its path= does not.
+-- in/test.cue --
+#empty: {}
+
+x: null | {n: 3}
+x: #empty & {n: 3} @test(err, code=eval,
+	suberr=(contains="conflicting values", pos=[-1:4, 0:4, 0:13]),
+	suberr=(path=m, contains="not allowed", pos=[-1:12, 0:14]))
+-- out/run/errors.txt --
+path x: @test(err, suberr=...): no sub-error matched pos=[-1:12 0:14] contains="not allowed" path=m
+-- out/update/test.cue --
+#empty: {}
+
+x: null | {n: 3}
+x: #empty & {n: 3} @test(err, code=eval,
+	suberr=(contains="conflicting values", pos=[-1:4, 0:4, 0:13]),
+	suberr=(path=m, contains="not allowed", pos=[-1:12, 0:14]))
+-- out/update/out/errors.txt --
+[eval] x: 2 errors in empty disjunction:
+x: conflicting values {n:3} and null (mismatched types struct and null):
+    ./test.cue:3:4
+    ./test.cue:4:4
+    ./test.cue:4:13
+x.n: field not allowed:
+    ./test.cue:3:12
+    ./test.cue:4:14
+-- out/status.txt --
+update: output passes run
+force:  identical to update

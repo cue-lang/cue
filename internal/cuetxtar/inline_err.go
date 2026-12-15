@@ -58,6 +58,14 @@ type posSpec struct {
 	col int
 }
 
+// String returns p as it is written in pos=[...].
+func (p posSpec) String() string {
+	if p.fileName != "" {
+		return fmt.Sprintf("%s:%d:%d", p.fileName, p.absLine, p.col)
+	}
+	return fmt.Sprintf("%d:%d", p.deltaLine, p.col)
+}
+
 // errArgs holds parsed sub-options from an @test(err, ...) directive.
 type errArgs struct {
 	// codes holds the acceptable error codes, e.g. ["cycle"] or ["cycle", "incomplete"].
@@ -153,6 +161,21 @@ func (ea *errArgs) validateErrProperties(val cue.Value) error {
 		}
 	}
 	return nil
+}
+
+// describe returns the options of ea which select a sub-error.
+func (ea *errArgs) describe() string {
+	var opts []string
+	if len(ea.pos) > 0 {
+		opts = append(opts, fmt.Sprintf("pos=%v", ea.pos))
+	}
+	if ea.contains != "" {
+		opts = append(opts, fmt.Sprintf("contains=%q", ea.contains))
+	}
+	if ea.path != "" {
+		opts = append(opts, "path="+ea.path)
+	}
+	return strings.Join(opts, " ")
 }
 
 // containsMatch reports whether ea.contains appears in the rendered error
@@ -621,36 +644,35 @@ func (r *inlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 			}
 		}
 		if !matched {
-			desc := exp.contains
-			if desc == "" {
-				desc = "path=" + exp.path
-			}
-			t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %q", path, desc)
+			t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
 			logHint(t, pa.hint)
 		}
 	}
 	// Report pass-1 specs that also failed to match.
 	// When contains= is set, scan all actual errors for a contains-only match
-	// and report a position diff; this is more informative than "no match".
+	// whose positions differ and report a position diff; this is more
+	// informative than "no match". A match on both leaves another option,
+	// such as path=, as the mismatch.
 	for i, exp := range expected {
 		if !expMatched[i] && exp.posSet && len(exp.pos) > 0 {
 			if exp.contains == "" {
-				t.Errorf("path %s: @test(err, suberr=...): no sub-error matched pos=%v", path, exp.pos)
+				t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
 				logHint(t, pa.hint)
 				continue
 			}
 			found := false
 			for _, act := range actual {
-				if !strings.Contains(act.Error(), exp.contains) {
+				positions := positionsFromSingleError(act)
+				if !exp.containsMatch(act.Error(), act) ||
+					posSpecsMatch(positions, exp.pos, pa.baseLine, r.relFilename) {
 					continue
 				}
 				found = true
-				r.reportPosMismatch(t, path, "@test(err, suberr=...)", positionsFromSingleError(act), exp.pos, pa.baseLine, pa.hint)
+				r.reportPosMismatch(t, path, "@test(err, suberr=...)", positions, exp.pos, pa.baseLine, pa.hint)
 				break
 			}
 			if !found {
-				t.Errorf("path %s: @test(err, suberr=...): no sub-error matched pos=%v contains=%q",
-					path, exp.pos, exp.contains)
+				t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
 				logHint(t, pa.hint)
 			}
 		}
@@ -963,9 +985,9 @@ func (r *inlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive 
 		}
 		if !matched {
 			if exp.fileName != "" {
-				t.Errorf("path %s: %s: unmatched position %s:%d:%d; actual positions:", path, directive, exp.fileName, exp.absLine, exp.col)
+				t.Errorf("path %s: %s: unmatched position %v; actual positions:", path, directive, exp)
 			} else {
-				t.Errorf("path %s: %s: unmatched position %d:%d (spec %d:%d); actual positions:", path, directive, baseLine+exp.deltaLine, exp.col, exp.deltaLine, exp.col)
+				t.Errorf("path %s: %s: unmatched position %d:%d (spec %v); actual positions:", path, directive, baseLine+exp.deltaLine, exp.col, exp)
 			}
 			for _, p := range positions {
 				t.Logf("  actual: %s", fmtPos(p))

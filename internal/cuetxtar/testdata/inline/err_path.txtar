@@ -14,7 +14,7 @@ suberrWrong: ({a: int & string} | {b: int & bool}) @test(err,
 	suberr=(path=b, contains="bool"))
 -- out/run/errors.txt --
 path xWrong: @test(err, path=...): expected error path "wrong", got "y"
-path suberrWrong: @test(err, suberr=...): no sub-error matched "string"
+path suberrWrong: @test(err, suberr=...): no sub-error matched contains="string" path=WRONG
 -- out/status.txt --
 update: output passes run
 force:  identical to update

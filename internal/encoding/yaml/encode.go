@@ -18,7 +18,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"math/big"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 
@@ -216,6 +218,8 @@ func encodeExprs(exprs []ast.Expr) (n *yaml.Node, err error) {
 }
 
 // extractYAMLTag looks for @yaml(,tag="...") attribute and returns the tag value.
+// A verbatim tag "!<uri>" is returned as its bare URI, which yaml.v3 writes
+// back as "!<uri>", and percent escapes are decoded, as yaml.v3 adds them.
 // Returns an empty string if no @yaml attribute or no tag argument is found.
 // Returns an error if the attribute is malformed, or if the attributes
 // disagree on the tag.
@@ -241,7 +245,71 @@ func extractYAMLTag(attrs []*ast.Attribute) (string, error) {
 		}
 		tag = val
 	}
-	return tag, nil
+	return nodeTag(tag), nil
+}
+
+// nodeTag returns the [yaml.Node.Tag] which yaml.v3 writes as the given
+// tag. yaml.v3 writes a node tag starting with "!" as a local tag, and
+// any other as a verbatim tag, or with "!!" for the core tags, escaping
+// each as it goes. So the brackets of a verbatim tag are dropped, and
+// percent escapes are decoded. A tag which yaml.v3 cannot write is kept
+// as given: one which decodes as the non-specific tag "!", or as a
+// local tag starting with "!!", which yaml.v3 takes for a core tag.
+func nodeTag(tag string) string {
+	var t string
+	if body, ok := strings.CutPrefix(tag, "!!"); ok {
+		return "!!" + unescapeTag(body)
+	} else if uri, ok := strings.CutPrefix(tag, "!<"); ok && len(uri) > 1 && strings.HasSuffix(uri, ">") {
+		t = unescapeTag(uri[:len(uri)-1])
+	} else {
+		t = unescapeTag(tag)
+	}
+	if t == "!" || strings.HasPrefix(t, "!!") {
+		return tag
+	}
+	return t
+}
+
+// unescapeTag decodes the percent escapes in a tag, each run of which
+// must encode a UTF-8 character, as in the YAML parser. Any other "%"
+// is kept as is.
+func unescapeTag(s string) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	var sb strings.Builder
+	for i := 0; i < len(s); {
+		if r, n := unescapeRune(s[i:]); n > 0 {
+			sb.WriteRune(r)
+			i += n
+		} else {
+			sb.WriteByte(s[i])
+			i++
+		}
+	}
+	return sb.String()
+}
+
+// unescapeRune decodes the percent escapes of a UTF-8 character at the
+// start of s, returning it and the length of its escapes, or 0 if s does
+// not start with one.
+func unescapeRune(s string) (rune, int) {
+	var buf [utf8.UTFMax]byte
+	for n := 0; n < len(buf) && len(s) >= 3*(n+1) && s[3*n] == '%'; n++ {
+		b, err := strconv.ParseUint(s[3*n+1:3*n+3], 16, 8)
+		if err != nil {
+			break
+		}
+		buf[n] = byte(b)
+		if utf8.FullRune(buf[:n+1]) {
+			r, size := utf8.DecodeRune(buf[:n+1])
+			if r == utf8.RuneError && size <= 1 {
+				break
+			}
+			return r, 3 * (n + 1)
+		}
+	}
+	return 0, 0
 }
 
 // encodeDecls converts a sequence of declarations to a value. If it encounters

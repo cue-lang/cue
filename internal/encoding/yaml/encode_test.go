@@ -389,23 +389,20 @@ nested:
   field: !Nested value
 		`,
 	}, {
-		// TODO: the verbatim tag is wrongly written as a local tag with
-		// "<" and ">" escaped, which decodes as a different tag.
 		name: "yaml_tag_verbatim",
 		in: `
 		custom: "value" @yaml(,tag="!<tag:example.com,2000:app/foo>")
 		`,
 		out: `
-custom: !%3Ctag:example.com,2000:app/foo%3E value
+custom: !<tag:example.com,2000:app/foo> value
 		`,
 	}, {
-		// TODO: as above, the verbatim tag is wrongly escaped.
 		name: "yaml_tag_url",
 		in: `
 		item: "value" @yaml(,tag="!<https://example.com/schema/v1>")
 		`,
 		out: `
-item: !%3Chttps://example.com/schema/v1%3E value
+item: !<https://example.com/schema/v1> value
 		`,
 	}, {
 		// A URI is written as a verbatim tag.
@@ -417,9 +414,9 @@ item: !%3Chttps://example.com/schema/v1%3E value
 b: !<tag:example.com,2000:app/B> v
 		`,
 	}, {
-		// Characters a tag cannot carry are percent-escaped.
-		// TODO: as above, the verbatim tags are wrongly escaped, and an
-		// existing escape is wrongly escaped again.
+		// Characters a tag cannot carry are percent-escaped, and existing
+		// escapes are kept. A verbatim local tag is written as the same
+		// tag in shorthand.
 		// TODO: "," ends a tag in a flow collection, so escape it too.
 		name: "yaml_tag_escape",
 		in: `
@@ -435,17 +432,16 @@ b: !<tag:example.com,2000:app/B> v
 		out: `
 a: !a%21b,c x
 b: !!my%20type ["y"]
-c: !%3C%21a%20b%3E z
-d: !a%2521b w
-e: !%3Ctag:example.com,2000:a%2520b%25zz%25C3%25A9%3E v
-g: !%3C%2521f%3E u
-h: !!%2521g "t"
-i: !h%2520%25C3 s
+c: !a%20b z
+d: !a%21b w
+e: !<tag:example.com,2000:a%20b%25zz%C3%A9> v
+g: !f u
+h: !!%21g "t"
+i: !h%20%25C3 s
 		`,
 	}, {
 		// The core tags are abbreviated with "!!", and omitted where the
 		// value resolves to them anyway.
-		// TODO: as above, the verbatim tags of b and c are wrongly escaped.
 		name: "yaml_tag_core_uri",
 		in: `
 		a: "v" @yaml(,tag="tag:yaml.org,2002:str")
@@ -454,8 +450,8 @@ i: !h%2520%25C3 s
 		`,
 		out: `
 a: v
-b: !%3Ctag:yaml.org,2002:str%3E w
-c: !%3Ctag:yaml.org,2002:int%3E w
+b: w
+c: !!int w
 		`,
 	}, {
 		// A verbatim tag whose body yaml.v3 would read as the

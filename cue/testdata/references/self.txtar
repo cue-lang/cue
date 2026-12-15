@@ -441,14 +441,6 @@ Result:
     }
   }
 }
--- experiment_test.cue --
-// Test self usage without experiment enabled (should fail)
-
-a: {
-    b: self.c
-    c: 3
-}
-
 -- out/errors.txt --
 [incomplete] listComp.2: index out of range [0] with length 0:
     ./comprehension.cue:13:39

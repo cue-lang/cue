@@ -7,7 +7,7 @@ cmp stdout expect/concrete.json
 exec cue cmd hello1
 stdout 'hello, world'
 
-# Using the command that's defined externally fails.
+# Using the command that's defined in an embedded imported package also works.
 exec cue cmd hello
 stdout 'hello, world'
 

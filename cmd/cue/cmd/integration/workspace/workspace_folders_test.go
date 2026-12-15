@@ -59,8 +59,8 @@ package a
 	}
 	tests := []tc{
 		{
-			// With no workspace folders and no rooturi, the server will
-			// return an error during initialization.
+			// With no workspace folders and no rooturi, the server still
+			// initializes, and files can be opened and edited.
 			name: "no workspace folders, no rooturi",
 			opts: []I.RunOption{
 				I.WorkspaceFolders(),

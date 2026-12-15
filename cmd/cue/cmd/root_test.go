@@ -94,8 +94,9 @@ func TestCommand(t *testing.T) {
 	qt.Assert(t, qt.IsNotNil(err))
 
 	// Verify that we can change the current directory via [testing.T.Chdir].
-	// We test by ensuring we can load the module under testdata/files,
-	// which uses the working directory as a starting point to find a module root.
+	// We test by running "cue mod tidy --check" in testdata/module_broken
+	// and then in testdata/module_ok, as it finds the module root
+	// starting from the working directory.
 	t.Run("Chdir", func(t *testing.T) {
 		t.Chdir("testdata/module_broken")
 

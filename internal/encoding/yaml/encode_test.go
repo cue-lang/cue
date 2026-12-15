@@ -389,6 +389,8 @@ nested:
   field: !Nested value
 		`,
 	}, {
+		// TODO: the verbatim tag is wrongly written as a local tag with
+		// "<" and ">" escaped, which decodes as a different tag.
 		name: "yaml_tag_verbatim",
 		in: `
 		custom: "value" @yaml(,tag="!<tag:example.com,2000:app/foo>")
@@ -397,12 +399,77 @@ nested:
 custom: !%3Ctag:example.com,2000:app/foo%3E value
 		`,
 	}, {
+		// TODO: as above, the verbatim tag is wrongly escaped.
 		name: "yaml_tag_url",
 		in: `
 		item: "value" @yaml(,tag="!<https://example.com/schema/v1>")
 		`,
 		out: `
 item: !%3Chttps://example.com/schema/v1%3E value
+		`,
+	}, {
+		// A URI is written as a verbatim tag.
+		name: "yaml_tag_uri",
+		in: `
+		b: "v" @yaml(,tag="tag:example.com,2000:app/B")
+		`,
+		out: `
+b: !<tag:example.com,2000:app/B> v
+		`,
+	}, {
+		// Characters a tag cannot carry are percent-escaped.
+		// TODO: as above, the verbatim tags are wrongly escaped, and an
+		// existing escape is wrongly escaped again.
+		// TODO: "," ends a tag in a flow collection, so escape it too.
+		name: "yaml_tag_escape",
+		in: `
+		a: "x" @yaml(,tag="!a!b,c")
+		b: ["y"] @yaml(,tag="!!my type")
+		c: "z" @yaml(,tag="!<!a b>")
+		d: "w" @yaml(,tag="!a%21b")
+		e: "v" @yaml(,tag="!<tag:example.com,2000:a%20b%zz%C3%A9>")
+		g: "u" @yaml(,tag="!<%21f>")
+		h: "t" @yaml(,tag="!!%21g")
+		i: "s" @yaml(,tag="!h%20%C3")
+		`,
+		out: `
+a: !a%21b,c x
+b: !!my%20type ["y"]
+c: !%3C%21a%20b%3E z
+d: !a%2521b w
+e: !%3Ctag:example.com,2000:a%2520b%25zz%25C3%25A9%3E v
+g: !%3C%2521f%3E u
+h: !!%2521g "t"
+i: !h%2520%25C3 s
+		`,
+	}, {
+		// The core tags are abbreviated with "!!", and omitted where the
+		// value resolves to them anyway.
+		// TODO: as above, the verbatim tags of b and c are wrongly escaped.
+		name: "yaml_tag_core_uri",
+		in: `
+		a: "v" @yaml(,tag="tag:yaml.org,2002:str")
+		b: "w" @yaml(,tag="!<tag:yaml.org,2002:str>")
+		c: "w" @yaml(,tag="!<tag:yaml.org,2002:int>")
+		`,
+		out: `
+a: v
+b: !%3Ctag:yaml.org,2002:str%3E w
+c: !%3Ctag:yaml.org,2002:int%3E w
+		`,
+	}, {
+		// A verbatim tag whose body yaml.v3 would read as the
+		// non-specific or a core tag is written as a local tag.
+		// TODO: write "!<!!foo>" as a verbatim tag, and reject "!<!>",
+		// as the goccy encoder does.
+		name: "yaml_tag_verbatim_handle",
+		in: `
+		a: "v" @yaml(,tag="!<!!foo>")
+		b: "v" @yaml(,tag="!<!>")
+		`,
+		out: `
+a: !%3C%21%21foo%3E v
+b: !%3C%21%3E v
 		`,
 	}, {
 		// An untagged embedding keeps the tag of its value.

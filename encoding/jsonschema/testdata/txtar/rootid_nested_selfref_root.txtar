@@ -1,0 +1,57 @@
+#id: https://this.test
+#root: #/$defs/
+
+A reference to the root ID itself from within a schema with its own $id,
+when only the schemas under Config.Root are extracted, should refer to
+the root of the result, but it refers to the nested schema instead.
+
+-- schema.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "$defs": {
+    "foo": {
+      "$id": "https://other.test",
+      "type": "object",
+      "properties": {
+        "c": {"$ref": "https://this.test"}
+      }
+    },
+    "bar": {
+      "type": "object",
+      "properties": {
+        "d": {"$ref": "#"}
+      }
+    }
+  }
+}
+-- out/decode-v3/extract --
+_schema
+_schema: {
+
+	#bar: {
+		d?: _schema
+		...
+	}
+
+	#foo: {
+		@jsonschema(id="https://other.test")
+		c?: #foo
+		...
+	}
+}
+-- out/decode-v3-noshare/extract --
+_schema
+_schema: {
+
+	#bar: {
+		d?: _schema
+		...
+	}
+
+	#foo: {
+		@jsonschema(id="https://other.test")
+		c?: #foo
+		...
+	}
+}

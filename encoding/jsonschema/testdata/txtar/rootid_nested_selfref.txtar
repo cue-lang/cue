@@ -1,0 +1,45 @@
+#id: https://this.test
+
+A reference to the root ID itself from within a schema with its own $id
+should refer to the root, but it refers to the nested schema instead.
+
+-- schema.json --
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "$defs": {
+    "foo": {
+      "$id": "https://other.test",
+      "type": "object",
+      "properties": {
+        "c": {"$ref": "https://this.test"}
+      }
+    }
+  },
+  "properties": {
+    "x": {"type": "integer"},
+    "y": {"$ref": "#/$defs/foo"}
+  }
+}
+-- out/decode-v3/extract --
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+x?: int
+y?: #foo
+
+#foo: {
+	@jsonschema(id="https://other.test")
+	c?: #foo
+	...
+}
+...
+-- out/decode-v3-noshare/extract --
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+x?: int
+y?: #foo
+
+#foo: {
+	@jsonschema(id="https://other.test")
+	c?: #foo
+	...
+}
+...

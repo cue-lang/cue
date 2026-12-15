@@ -136,6 +136,9 @@ func TestDecode(t *testing.T) {
 		if root, ok := t.Value("root"); ok {
 			cfg.Root = root
 		}
+		if id, ok := t.Value("id"); ok {
+			cfg.ID = id
+		}
 		if roots, ok := t.Value("roots"); ok {
 			cfg.Roots = strings.Fields(roots)
 			// Map each schema to a top-level definition named by the last
@@ -515,11 +518,16 @@ $defs: foo: {
 	type: ["number", "string"]
 }
 $defs: bar: type: "boolean"
+$defs: baz: {
+	$id:  "https://other.test"
+	$ref: "https://this.test"
+}
 $ref: "#/$defs/foo"
 `)
 	var calls []string
 	defines := make(map[string]string)
 	expr, err := jsonschema.Extract(v, &jsonschema.Config{
+		ID: "https://this.test",
 		MapRef: func(loc jsonschema.SchemaLoc) (string, cue.Path, error) {
 			calls = append(calls, loc.String())
 			switch loc.ID.String() {
@@ -527,8 +535,10 @@ $ref: "#/$defs/foo"
 				return "otherpkg.example/foo", cue.ParsePath("#x"), nil
 			case "https://this.test#/$defs/bar":
 				return "otherpkg.example/bar", cue.ParsePath("#x"), nil
+			case "https://other.test":
+				return "otherpkg.example/baz", cue.ParsePath("#x"), nil
 			case "https://this.test":
-				return "", cue.Path{}, nil
+				return "otherpkg.example/root", cue.ParsePath("#x"), nil
 			}
 			t.Errorf("unexpected ID")
 			return "", cue.Path{}, fmt.Errorf("unexpected ID %q passed to MapRef", loc.ID)
@@ -550,17 +560,21 @@ $ref: "#/$defs/foo"
 	qt.Check(t, qt.DeepEquals(calls, []string{
 		"id=https://this.test#/$defs/foo localPath=$defs.foo",
 		"id=https://this.test#/$defs/bar localPath=$defs.bar",
+		// The path of the root is empty, but that of the nested schema is used.
+		"id=https://this.test localPath=$defs.baz",
+		"id=https://other.test localPath=$defs.baz",
 		"id=https://this.test localPath=",
 	}))
 	qt.Check(t, qt.Equals(string(b), `
-import "otherpkg.example/foo"
+import "otherpkg.example/root"
 
-@jsonschema(id="https://this.test")
-foo.#x
+root.#x
 `[1:]))
 	qt.Check(t, qt.DeepEquals(defines, map[string]string{
-		"otherpkg.example/bar.#x": "bool",
-		"otherpkg.example/foo.#x": "// foo can be a number or a string\nnumber | string",
+		"otherpkg.example/bar.#x":  "bool",
+		"otherpkg.example/baz.#x":  "{\n\t@jsonschema(id=\"https://other.test\")\n\troot.#x\n}",
+		"otherpkg.example/foo.#x":  "// foo can be a number or a string\nnumber | string",
+		"otherpkg.example/root.#x": "{\n\t@jsonschema(id=\"https://this.test\")\n\tfoo.#x\n}",
 	}))
 }
 

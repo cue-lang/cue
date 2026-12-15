@@ -21,18 +21,6 @@ letVarInElse: {
 // - if + for with else: if cond for x in [] { x } else { y }
 // These all produce parser error: "else clause only allowed with single 'if' or 'try' clause"
 // or "use 'otherwise' with 'for' clauses"
--- out/eval/stats --
-Leaks:  0
-Freed:  2
-Reused: 2
-Allocs: 0
-Retain: 0
-
-Unifications: 2
-Conjuncts:    2
-Disjuncts:    2
-
-NumCloseIDs: 0
 -- out/evalalpha --
 forVarInElse.bad: reference "i" not found:
     ./in.cue:5:49

@@ -1,3 +1,5 @@
+# The result is known to be incorrect: definitions should ultimately not be
+# added to closed structs, so #pattern should not be allowed in #step.
 -- in.cue --
 package x
 
@@ -58,9 +60,6 @@ Disjuncts:    4
 Notifications: 3
 
 NumCloseIDs: 23
--- diff/explanation --
-New evaluator should ultimately disallow new definitions in closed structs
-and not allow #pattern in #step
 -- out/errors.txt --
 [incomplete] error in call to strings.HasSuffix: non-concrete value string:
     ./in.cue:11:6

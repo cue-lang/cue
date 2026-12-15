@@ -1,3 +1,5 @@
+# The result is known to be incorrect: definitions should ultimately not be
+# added to closed structs, so #pattern should not be allowed in #step.
 -- in.cue --
 package x
 

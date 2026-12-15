@@ -498,6 +498,13 @@ func (x *TxTarTest) run(t *testing.T, m *cuetdtest.M, f func(tc *Test)) {
 			// that express golden-file expectations in CUE form rather than as
 			// raw text sections).
 			if x.Inline && isInlineMode(a) {
+				// The inline runner compares no golden output sections.
+				for _, f := range a.Files {
+					if f.Name == "out/"+x.Name || (x.Fallback != "" && f.Name == "out/"+x.Fallback) ||
+						strings.HasPrefix(f.Name, "diff/") {
+						t.Errorf("inline archive has golden section %q, which is never compared; remove it", f.Name)
+					}
+				}
 				// Each archive records stats from its own OpContext,
 				// so archives can run in parallel.
 				t.Parallel()

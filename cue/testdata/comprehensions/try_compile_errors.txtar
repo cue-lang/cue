@@ -32,18 +32,6 @@ invalidUseOfOptional: {
     try { x: c? }
 }
 
--- out/eval/stats --
-Leaks:  0
-Freed:  2
-Reused: 2
-Allocs: 0
-Retain: 0
-
-Unifications: 2
-Conjuncts:    2
-Disjuncts:    2
-
-NumCloseIDs: 0
 -- out/evalalpha --
 structFormNotLast: struct-form try clause must be the last clause in a comprehension:
     ./in.cue:5:5

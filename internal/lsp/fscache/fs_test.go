@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -41,7 +42,7 @@ func TestCUECacheFSURI(t *testing.T) {
 			// check that if we attempt to read it again, we still get
 			// the same error back
 			_, _, errAgain := fh.ReadCUE(parser.NewConfig())
-			qt.Assert(t, qt.ErrorMatches(errAgain, err.Error()))
+			qt.Assert(t, qt.ErrorMatches(errAgain, regexp.QuoteMeta(err.Error())))
 
 		} else {
 			qt.Assert(t, qt.IsNotNil(ast))

@@ -2320,7 +2320,8 @@ foo: 3
 		},
 
 		{
-			name: "Pattern_EmptyLabel",
+			name:       "Pattern_EmptyLabel",
+			parseError: `square bracket must have exactly one element`,
 			archive: `-- a.cue --
 foo: 3
 []: bar: foo
@@ -5255,37 +5256,53 @@ c: {
 a: b: 5
 c: {
 	try x = a? {
-	try x = a.b? {
-	try x = a?.b {
-	try x = a?.b? {
-	try x = b? {
 		d: x
+	}
+	try x = a.b? {
+		e: x
+	}
+	try x = a?.b {
+		f: x
+	}
+	try x = a?.b? {
+		g: x
+	}
+	try x = b? {
+		h: x
 	}
 }
 `,
 			expectDefinitions: map[position][]position{
 				ln(4, 1, "a"): {ln(2, 1, "a")},
-
-				ln(5, 1, "a"): {ln(2, 1, "a")},
-				ln(5, 1, "b"): {ln(2, 1, "b")},
-
-				ln(6, 1, "a"): {ln(2, 1, "a")},
-				ln(6, 1, "b"): {ln(2, 1, "b")},
+				ln(5, 1, "x"): {ln(4, 1, "x")},
 
 				ln(7, 1, "a"): {ln(2, 1, "a")},
 				ln(7, 1, "b"): {ln(2, 1, "b")},
+				ln(8, 1, "x"): {ln(7, 1, "x")},
 
-				ln(9, 1, "x"): {ln(8, 1, "x")},
+				ln(10, 1, "a"): {ln(2, 1, "a")},
+				ln(10, 1, "b"): {ln(2, 1, "b")},
+				ln(11, 1, "x"): {ln(10, 1, "x")},
 
-				ln(2, 1, "a"): {self},
-				ln(2, 1, "b"): {self},
-				ln(3, 1, "c"): {self},
-				ln(4, 1, "x"): {self},
-				ln(5, 1, "x"): {self},
-				ln(6, 1, "x"): {self},
-				ln(7, 1, "x"): {self},
-				ln(8, 1, "x"): {self},
-				ln(9, 1, "d"): {self},
+				ln(13, 1, "a"): {ln(2, 1, "a")},
+				ln(13, 1, "b"): {ln(2, 1, "b")},
+				ln(14, 1, "x"): {ln(13, 1, "x")},
+
+				ln(17, 1, "x"): {ln(16, 1, "x")},
+
+				ln(2, 1, "a"):  {self},
+				ln(2, 1, "b"):  {self},
+				ln(3, 1, "c"):  {self},
+				ln(4, 1, "x"):  {self},
+				ln(5, 1, "d"):  {self},
+				ln(7, 1, "x"):  {self},
+				ln(8, 1, "e"):  {self},
+				ln(10, 1, "x"): {self},
+				ln(11, 1, "f"): {self},
+				ln(13, 1, "x"): {self},
+				ln(14, 1, "g"): {self},
+				ln(16, 1, "x"): {self},
+				ln(17, 1, "h"): {self},
 			},
 			expectCompletions: map[offsetRange]fieldEmbedCompletions{
 				or(16, 19):   {f: []string{"a", "c"}},
@@ -5294,28 +5311,44 @@ c: {
 				or1(22):      {e: []string{"a", "b", "c"}},
 				or1(24):      {e: []string{"a", "b", "c"}},
 				or(25, 27):   {f: []string{"a", "c"}},
-				or(27, 35):   {f: []string{"d"}, e: []string{"a", "c"}},
+				or(27, 35):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
 				or(37, 39):   {e: []string{"a", "c"}},
 				or(39, 41):   {f: []string{"b"}, e: []string{"a", "c"}},
 				or1(41):      {e: []string{"a", "c"}},
-				or(42, 49):   {f: []string{"d"}, e: []string{"a", "c", "x"}},
-				or(51, 55):   {e: []string{"a", "c", "x"}},
-				or(55, 57):   {e: []string{"a", "b", "c", "x"}},
-				or1(57):      {e: []string{"a", "c", "x"}},
-				or(58, 65):   {f: []string{"d"}, e: []string{"a", "c", "x"}},
-				or(67, 72):   {e: []string{"a", "c", "x"}},
-				or(72, 74):   {e: []string{"a", "b", "c", "x"}},
-				or(74, 81):   {f: []string{"d"}, e: []string{"a", "c", "x"}},
-				or(83, 88):   {e: []string{"a", "c", "x"}},
-				or(88, 90):   {e: []string{"a", "b", "c", "x"}},
-				or1(90):      {e: []string{"a", "c", "x"}},
-				or(91, 98):   {f: []string{"d"}, e: []string{"a", "c", "x"}},
-				or(100, 105): {e: []string{"a", "c", "x"}},
-				or(105, 109): {f: []string{"d"}, e: []string{"a", "c", "x"}},
-				or(109, 111): {f: []string{"d"}},
-				or(111, 114): {e: []string{"a", "c", "d", "x"}},
-				or(114, 116): {f: []string{"d"}, e: []string{"a", "c", "x"}},
-				or1(117):     {f: []string{"d"}, e: []string{"a", "c", "x"}},
+				or(42, 46):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(46, 48):   {f: []string{"d", "e", "f", "g", "h"}},
+				or(48, 51):   {e: []string{"a", "c", "d", "x"}},
+				or(51, 53):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(54, 59):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
+				or(61, 65):   {e: []string{"a", "c"}},
+				or(65, 67):   {e: []string{"a", "b", "c"}},
+				or1(67):      {e: []string{"a", "c"}},
+				or(68, 72):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(72, 74):   {f: []string{"d", "e", "f", "g", "h"}},
+				or(74, 77):   {e: []string{"a", "c", "e", "x"}},
+				or(77, 79):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(80, 85):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
+				or(87, 92):   {e: []string{"a", "c"}},
+				or(92, 94):   {e: []string{"a", "b", "c"}},
+				or(94, 98):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(98, 100):  {f: []string{"d", "e", "f", "g", "h"}},
+				or(100, 103): {e: []string{"a", "c", "f", "x"}},
+				or(103, 105): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(106, 111): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
+				or(113, 118): {e: []string{"a", "c"}},
+				or(118, 120): {e: []string{"a", "b", "c"}},
+				or1(120):     {e: []string{"a", "c"}},
+				or(121, 125): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(125, 127): {f: []string{"d", "e", "f", "g", "h"}},
+				or(127, 130): {e: []string{"a", "c", "g", "x"}},
+				or(130, 132): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(133, 138): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
+				or(140, 145): {e: []string{"a", "c"}},
+				or(145, 149): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or(149, 151): {f: []string{"d", "e", "f", "g", "h"}},
+				or(151, 154): {e: []string{"a", "c", "h", "x"}},
+				or(154, 156): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
+				or1(157):     {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
 			},
 		},
 
@@ -5573,7 +5606,11 @@ r: f()
 		},
 
 		{
-			name: "Func_SiblingInConstraint",
+			// Referring to a parameter in a signature is an error, by
+			// design; the reference still resolves to the parameter,
+			// not to the outer field of the same name.
+			name:       "Func_SiblingInConstraint",
+			parseError: `cannot refer to parameter "a" in a parameter constraint or return type`,
 			archive: `-- a.cue --
 @experiment(functions)
 a: "outer"
@@ -6155,7 +6192,8 @@ r: f(a: 1)
 		},
 
 		{
-			name: "Func_IncompleteParameterList",
+			name:       "Func_IncompleteParameterList",
+			parseError: `expected '\)', found 'EOF'`,
 			archive: `-- a.cue --
 @experiment(functions)
 f: func(a: int,
@@ -6173,7 +6211,8 @@ f: func(a: int,
 		},
 
 		{
-			name: "Func_IncompleteConstraint",
+			name:       "Func_IncompleteConstraint",
+			parseError: `expected operand, found '\)'`,
 			archive: `-- a.cue --
 @experiment(functions)
 f: func(a: ) -> int: 1
@@ -6190,7 +6229,8 @@ f: func(a: ) -> int: 1
 		},
 
 		{
-			name: "Func_WithoutExperiment",
+			name:       "Func_WithoutExperiment",
+			parseError: `function syntax requires @experiment\(functions\)`,
 			archive: `-- a.cue --
 f: func(a: int) -> int: a
 `,
@@ -6372,6 +6412,7 @@ f: func(a: int)
 package a
 x: 1
 -- b.cue --
+@experiment(functions)
 package b
 import "a"
 f: func(a: int) -> int: a
@@ -6382,39 +6423,40 @@ y: f(a: 1)
 				fln("a.cue", 1, 3, "a"): {self},
 				fln("a.cue", 2, 1, "x"): {self},
 
-				fln("b.cue", 1, 1, "b"):   {self},
-				fln("b.cue", 2, 1, `"a"`): {fln("a.cue", 1, 3, "a")},
-				fln("b.cue", 3, 1, "f"):   {self},
-				fln("b.cue", 3, 1, "a"):   {self},
-				fln("b.cue", 3, 2, "a"):   {fln("b.cue", 3, 1, "a")},
-				fln("b.cue", 4, 1, "n"):   {self},
-				fln("b.cue", 4, 1, "a"):   {fln("b.cue", 2, 1, `"a"`)},
-				fln("b.cue", 4, 1, "x"):   {fln("a.cue", 2, 1, "x")},
-				fln("b.cue", 5, 1, "y"):   {self},
-				fln("b.cue", 5, 1, "f"):   {fln("b.cue", 3, 1, "f")},
-				fln("b.cue", 5, 1, "a"):   {fln("b.cue", 3, 1, "a")},
+				fln("b.cue", 2, 1, "b"):   {self},
+				fln("b.cue", 3, 1, `"a"`): {fln("a.cue", 1, 3, "a")},
+				fln("b.cue", 4, 1, "f"):   {self},
+				fln("b.cue", 4, 1, "a"):   {self},
+				fln("b.cue", 4, 2, "a"):   {fln("b.cue", 4, 1, "a")},
+				fln("b.cue", 5, 1, "n"):   {self},
+				fln("b.cue", 5, 1, "a"):   {fln("b.cue", 3, 1, `"a"`)},
+				fln("b.cue", 5, 1, "x"):   {fln("a.cue", 2, 1, "x")},
+				fln("b.cue", 6, 1, "y"):   {self},
+				fln("b.cue", 6, 1, "f"):   {fln("b.cue", 4, 1, "f")},
+				fln("b.cue", 6, 1, "a"):   {fln("b.cue", 4, 1, "a")},
 			},
 			expectCompletions: map[offsetRange]fieldEmbedCompletions{
 				orf("a.cue", 10, 12): {f: []string{"x"}},
 				orf("a.cue", 12, 13): {e: []string{"x"}},
 				orf("a.cue", 14, 15): {e: []string{"x"}},
 
-				orf("b.cue", 10, 17): {f: []string{"f", "n", "y"}},
-				orf("b.cue", 21, 23): {f: []string{"f", "n", "y"}},
-				orf("b.cue", 23, 24): {e: []string{"a", "f", "n", "y"}},
-				orf("b.cue", 31, 36): {e: []string{"a", "f", "n", "y"}},
-				orf("b.cue", 39, 47): {e: []string{"a", "f", "n", "y"}},
-				orf("b.cue", 47, 49): {f: []string{"f", "n", "y"}},
-				orf("b.cue", 49, 52): {e: []string{"a", "f", "n", "y"}},
-				orf("b.cue", 52, 54): {e: []string{"x"}},
-				orf("b.cue", 54, 56): {f: []string{"f", "n", "y"}},
-				orf("b.cue", 56, 59): {e: []string{"a", "f", "n", "y"}},
-				orf("b.cue", 59, 61): {e: []string{"a"}},
-				orf("b.cue", 61, 62): {e: []string{"a", "f", "n", "y"}},
-				orf("b.cue", 63, 65): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 22, 23): {f: []string{"f", "n", "y"}},
+				orf("b.cue", 33, 40): {f: []string{"f", "n", "y"}},
+				orf("b.cue", 44, 46): {f: []string{"f", "n", "y"}},
+				orf("b.cue", 46, 47): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 54, 59): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 62, 70): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 70, 72): {f: []string{"f", "n", "y"}},
+				orf("b.cue", 72, 75): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 75, 77): {e: []string{"x"}},
+				orf("b.cue", 77, 79): {f: []string{"f", "n", "y"}},
+				orf("b.cue", 79, 82): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 82, 84): {e: []string{"a"}},
+				orf("b.cue", 84, 85): {e: []string{"a", "f", "n", "y"}},
+				orf("b.cue", 86, 88): {e: []string{"a", "f", "n", "y"}},
 			},
 			expectUsagesExtra: map[position]map[bool][]position{
-				fln("b.cue", 2, 1, `"a"`): {true: []position{self}},
+				fln("b.cue", 3, 1, `"a"`): {true: []position{self}},
 			},
 			importedBy: map[string][]string{
 				"a": {"b"},
@@ -6918,7 +6960,8 @@ t: g: func(a: int) -> int: a
 			// the callee names, in a file without the experiment: the
 			// callee's receiver makes the struct denote the argument,
 			// which re-enters the callee's resolution.
-			name: "Func_CloseInStruct",
+			name:       "Func_CloseInStruct",
+			parseError: `labeled arguments require @experiment\(functions\)`,
 			archive: `-- a.cue --
 package p
 
@@ -7322,7 +7365,11 @@ type testCase struct {
 	name    string
 	archive string
 	// langVersion pins the language version used to parse the archive.
-	langVersion       string
+	langVersion string
+	// parseError, if set, is a regular expression matching the error
+	// every file fails to parse with; the test then runs on the syntax
+	// tree the parser recovers.
+	parseError        string
 	expectDefinitions map[position][]position
 	expectCompletions map[offsetRange]fieldEmbedCompletions
 	expectUsagesExtra map[position]map[bool][]position
@@ -7349,8 +7396,13 @@ func (tcs testCases) run(t *testing.T) {
 			qt.Assert(t, qt.IsTrue(len(ar.Files) > 0))
 
 			for _, fh := range ar.Files {
-				fileAst, _ := parser.ParseFile(fh.Name, fh.Data,
+				fileAst, err := parser.ParseFile(fh.Name, fh.Data,
 					parser.ParseComments, parser.Version(tc.langVersion))
+				if tc.parseError == "" {
+					qt.Assert(t, qt.IsNil(err))
+				} else {
+					qt.Assert(t, qt.ErrorMatches(err, tc.parseError))
+				}
 				qt.Assert(t, qt.IsNotNil(fileAst))
 				fileAst.Pos().File().SetContent(fh.Data)
 				files = append(files, fileAst)

@@ -67,6 +67,9 @@ func parseFunc(sig string) (*ast.Func, error) {
 		// error more user-friendly by returning the position.
 		return nil, errors.New("not a function")
 	}
+	if f.Ret == nil {
+		return nil, errors.New("missing result type")
+	}
 	for _, arg := range funcTypes(f) {
 		switch arg.(type) {
 		case *ast.Ident, *ast.SelectorExpr:

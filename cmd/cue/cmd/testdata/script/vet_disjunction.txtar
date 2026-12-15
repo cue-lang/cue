@@ -6,9 +6,11 @@ exec cue vet x.cue justb.cue b.json
 
 # Ensure a.json does not vet with #B
 ! exec cue vet x.cue justb.cue a.json
+stderr '^a: field not allowed:'
 
 # Ensure b.json does not vet with #A
 ! exec cue vet x.cue justa.cue b.json
+stderr '^b: field not allowed:'
 
 # vet a.json using #A | #B
 exec cue vet x.cue both.cue a.json

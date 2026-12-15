@@ -1,4 +1,5 @@
 exec cue cmd writefile
+cmp hello.txt expect-hello
 
 -- cue.mod/module.cue --
 module: "mod.test"
@@ -22,6 +23,6 @@ command: writefile: {
 
 	write: file.Create & {
 		filename:  strings.TrimSpace(echo.stdout)
-		contents: "Hello, world!"
+		contents: "Hello, world!\n"
 	}
 }

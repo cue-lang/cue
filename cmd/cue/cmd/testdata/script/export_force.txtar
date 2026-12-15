@@ -14,7 +14,9 @@ cmp test.yml test.yml.golden
 
 # With or without --force, we should fail to output to a file inside a missing directory.
 ! exec cue export -o /definitely/does/not/exist/test.yml file.cue
+stderr 'test\.yml: (no such file or directory|The system cannot find the path specified)'
 ! exec cue export --force -o /definitely/does/not/exist/test.yml file.cue
+stderr 'test\.yml: (no such file or directory|The system cannot find the path specified)'
 
 # Two concurrent exports to the same new file without --force;
 # only one should succeed. We use a relatively slow bit of CUE

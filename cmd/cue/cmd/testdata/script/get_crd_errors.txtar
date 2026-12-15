@@ -15,13 +15,12 @@ stderr 'invalid.yaml:1: did not find expected node content'
 # Test YAML with no CRDs.
 exec cue get crd non-crd.yaml
 # Should succeed but create no files since no matching CRDs
-! exists example.com
+! exists v1
 
 # Test CRD with no matching group
 exec cue get crd --group nonexistent.com sample-crd.yaml
 # Should succeed but create no files
-! exists nonexistent.com
-! exists example.com
+! exists v1
 
 # Test CRD with the group as the argument rather than the file
 ! exec cue get crd example.com

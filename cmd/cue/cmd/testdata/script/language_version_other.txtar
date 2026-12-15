@@ -25,6 +25,7 @@ exists p/cue_types_p_gen.go
 # cue add.
 stdin add.cue
 ! exec cue add x.cue
+stderr 'old-style alias syntax'
 stdin add.cue
 exec cue add --language-version v0.17.0 x.cue
 cmp x.cue expect/x

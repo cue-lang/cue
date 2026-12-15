@@ -8,22 +8,22 @@ curl -X GET http://${SERVE_ADDR}/one/1/two/i/i
 stdout 'ack: one/1 two/i/i'
 
 curl -X GET http://${SERVE_ADDR}/authz/alice
-stdout 'true'
+stdout '^true$'
 
 curl -X GET http://${SERVE_ADDR}/authz/bob
-stdout 'false'
+stdout '^false$'
 
 curl -w '\n' -X GET http://${SERVE_ADDR}/schema/api/vm?r=research
 cmp stdout out/vm-research
 
 curl -L http://${SERVE_ADDR}/api/vm?u=alice -H 'Content-Type: application/json' -d '{"os":"Linux","arch":"x86","mem":10000000000,"disk":20000000000,"access": {"public":true}}'
-stdout 'OK'
+stdout '^"OK"$'
 
 curl -L http://${SERVE_ADDR}/authz -H 'Content-Type: application/json' -d '{"user":"alice"}'
-stdout 'true'
+stdout '^true$'
 
 curl -L http://${SERVE_ADDR}/authz -H 'Content-Type: application/json' -d '{"user":"bob"}'
-stdout 'false'
+stdout '^false$'
 
 # Sibling task pattern - request data flows to another task
 curl -L http://${SERVE_ADDR}/echo -H 'Content-Type: text/plain' -d 'hello from sibling task'

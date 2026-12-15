@@ -11,7 +11,7 @@ cmp v1beta1/bar.cue bar.cue.golden
 exec cue vet ./v1
 
 # Verify that CRDs from other groups are not created
-! exists other.com/v1/other.cue
+! exists v1/other.cue
 
 # Check that it's an error if we don't specify a group.
 ! exec cue get crd multi-crd.yaml

@@ -90,8 +90,6 @@ func TestResolve(t *testing.T) {
 					identMap[x], astinternal.DebugStr(x))
 			}
 			w.Flush()
-
-			fmt.Fprint(b)
 		}
 	})
 }

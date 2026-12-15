@@ -75,8 +75,3 @@ alias "N" redeclared in same scope:
     ./postfix_label.cue:6:8
 alias "X" redeclared in same scope:
     ./postfix_single.cue:5:1
--- out/resolve/postfix_label --
-3[N]: Scope: 0[<nil>] Node: 0[]
-4[_]: Scope: 0[<nil>] Node: 0[]
-6[N]: Scope: 0[<nil>] Node: 0[]
-7[_]: Scope: 0[<nil>] Node: 0[]

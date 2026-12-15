@@ -214,11 +214,6 @@ type OpContext struct {
 	// [funcCallResultKey], [funcCallResult] and [FuncValue.call].
 	funcCallResults map[funcCallResultKey][]funcCallResult
 
-	// anonParamLabels caches the labels of the synthetic activation arcs
-	// that bind the arguments of anonymous positional function parameters,
-	// indexed by parameter position. See [anonParamLabel].
-	anonParamLabels []Feature
-
 	// admission holds what one outermost declared-compatibility comparison
 	// has established about the structs and lists it reached, once it
 	// reaches one. See [OpContext.admits].

@@ -818,8 +818,6 @@ admission: {
 // An anonymous parameter binds its argument separately from a parameter of
 // any name.
 anonymous: {
-	// The argument of the anonymous parameter is used in place of that of
-	// the parameter named arg0.
 	named:    (func(int, arg0: string) -> string: arg0)(1, "a")
 	sameType: (func(int, arg0: int) -> int: arg0)(1, 2)
 	invalid:  (func(int, arg0: >5) -> int: arg0)(9, 2)

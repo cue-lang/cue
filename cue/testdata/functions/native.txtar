@@ -853,11 +853,9 @@ admission: {
 // An anonymous parameter binds its argument separately from a parameter of
 // any name.
 anonymous: {
-	// The argument of the anonymous parameter is used in place of that of
-	// the parameter named arg0.
-	named:    (func(int, arg0: string) -> string: arg0)(1, "a") @test(err, code=eval, contains="conflicting values string and 1", incorrect) @test(eq:todo, "a")
-	sameType: (func(int, arg0: int) -> int: arg0)(1, 2) @test(eq, 1, incorrect) @test(eq:todo, 2)
-	invalid:  (func(int, arg0: >5) -> int: arg0)(9, 2) @test(eq, 9, incorrect) @test(err:todo, code=eval, contains="out of bound >5")
+	named:    (func(int, arg0: string) -> string: arg0)(1, "a") @test(eq, "a")
+	sameType: (func(int, arg0: int) -> int: arg0)(1, 2) @test(eq, 2)
+	invalid:  (func(int, arg0: >5) -> int: arg0)(9, 2) @test(err, code=eval, contains="out of bound >5")
 }
 -- out/errors.txt --
 [eval] arguments.sum.tooMany: too many positional arguments in function call:
@@ -1062,10 +1060,9 @@ invalid default for parameter a: invalid value 9 (out of bound <5):
 [eval] admission.gBad: parameter n of function accepts string, but its signature requires int:
     ./in.cue:849:13
     ./in.cue:846:8
-[eval] anonymous.named: conflicting values string and 1 (mismatched types string and int):
-    ./in.cue:857:40
-    ./in.cue:857:48
-    ./in.cue:857:54
+[eval] anonymous.invalid: invalid value 2 (out of bound >5):
+    ./in.cue:857:29
+    ./in.cue:857:50
 -- out/eval/stats --
 Leaks:  94
 Freed:  1737
@@ -1074,7 +1071,7 @@ Allocs: 146
 Retain: 0
 
 Unifications: 1476
-Conjuncts:    4169
+Conjuncts:    4162
 Disjuncts:    240
 Notifications: 3
 

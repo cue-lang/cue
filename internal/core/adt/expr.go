@@ -2009,12 +2009,7 @@ func (n *nodeContext) scheduleFuncCall(ref *FuncCallRef, env *Environment, ci Cl
 			if p.Value == nil && p.Default == nil {
 				continue
 			}
-			local := p.Local
-			if local == InvalidLabel {
-				// Anonymous parameters bind their argument to a synthetic
-				// activation arc; see [anonParamLabel].
-				local = anonParamLabel(n.ctx, i)
-			}
+			local := p.activationLabel(i)
 			for k < len(act.Arcs) && act.Arcs[k].Label != local {
 				k++
 			}
@@ -2066,13 +2061,7 @@ func (n *nodeContext) scheduleFuncCall(ref *FuncCallRef, env *Environment, ci Cl
 					continue
 				}
 				vp := fn.Params[vi]
-				local := vp.Local
-				if local == InvalidLabel {
-					// Anonymous value parameters bind their argument to a
-					// synthetic activation arc; see [anonParamLabel].
-					local = anonParamLabel(n.ctx, vi)
-				}
-				if a := argArcs[local]; a != nil {
+				if a := argArcs[vp.activationLabel(vi)]; a != nil {
 					// A default declared by the type carries over to an
 					// unbound parameter; when the value declares one too,
 					// the two unify in the arc.
@@ -2114,23 +2103,15 @@ func (n *nodeContext) scheduleComposedBody(t FuncType, fn *Function, types []Fun
 	act := n.ctx.newInlineVertex(nil, nil)
 	matches := matchFuncParamsToValue(t.Fn, fn, types)
 	for i, p := range t.Fn.Params {
-		local := p.Local
-		if local == InvalidLabel {
-			local = anonParamLabel(n.ctx, i)
-		}
 		arc := &Vertex{
 			Parent:    act,
-			Label:     local,
+			Label:     p.activationLabel(i),
 			ArcType:   ArcMember,
 			IsDynamic: true,
 		}
 		var src *Vertex
 		if vi := matches[i]; vi >= 0 {
-			vlocal := fn.Params[vi].Local
-			if vlocal == InvalidLabel {
-				vlocal = anonParamLabel(n.ctx, vi)
-			}
-			src = argArcs[vlocal]
+			src = argArcs[fn.Params[vi].activationLabel(vi)]
 		}
 		switch {
 		case src != nil:
@@ -2439,15 +2420,6 @@ func (x *FuncValue) call(c *OpContext, call *CallExpr, state Flags) Value {
 			}
 			return nil
 		}
-		local := p.Local
-		if local == InvalidLabel {
-			// Anonymous positional parameters are not referenceable from the
-			// function body, but their arguments are still checked against
-			// the parameter constraint and any type constraints matched to
-			// the parameter: the argument is bound to a synthetic activation
-			// arc that scheduleFuncCall addresses by the parameter's index.
-			local = anonParamLabel(c, i)
-		}
 		if arg == nil && p.Value == nil && !x.hasDefault(i) {
 			// Nothing binds this parameter: no argument was provided and
 			// there is neither a constraint nor a default.
@@ -2468,7 +2440,7 @@ func (x *FuncValue) call(c *OpContext, call *CallExpr, state Flags) Value {
 		// by scheduleFuncCall with the anchored CloseInfo once the call
 		// reference passes cycle detection.
 		arc := &Vertex{
-			Label:     local,
+			Label:     p.activationLabel(i),
 			ArcType:   ArcMember,
 			IsDynamic: true,
 		}

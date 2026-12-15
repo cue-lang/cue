@@ -1792,25 +1792,15 @@ func FuncParamLabelIndex(v *FuncValue, label Feature) (int, bool) {
 	return i, ok && i >= 0
 }
 
-// anonParamLabel returns the label of the synthetic activation arc that
-// binds the argument of the anonymous positional parameter at index i of a
-// function's parameter list. Anonymous parameters are not referenceable
-// from the function body — no compiled reference carries this label — so
-// the label only needs to be unique within one activation: it is a string
-// label, which no identifier reference can produce. The arc exists so that
-// the parameter's own constraint and any type constraints matched to the
-// parameter are enforced on the argument of every call; its name surfaces
-// in error paths for a failing argument.
-//
-// Deriving the label interns a string through the runtime's global index
-// lock, so the labels are cached on the OpContext, indexed by parameter
-// position: they do not depend on which function is being called.
-func anonParamLabel(c *OpContext, i int) Feature {
-	for len(c.anonParamLabels) <= i {
-		c.anonParamLabels = append(c.anonParamLabels,
-			MakeStringLabel(c, fmt.Sprintf("arg%d", len(c.anonParamLabels))))
+// activationLabel returns the label of the activation arc that binds the
+// argument of p, the parameter at index i. An anonymous parameter, whose arc
+// only serves to check the argument against its constraints, uses the integer
+// label i, which cannot clash with a parameter name.
+func (p *FuncParam) activationLabel(i int) Feature {
+	if p.Local != InvalidLabel {
+		return p.Local
 	}
-	return c.anonParamLabels[i]
+	return MakeIntLabel(IntLabel, int64(i))
 }
 
 // staticKind returns the kind of a compiled constraint expression when it is

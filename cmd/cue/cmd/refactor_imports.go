@@ -142,7 +142,7 @@ func runRefactorImports(cmd *Command, args []string) error {
 	}
 	_, mf, _, err := readModuleFile()
 	if err != nil {
-		return nil
+		return err
 	}
 
 	// With only one argument and without --exact, oldImportPath is the

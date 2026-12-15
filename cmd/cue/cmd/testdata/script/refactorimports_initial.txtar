@@ -15,11 +15,10 @@ exec cue mod tidy
 exec cue export
 cmp stdout want-stdout-1
 
-# An invalid module file is not reported: the command succeeds silently
-# without changing any files.
+# An invalid module file is reported, and no files are changed.
 cp module.cue-invalid cue.mod/module.cue
-exec cue refactor imports other.com example.com
-! stderr .
+! exec cue refactor imports other.com example.com
+stderr 'invalid module file syntax'
 cmp x.cue x.cue-1
 
 -- module.cue-invalid --

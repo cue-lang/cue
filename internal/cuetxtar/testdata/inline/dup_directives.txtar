@@ -1,0 +1,75 @@
+# Tests that several directives of one kind on the same field are all
+# checked, including within @test(eq) bodies. Each case puts its failing
+# directive first.
+-- in/test.cue --
+a: 1 @test(eq, 2) @test(eq, 1)
+b: {
+	x: 1 & 2
+	y: 3 & 4
+	@test(err, at=x, code=eval)
+	@test(err, at=y, code=incomplete)
+	@test(err, at=y, code=eval)
+}
+c: {x: 1 & 2} @test(eq, {x: _|_ @test(err, code=incomplete) @test(err, code=eval)})
+d: {x: 1 & 2, _|_} @test(eq, {_|_, @test(err, code=incomplete), @test(err, code=eval)})
+-- out/run/errors.txt --
+path a: expected 2, got 1
+path b.y: @test(err): expected error code [incomplete], got "eval"
+path c: x: expected error code [incomplete], got "eval"
+path d: expected error code [incomplete], got "eval"
+-- out/update/test.cue --
+a: 1 @test(eq, 2) @test(eq, 1)
+b: {
+	x: 1 & 2
+	y: 3 & 4
+	@test(err, at=x, code=eval)
+	@test(err, at=y, code=incomplete)
+	@test(err, at=y, code=eval)
+}
+c: {x: 1 & 2} @test(eq, {x: _|_ @test(err, code=incomplete) @test(err, code=eval)})
+d: {x: 1 & 2, _|_} @test(eq, {_|_, @test(err, code=incomplete), @test(err, code=eval)})
+-- out/update/out/errors.txt --
+[eval] b.x: conflicting values 2 and 1:
+    ./test.cue:3:5
+    ./test.cue:3:9
+[eval] b.y: conflicting values 4 and 3:
+    ./test.cue:4:5
+    ./test.cue:4:9
+[eval] c.x: conflicting values 2 and 1:
+    ./test.cue:9:8
+    ./test.cue:9:12
+[eval] d.x: conflicting values 2 and 1:
+    ./test.cue:10:8
+    ./test.cue:10:12
+explicit error (_|_ literal) in source:
+    ./test.cue:10:15
+-- out/force/test.cue --
+a: 1 @test(eq, 1) @test(eq, 1)
+b: {
+	x: 1 & 2
+	y: 3 & 4
+	@test(err, at=x, code=eval)
+	@test(err, at=y, code=incomplete)
+	@test(err, at=y, code=eval)
+}
+c: {x: 1 & 2} @test(err)
+d: {x: 1 & 2, _|_} @test(err)
+-- out/force/out/errors.txt --
+[eval] b.x: conflicting values 2 and 1:
+    ./test.cue:3:5
+    ./test.cue:3:9
+[eval] b.y: conflicting values 4 and 3:
+    ./test.cue:4:5
+    ./test.cue:4:9
+[eval] c.x: conflicting values 2 and 1:
+    ./test.cue:9:8
+    ./test.cue:9:12
+[eval] d.x: conflicting values 2 and 1:
+    ./test.cue:10:8
+    ./test.cue:10:12
+explicit error (_|_ literal) in source:
+    ./test.cue:10:15
+-- out/force/errors.txt --
+path b.y: @test(err): expected error code [incomplete], got "eval"
+-- out/status.txt --
+update: output passes run

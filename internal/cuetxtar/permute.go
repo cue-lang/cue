@@ -27,6 +27,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/cuetest"
 	"golang.org/x/sync/errgroup"
@@ -76,7 +77,6 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 			}
 
 			// Field form: @test(permute) on a field → collect into parent group.
-			// The first field in the group holds the count= option.
 			sels := rec.path.Selectors()
 			if len(sels) < 2 {
 				continue // top-level field permute not supported in inline form
@@ -85,13 +85,19 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 			fieldName := sels[len(sels)-1].String()
 			key := parentPath.String()
 			if idx, ok := parentSeen[key]; ok {
-				permuteGroups[idx].fields = append(permuteGroups[idx].fields, fieldName)
+				g := &permuteGroups[idx]
+				g.fields = append(g.fields, fieldName)
+				// The count= option may be on any field of the group, such
+				// as the last of several declarations of one field.
+				if !hasPermuteCount(g.permutePA) && hasPermuteCount(pa) {
+					g.permutePA = pa
+				}
 			} else {
 				parentSeen[key] = len(permuteGroups)
 				permuteGroups = append(permuteGroups, permuteGroup{
 					parentPath: parentPath,
 					fields:     []string{fieldName},
-					permutePA:  pa, // first field holds the count= option
+					permutePA:  pa,
 					hasPA:      true,
 				})
 			}
@@ -104,6 +110,11 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 			r.checkPermuteCount(t, group.parentPath, group.permutePA, groupPerms)
 		}
 	}
+}
+
+// hasPermuteCount reports whether a permute directive has a count= option.
+func hasPermuteCount(pa parsedTestAttr) bool {
+	return slices.ContainsFunc(pa.raw.Fields[1:], func(kv internal.KeyValue) bool { return kv.Key() == "count" })
 }
 
 // checkPermuteCount verifies or auto-updates the count= option inside a

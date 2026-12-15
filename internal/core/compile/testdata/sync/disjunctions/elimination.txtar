@@ -60,11 +60,10 @@ nestedNonMonotonic: eliminated: n1: p2: {
 	x: {a: d: 1} | null
 }
 
-nestedNonMonotonic: eliminated: n1: p2: {
+nestedNonMonotonic: eliminated: n1: p3: {
 	x: {a: c: 1} | null
 	x: {a: d: 1} | null
 	x: {a:    struct.MaxFields(1)} | null
-	// TODO: Should be p3, fix.
 }
 
 nestedNonMonotonic: eliminated: n2: p1: {
@@ -79,11 +78,10 @@ nestedNonMonotonic: eliminated: n2: p2: {
 	x: {a: b: d: 1} | null
 }
 
-nestedNonMonotonic: eliminated: n2: p2: {
+nestedNonMonotonic: eliminated: n2: p3: {
 	x: {a: b: c: 1} | null
 	x: {a: b: d: 1} | null
 	x: {a: b:    struct.MaxFields(1)} | null
-	// TODO: should be p3
 }
 
 // TODO: should be incomplete.
@@ -132,18 +130,16 @@ nestedNonMonotonic: incomplete: b: n2: p1: {
 	x: {a: b: d: 1} | null
 }
 
-nestedNonMonotonic: incomplete: b: n2: p1: {
+nestedNonMonotonic: incomplete: b: n2: p2: {
 	x: {a: b: c: 1} | null
 	x: {a: b:    struct.MinFields(3)} | null
 	x: {a: b: d: 1} | null
- // TODO: rename to p2
 }
 
-nestedNonMonotonic: incomplete: b: n2: p1: {
+nestedNonMonotonic: incomplete: b: n2: p3: {
 	x: {a: b: c: 1} | null
 	x: {a: b: d: 1} | null
 	x: {a: b:    struct.MinFields(3)} | null
- // TODO: rename to p3
 }
 
 preserveClosedness: small: p1: {
@@ -1086,7 +1082,7 @@ issue2685: {
   nestedNonMonotonic: {
     eliminated: {
       n1: {
-        p2: {
+        p3: {
           x: ({
             a: {
               c: 1
@@ -1161,7 +1157,7 @@ issue2685: {
   nestedNonMonotonic: {
     eliminated: {
       n2: {
-        p2: {
+        p3: {
           x: ({
             a: {
               b: {
@@ -1367,7 +1363,7 @@ issue2685: {
     incomplete: {
       b: {
         n2: {
-          p1: {
+          p2: {
             x: ({
               a: {
                 b: {
@@ -1396,7 +1392,7 @@ issue2685: {
     incomplete: {
       b: {
         n2: {
-          p1: {
+          p3: {
             x: ({
               a: {
                 b: {

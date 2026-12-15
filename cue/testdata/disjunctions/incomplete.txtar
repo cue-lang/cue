@@ -20,8 +20,8 @@ lookup: {
 	ok2:      x | *x.a  @test(eq, {name: "Hello"})
 	ok3:      x.a | *x  @test(eq, {name: "Hello"})
 	ok4:      *x | x.a  @test(eq, {name: "Hello"})
-	ok5:      x | x.a   @test(eq)
-	ok5:      x.a | x   @test(eq, {name: "Hello"})
+	ok5:      x | x.a   @test(eq, {name: "Hello"})
+	ok6:      x.a | x   @test(eq, {name: "Hello"})
 	allFail1: x.a | x.b @test(err, code=incomplete, contains="2 errors in empty disjunction",
 		suberr=(code=incomplete, contains="undefined field: a", pos=[0:14, -10:2]),
 		suberr=(code=incomplete, contains="undefined field: b", pos=[0:20, -10:2]),

@@ -79,6 +79,10 @@ This form is useful when:
 
 ## Directives
 
+Several assertions of one kind on the same field, such as two `eq` or two
+`err` directives, are each checked; give distinct `at=` paths to assert errors
+on several sub-fields.
+
 ### `eq` — exact equality
 
 ```cue
@@ -367,9 +371,8 @@ permuteStruct: {
 }
 ```
 
-The `count=N` option is supported only in the **decl attribute form** (where
-`@test(permute)` is a standalone declaration inside the struct, not a field
-attribute). `CUE_UPDATE=1` inserts or updates the count automatically.
+In the field attribute form, any one of the group's attributes may carry the
+`count=N` option. `CUE_UPDATE=1` inserts or updates the count automatically.
 
 ### `todo` — expected-to-fail wrapper
 

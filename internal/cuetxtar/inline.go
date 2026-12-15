@@ -36,7 +36,6 @@ package cuetxtar
 import (
 	"bytes"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -686,12 +685,10 @@ func indexRecords(records []attrRecord) recordsByPath {
 // effective set of directives to evaluate. Versioned directives take precedence
 // over unversioned for the same directive name.
 func selectActiveDirectives(records recordsByPath, path cue.Path, version string) []parsedTestAttr {
-	// Collect all records matching this path.
-	type entry struct {
-		pa        parsedTestAttr
-		versioned bool
-	}
-	var candidates []entry
+	// For each (directive, at) pair, the versioned forms replace the
+	// unversioned ones. All other directives are kept, in source order.
+	var result []parsedTestAttr
+	hasVersioned := make(map[string]bool)
 	// todoDirectives are @test(directive:todo, ...) forms — always active and
 	// additive (they do not replace unversioned directives of the same name).
 	var todoDirectives []parsedTestAttr
@@ -700,35 +697,22 @@ func selectActiveDirectives(records recordsByPath, path cue.Path, version string
 			continue
 		}
 		pa := rec.parsed
-		if pa.version == "todo" {
+		switch pa.version {
+		case "todo":
 			// "todo" is not a real version; treat as expected-to-fail annotation.
 			pa.isTodo = true
 			todoDirectives = append(todoDirectives, pa)
-			continue
-		}
-		versioned := pa.version != ""
-		if versioned && pa.version != version {
-			continue // wrong version
-		}
-		candidates = append(candidates, entry{pa: pa, versioned: versioned})
-	}
-
-	// For each (directive, at) pair, prefer the versioned form.
-	// Two directives with the same name but different at= values are independent
-	// assertions and must both survive deduplication.
-	byDirective := make(map[string]parsedTestAttr)
-	hasVersioned := make(map[string]bool)
-	for _, c := range candidates {
-		key := directiveKey(c.pa)
-		if c.versioned {
-			byDirective[key] = c.pa
-			hasVersioned[key] = true
-		} else if !hasVersioned[key] {
-			byDirective[key] = c.pa
+		case "":
+			result = append(result, pa)
+		case version:
+			hasVersioned[directiveKey(pa)] = true
+			result = append(result, pa)
 		}
 	}
+	result = slices.DeleteFunc(result, func(pa parsedTestAttr) bool {
+		return pa.version == "" && hasVersioned[directiveKey(pa)]
+	})
 
-	result := slices.Collect(maps.Values(byDirective))
 	// Append todo-form directives last; they are additive and not deduplicated.
 	result = append(result, todoDirectives...)
 	return result

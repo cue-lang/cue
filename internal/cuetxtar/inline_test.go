@@ -313,12 +313,11 @@ func makeRec(path, body string) attrRecord {
 
 func TestSelectActiveDirectives(t *testing.T) {
 	tests := []struct {
-		name      string
-		records   []attrRecord
-		path      string
-		version   string
-		wantDirs  []string
-		wantCount int // if non-zero, check exact result count
+		name     string
+		records  []attrRecord
+		path     string
+		version  string
+		wantDirs []string // in source order
 	}{
 		{
 			name:     "unversioned applies to all",
@@ -365,29 +364,26 @@ func TestSelectActiveDirectives(t *testing.T) {
 			wantDirs: []string{"eq", "err"},
 		},
 		{
-			// Two err directives with different at= values must both survive;
-			// a single err without at= would be collapsed to one.
+			// Two err directives with different at= values must both survive.
 			name: "multiple err directives with distinct at= values both survive",
 			records: []attrRecord{
 				makeRec("field1", "err, at=path.a"),
 				makeRec("field1", "err, at=path.b"),
 			},
-			path:      "field1",
-			version:   "v3",
-			wantDirs:  []string{"err", "err"},
-			wantCount: 2,
+			path:     "field1",
+			version:  "v3",
+			wantDirs: []string{"err", "err"},
 		},
 		{
-			// Same at= value: treated as one directive, last wins.
-			name: "duplicate err directives with same at= value deduplicated",
+			// Several directives of one kind are all checked.
+			name: "err directives with same at= value both survive",
 			records: []attrRecord{
 				makeRec("field1", "err, at=path.a"),
 				makeRec("field1", "err, at=path.a"),
 			},
-			path:      "field1",
-			version:   "v3",
-			wantDirs:  []string{"err"},
-			wantCount: 1,
+			path:     "field1",
+			version:  "v3",
+			wantDirs: []string{"err", "err"},
 		},
 		{
 			// Each selector of an allows directive is its own assertion.
@@ -396,38 +392,30 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "allows, foo"),
 				makeRec("field1", "allows, bar"),
 			},
-			path:      "field1",
-			version:   "v3",
-			wantDirs:  []string{"allows", "allows"},
-			wantCount: 2,
+			path:     "field1",
+			version:  "v3",
+			wantDirs: []string{"allows", "allows"},
 		},
 		{
-			name: "duplicate allows directives with the same selector deduplicated",
+			name: "allows directives with the same selector both survive",
 			records: []attrRecord{
 				makeRec("field1", "allows, foo"),
 				makeRec("field1", "allows=false, foo"),
 			},
-			path:      "field1",
-			version:   "v3",
-			wantDirs:  []string{"allows"},
-			wantCount: 1,
+			path:     "field1",
+			version:  "v3",
+			wantDirs: []string{"allows", "allows"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := selectActiveDirectives(indexRecords(tt.records), testMakePath(tt.path), tt.version)
-			if tt.wantCount != 0 && len(got) != tt.wantCount {
-				t.Errorf("got %d results, want %d", len(got), tt.wantCount)
-			}
 			var gotDirs []string
 			for _, pa := range got {
 				gotDirs = append(gotDirs, pa.directive)
 			}
-			slices.Sort(gotDirs)
-			wantDirs := append([]string(nil), tt.wantDirs...)
-			slices.Sort(wantDirs)
-			if !slices.Equal(gotDirs, wantDirs) {
-				t.Errorf("got directives %v, want %v", gotDirs, wantDirs)
+			if !slices.Equal(gotDirs, tt.wantDirs) {
+				t.Errorf("got directives %v, want %v", gotDirs, tt.wantDirs)
 			}
 		})
 	}

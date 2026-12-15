@@ -129,8 +129,8 @@ indexStruct: {
 invalidValues: {
 	b: 1
 	existsFoo: exists(1)             @test(err, code=eval, contains="%s: argument must be a field reference, selector, or index expression", args=[exists], pos=[0:13])
-	existsBaz: exists(1 + b)         @test(err)
-	existsBaz: exists("string")      @test(err)
+	existsBaz: exists(1 + b)
+	existsBaz: exists("string")
 	existsBaz: exists("string"[0])   @test(err, code=eval,
 		suberr=(code=eval, contains="%s: argument must be a field reference, selector, or index expression", args=[exists], pos=[-2:13]),
 		suberr=(code=eval, contains="%s: argument must be a field reference, selector, or index expression", args=[exists], pos=[-1:13]),

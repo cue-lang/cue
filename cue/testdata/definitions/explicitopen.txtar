@@ -217,9 +217,9 @@ combinenew: {
 	f6: err: {NewClosed1, #Old2} @test(err, code=eval, contains="field not allowed", pos=[old.cue:15:3])
 	f7: err: {NewClosed1, #NewClosed2} @test(err, code=eval, contains="field not allowed", pos=[-84:2])
 	f8: err: {NewClosed1, NewOpen1} @test(err, code=eval, contains="field not allowed", pos=[-80:2])
-	f9: ok: {NewClosed1, NewClosed1} @test(err)
+	f9a: ok: {NewClosed1, NewClosed1} @test(eq, {a: 1})
 
-	f9: ok:  {NewClosed1..., Old1} @test(err, code=eval, contains="field not allowed", pos=[old.cue:8:3], hint="see todo")
+	f9: ok:  {NewClosed1..., Old1} @test(eq, {a: 1, b: 1})
 	f10: ok: {NewClosed1..., #Old2} @test(eq, {a: 1, b: 1})
 	f11: ok: {NewClosed1..., NewClosed1} @test(eq, {a: 1})
 	f12: ok: {NewClosed1..., #NewClosed2} @test(eq, {a: 1, b: 1})
@@ -838,8 +838,6 @@ recloseSame.def.t.y: field not allowed:
     ./new.cue:12:2
 [eval] combinenew.f8.err.b: field not allowed:
     ./new.cue:17:2
-[eval] combinenew.f9.ok.b: field not allowed:
-    ./old.cue:8:3
 [eval] combinenew.f14.err.b: field not allowed:
     ./old.cue:8:3
 [eval] combinenew.f15.err.b: field not allowed:
@@ -945,22 +943,21 @@ directAfterEmbeddedDisjunction.embeddedReverse.k: conflicting values "b" and "a"
     ./old.cue:110:23
     ./old.cue:110:32
 -- out/diff-v2-v3.txt --
-f9: combinenew.f9.ok is in error because two f9 declarations conflict.
 Structure sharing: NewOpen2: ~(#A), combinenew.f4.ok ~(NewClosed1), combinenew.f18.ok ~(NewClosed1).
 -- out/eval/stats --
 Leaks:  2
-Freed:  1151
-Reused: 1059
-Allocs: 94
+Freed:  1154
+Reused: 1061
+Allocs: 95
 Retain: 0
 
-Unifications: 990
-Conjuncts:    2422
+Unifications: 993
+Conjuncts:    2426
 Disjuncts:    74
 
-NumCloseIDs: 816
+NumCloseIDs: 818
 
-ConjunctInfos:       1641
+ConjunctInfos:       1646
 MaxConjunctInfos:    10
 MaxReqSets:          10
 MaxRedirect:         3

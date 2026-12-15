@@ -75,11 +75,11 @@ nestedNonMonotonic: eliminated: n1: p2: {
 	@test(eq, {x: null})
 }
 
-nestedNonMonotonic: eliminated: n1: p2: {
+nestedNonMonotonic: eliminated: n1: p3: {
 	x: {a: c: 1} | null
 	x: {a: d: 1} | null
 	x: {a:    struct.MaxFields(1)} | null
-	// TODO: Should be p3, fix.
+	@test(eq, {x: null})
 }
 
 nestedNonMonotonic: eliminated: n2: p1: {
@@ -96,11 +96,11 @@ nestedNonMonotonic: eliminated: n2: p2: {
 	@test(eq, {x: null})
 }
 
-nestedNonMonotonic: eliminated: n2: p2: {
+nestedNonMonotonic: eliminated: n2: p3: {
 	x: {a: b: c: 1} | null
 	x: {a: b: d: 1} | null
 	x: {a: b:    struct.MaxFields(1)} | null
-	// TODO: should be p3
+	@test(eq, {x: null})
 }
 
 // TODO: should be incomplete.
@@ -159,18 +159,18 @@ nestedNonMonotonic: incomplete: b: n2: p1: {
 	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null})
 }
 
-nestedNonMonotonic: incomplete: b: n2: p1: {
+nestedNonMonotonic: incomplete: b: n2: p2: {
 	x: {a: b: c: 1} | null
 	x: {a: b:    struct.MinFields(3)} | null
 	x: {a: b: d: 1} | null
-	@test(eq) // TODO: rename to p2
+	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null})
 }
 
-nestedNonMonotonic: incomplete: b: n2: p1: {
+nestedNonMonotonic: incomplete: b: n2: p3: {
 	x: {a: b: c: 1} | null
 	x: {a: b: d: 1} | null
 	x: {a: b:    struct.MinFields(3)} | null
-	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null}) // TODO: rename to p3
+	@test(eq, {x: {a: {b: {c: 1, d: 1}}} | null})
 }
 
 preserveClosedness: small: p1: {
@@ -1386,14 +1386,14 @@ issue2685: {
     ./in.cue:461:20
 -- out/eval/stats --
 Leaks:  32
-Freed:  3085
-Reused: 2977
+Freed:  3056
+Reused: 2948
 Allocs: 140
 Retain: 0
 
-Unifications: 880
-Conjuncts:    3096
-Disjuncts:    1351
+Unifications: 903
+Conjuncts:    3088
+Disjuncts:    1343
 Notifications: 12
 
 NumCloseIDs: 222

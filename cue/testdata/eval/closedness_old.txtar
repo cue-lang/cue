@@ -564,8 +564,8 @@ openEmbed: inEmbedded: {
 	t: {{#B, h: {i: 1}}}
 	t: h: extra: 1
 	#B: k?: string
-	@test(err, code=eval, path=s.h.extra, contains="field not allowed", pos=[2:8])
-	@test(err, code=eval, path=t.h.extra, contains="field not allowed", pos=[4:8])
+	@test(err, code=eval, at=s.h.extra, contains="field not allowed", pos=[2:8])
+	@test(err, code=eval, at=t.h.extra, contains="field not allowed", pos=[4:8])
 }
 // The opened struct may itself be held by an embedding or a comprehension
 // of another struct, whose own embedded definition does not close it:
@@ -581,9 +581,9 @@ openEmbed: heldBySibling: {
 	u: b: g: y: 1
 	#A: pa?: int
 	#B: pb?: int
-	@test(err, code=eval, path=s.b.g.y, contains="field not allowed", pos=[2:11])
-	@test(err, code=eval, path=t.b.g.y, contains="field not allowed", pos=[5:11])
-	@test(err, code=eval, path=u.b.g.y, contains="field not allowed", pos=[7:11])
+	@test(err, code=eval, at=s.b.g.y, contains="field not allowed", pos=[2:11])
+	@test(err, code=eval, at=t.b.g.y, contains="field not allowed", pos=[5:11])
+	@test(err, code=eval, at=u.b.g.y, contains="field not allowed", pos=[7:11])
 }
 
 // An ellipsis in an embedded struct opens the fields of the embedder, but

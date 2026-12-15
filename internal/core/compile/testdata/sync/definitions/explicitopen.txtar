@@ -215,7 +215,7 @@ combinenew: {
 	f6: err: {NewClosed1, #Old2}
 	f7: err: {NewClosed1, #NewClosed2}
 	f8: err: {NewClosed1, NewOpen1}
-	f9: ok: {NewClosed1, NewClosed1}
+	f9a: ok: {NewClosed1, NewClosed1}
 
 	f9: ok:  {NewClosed1..., Old1}
 	f10: ok: {NewClosed1..., #Old2}
@@ -1513,7 +1513,7 @@ directAfterOpened: {
         〈3;NewOpen1〉
       }
     }
-    f9: {
+    f9a: {
       ok: {
         〈3;NewClosed1〉
         〈3;NewClosed1〉

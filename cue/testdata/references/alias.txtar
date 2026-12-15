@@ -118,7 +118,7 @@ comp: {
 constrained~X10?: {
 	required: true
 }
-test1: X10.required @test(err, code=incomplete, contains="cannot reference optional field: constrained", pos=[0:8])  @test(err, code=incomplete, contains="cannot reference optional field: %s", args=[constrained], pos=[0:8])
+test1: X10.required @test(err, code=incomplete, contains="cannot reference optional field: %s", args=[constrained], pos=[0:8])
 
 // Interpolation with postfix alias
 "\("inter")"~X11: {

@@ -93,7 +93,6 @@ indirectReference: {
 		let X = y*4 // can share, as y fails if let fails.
 		"\(k)": X
 	}
-
 }
 
 nestedFor: {

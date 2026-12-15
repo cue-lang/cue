@@ -20,7 +20,7 @@ lookup: {
 	ok3:      x.a | *x
 	ok4:      *x | x.a
 	ok5:      x | x.a
-	ok5:      x.a | x
+	ok6:      x.a | x
 	allFail1: x.a | x.b
 	allFail2: x.a | x.b
 }
@@ -158,7 +158,7 @@ earlierDisjunction: {
     ok3: (〈0;x〉.a|*〈0;x〉)
     ok4: (*〈0;x〉|〈0;x〉.a)
     ok5: (〈0;x〉|〈0;x〉.a)
-    ok5: (〈0;x〉.a|〈0;x〉)
+    ok6: (〈0;x〉.a|〈0;x〉)
     allFail1: (〈0;x〉.a|〈0;x〉.b)
     allFail2: (〈0;x〉.a|〈0;x〉.b)
   }

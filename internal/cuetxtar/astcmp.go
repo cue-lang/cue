@@ -280,13 +280,13 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 	// Collect expected fields, let bindings, and pattern constraints from the AST.
 	// Also detect @test(checkOrder), @test(final), and non-@test attributes.
 	type expectedField struct {
-		name     string       // raw field name (for errors and checkOrder)
-		sel      cue.Selector // ready-to-use selector (encodes kind, pkg, constraint)
-		final    bool         // @test(final): resolve default before comparing
-		ignore   bool         // @test(ignore): skip eq descent; field need not exist
-		errCheck *errArgs     // @test(err, ...): check value is error instead of comparing
-		value    ast.Expr
-		attrs    []*ast.Attribute // non-@test attributes
+		name      string       // raw field name (for errors and checkOrder)
+		sel       cue.Selector // ready-to-use selector (encodes kind, pkg, constraint)
+		final     bool         // @test(final): resolve default before comparing
+		ignore    bool         // @test(ignore): skip eq descent; field need not exist
+		errChecks []*errArgs   // each @test(err, ...): check value is error instead of comparing
+		value     ast.Expr
+		attrs     []*ast.Attribute // non-@test attributes
 	}
 	type expectedLet struct {
 		name string
@@ -303,8 +303,8 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 	checkOrder := false
 	allFinal := false
 	hasEmbed := false
-	hasEmbedBottom := false    // expected struct has embedded _|_ (lenient mode)
-	var embedErrCheck *errArgs // @test(err, ...) at struct top level (applies to BaseValue)
+	hasEmbedBottom := false       // expected struct has embedded _|_ (lenient mode)
+	var embedErrChecks []*errArgs // @test(err, ...) at struct top level (applies to BaseValue)
 	seenShareIDs := make(map[string]bool)
 
 	for _, d := range s.Elts {
@@ -323,8 +323,9 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 						// Top-level @test(err, ...) refers to the error
 						// carried by the struct's BaseValue (paired with an
 						// embedded _|_ on the same struct).
-						embedErrCheck = cmp.Or(pa.errArgs, &errArgs{})
-						embedErrCheck.srcAttrText = d.Text
+						ea := cmp.Or(pa.errArgs, &errArgs{})
+						ea.srcAttrText = d.Text
+						embedErrChecks = append(embedErrChecks, ea)
 					}
 				}
 			}
@@ -337,7 +338,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			var nonTestAttrs []*ast.Attribute
 			isFinal := false
 			isIgnore := false
-			var errCk *errArgs
+			var errCks []*errArgs
 			for _, a := range d.Attrs {
 				if k, _ := a.Split(); k == "test" {
 					pa, err := parseTestAttr(a)
@@ -348,8 +349,9 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 						case "ignore":
 							isIgnore = true
 						case "err":
-							errCk = cmp.Or(pa.errArgs, &errArgs{}) // bare @test(err) → empty errArgs
-							errCk.srcAttrText = a.Text
+							ea := cmp.Or(pa.errArgs, &errArgs{}) // bare @test(err) → empty errArgs
+							ea.srcAttrText = a.Text
+							errCks = append(errCks, ea)
 						case "shareID":
 							// The first field with a given shareID name runs the eq check
 							// normally so every value-expr pair is checked at least once.
@@ -389,24 +391,24 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 				}
 				sel = applyConstraint(sel, constraint)
 				fields = append(fields, expectedField{
-					name:     name,
-					sel:      sel,
-					final:    isFinal,
-					ignore:   isIgnore,
-					errCheck: errCk,
-					value:    d.Value,
-					attrs:    nonTestAttrs,
+					name:      name,
+					sel:       sel,
+					final:     isFinal,
+					ignore:    isIgnore,
+					errChecks: errCks,
+					value:     d.Value,
+					attrs:     nonTestAttrs,
 				})
 			case *ast.BasicLit:
 				sel := cue.Label(label)
 				fields = append(fields, expectedField{
-					name:     sel.String(),
-					sel:      applyConstraint(sel, constraint),
-					final:    isFinal,
-					ignore:   isIgnore,
-					errCheck: errCk,
-					value:    d.Value,
-					attrs:    nonTestAttrs,
+					name:      sel.String(),
+					sel:       applyConstraint(sel, constraint),
+					final:     isFinal,
+					ignore:    isIgnore,
+					errChecks: errCks,
+					value:     d.Value,
+					attrs:     nonTestAttrs,
 				})
 			case *ast.ListLit:
 				// Pattern constraint [expr]: value.
@@ -457,10 +459,8 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 
 	// Check struct-level @test(err, ...) (paired with embedded _|_) against
 	// the BaseValue's error.
-	if embedErrCheck != nil {
-		if err := c.cmpErr(path, val, embedErrCheck); err != nil {
-			return err
-		}
+	if err := c.cmpErrs(path, val, embedErrChecks); err != nil {
+		return err
 	}
 
 	// Lenient mode: when the expected struct has an embedded _|_, the
@@ -485,8 +485,8 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 		// @test(ignore): skip eq descent; field need not be present.
 		// Other directives (e.g. @test(err)) still run if the field exists.
 		if ef.ignore {
-			if ef.errCheck != nil && child.Exists() {
-				if err := c.cmpErr(fieldPath, child, ef.errCheck); err != nil {
+			if child.Exists() {
+				if err := c.cmpErrs(fieldPath, child, ef.errChecks); err != nil {
 					return err
 				}
 			}
@@ -498,8 +498,8 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 		}
 
 		// @test(err): check value is an error instead of normal comparison.
-		if ef.errCheck != nil {
-			if err := c.cmpErr(fieldPath, child, ef.errCheck); err != nil {
+		if len(ef.errChecks) > 0 {
+			if err := c.cmpErrs(fieldPath, child, ef.errChecks); err != nil {
 				return err
 			}
 			continue
@@ -750,6 +750,16 @@ func cmpFieldAttrs(path cue.Path, expected []*ast.Attribute, child cue.Value) er
 }
 
 // ── error assertions ────────────────────────────────────────────────────────
+
+// cmpErrs runs [cmpCtx.cmpErr] for each of eas.
+func (c *cmpCtx) cmpErrs(path cue.Path, val cue.Value, eas []*errArgs) error {
+	for _, ea := range eas {
+		if err := c.cmpErr(path, val, ea); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // cmpErr checks that val is an error, optionally validating error code and
 // positions. This implements @test(err, ...) on fields within an expected struct.

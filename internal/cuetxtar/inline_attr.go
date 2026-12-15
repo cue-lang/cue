@@ -485,10 +485,10 @@ func labelSelector(label ast.Label, hidPkg string) cue.Selector {
 	return cue.Label(label)
 }
 
-// directiveKey returns the deduplication key for a directive. Two directives
-// with the same name but different at= values, or allows directives with
-// different selectors, are independent assertions and must both survive
-// deduplication in selectActiveDirectives.
+// directiveKey returns the key by which a versioned directive replaces the
+// unversioned ones in selectActiveDirectives. Two directives with the same
+// name but different at= values, or allows directives with different
+// selectors, are independent assertions, so neither replaces the other.
 func directiveKey(pa parsedTestAttr) string {
 	key := pa.directive
 	if pa.directive == "allows" {

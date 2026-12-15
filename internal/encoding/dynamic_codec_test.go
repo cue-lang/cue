@@ -194,41 +194,30 @@ b?: string
 }
 
 // TestDynamicDecoderMissingConstructor exercises the dispatch guard for
-// a codec without any decoder. Registration normally requires a decoder;
-// if the registration API rejects the codec outright that rejection is
-// the guard, and otherwise dispatch must report an error rather than
-// call a nil constructor.
+// a codec without any decoder. Registration requires a decoder unless the
+// Codec is fully zero, so a zero Codec reaches dispatch, which must report
+// an error rather than call a nil constructor.
 func TestDynamicDecoderMissingConstructor(t *testing.T) {
 	resetRegistry(t)
 	err := filetypes.RegisterEncoding(filetypes.DynamicEncoding{
-		Name:       "enconly",
-		Extensions: []string{".enconly"},
+		Name:       "nocodec",
+		Extensions: []string{".nocodec"},
 		Info:       filetypes.DynamicFileInfo{Form: "data"},
-		Codec: filetypes.Codec{
-			NewEncoder: func(f *build.File, w io.Writer) (filetypes.Encoder, error) {
-				return &captureEncoder{}, nil
-			},
-		},
 	})
 	if err != nil {
-		// A registration-time decoder requirement also prevents the nil
-		// constructor from ever being reached; accept it as the guard.
-		if !strings.Contains(strings.ToLower(err.Error()), "decoder") {
-			t.Fatalf("RegisterEncoding failed for an unrelated reason: %v", err)
-		}
-		return
+		t.Fatal(err)
 	}
 
 	ctx := cuecontext.New()
 	dec := encoding.NewDecoder(ctx, &build.File{
-		Filename: "in.enconly",
-		Encoding: "enconly",
+		Filename: "in.nocodec",
+		Encoding: "nocodec",
 		Form:     "data",
 		Source:   []byte("x"),
 	}, &encoding.Config{Mode: filetypes.Input}) // must not panic
 	defer dec.Close()
 	err = dec.Err()
-	if err == nil || !strings.Contains(err.Error(), `unsupported encoding "enconly"`) {
+	if err == nil || !strings.Contains(err.Error(), `unsupported encoding "nocodec"`) {
 		t.Fatalf("Err() = %v; want unsupported-encoding error", err)
 	}
 }

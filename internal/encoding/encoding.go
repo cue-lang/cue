@@ -498,10 +498,11 @@ func NewDecoder(ctx *cue.Context, f *build.File, cfg *Config) *Decoder {
 				break
 			}
 			if codec.NewDecoder == nil {
-				// The registration API requires a decoder (NewDecoder or a
-				// value-plane decoder), so this is normally unreachable;
-				// guard against a nil constructor rather than calling it,
-				// mirroring the encoder side.
+				// Registration requires a decoder (NewDecoder or a
+				// value-plane decoder) unless the Codec is fully zero, as
+				// for a resolution-only encoding; guard against a nil
+				// constructor rather than calling it, mirroring the
+				// encoder side.
 				i.err = fmt.Errorf("unsupported encoding %q", f.Encoding)
 				break
 			}

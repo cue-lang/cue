@@ -35,7 +35,7 @@ func TestParseConfig(t *testing.T) {
 		name        string
 		version     string
 		experiments string
-		want        testFlags
+		want        testFlags // only checked without an error
 		wantErr     bool
 		errSubstr   string
 	}{{
@@ -67,21 +67,18 @@ func TestParseConfig(t *testing.T) {
 	}, {
 		name:        "enable_withdrawn_feature3_no_version",
 		experiments: "feature3",
-		want:        testFlags{Feature2: true, Feature4: true, FeatureDefault: true, FeatureStable: true},
 		wantErr:     true,
 		errSubstr:   `cannot set rejected experiment "feature3"`,
 	}, {
 		name:        "enable_preview_feature1_before_version",
 		version:     "v0.0.9",
 		experiments: "feature1",
-		want:        testFlags{},
 		wantErr:     true,
 		errSubstr:   "cannot set experiment \"feature1\" before version v0.1.0",
 	}, {
 		name:        "enable_withdrawn_feature3_at_version",
 		version:     "v0.5.0",
 		experiments: "feature3",
-		want:        testFlags{Feature2: true, Feature4: true, FeatureDefault: true, FeatureStable: true},
 		wantErr:     true,
 		errSubstr:   "cannot set rejected experiment \"feature3\"",
 	}, {
@@ -94,7 +91,6 @@ func TestParseConfig(t *testing.T) {
 		name:        "unknown_experiment",
 		version:     "v1.0.0",
 		experiments: "nonexistent",
-		want:        testFlags{Feature2: true, Feature4: true, FeatureDefault: true, FeatureStable: true},
 		wantErr:     true,
 		errSubstr:   "unknown experiment \"nonexistent\"",
 	}, {
@@ -107,7 +103,6 @@ func TestParseConfig(t *testing.T) {
 		name:        "case_insensitive",
 		version:     "v0.3.0",
 		experiments: "FEATURE1",
-		want:        testFlags{Feature2: true, Feature4: true, FeatureDefault: true, FeatureStable: true},
 		wantErr:     true,
 		errSubstr:   `unknown experiment "FEATURE1"`,
 		// }, { // Not tested, because we use parseEnvExperiments, which does not trim spaces.
@@ -120,7 +115,6 @@ func TestParseConfig(t *testing.T) {
 		name:        "multiple_errors",
 		version:     "v0.0.9",
 		experiments: "feature1,feature3,nonexistent",
-		want:        testFlags{},
 		wantErr:     true,
 		errSubstr:   "cannot set experiment",
 	}, {
@@ -156,7 +150,6 @@ unknown experiment "unknown5"`,
 		name:        "stable_experiment_cannot_be_disabled",
 		version:     "v0.3.0",
 		experiments: "featurestable=false",
-		want:        testFlags{FeatureDefault: true, FeatureStable: true},
 		wantErr:     true,
 		errSubstr:   "cannot disable stable experiment \"featurestable\"",
 	}, {

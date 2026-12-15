@@ -134,13 +134,6 @@ func TestCanApplyFix(t *testing.T) {
 			wantErr:    "",
 		},
 		{
-			name:       "experiment already enabled (should be silently ignored)",
-			experiment: "exp15",
-			version:    "v0.15.0",
-			target:     "v0.15.0",
-			wantErr:    "",
-		},
-		{
 			name:       "unknown experiment",
 			experiment: "nonexistent",
 			version:    "v0.15.0",

@@ -218,7 +218,7 @@ func (e *experimentInfo) isStableForVersion(version string) bool {
 }
 
 // CanApplyFix validates whether an experiment fix can be applied
-// to a file with the given version and existing experiments.
+// to a file with the given version.
 func CanApplyFix(experiment, version, target string) error {
 	return canApplyExperimentFix(experiment, version, target, File{})
 }

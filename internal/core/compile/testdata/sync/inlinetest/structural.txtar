@@ -26,6 +26,7 @@ descTest: {v: "ok"}
 
 // ── version-specific ──────────────────
 
+// The versioned eq takes precedence over the unversioned one, which would fail.
 versionOverride: {x: 1}
 
 // ── plain fixture field + references ──────────────────

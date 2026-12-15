@@ -280,14 +280,12 @@ func TestSelectActiveDirectives(t *testing.T) {
 		name     string
 		records  []attrRecord
 		path     string
-		version  string
-		wantDirs []string // in source order
+		wantDirs []string // directive names in source order, with any version suffix
 	}{
 		{
 			name:     "unversioned applies to all",
 			records:  []attrRecord{makeRec("field1", "eq")},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: []string{"eq"},
 		},
 		{
@@ -297,24 +295,31 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "eq:v3"),
 			},
 			path:     "field1",
-			version:  "v3",
-			wantDirs: []string{"eq"}, // only one eq (versioned wins)
+			wantDirs: []string{"eq:v3"},
 		},
 		{
-			name: "versioned for other version skipped unversioned still applies",
+			name: "versioned skip applies",
 			records: []attrRecord{
 				makeRec("field1", "eq"),
-				makeRec("field1", "eq:v2"),
+				makeRec("field1", "skip:v3"),
 			},
 			path:     "field1",
-			version:  "v3",
-			wantDirs: []string{"eq"}, // v2 skipped; unversioned applies
+			wantDirs: []string{"eq", "skip:v3"},
+		},
+		{
+			name: "todo is kept beside a versioned form",
+			records: []attrRecord{
+				makeRec("field1", "eq"),
+				makeRec("field1", "eq:v3"),
+				makeRec("field1", "eq:todo"),
+			},
+			path:     "field1",
+			wantDirs: []string{"eq:v3", "eq:todo"},
 		},
 		{
 			name:     "wrong path excluded",
 			records:  []attrRecord{makeRec("field2", "eq")},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: nil,
 		},
 		{
@@ -324,7 +329,6 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "err"),
 			},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: []string{"eq", "err"},
 		},
 		{
@@ -335,7 +339,6 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "err, at=path.b"),
 			},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: []string{"err", "err"},
 		},
 		{
@@ -346,7 +349,6 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "err, at=path.a"),
 			},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: []string{"err", "err"},
 		},
 		{
@@ -357,7 +359,6 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "allows, bar"),
 			},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: []string{"allows", "allows"},
 		},
 		{
@@ -367,16 +368,19 @@ func TestSelectActiveDirectives(t *testing.T) {
 				makeRec("field1", "allows=false, foo"),
 			},
 			path:     "field1",
-			version:  "v3",
 			wantDirs: []string{"allows", "allows"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := selectActiveDirectives(indexRecords(tt.records), testMakePath(tt.path), tt.version)
+			got := selectActiveDirectives(indexRecords(tt.records), testMakePath(tt.path))
 			var gotDirs []string
 			for _, pa := range got {
-				gotDirs = append(gotDirs, pa.directive)
+				dir := pa.directive
+				if pa.version != "" {
+					dir += ":" + pa.version
+				}
+				gotDirs = append(gotDirs, dir)
 			}
 			if !slices.Equal(gotDirs, tt.wantDirs) {
 				t.Errorf("got directives %v, want %v", gotDirs, tt.wantDirs)
@@ -463,9 +467,9 @@ func TestShareIDPathAliasing(t *testing.T) {
 	}
 	records := extractTestAttrs(f, "test.cue", "_")
 
-	r := &inlineRunner{}
+	r := &inlineRunner{byPath: indexRecords(records)}
 	rootPath := cue.MakePath(cue.Str("p"), cue.Str("q"), cue.Str("r"))
-	groups := r.collectShareIDsForRoot(records, rootPath, "v3")
+	groups := r.collectShareIDsForRoot(records, rootPath)
 
 	paths, ok := groups["AB"]
 	if !ok {
@@ -764,6 +768,8 @@ func TestHintFlag(t *testing.T) {
 			{`x: 1 @test(eq, {a: 1, @test(kind=struct)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(checkOrder)})`, true},
 			{`x: 1 @test(eq, {a: 1, @test(ignore)})`, true},
+			{`x: 1 @test(eq, {a: 1 @test(final:v3)})`, true},
+			{`x: 1 @test(eq, {a: 1 @test(shareID:todo=A)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(final), @test(checkOrder)})`, false},
 			{`x: 1 @test(eq, {a: 1 @test(ignore), @test(final), @test(err, any)})`, false},
 		} {
@@ -826,6 +832,23 @@ func TestHintFlag(t *testing.T) {
 			}
 			if (err != nil) != tc.wantErr {
 				t.Errorf("%s: got error %v, want error: %v", tc.src, err, tc.wantErr)
+			}
+		}
+	})
+
+	t.Run("unknown version suffix rejected", func(t *testing.T) {
+		for _, src := range []string{
+			`x: 1 @test(eq:V3, 1)`,
+			`x: 1 @test(eq:v2, 1)`,
+			`x: 1 @test(shareID:v4=A)`,
+			`x: 1 @test(eq:, 1)`,
+			`x: 1 @test(shareID:=A)`,
+			`x: 1 @test(eq, 1, skip:V3)`,
+			`x: 1 @test(:v3)`,
+		} {
+			_, err := parseAttr(src)
+			if err == nil || !strings.Contains(err.Error(), "version suffix") {
+				t.Errorf("%s: expected a version suffix error, got: %v", src, err)
 			}
 		}
 	})

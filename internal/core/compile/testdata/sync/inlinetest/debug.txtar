@@ -20,8 +20,8 @@ debugCheckComputed: {
 }
 
 // ── version override: v3 debugCheck takes precedence ──
-// Both default and v3 have the same expected output here,
-// verifying that versioned attrs are accepted and applied correctly.
+// The unversioned expectation would fail, so the test passes only if the
+// versioned one replaces it.
 
 debugCheckVersioned: {
 	z: 99

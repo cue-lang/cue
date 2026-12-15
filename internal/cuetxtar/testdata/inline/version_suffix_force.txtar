@@ -1,0 +1,10 @@
+# CUE_UPDATE=force keeps the suffix of a mismatched :v3 directive which it
+# overwrites, so that the result still replaces the unversioned form.
+-- in/test.cue --
+forceEq: 1 @test(eq, 2) @test(eq:v3, 3)
+-- out/run/errors.txt --
+path forceEq: expected 3, got 1
+-- out/force/test.cue --
+forceEq: 1 @test(eq, 2) @test(eq:v3, 1)
+-- out/status.txt --
+update: identical to input

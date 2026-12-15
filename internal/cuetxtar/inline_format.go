@@ -72,6 +72,11 @@ func (w *eqWriter) makeSafeVal(v adt.Value) cue.Value {
 // eqFillAttr builds an @test(eq, <value>[, at=<pa.at>]) attribute for fill/force-update.
 func (r *inlineRunner) eqFillAttr(v cue.Value, pa parsedTestAttr) string {
 	if r.isError(v) {
+		if pa.version != "" {
+			// Keep the directive, as an err:v3 would not replace an
+			// unversioned eq.
+			return r.eqFillAttrStr("_|_", pa)
+		}
 		return "@test(err)"
 	}
 	return r.eqFillAttrStr(r.formatValue(v, pa.srcFileName, pa.baseLine), pa)
@@ -103,10 +108,11 @@ func (r *inlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
 			exprStr = strings.Join(lines, "\n")
 		}
 	}
+	name := pa.versioned("eq")
 	if pa.at != "" {
-		return fmt.Sprintf("@test(eq, %s, at=%s)", exprStr, pa.at)
+		return fmt.Sprintf("@test(%s, %s, at=%s)", name, exprStr, pa.at)
 	}
-	return fmt.Sprintf("@test(eq, %s)", exprStr)
+	return fmt.Sprintf("@test(%s, %s)", name, exprStr)
 }
 
 // compactCUEExpr collapses a multi-line CUE expression produced by format.Node
@@ -577,7 +583,7 @@ func stripComments(node ast.Node) {
 // overwrites a mismatched expectation.
 func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-	name := pa.raw.Fields[0].Value() // preserves any :vN version suffix
+	name := pa.versioned(pa.directive)
 	if pa.arg == nil {
 		// Empty @test(debugCheck) — fill placeholder. A :todo directive states
 		// an output the evaluator does not produce yet, so never fill it in.
@@ -619,7 +625,7 @@ func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 // CUE_UPDATE is active.
 func (r *inlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-	name := pa.raw.Fields[0].Value() // preserves any :vN version suffix
+	name := pa.versioned(pa.directive)
 	actual := r.debugPrinterOutput(val)
 	if pa.arg == nil {
 		// Empty @test(debug) — fill placeholder.

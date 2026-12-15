@@ -42,7 +42,7 @@ type parsedTestAttr struct {
 	// "closed", "skip", "permute", "desc".
 	directive string
 
-	// version is the optional version suffix from directive:vN, e.g. "v3".
+	// version is the optional suffix of the directive, "v3" or "todo".
 	// Empty means unversioned.
 	version string
 
@@ -66,7 +66,7 @@ type parsedTestAttr struct {
 	// count is the count= option of permute. Nil if there is none.
 	count *internal.KeyValue
 
-	// hasSkip marks an eq directive carrying a skip or skip:<version>
+	// hasSkip marks an eq directive carrying a skip or skip:v3
 	// positional argument, recording a known discrepancy.
 	hasSkip bool
 
@@ -140,27 +140,22 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 
 	// The first field determines the directive.
 	// Case 1: key=value form like desc="hello", shareID=name — directive is the key.
-	// Case 2: positional form like eq, err, kind — directive (with optional :vN suffix) is the value.
+	// Case 2: positional form like eq, err, kind — directive is the value.
 	f0 := attr.Fields[0]
+	result.directive = f0.Value()
 	if f0.Key() != "" {
-		dir := f0.Key()
+		result.directive = f0.Key()
 		result.value = f0.Value()
-		// Key-based directives may carry a version suffix: "shareID:v3" → directive="shareID", version="v3".
-		if idx := strings.LastIndex(dir, ":"); idx >= 0 {
-			result.directive = dir[:idx]
-			result.version = dir[idx+1:]
-		} else {
-			result.directive = dir
+	}
+	// Either form may have a version suffix: "eq:v3" or "shareID:v3=name".
+	if name, version, ok := strings.Cut(result.directive, ":"); ok {
+		if name == "" {
+			return result, fmt.Errorf("@test(%s): version suffix without a directive", result.directive)
 		}
-	} else {
-		// May have version suffix: "eq:v3" → directive="eq", version="v3".
-		dir := f0.Value()
-		if idx := strings.LastIndex(dir, ":"); idx >= 0 {
-			result.directive = dir[:idx]
-			result.version = dir[idx+1:]
-		} else {
-			result.directive = dir
+		if version != "todo" && version != evalVersion {
+			return result, fmt.Errorf("@test(%s): unknown version suffix; want :%s or :todo", result.directive, evalVersion)
 		}
+		result.directive, result.version = name, version
 	}
 
 	spec, ok := directiveSpecs[result.directive]
@@ -207,8 +202,10 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 				result.isIncorrect = true
 			case v == "":
 				// An empty argument after a trailing comma.
-			case spec.skip && (v == "skip" || strings.HasPrefix(v, "skip:")):
+			case spec.skip && (v == "skip" || v == "skip:"+evalVersion):
 				result.hasSkip = true
+			case spec.skip && strings.HasPrefix(v, "skip:"):
+				return result, fmt.Errorf("@test(%s, %s): unknown version suffix; want :%s", result.directive, v, evalVersion)
 			case spec.arg && result.arg == nil:
 				result.arg = kv
 			case spec.ownArgs:
@@ -242,7 +239,7 @@ type directiveSpec struct {
 	at       bool    // at=
 	why      bool    // why=
 	count    bool    // count=
-	skip     bool    // skip or skip:<version> positional
+	skip     bool    // skip or skip:v3 positional
 	ownArgs  bool    // other arguments are validated by parseErrArgs
 	eqField  bool    // allowed on a field within an @test(eq, ...) body
 	eqDecl   bool    // allowed as a declaration within an @test(eq, ...) body
@@ -306,6 +303,9 @@ func parseEqBody(body string) (ast.Expr, error) {
 			switch {
 			case perr != nil:
 				err = fmt.Errorf("%s in @test(eq, ...) body: %w", n.Text, perr)
+			case pa.version != "":
+				// Nothing selects among the directives within a body.
+				err = fmt.Errorf("%s in @test(eq, ...) body: a version suffix has no effect there", n.Text)
 			case fieldAttrs[n] && !spec.eqField:
 				err = fmt.Errorf("@test(%s) on a field of an @test(eq, ...) body has no effect", pa.directive)
 			case !fieldAttrs[n] && !spec.eqDecl:
@@ -571,6 +571,17 @@ func directiveKey(pa parsedTestAttr) string {
 		return key + "\x00" + pa.at
 	}
 	return key
+}
+
+// versioned returns directive with the version suffix of pa, if any, for an
+// attribute which is to be written in place of pa, so that it still replaces
+// the unversioned forms. A :todo suffix is dropped, as an expectation which
+// is written from the actual value holds.
+func (pa parsedTestAttr) versioned(directive string) string {
+	if pa.version == "" || pa.version == "todo" {
+		return directive
+	}
+	return directive + ":" + pa.version
 }
 
 // allowsSelector returns the raw selector argument of an allows directive,

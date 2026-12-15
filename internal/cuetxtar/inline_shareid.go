@@ -35,7 +35,6 @@ import (
 // extractShareIDsFromEqExpr walks the expression of an @test(eq, EXPR) body
 // and collects all @test(shareID=name) annotations.
 // basePath is the CUE path of the @test(eq) attribute.
-// version is the active evaluator version for version-specific share groups.
 //
 // Supported expression forms:
 //   - *ast.StructLit: @test(shareID=name) on fields → path = basePath.fieldLabel
@@ -43,7 +42,7 @@ import (
 //     → path = basePath.Index(i)
 //
 // Returns a map from shareID name to the absolute paths of fields in that group.
-func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string) map[string][]cue.Path {
+func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path) map[string][]cue.Path {
 	var result map[string][]cue.Path
 	addResult := func(name string, p cue.Path) {
 		if result == nil {
@@ -58,9 +57,6 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string)
 			}
 			pa, err := parseTestAttr(a)
 			if err != nil || pa.directive != "shareID" {
-				continue
-			}
-			if pa.version != "" && pa.version != version {
 				continue
 			}
 			addResult(pa.value, applyAt(path, pa))
@@ -110,7 +106,7 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string)
 //     to their absolute paths (basePath + fieldLabel).
 //
 // An empty rootPath scans all records, for sharing across roots.
-func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue.Path, version string) map[string][]cue.Path {
+func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue.Path) map[string][]cue.Path {
 	var shareGroups map[string][]cue.Path
 	add := func(id string, p cue.Path) {
 		if shareGroups == nil {
@@ -124,8 +120,12 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 			continue
 		}
 		pa := rec.parsed
-		// Version filter: skip directives targeting a different version.
-		if pa.version != "" && pa.version != version {
+		if pa.directive != "shareID" && pa.directive != "eq" {
+			continue
+		}
+		// A todo form is left to collectTodoShareIDs, and an unversioned
+		// form which a versioned one replaces asserts nothing.
+		if pa.version == "todo" || !r.isActive(rec) {
 			continue
 		}
 
@@ -139,7 +139,7 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 		case "eq":
 			// Eq body: extract @test(shareID=name) from fields in the struct
 			// literal, which is compared with the value at the at= path.
-			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, applyAt(rec.path, pa), version) {
+			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, applyAt(rec.path, pa)) {
 				for _, p := range paths {
 					add(id, p)
 				}

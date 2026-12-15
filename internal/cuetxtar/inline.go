@@ -299,7 +299,6 @@ func (r *inlineRunner) runArchive() {
 	// @test(skip) skips the subtree of the path it annotates: the whole
 	// archive at file level, a root's whole sub-test, or the assertions at
 	// and below a nested path. runRecords omits all skipped records.
-	version := r.versionName()
 	type skipEntry struct {
 		path   cue.Path
 		reason string
@@ -312,7 +311,7 @@ func (r *inlineRunner) runArchive() {
 		if slices.ContainsFunc(skips, func(s skipEntry) bool { return s.path.String() == rec.path.String() }) {
 			continue
 		}
-		active := selectActiveDirectives(r.byPath, rec.path, version)
+		active := selectActiveDirectives(r.byPath, rec.path)
 		i := slices.IndexFunc(active, func(pa parsedTestAttr) bool { return pa.directive == "skip" })
 		if i < 0 {
 			continue
@@ -377,7 +376,7 @@ func (r *inlineRunner) runArchive() {
 				continue
 			}
 			seenFilePaths[rec.path.String()] = true
-			directives := selectActiveDirectives(r.byPath, rec.path, version)
+			directives := selectActiveDirectives(r.byPath, rec.path)
 			r.runDirectivesForPath(r.sinkOrT(), cue.Path{}, val, directives)
 		}
 	}
@@ -409,7 +408,7 @@ func (r *inlineRunner) runArchive() {
 	// nesting depth may form groups spanning different roots. These cross-root
 	// sharing assertions cannot be detected per-root, so we collect them once
 	// over all records and check after all subtests run.
-	fileShareGroups := r.collectShareIDsForRoot(runRecords, cue.Path{}, version)
+	fileShareGroups := r.collectShareIDsForRoot(runRecords, cue.Path{})
 	if len(fileShareGroups) > 0 {
 		r.runShareIDChecks(r.sinkOrT(), val, fileShareGroups)
 	}
@@ -421,7 +420,7 @@ func (r *inlineRunner) runArchive() {
 	r.applyInlineFillWritebacks()
 
 	if subpath == "" {
-		r.reportIneffective(r.sinkOrT(), runRecords, version, filteredRoots)
+		r.reportIneffective(r.sinkOrT(), runRecords, filteredRoots)
 	}
 
 	if r.recordErrors {
@@ -680,13 +679,10 @@ func (r *inlineRunner) subpath() string {
 // Section 5: Version Discrimination
 // ─────────────────────────────────────────────────────────────────────────────
 
-// versionName returns the current evaluator version token (e.g. "v3").
-func (r *inlineRunner) versionName() string {
-	if r.m != nil {
-		return r.m.Name()
-	}
-	return ""
-}
+// evalVersion is the version suffix selecting directives such as
+// @test(eq:v3, ...). v3 is the only evaluator, whichever matrix entry or
+// sharing setting a runner uses.
+const evalVersion = "v3"
 
 // recordsByPath indexes records by the string form of their path.
 type recordsByPath map[string][]attrRecord
@@ -703,7 +699,7 @@ func indexRecords(records []attrRecord) recordsByPath {
 // selectActiveDirectives filters records for a given CUE path and returns the
 // effective set of directives to evaluate. Versioned directives take precedence
 // over unversioned for the same directive name.
-func selectActiveDirectives(records recordsByPath, path cue.Path, version string) []parsedTestAttr {
+func selectActiveDirectives(records recordsByPath, path cue.Path) []parsedTestAttr {
 	// For each (directive, at) pair, the versioned forms replace the
 	// unversioned ones. All other directives are kept, in source order.
 	var result []parsedTestAttr
@@ -723,7 +719,7 @@ func selectActiveDirectives(records recordsByPath, path cue.Path, version string
 			todoDirectives = append(todoDirectives, pa)
 		case "":
 			result = append(result, pa)
-		case version:
+		case evalVersion:
 			hasVersioned[directiveKey(pa)] = true
 			result = append(result, pa)
 		}
@@ -739,8 +735,8 @@ func selectActiveDirectives(records recordsByPath, path cue.Path, version string
 
 // isActive reports whether the attribute of rec is among the
 // [selectActiveDirectives] at its path.
-func (r *inlineRunner) isActive(rec attrRecord, version string) bool {
-	return slices.ContainsFunc(selectActiveDirectives(r.byPath, rec.path, version), func(pa parsedTestAttr) bool {
+func (r *inlineRunner) isActive(rec attrRecord) bool {
+	return slices.ContainsFunc(selectActiveDirectives(r.byPath, rec.path), func(pa parsedTestAttr) bool {
 		return pa.srcAttr == rec.parsed.srcAttr
 	})
 }
@@ -752,7 +748,6 @@ func (r *inlineRunner) isActive(rec attrRecord, version string) bool {
 // runInline runs assertions for an inline-form test-case root.
 func (r *inlineRunner) runInline(t testing.TB, root testCaseRoot, fileVal cue.Value, records []attrRecord) {
 	t.Helper()
-	version := r.versionName()
 
 	// Gather all records for this root and its descendants.
 	// A field may have multiple attrRecords (one per @test attribute), so
@@ -767,19 +762,19 @@ func (r *inlineRunner) runInline(t testing.TB, root testCaseRoot, fileVal cue.Va
 			continue
 		}
 		seenPaths[rec.path.String()] = true
-		directives := selectActiveDirectives(r.byPath, rec.path, version)
+		directives := selectActiveDirectives(r.byPath, rec.path)
 		fieldVal := fileVal.LookupPath(rec.path)
 		r.runDirectivesForPath(t, rec.path, fieldVal, directives)
 	}
 
 	// Check @test(shareID=...) vertex-sharing assertions collected from eq bodies.
-	shareGroups := r.collectShareIDsForRoot(records, rootPath, version)
+	shareGroups := r.collectShareIDsForRoot(records, rootPath)
 	if len(shareGroups) > 0 {
 		r.runShareIDChecks(t, fileVal, shareGroups)
 	}
 
 	// Handle @test(permute) field attributes.
-	r.runInlinePermutes(t, rootPath, records, version)
+	r.runInlinePermutes(t, rootPath, records)
 }
 
 // skipReason returns the reason given by a @test(skip) directive:
@@ -1186,7 +1181,7 @@ func (pa parsedTestAttr) experimentPrefix() string {
 // The records are those not under a @test(skip), and filteredRoots holds the
 // roots whose sub-test did not run. It is a safety net: no archive should be
 // able to trigger it.
-func (r *inlineRunner) reportIneffective(t testing.TB, records []attrRecord, version string, filteredRoots map[cue.Selector]bool) {
+func (r *inlineRunner) reportIneffective(t testing.TB, records []attrRecord, filteredRoots map[cue.Selector]bool) {
 	t.Helper()
 	for _, rec := range records {
 		pa := rec.parsed
@@ -1194,8 +1189,8 @@ func (r *inlineRunner) reportIneffective(t testing.TB, records []attrRecord, ver
 		switch {
 		case r.effective[pa.srcAttr]:
 		case len(sels) > 0 && filteredRoots[sels[0]]:
-		case !r.isActive(rec, version):
-			// A parse error, or another version's form or one it replaces.
+		case !r.isActive(rec):
+			// A parse error, or a form which a versioned one replaces.
 		default:
 			t.Errorf("%s:%d: @test(%s) took no effect: the runner did not run it", pa.srcFileName, pa.srcAttr.Pos().Line(), pa.directive)
 		}

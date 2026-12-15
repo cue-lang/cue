@@ -544,13 +544,17 @@ as they change, and removes it when they are gone.
 
 Any directive may carry a `:vN` suffix to apply only under that evaluator
 version.  When both a versioned and unversioned form appear on the same field,
-the versioned form takes precedence:
+the versioned form takes precedence.  `v3` is currently the only evaluator
+version, under every test configuration, and the only accepted suffix
+besides `:todo`; any other suffix, such as `:V3`, is an error.  So is any
+suffix on a directive within an `@test(eq, {...})` body, where it would have
+no effect:
 
 ```cue
-// Uses 42 for all versions, but v3 overrides to 43.
+// v3 overrides 42 with 43.
 myField: someExpr @test(eq, 42) @test(eq:v3, 43)
 
-// Skip only under v3.
+// Skip under v3.
 wip: someExpr @test(eq, 42) @test(skip:v3, why="known regression")
 ```
 

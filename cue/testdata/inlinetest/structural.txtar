@@ -29,7 +29,8 @@ descTest: {v: "ok"} @test(desc="description") @test(eq, {v: "ok"})
 
 // ── version-specific ──────────────────
 
-versionOverride: {x: 1} @test(eq, {x: 1}) @test(eq:unknown, {x: 3})
+// The versioned eq takes precedence over the unversioned one, which would fail.
+versionOverride: {x: 1} @test(eq, {x: 3}) @test(eq:v3, {x: 1})
 
 // ── plain fixture field + references ──────────────────
 

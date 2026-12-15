@@ -34,7 +34,7 @@ import (
 //   - fill: @test() → @test(eq, <value>) or @test(err, ...)
 //   - force: @test(eq, old) → @test(eq, <actual>)  [CUE_UPDATE=force only]
 //   - promote: @test(eq:todo, ...) → @test(eq, ...)
-//   - stale-skip: @test(eq, old, skip:<ver>) → @test(eq, old)  [CUE_UPDATE=1]
+//   - stale-skip: @test(eq, old, skip[:v3]) → @test(eq, old)  [CUE_UPDATE=1]
 type inlineFillWrite struct {
 	fileName    string // archive .cue file name, e.g. "in.cue"
 	attrOffset  int    // byte offset of the @ in the original file data

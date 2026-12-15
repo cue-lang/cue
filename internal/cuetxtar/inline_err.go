@@ -467,7 +467,7 @@ func (r *inlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 		// Fill from the sub-path error when CUE_UPDATE=1.
 		if ea.isBareAt() && cuetest.UpdateOrDiffGoldenFiles() && pa.srcAttr != nil {
 			if checkIsErr(subVal) == nil {
-				r.enqueueInlineFill(pa, r.formatErrFillAttrAt(subVal, pa, ea.at))
+				r.enqueueInlineFill(pa, r.formatErrFillAttr(subVal, pa, "", ea.at))
 			}
 		}
 		r.runErrAssertion(t, subFullPath, subVal, subPA)
@@ -1113,25 +1113,6 @@ func (ea *errArgs) isBareAt() bool {
 		!ea.posSet && ea.suberrs == nil && ea.msgArgs == nil
 }
 
-// formatErrFillAttrAt generates a filled @test(err, at=<atPath>, ...) string
-// by delegating to formatErrFillAttr and injecting the at= flag immediately
-// after the opening "err" keyword.
-func (r *inlineRunner) formatErrFillAttrAt(val cue.Value, pa parsedTestAttr, atPath string) string {
-	fill := r.formatErrFillAttr(val, pa, "", atPath)
-	// fill is "@test(err, ...)" or "@test(err)" (no error case).
-	// Insert ", at=<path>" right after "@test(err".
-	const marker = "@test(err"
-	if !strings.HasPrefix(fill, marker) {
-		return fill
-	}
-	rest := fill[len(marker):]
-	// rest starts with ")" or ", ...". Prepend the at= flag.
-	if rest == ")" {
-		return marker + ", at=" + atPath + ")"
-	}
-	return marker + ", at=" + atPath + rest
-}
-
 // isRedundantPath reports whether epath is redundant given atPath.
 // When the at= flag already navigates to a sub-path, the error's own path
 // (epath) ends with that sub-path — generating path= would duplicate
@@ -1180,6 +1161,7 @@ func (r *inlineRunner) errFillIndent(pa parsedTestAttr) string {
 // Used by CUE_UPDATE=1 to replace bare @test(err) placeholders.
 //
 // fieldPath is the CUE path string (dot-joined) of the field being annotated.
+// A non-empty atPath is written as at=, right after the directive.
 // path= is suppressed when the error's own path equals fieldPath (error is at
 // the current field) or when atPath is a path-boundary suffix of the error's
 // path (the at= flag already encodes that location).
@@ -1194,9 +1176,15 @@ func (r *inlineRunner) errFillIndent(pa parsedTestAttr) string {
 //		suberr=(contains="...", pos=[0:5]),
 //		suberr=(contains="...", pos=[]))
 func (r *inlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath, atPath string) string {
+	var b strings.Builder
+	b.WriteString("@test(" + pa.versioned("err"))
+	if atPath != "" {
+		b.WriteString(", at=" + atPath)
+	}
 	err := valErr(val)
 	if err == nil {
-		return "@test(err)"
+		b.WriteString(")")
+		return b.String()
 	}
 
 	all := cueerrors.Errors(err)
@@ -1204,9 +1192,6 @@ func (r *inlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 	if len(all) > 1 && isDisjunctionHeader(all[0]) {
 		actual = all[1:]
 	}
-
-	var b strings.Builder
-	b.WriteString("@test(err")
 
 	if len(actual) <= 1 {
 		// Single error: include code, path, contains, args, pos inline.

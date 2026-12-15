@@ -1,0 +1,53 @@
+# A :v3 directive applies, taking precedence over its unversioned form, which
+# would fail here.
+-- in/test.cue --
+versioned: 1 @test(eq, 2) @test(eq:v3, 1)
+
+versionedSkip: 1 @test(eq, 2) @test(skip:v3, why="skipped under v3")
+
+// CUE_UPDATE keeps the suffix of a directive which it fills in, so that the
+// result still replaces the unversioned form.
+fillEq: 1 @test(eq, 2) @test(eq:v3)
+fillEqErr: int & string @test(eq, 2) @test(eq:v3)
+fillErr: int & string @test(err, code=incomplete) @test(err:v3)
+fillErrAt: {b: int & string} @test(err, at=b, code=incomplete) @test(err:v3, at=b)
+
+// A versioned directive replaces the sharing assertions of its unversioned
+// form too, on a field and within an eq body.
+g: {x: 1}
+p: g      @test(shareID=A) @test(shareID:v3=B)
+q: g      @test(shareID:v3=B)
+r: {x: 1} @test(shareID=A)
+body: {a: {x: 1}, b: {x: 2}} @test(eq, {a: {x: 1} @test(shareID=X), b: {x: 2} @test(shareID=X)}) @test(eq:v3, {a: {x: 1}, b: {x: 2}})
+-- out/update/test.cue --
+versioned: 1 @test(eq, 2) @test(eq:v3, 1)
+
+versionedSkip: 1 @test(eq, 2) @test(skip:v3, why="skipped under v3")
+
+// CUE_UPDATE keeps the suffix of a directive which it fills in, so that the
+// result still replaces the unversioned form.
+fillEq: 1 @test(eq, 2) @test(eq:v3, 1)
+fillEqErr: int & string @test(eq, 2) @test(eq:v3, _|_)
+fillErr: int & string @test(err, code=incomplete) @test(err:v3, code=eval, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[int, string, int, string], pos=[0:10, 0:16])
+fillErrAt: {b: int & string} @test(err, at=b, code=incomplete) @test(err:v3, at=b, code=eval, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[int, string, int, string], pos=[0:16, 0:22])
+
+// A versioned directive replaces the sharing assertions of its unversioned
+// form too, on a field and within an eq body.
+g: {x: 1}
+p: g      @test(shareID=A) @test(shareID:v3=B)
+q: g      @test(shareID:v3=B)
+r: {x: 1} @test(shareID=A)
+body: {a: {x: 1}, b: {x: 2}} @test(eq, {a: {x: 1} @test(shareID=X), b: {x: 2} @test(shareID=X)}) @test(eq:v3, {a: {x: 1}, b: {x: 2}})
+-- out/update/out/errors.txt --
+[eval] fillEqErr: conflicting values int and string (mismatched types int and string):
+    ./test.cue:8:12
+    ./test.cue:8:18
+[eval] fillErr: conflicting values int and string (mismatched types int and string):
+    ./test.cue:9:10
+    ./test.cue:9:16
+[eval] fillErrAt.b: conflicting values int and string (mismatched types int and string):
+    ./test.cue:10:16
+    ./test.cue:10:22
+-- out/status.txt --
+update: output passes run
+force:  identical to update

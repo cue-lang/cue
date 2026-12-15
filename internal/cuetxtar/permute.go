@@ -47,7 +47,7 @@ const maxPermuteFields = 5
 //     means "permute all fields within this struct." The optional count=N asserts
 //     the number of permutations (N!); count= (empty) is a fill-in placeholder
 //     that CUE_UPDATE=1 fills automatically.
-func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, records []attrRecord, version string) {
+func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, records []attrRecord) {
 	type permuteGroup struct {
 		lit     *ast.StructLit // the struct whose fields are permuted
 		path    cue.Path       // the path of lit
@@ -62,7 +62,7 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 		if !pathHasPrefix(rec.path, rootPath) || rec.structLit == nil {
 			continue // a top-level field has no struct to permute
 		}
-		if rec.parsed.directive != "permute" || !r.isActive(rec, version) {
+		if rec.parsed.directive != "permute" || !r.isActive(rec) {
 			continue
 		}
 		pa := rec.parsed
@@ -96,7 +96,7 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 		if g.all {
 			fields = nil
 		}
-		if n := r.runPermuteAssertion(t, g.lit, g.path, fields, records, version); n > 0 {
+		if n := r.runPermuteAssertion(t, g.lit, g.path, fields, records); n > 0 {
 			r.checkPermuteCount(t, g.path, g.countPA, n)
 		}
 	}
@@ -134,10 +134,7 @@ func (r *inlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedT
 // buildPermuteAttr constructs the replacement text for a @test(permute, count=N)
 // directive, preserving any version suffix and non-count options.
 func buildPermuteAttr(pa parsedTestAttr, count int) string {
-	directive := "permute"
-	if pa.version != "" {
-		directive += ":" + pa.version
-	}
+	directive := pa.versioned("permute")
 	var extras []string
 	for _, f := range pa.raw.Fields[1:] {
 		if f.Key() == "count" {
@@ -158,7 +155,7 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 // Uses Heap's algorithm to enumerate the permutations by in-place swaps.
 // Returns the total number of permutations evaluated (N!), or 0 if skipped
 // (fewer than 2 permutable fields, or more than [maxPermuteFields]).
-func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord, version string) int {
+func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord) int {
 	t.Helper()
 	permIndices := permFieldIndices(targetLit, fieldNames)
 	if len(permIndices) < 2 {
@@ -245,7 +242,7 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 			continue
 		}
 		seenPaths[key] = true
-		directives := slices.DeleteFunc(selectActiveDirectives(r.byPath, rec.path, version), func(pa parsedTestAttr) bool {
+		directives := slices.DeleteFunc(selectActiveDirectives(r.byPath, rec.path), func(pa parsedTestAttr) bool {
 			return pa.directive == "permute" // avoid recursion
 		})
 		checks = append(checks, pathDirectives{rec.path, directives})

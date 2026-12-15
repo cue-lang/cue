@@ -446,6 +446,14 @@ func TestEncoder(t *testing.T) {
 			    in.cue:1:16
 			`,
 	}, {
+		name:   "FoldedDottedSubsection",
+		config: ini.Config{QuotedSubsections: true, DottedSections: true, Case: ini.CaseLower},
+		input:  `a: B: c: k: "v"`,
+		want: `
+			[a.B.c]
+			k = v
+			`,
+	}, {
 		name:   "ListRepeated",
 		config: ini.Config{DuplicateKeys: ini.DuplicatesList},
 		input:  `a: ["x", "y"], s: b: ["1", 2, true]`,
@@ -832,6 +840,21 @@ func roundTrip(t testing.TB, cfg ini.Config, in cue.Value, data []byte) {
 	qt.Assert(t, qt.DeepEquals(comparable(t, cfg, out), comparable(t, cfg, in)), qt.Commentf("decoding:\n%s", data))
 }
 
+// headed reports whether the encoder writes a header for the section v: it
+// has a field other than a struct, or no fields at all.
+func headed(t testing.TB, v cue.Value) bool {
+	iter, err := v.Fields()
+	qt.Assert(t, qt.IsNil(err))
+	empty := true
+	for iter.Next() {
+		if iter.Value().Kind() != cue.StructKind {
+			return true
+		}
+		empty = false
+	}
+	return empty
+}
+
 // typedNumber is a number decoded or written under [ini.ValuesTyped], held
 // as its JSON text so that a number and a string with the same text differ.
 type typedNumber string
@@ -848,10 +871,16 @@ func comparable(t testing.TB, cfg ini.Config, v cue.Value) any {
 		qt.Assert(t, qt.IsNil(err))
 		for iter.Next() {
 			name := iter.Selector().Unquoted()
-			if cfg.Case != 0 && cfg.Case != ini.CasePreserve {
+			field := iter.Value()
+			section := field.Kind() == cue.StructKind
+			// A second-level section with a header of its own is written
+			// as a quoted subsection name, which keeps its case; one
+			// holding only sections is named by their dotted headers.
+			quoted := section && cfg.QuotedSubsections && len(field.Path().Selectors()) == 2 && headed(t, field)
+			if (cfg.Case == ini.CaseLower && !quoted) || (cfg.Case == ini.CaseLowerKeys && !section) {
 				name = strings.ToLower(name)
 			}
-			m[name] = comparable(t, cfg, iter.Value())
+			m[name] = comparable(t, cfg, field)
 		}
 		return m
 	case cue.ListKind:

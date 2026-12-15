@@ -3099,7 +3099,7 @@ func TestUnify2(t *testing.T) {
 		b:   `bar: false`,
 		err: true,
 	}, {
-		a:   `#d, #d: null | { foo?: _x }`,
+		a:   `#d, #d: null | { foo?: #d }`,
 		b:   `bar: false`,
 		err: true,
 	}}
@@ -3109,6 +3109,7 @@ func TestUnify2(t *testing.T) {
 
 		a := ctx.CompileString(tc.a)
 		b := ctx.CompileString(tc.b)
+		qt.Assert(t, qt.IsNil(a.Validate()))
 
 		// r := (*runtime.Runtime)(ctx)
 		// r.SetDebugOptions(&cuedebug.Config{LogEval: 1})
@@ -4127,10 +4128,10 @@ func TestValidate(t *testing.T) {
 		opts: []cue.Option{cue.Concrete(true)},
 		err:  true,
 	}, {
-		desc: "incomplete concrete",
+		desc: "incomplete",
 		in:   `a: string`,
 	}, {
-		desc: "incomplete",
+		desc: "incomplete concrete",
 		in:   `a: string`,
 		opts: []cue.Option{cue.Concrete(true)},
 		err:  true,
@@ -5393,7 +5394,7 @@ a: x: y: z: "x"`,
 func TestPathCorrection(t *testing.T) {
 	testCases := []struct {
 		input  string
-		lookup func(i cue.Value) cue.Value
+		lookup func(t testing.TB, i cue.Value) cue.Value
 		want   string
 	}{{
 		input: `
@@ -5401,7 +5402,7 @@ func TestPathCorrection(t *testing.T) {
 				c: d: b
 			}
 			`,
-		lookup: func(i cue.Value) cue.Value {
+		lookup: func(t testing.TB, i cue.Value) cue.Value {
 			op, a := i.Lookup("a", "b", "c", "d").Expr()
 			_ = op
 			return a[0] // structural cycle errors.
@@ -5416,7 +5417,7 @@ func TestPathCorrection(t *testing.T) {
 				c: 3
 			}
 			`,
-		lookup: func(i cue.Value) cue.Value {
+		lookup: func(t testing.TB, i cue.Value) cue.Value {
 			op, a := i.Lookup("a").Expr()
 			_ = op
 			return a[0].Lookup("x")
@@ -5430,7 +5431,7 @@ func TestPathCorrection(t *testing.T) {
 			a: b: [...T]
 			T: int
 			`,
-		lookup: func(i cue.Value) cue.Value {
+		lookup: func(t testing.TB, i cue.Value) cue.Value {
 			v, _ := i.Lookup("a", "b").Elem()
 			_, a := v.Expr()
 			return a[0]
@@ -5444,7 +5445,7 @@ func TestPathCorrection(t *testing.T) {
 				}
 				#T: int
 				`,
-		lookup: func(i cue.Value) cue.Value {
+		lookup: func(t testing.TB, i cue.Value) cue.Value {
 			v := i.LookupDef("#S")
 			f, _ := v.LookupField("b")
 			v, _ = f.Value.Elem()
@@ -5460,7 +5461,7 @@ func TestPathCorrection(t *testing.T) {
 		}
 		#T: int
 		`,
-		lookup: func(i cue.Value) cue.Value {
+		lookup: func(t testing.TB, i cue.Value) cue.Value {
 			v := i.LookupDef("#S")
 			f, _ := v.LookupField("a")
 			x := f.Value
@@ -5479,7 +5480,7 @@ func TestPathCorrection(t *testing.T) {
 			#T: {b: 3}
 		}
 		`,
-		lookup: func(i cue.Value) cue.Value {
+		lookup: func(t testing.TB, i cue.Value) cue.Value {
 			f, _ := i.LookupField("#a")
 			_, a := f.Value.Expr() // &
 			_, a = a[0].Expr()     // |
@@ -5496,7 +5497,7 @@ func TestPathCorrection(t *testing.T) {
 			{b?: #T}
 		}`,
 		want: "#Struct.#T",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			// Locate Struct
 			i, _ := val.Fields(cue.Definitions(true))
 			if !i.Next() {
@@ -5525,7 +5526,7 @@ func TestPathCorrection(t *testing.T) {
 		}
 		`,
 		want: "#T.#S.#U",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			f, _ := val.LookupField("#A")
 			f, _ = f.Value.LookupField("#B")
 			v := f.Value
@@ -5547,7 +5548,7 @@ func TestPathCorrection(t *testing.T) {
 			}
 			`,
 		want: "#T.#S",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			f, _ := val.LookupField("#A")
 			f, _ = f.Value.LookupField("#B")
 			v := f.Value
@@ -5567,7 +5568,7 @@ func TestPathCorrection(t *testing.T) {
 		}
 		`,
 		want: "#T.#S",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			f, _ := val.LookupField("#A")
 			v := f.Value.Lookup("b")
 			v = cue.Dereference(v)
@@ -5590,7 +5591,7 @@ func TestPathCorrection(t *testing.T) {
 			#X // Disconnect top-level struct from the one visible by close.
 			`,
 		want: "#Tracing.#T",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			f, _ := val.LookupField("#Tracing")
 			v := f.Value.Eval()
 			_, args := v.Expr()
@@ -5605,7 +5606,7 @@ func TestPathCorrection(t *testing.T) {
 		b: 2
 		`,
 		want: "b",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			v := val.LookupPath(cue.ParsePath("x.v"))
 			v = cue.Dereference(v)
 			return v
@@ -5622,7 +5623,7 @@ func TestPathCorrection(t *testing.T) {
 		}
 		`,
 		want: "#T.#S.#U",
-		lookup: func(val cue.Value) cue.Value {
+		lookup: func(t testing.TB, val cue.Value) cue.Value {
 			f, _ := val.LookupField("#A")
 			f, _ = f.Value.LookupField("#B")
 			v := f.Value
@@ -5636,7 +5637,7 @@ func TestPathCorrection(t *testing.T) {
 			ctx := m.CueContext()
 
 			val := ctx.CompileString(tc.input, cue.Filename("in"))
-			v := tc.lookup(val)
+			v := tc.lookup(t, val)
 			gotVal, ref := v.ReferencePath()
 			if gotVal != val {
 				t.Error("reference not in original instance")

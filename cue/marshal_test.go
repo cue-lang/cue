@@ -116,11 +116,11 @@ func TestMarshalMultiPackage(t *testing.T) {
 	testCases := []struct {
 		instances []*bimport
 		roots     []*bimport // root instances with an import path
-		emit      string
+		want      []string   // one value per built instance
 	}{{
 		insts(&bimport{"", files(`test: "ok"`)}),
 		nil,
-		`{test: "ok"}`,
+		[]string{`{test: "ok"}`},
 	}, {
 		insts(&bimport{"",
 			files(
@@ -130,7 +130,7 @@ func TestMarshalMultiPackage(t *testing.T) {
 
 		"Pi: \(math2.Pi)!"`)}),
 		nil,
-		`"Pi: 3.14159265358979323846264338327950288419716939937510582097494459!"`,
+		[]string{`"Pi: 3.14159265358979323846264338327950288419716939937510582097494459!"`},
 	}, {
 		insts(pkg1, &bimport{"",
 			files(
@@ -141,19 +141,19 @@ func TestMarshalMultiPackage(t *testing.T) {
 			"Hello \(pkg1.Object)!"`),
 		}),
 		insts(pkg1),
-		`"Hello World!"`,
+		[]string{`{Object: "World"}`, `"Hello World!"`},
 	}, {
 		insts(pkg1, &bimport{"",
 			files(
 				`package test
 
 		import pkg2 "mod.test/foo/pkg1"
-		"Hello \(pkg1)!"
+		"Hello \(#pkg1)!"
 
-		pkg1: pkg2.Object`),
+		#pkg1: pkg2.Object`),
 		}),
 		insts(pkg1),
-		`"Hello World!"`,
+		[]string{`{Object: "World"}`, `"Hello World!"`},
 	}, {
 		insts(pkg2, &bimport{"",
 			files(
@@ -164,7 +164,7 @@ func TestMarshalMultiPackage(t *testing.T) {
 		"Hello \(pkg.Number)!"`),
 		}),
 		insts(pkg2),
-		`"Hello 12!"`,
+		[]string{`{Number: 12}`, `"Hello 12!"`},
 	}, {
 		// Test that a non-root dependency is correctly included
 		// in the marshaled data.
@@ -177,7 +177,7 @@ func TestMarshalMultiPackage(t *testing.T) {
 		"Hello \(pkg1.Object)!"`),
 		}),
 		nil,
-		`"Hello World!"`,
+		[]string{`"Hello World!"`},
 	}}
 
 	strValue := func(a []*cue.Instance) (ret []string) {
@@ -195,7 +195,7 @@ func TestMarshalMultiPackage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := strValue(insts)
+			qt.Assert(t, qt.DeepEquals(strValue(insts), tc.want))
 
 			vals := make([]cue.InstanceOrValue, 0)
 			for _, inst := range insts {
@@ -213,9 +213,7 @@ func TestMarshalMultiPackage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := strValue(insts)
-
-			qt.Assert(t, qt.DeepEquals(got, want))
+			qt.Assert(t, qt.DeepEquals(strValue(insts), tc.want))
 		})
 	}
 }

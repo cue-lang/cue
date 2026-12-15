@@ -30,6 +30,7 @@ import (
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/cuecontext"
 	cueload "cuelang.org/go/cue/load"
+	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/internal/core/adt"
 	cueruntime "cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/value"
@@ -1902,24 +1903,24 @@ func TestConcurrentStructDefault(t *testing.T) {
 func TestConcurrentBuildFile(t *testing.T) {
 	ctx := cuecontext.New()
 
-	// Build a file AST that we'll reuse.
-	base := ctx.CompileString(`{a: 1, b: "hello"}`)
-	if err := base.Err(); err != nil {
+	// Parse once and build a clone of the file AST from every goroutine,
+	// as BuildFile resolves identifiers in the AST it is given.
+	f, err := parser.ParseFile("test.cue", `x: 1, y: x + 1`)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	runConcurrent(t, func() {
-		v := ctx.CompileString(`{x: 1, y: 2}`)
+		v := ctx.BuildFile(ast.Clone(f))
 		if err := v.Err(); err != nil {
 			t.Error(err)
 			return
 		}
-		n, _ := v.LookupPath(cue.ParsePath("x")).Int64()
-		if n != 1 {
-			t.Errorf("unexpected x: %d", n)
+		n, _ := v.LookupPath(cue.ParsePath("y")).Int64()
+		if n != 2 {
+			t.Errorf("unexpected y: %d", n)
 		}
 	})
-
 }
 
 // TestConcurrentEval tests concurrent Eval calls.

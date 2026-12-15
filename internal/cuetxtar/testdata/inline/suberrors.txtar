@@ -44,8 +44,8 @@ y: #empty & {n: 3} @test(err, code=eval,
 // TODO(inline): terminal `)` on newline. Perhaps more intelligent breaking.
 seed: null | {n: 3}
 seed: #empty @test(err, code=eval,
-	suberr=(code=eval, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{}, null, struct, null], pos=[-18:9, -1:7, 0:7]),
-	suberr=(code=eval, path=n, contains="field not allowed", pos=[-1:15]))
+	suberr=(contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{}, null, struct, null], pos=[-18:9, -1:7, 0:7]),
+	suberr=(path=n, contains="field not allowed", pos=[-1:15]))
 -- out/update/out/errors.txt --
 [eval] x: 2 errors in empty disjunction:
 x: conflicting values {n:3} and null (mismatched types struct and null):

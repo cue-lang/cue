@@ -14,8 +14,8 @@ d: b & {val:  3}             @test(eq, {val: 3, name: "int"})
 c: b & {name: "int", val: 3} @test(eq, {name: "int", val: 3})
 e: b & {val:  "foo"}         @test(eq, {val: "foo", name: "str"})
 f: b & {name: "str", val: 3} @test(err,
-	suberr=(code=eval, contains="conflicting values", pos=[-10:8, 0:4, 0:15]),
-	suberr=(code=eval, contains="conflicting values", pos=[-6:8, 0:4, 0:27]))
+	suberr=(contains="conflicting values", pos=[-10:8, 0:4, 0:15]),
+	suberr=(contains="conflicting values", pos=[-6:8, 0:4, 0:27]))
 
 // Disjunct elimination based on type.
 e1: {
@@ -333,9 +333,9 @@ issue3606: {
 	#S: string | {}
 
 	@test(err, code=eval,
-		suberr=(code=eval, path=data, contains="conflicting values %s and %s (mismatched types %s and %s)",
+		suberr=(path=data, contains="conflicting values %s and %s (mismatched types %s and %s)",
 			args=[{notAllowed:true}, string, struct, string], pos=[1:8, 3:6, 5:6]),
-		suberr=(code=eval, path=data.notAllowed, contains="field not allowed", pos=[2:3]))
+		suberr=(path=data.notAllowed, contains="field not allowed", pos=[2:3]))
 }
 
 // evalv3 gives a different result vs evalv2 when openinline is enabled; list

@@ -1033,6 +1033,22 @@ func TestParseErrArgs(t *testing.T) {
 		}
 	})
 
+	t.Run("suberr rejects options it does not check", func(t *testing.T) {
+		for _, body := range []string{
+			`err, suberr=(code=eval, contains="x")`,
+			`err, suberr=(at=a, contains="x")`,
+			`err, suberr=(code=, contains="x")`,
+			`err, suberr=(at=, contains="x")`,
+			`err, suberr=(any, contains="x")`,
+			`err, suberr=(suberr=(contains="x"))`,
+		} {
+			_, err := parse(body)
+			if err == nil || !strings.Contains(err.Error(), "not supported inside suberr") {
+				t.Errorf("%s: expected unsupported suberr option error, got: %v", body, err)
+			}
+		}
+	})
+
 	t.Run("path= single value", func(t *testing.T) {
 		ea, err := parse(`err, path=a.b`)
 		if err != nil {

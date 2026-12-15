@@ -166,9 +166,9 @@ embeddedDisjunction: {
 		v: __reclose({((#A | {}) & #C)..., b: 2})
 		t1: v & {z: 1} @test(eq, {b: 2, z: 1})
 		t2: v & {c: 3} @test(err, code=eval,
-			suberr=(at=a, contains="field not allowed", pos=[-15:7]),
-			suberr=(at=c, contains="field not allowed", pos=[0:12]),
-			suberr=(at=z, contains="field not allowed", pos=[-14:7]))
+			suberr=(path=a, contains="field not allowed", pos=[-15:7]),
+			suberr=(path=c, contains="field not allowed", pos=[0:12]),
+			suberr=(path=z, contains="field not allowed", pos=[-14:7]))
 	}
 }
 

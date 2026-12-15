@@ -30,20 +30,20 @@ xa3: 6 & xa1-2             @test(eq, 6)
 xa4: xa2 + 2               @test(eq, 10)
 
 xb1: (xb2 & 8) | (xb4 & 9)       @test(err, code=cycle,
-	suberr=(code=cycle, path=xb2, contains="unresolved disjunction: %v", args=[xb3], pos=[5:6]),
-	suberr=(code=cycle, path=xb3, contains="%d errors in empty disjunction:", args=[3], pos=[5:6]),
-	suberr=(code=cycle, path=xb3, contains="unresolved disjunction: %v", args=[xb1], pos=[8:12]),
-	suberr=(code=cycle, path=xb3, contains="cycle with field: %v", args=[xb2], pos=[12:6]))
+	suberr=(path=xb2, contains="unresolved disjunction: %v", args=[xb3], pos=[5:6]),
+	suberr=(path=xb3, contains="%d errors in empty disjunction:", args=[3], pos=[5:6]),
+	suberr=(path=xb3, contains="unresolved disjunction: %v", args=[xb1], pos=[8:12]),
+	suberr=(path=xb3, contains="cycle with field: %v", args=[xb2], pos=[12:6]))
 xb2: xb3 + 2                     @test(err, code=cycle,
-	suberr=(code=cycle, contains="unresolved disjunction: %v", args=[xb3]),
-	suberr=(code=cycle, path=xb3, contains="cycle with field: %v", args=[xb2]))
+	suberr=(contains="unresolved disjunction: %v", args=[xb3]),
+	suberr=(path=xb3, contains="cycle with field: %v", args=[xb2]))
 xb3: (6 & (xb1 - 2)) | (xb4 & 9) @test(err, code=cycle,
-	suberr=(code=cycle, path=xb2, contains="unresolved disjunction: %v", args=[xb3]),
-	suberr=(code=cycle, contains="unresolved disjunction: %v", args=[xb1]),
-	suberr=(code=cycle, contains="cycle with field: %v", args=[xb2]))
+	suberr=(path=xb2, contains="unresolved disjunction: %v", args=[xb3]),
+	suberr=(contains="unresolved disjunction: %v", args=[xb1]),
+	suberr=(contains="cycle with field: %v", args=[xb2]))
 xb4: xb2 + 2                     @test(err, code=cycle,
-	suberr=(code=cycle, path=xb2, contains="unresolved disjunction: %v", args=[xb3]),
-	suberr=(code=cycle, path=xb3, contains="cycle with field: %v", args=[xb2]))
+	suberr=(path=xb2, contains="unresolved disjunction: %v", args=[xb3]),
+	suberr=(path=xb3, contains="cycle with field: %v", args=[xb2]))
 
 // Another variant with more disjunctions. xc1 remains with two
 // possibilities. Technically, only the first value is valid.

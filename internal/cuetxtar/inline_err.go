@@ -228,6 +228,19 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 			syntheticAttr := internal.ParseAttr(&ast.Attribute{
 				Text: fmt.Sprintf("@test(err, %s)", inner),
 			})
+			// A sub-error has no code of its own and is matched among the
+			// sub-errors of the annotated value, so only the options which
+			// checkSubErrors compares are valid.
+			for _, f := range syntheticAttr.Fields[1:] {
+				opt := f.Value()
+				if f.Key() != "" {
+					opt = f.Key() + "="
+				}
+				switch opt {
+				case "code=", "at=", "suberr=", "any":
+					return ea, fmt.Errorf("@test(err, suberr=...): %s is not supported inside suberr=(...); use contains=, path=, pos= or args=", opt)
+				}
+			}
 			subEA, err := parseErrArgs(syntheticAttr)
 			if err != nil {
 				return ea, fmt.Errorf("@test(err, suberr=...): %w", err)
@@ -374,12 +387,9 @@ func parseArgsList(s string) ([]string, error) {
 // An empty pos=[] placeholder does not influence matching; use
 // checkSubErrors to validate positions after a match is found.
 //
-// code= is not checked here because cueerrors.Error does not expose adt.Code
-// directly; code checking is done at the cue.Value level in runErrAssertion.
-//
-// TODO: runErrAssertion only checks the outer code=, so a code= inside
-// suberr=(...) is parsed but never checked. Checking it against the code of
-// the whole value fails existing tests whose sub-errors have a different code.
+// A sub-error has no code= of its own, as [cueerrors.Error] does not expose
+// [cuelang.org/go/internal/core/adt.ErrorCode]; the code is checked at the
+// [cue.Value] level in [inlineRunner.runErrAssertion].
 func (r *inlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine int, fieldPath string) bool {
 	if ea.contains != "" && !ea.containsMatch(act.Error(), act) {
 		return false
@@ -613,7 +623,7 @@ func (r *inlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 		if !matched {
 			desc := exp.contains
 			if desc == "" {
-				desc = fmt.Sprintf("code=%v", exp.codes)
+				desc = "path=" + exp.path
 			}
 			t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %q", path, desc)
 			logHint(t, pa.hint)
@@ -1193,53 +1203,37 @@ func (r *inlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 		actual = all[1:]
 	}
 
-	if len(actual) <= 1 {
-		// Single error: include code, path, contains, args, pos inline.
-		if code := errCodeStr(val); code != "" {
-			b.WriteString(", code=")
-			b.WriteString(code)
-		}
-		if e, ok := errors.AsType[cueerrors.Error](err); ok {
-			if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(atPath, epath) {
-				if rel := relativePathTo(epath, fieldPath); rel != "" {
-					b.WriteString(", path=")
-					b.WriteString(rel)
-				}
+	// A sub-error has no code of its own, so code= is that of the value.
+	if code := errCodeStr(val); code != "" {
+		b.WriteString(", code=" + code)
+	}
+	// writeErr appends the path, contains, args and pos of one error.
+	writeErr := func(b *strings.Builder, e cueerrors.Error) {
+		if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(atPath, epath) {
+			if rel := relativePathTo(epath, fieldPath); rel != "" {
+				b.WriteString(", path=" + rel)
 			}
-			formatErrMsg(&b, e)
-			positions := positionsFromSingleError(e)
-			r.formatErrPos(&b, positions, pa)
+		}
+		formatErrMsg(b, e)
+		r.formatErrPos(b, positionsFromSingleError(e), pa)
+	}
+	if len(actual) <= 1 {
+		if e, ok := errors.AsType[cueerrors.Error](err); ok {
+			writeErr(&b, e)
 		}
 	} else {
-		// Multiple sub-errors: include code= at the outer level, then one
-		// suberr=(...) per error, each on its own line, indented one tab beyond
-		// the @test attribute's own indentation level.
-		// code= is taken from the outer value and reused in suberr entries
-		// because cueerrors.Error does not expose the error code directly.
-		code := errCodeStr(val)
-		if code != "" {
-			b.WriteString(", code=")
-			b.WriteString(code)
-		}
+		// Multiple sub-errors: one suberr=(...) per error, each on its own
+		// line, indented one tab beyond the @test attribute's own
+		// indentation level.
 		indent := r.errFillIndent(pa)
 		for _, e := range actual {
 			b.WriteString(",\n")
 			b.WriteString(indent)
 			// Build the suberr body in a separate builder so we can strip the
-			// leading ", " that formatErrMsg always prepends — inside suberr=(...)
+			// leading ", " that writeErr always prepends — inside suberr=(...)
 			// there is no preceding content to separate from.
 			var inner strings.Builder
-			if code != "" {
-				fmt.Fprintf(&inner, ", code=%s", code)
-			}
-			if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(atPath, epath) {
-				if rel := relativePathTo(epath, fieldPath); rel != "" {
-					fmt.Fprintf(&inner, ", path=%s", rel)
-				}
-			}
-			formatErrMsg(&inner, e)
-			positions := positionsFromSingleError(e)
-			r.formatErrPos(&inner, positions, pa)
+			writeErr(&inner, e)
 			b.WriteString("suberr=(")
 			b.WriteString(strings.TrimPrefix(inner.String(), ", "))
 			b.WriteByte(')')

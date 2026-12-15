@@ -236,8 +236,8 @@ incomplete: {
 		x: matchN(1, [{foo!: string}])
 		x: bar: 2
 		@test(err, code=incomplete, at=x,
-			suberr=(code=incomplete, contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:18, 2:6]))
+			suberr=(contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:18, 2:6]))
 	}
 	// foo could still be provided later.
 	incomplete2: {
@@ -252,17 +252,17 @@ incomplete: {
 		x: bar: 2
 		@test(eq, {x: {bar: 2}})
 		@test(err, code=incomplete, at=x,
-			suberr=(code=incomplete, contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:48, 2:6]))
+			suberr=(contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:48, 2:6]))
 	}
 	incomplete4: {
 		x: matchN(math.MultipleOf(2), [{bar!: int}, {foo!: int}, {baz!: int}])
 		x: bar: 2
 		@test(eq, {x: {bar: 2}})
 		@test(err, code=incomplete, at=x,
-			suberr=(code=incomplete, contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:61, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:48, 2:6]))
+			suberr=(contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:61, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:48, 2:6]))
 
 	}
 	incomplete5: {
@@ -270,18 +270,18 @@ incomplete: {
 		x: bar: 2
 		@test(eq, {x: {bar: 2}})
 		@test(err, code=incomplete, at=x,
-			suberr=(code=incomplete, contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:38, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:51, 2:6]))
+			suberr=(contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:38, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:51, 2:6]))
 	}
 	incomplete6: {
 		x: matchN(2|3, [{bar!: int}, {foo!: int}, {baz!: int}])
 		x: bar: 2
 		@test(eq, {x: {bar: 2}})
 		@test(err, code=incomplete, at=x,
-			suberr=(code=incomplete, contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:33, 2:6]),
-			suberr=(code=incomplete, contains="field is required but not present", pos=[1:6, 1:46, 2:6]))
+			suberr=(contains="does not satisfy matchN", pos=[1:6, 1:13, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:33, 2:6]),
+			suberr=(contains="field is required but not present", pos=[1:6, 1:46, 2:6]))
 	}
 
 	// incorrect type cannot be corrected

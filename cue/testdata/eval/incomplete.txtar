@@ -8,8 +8,8 @@
 s: string
 
 e1:  s + s  @test(err, code=incomplete,
-	suberr=(code=incomplete, contains="non-concrete value %v in operand to %s", args=[string, +], pos=[0:6, -2:4]),
-	suberr=(code=incomplete, contains="non-concrete value %v in operand to %s", args=[string, +], pos=[0:6, -2:4]),
+	suberr=(contains="non-concrete value %v in operand to %s", args=[string, +], pos=[0:6, -2:4]),
+	suberr=(contains="non-concrete value %v in operand to %s", args=[string, +], pos=[0:6, -2:4]),
 )
 e2:  >"bar" & s @test(eq, >"bar") // okay: "bar" is concrete, result is a valid bound
 e3:  >s & "foo" @test(err, code=incomplete, contains="non-concrete value s for bound >", pos=[0:7])

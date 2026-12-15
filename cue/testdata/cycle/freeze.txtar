@@ -47,8 +47,8 @@ comprehension: t3: err: {
 			(k+"q"): v
 		}
 		@test(err, code=eval,
-			suberr=(code=eval, contains="adding field %v not allowed as field set was already iterated over by comprehension", args=[yq], pos=[2:13, 9:3]),
-			suberr=(code=eval, contains="adding field %v not allowed as field set was already iterated over by comprehension", args=[xq], pos=[2:13, 9:3]))
+			suberr=(contains="adding field %v not allowed as field set was already iterated over by comprehension", args=[yq], pos=[2:13, 9:3]),
+			suberr=(contains="adding field %v not allowed as field set was already iterated over by comprehension", args=[xq], pos=[2:13, 9:3]))
 	}
 	b: {
 		for k, v in a {

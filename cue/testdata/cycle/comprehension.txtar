@@ -763,9 +763,9 @@ issue2229: reduced_fail: {
 	x: true
 	y: [for _, v in X if v & true {_}]
 } @test(err, code=eval,
-	suberr=(code=eval, contains="conflicting values", pos=[3:5, 3:23, 3:27]),
-	suberr=(code=eval, contains="conflicting values", pos=[3:5, 3:23, 3:27]),
-	suberr=(code=eval, contains="structural cycle", pos=[3:23]),
+	suberr=(contains="conflicting values", pos=[3:5, 3:23, 3:27]),
+	suberr=(contains="conflicting values", pos=[3:5, 3:23, 3:27]),
+	suberr=(contains="structural cycle", pos=[3:23]),
 )
 -- issue4100.cue --
 // Segmentation fault in `adt.(*OpContext).freeNodeContext` in v0.14.1,

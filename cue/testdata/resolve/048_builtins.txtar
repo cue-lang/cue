@@ -15,8 +15,8 @@ a1: {
 })
 a2: a1 & {a: "foo"} @test(eq, {a: "foo", b: =~"oo", c: =~"fo"})
 a3: a1 & {a: "bar"} @test(err, code=eval,
-	suberr=(code=eval, contains="invalid value", args=["bar", =~"oo"], pos=[-8:5, -9:5, 0:14]),
-	suberr=(code=eval, contains="invalid value", args=["bar", =~"fo"], pos=[-7:5, -9:5, 0:14]))
+	suberr=(contains="invalid value", args=["bar", =~"oo"], pos=[-8:5, -9:5, 0:14]),
+	suberr=(contains="invalid value", args=["bar", =~"fo"], pos=[-7:5, -9:5, 0:14]))
 
 o1: {
 	a: or([b, c])
@@ -25,8 +25,8 @@ o1: {
 } @test(eq, {a: string | "bar", b: string, c: "bar"})
 o2: o1 & {a: "foo"}           @test(eq, {a: "foo", b: string, c: "bar"})
 o3: o1 & {a: "foo", b: "baz"} @test(err, code=eval,
-	suberr=(code=eval, contains="conflicting values", args=["bar", "foo"], pos=[-5:12, -3:5, 0:5, 0:14]),
-	suberr=(code=eval, contains="conflicting values", args=["baz", "foo"], pos=[-5:9, 0:5, 0:14, 0:24]))
+	suberr=(contains="conflicting values", args=["bar", "foo"], pos=[-5:12, -3:5, 0:5, 0:14]),
+	suberr=(contains="conflicting values", args=["baz", "foo"], pos=[-5:9, 0:5, 0:14, 0:24]))
 
 // Issue #585
 stringListErrors: {

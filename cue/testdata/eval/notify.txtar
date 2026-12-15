@@ -4,8 +4,8 @@ t1: {
 	a
 	a: a: 2|1
 	@test(err, code=eval, contains="empty disjunction",
-		suberr=(code=eval, contains="conflicting values", pos=[0:5, 2:2, 3:10]),
-		suberr=(code=eval, contains="conflicting values", pos=[0:5, 2:2, 3:8]),
+		suberr=(contains="conflicting values", pos=[0:5, 2:2, 3:10]),
+		suberr=(contains="conflicting values", pos=[0:5, 2:2, 3:8]),
 	)
 }
 t2: {
@@ -13,8 +13,8 @@ t2: {
 	d: d.a
 	d: a: a: 2|1
 	@test(err, code=eval, contains="empty disjunction",
-		suberr=(code=eval, contains="conflicting values", pos=[2:5, 3:5, 3:13]),
-		suberr=(code=eval, contains="conflicting values", pos=[2:5, 3:5, 3:11]),
+		suberr=(contains="conflicting values", pos=[2:5, 3:5, 3:13]),
+		suberr=(contains="conflicting values", pos=[2:5, 3:5, 3:11]),
 	)
 }
 t3: {

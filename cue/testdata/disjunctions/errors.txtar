@@ -67,8 +67,8 @@ issue3157: {
 issue4043: {
 	B: >10
 	B: 1 | 2 @test(err, code=eval, contains="2 errors in empty disjunction",
-		suberr=(code=eval, contains="invalid value 1 (out of bound >10)", pos=[-1:5, 0:5]),
-		suberr=(code=eval, contains="invalid value 2 (out of bound >10)", pos=[-1:5, 0:9]),
+		suberr=(contains="invalid value 1 (out of bound >10)", pos=[-1:5, 0:5]),
+		suberr=(contains="invalid value 2 (out of bound >10)", pos=[-1:5, 0:9]),
 	)
 }
 
@@ -120,8 +120,8 @@ nestedFields: {
 issue3581: reduced: {
 	list: [...] | *[]
 	list: ["\(c)" ] @test(err, code=incomplete, contains="2 errors in empty disjunction",
-		suberr=(code=incomplete, contains="incompatible list lengths", args=[0, 1], pos=[-1:17, 0:8]),
-		suberr=(code=incomplete, contains="invalid interpolation: non-concrete value", pos=[0:9]),
+		suberr=(contains="incompatible list lengths", args=[0, 1], pos=[-1:17, 0:8]),
+		suberr=(contains="invalid interpolation: non-concrete value", pos=[0:9]),
 	)
 	c: _
 	@test(eq, {list: _|_, c: _})

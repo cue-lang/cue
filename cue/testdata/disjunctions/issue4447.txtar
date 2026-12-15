@@ -9,8 +9,8 @@ t1: {
 	a
 	a * 0
 	@test(err, code=eval,
-		suberr=(code=eval, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{a:(0|1),a,(a * 0)}, 0, struct, int], pos=[0:5, 1:5, 2:2]),
-		suberr=(code=eval, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{a:(0|1),a,(a * 0)}, 1, struct, int], pos=[0:5, 1:9, 2:2]))
+		suberr=(contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{a:(0|1),a,(a * 0)}, 0, struct, int], pos=[0:5, 1:5, 2:2]),
+		suberr=(contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{a:(0|1),a,(a * 0)}, 1, struct, int], pos=[0:5, 1:9, 2:2]))
 }
 -- out/errors.txt --
 [eval] t1: 2 errors in empty disjunction:

@@ -8,8 +8,8 @@ selection: {
 	useCustomError: 1&2 | error("use me") @test(err, code=eval, contains="use me", pos=[0:24, 0:18, 0:20])
 
 	twoCustomErrors: 1&2 | error("error one") | error("error two") @test(err, code=eval, contains="empty disjunction",
-		suberr=(code=eval, contains="error one", pos=[0:25]),
-		suberr=(code=eval, contains="error two", pos=[0:46]),
+		suberr=(contains="error one", pos=[0:25]),
+		suberr=(contains="error two", pos=[0:46]),
 	)
 
 	x: int
@@ -53,8 +53,8 @@ maxFields: a: 1 @test(eq, 1)
 
 multi: struct.MinFields(2) | error("should remain incomplete") | error("second") @test(err, code=incomplete,
 	pos=[0:8, 0:25, 4:8],
-	suberr=(code=eval, contains="should remain incomplete", pos=[0:30]),
-	suberr=(code=eval, contains="second", pos=[0:66]))
+	suberr=(contains="should remain incomplete", pos=[0:30]),
+	suberr=(contains="second", pos=[0:66]))
 multi: a: 1
 
 -- self.cue --
@@ -115,8 +115,8 @@ issue3983: {
 
 	x: 3
 	@test(err, code=eval, contains="2 errors in empty disjunction", pos=[2:5, 5:5],
-		suberr=(code=eval, contains="I wanted an integer", hint="this could be dropped"),
-		suberr=(code=eval, contains="I wanted more than 10"),
+		suberr=(contains="I wanted an integer", hint="this could be dropped"),
+		suberr=(contains="I wanted more than 10"),
 		hint="we could also include the third condition, if we want to be consistent.",
 	)
 }

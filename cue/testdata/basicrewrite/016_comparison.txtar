@@ -53,8 +53,8 @@ lists: {
 	// incomplete passtrhough
 	_e3l: {}
 	eErrPassthrough: [_e3l.b] == [1]  @test(err, code=eval,
-		suberr=(code=eval, contains="division by zero", pos=[-4:19]),
-		suberr=(code=eval, contains="conflicting values", pos=[6:19]),
+		suberr=(contains="division by zero", pos=[-4:19]),
+		suberr=(contains="conflicting values", pos=[6:19]),
 	)
 
 	// error reported as part of combined eErrPassthrough error

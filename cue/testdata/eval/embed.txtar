@@ -110,8 +110,8 @@ fieldNotAllowed: {
 		// This error is perculated up.
 		@test(err, code=eval,
 			hint="the error chosen here is somewhat arbitrary, okay to ignore as long as the others are good",
-			suberr=(code=eval, path=out.objs.one.name, contains="field not allowed", pos=[18:5]),
-			suberr=(code=eval, path=out.objs.one.extra, contains="field not allowed", pos=[3:5]))
+			suberr=(path=out.objs.one.name, contains="field not allowed", pos=[18:5]),
+			suberr=(path=out.objs.one.extra, contains="field not allowed", pos=[3:5]))
 	}
 	t3: {
 		x: #X
@@ -146,8 +146,8 @@ fieldNotAllowed: {
 		@test(err, at=w.y.z.a,   code=eval, contains="field not allowed", pos=[4:5, 18:7])
 		@test(err, at=w.y.z.b,   code=eval, contains="field not allowed", pos=[5:5, 16:7])
 		@test(err, code=eval,
-			suberr=(code=eval, path=w.y.z.b, contains="field not allowed", pos=[5:5, 16:7]),
-			suberr=(code=eval, path=w.y.z.a, contains="field not allowed", pos=[4:5, 18:7]))
+			suberr=(path=w.y.z.b, contains="field not allowed", pos=[5:5, 16:7]),
+			suberr=(path=w.y.z.a, contains="field not allowed", pos=[4:5, 18:7]))
 	}
 }
 closednessInversion: {

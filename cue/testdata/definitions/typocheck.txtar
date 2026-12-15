@@ -169,8 +169,8 @@ embed: openValidator: t2: {
 	Y: matchN(1, [X])
 	X: b?: Y
 	a: X
-	a: b: 1 @test(err, suberr=(code=eval, contains="conflicting values"),
-		suberr=(code=eval, contains="does not satisfy matchN", pos=[-3:5, -3:12, -2:9, 0:8]),
+	a: b: 1 @test(err, suberr=(contains="conflicting values"),
+		suberr=(contains="does not satisfy matchN", pos=[-3:5, -3:12, -2:9, 0:8]),
 	)
 }
 // A struct or list with a permanent error, such as a typo, reports only that

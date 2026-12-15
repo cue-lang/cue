@@ -562,8 +562,8 @@ e4: {
 	b: [[{c: 1}]]
 	b: [b | {}]
 	@test(err, code=eval,
-		suberr=(code=eval, path=a.0, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[[{c:1}], {}, list, struct], pos=[1:10, 2:6]),
-		suberr=(code=eval, path=a.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{c:1}, [{c:1}], struct, list], pos=[1:6, 2:6, 2:7]))
+		suberr=(path=a.0, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[[{c:1}], {}, list, struct], pos=[1:10, 2:6]),
+		suberr=(path=a.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[{c:1}, [{c:1}], struct, list], pos=[1:6, 2:6, 2:7]))
 }
 
 e5: {
@@ -581,20 +581,20 @@ nestedList: {
 		x: [x | int, 1]
 		y: x & [[[2], 1], 1]
 		@test(err, code=eval,
-			suberr=(code=eval, path=y.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:11, 2:6, 2:11]),
-			suberr=(code=eval, path=y.0.0, contains="%d errors in empty disjunction:", args=[2], pos=[]),
-			suberr=(code=eval, path=y.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:7, 1:11, 2:6, 2:12]),
-			suberr=(code=eval, path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:6, 2:12]))
+			suberr=(path=y.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:11, 2:6, 2:11]),
+			suberr=(path=y.0.0, contains="%d errors in empty disjunction:", args=[2], pos=[]),
+			suberr=(path=y.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:7, 1:11, 2:6, 2:12]),
+			suberr=(path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:6, 2:12]))
 	}
 
 	v2e: {
 		y: x & [[[2], 1], 1]
 		x: [x | int, 1]
 		@test(err, code=eval,
-			suberr=(code=eval, path=y.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:6, 1:11, 2:11]),
-			suberr=(code=eval, path=y.0.0, contains="%d errors in empty disjunction:", args=[2], pos=[]),
-			suberr=(code=eval, path=y.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:6, 1:12, 2:7, 2:11]),
-			suberr=(code=eval, path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:12, 2:6]))
+			suberr=(path=y.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:6, 1:11, 2:11]),
+			suberr=(path=y.0.0, contains="%d errors in empty disjunction:", args=[2], pos=[]),
+			suberr=(path=y.0.0, contains="conflicting values %s and %s (mismatched types %s and %s)", pos=[1:6, 1:12, 2:7, 2:11]),
+			suberr=(path=y.0.0, contains="incompatible list lengths (%d and %d)", args=[1, 2], pos=[1:12, 2:6]))
 	}
 
 	v1: {

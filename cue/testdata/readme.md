@@ -265,7 +265,10 @@ e: [3][-1] @test(err, code=eval, args=[-1])   // only one arg — effectively ex
 
 For errors composed of multiple sub-errors (typically failed disjunctions),
 each `suberr=(...)` spec matches one sub-error **order-independently**.
-The body accepts the same options as `@test(err, ...)`:
+The body accepts `contains=`, `path=`, `pos=` and `args=`, as in
+`@test(err, ...)`. A sub-error has no error code of its own, so `code=` belongs
+on the enclosing `@test(err, ...)` only; `at=`, `any` and nested `suberr=` are
+not accepted either:
 
 ```cue
 x: null | {n: 3}

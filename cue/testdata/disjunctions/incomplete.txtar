@@ -23,12 +23,12 @@ lookup: {
 	ok5:      x | x.a   @test(eq, {name: "Hello"})
 	ok6:      x.a | x   @test(eq, {name: "Hello"})
 	allFail1: x.a | x.b @test(err, code=incomplete, contains="2 errors in empty disjunction",
-		suberr=(code=incomplete, contains="undefined field: a", pos=[0:14, -10:2]),
-		suberr=(code=incomplete, contains="undefined field: b", pos=[0:20, -10:2]),
+		suberr=(contains="undefined field: a", pos=[0:14, -10:2]),
+		suberr=(contains="undefined field: b", pos=[0:20, -10:2]),
 	)
 	allFail2: x.a | x.b @test(err, code=incomplete, contains="2 errors in empty disjunction",
-		suberr=(code=incomplete, contains="undefined field: a", pos=[0:14, -14:2]),
-		suberr=(code=incomplete, contains="undefined field: b", pos=[0:20, -14:2]),
+		suberr=(contains="undefined field: a", pos=[0:14, -14:2]),
+		suberr=(contains="undefined field: b", pos=[0:20, -14:2]),
 	)
 }
 
@@ -36,8 +36,8 @@ func: {
 	s:   string
 	ok1: yaml.MarshalStream(s) | yaml.Marshal(s) @test(err, code=incomplete,
 		contains="2 errors in empty disjunction",
-		suberr=(code=incomplete, contains="non-concrete argument 0", pos=[0:7]),
-		suberr=(code=incomplete, contains="non-concrete argument 0", pos=[0:31]),
+		suberr=(contains="non-concrete argument 0", pos=[0:7]),
+		suberr=(contains="non-concrete argument 0", pos=[0:31]),
 	)
 }
 

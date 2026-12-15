@@ -27,8 +27,8 @@ recursiveExtra: {
 	Type: "T"
 	kids: [{Type: "U", t: {Type: "T", extra: 1}}]
 	@test(err, code=eval,
-		suberr=(code=eval, path=Type, contains="conflicting values %s and %s", args=["U", "T"], pos=[2:14, 3:25, 4:2, 5:8]),
-		suberr=(code=eval, path=kids.0.t.extra, contains="field not allowed", pos=[6:36]))
+		suberr=(path=Type, contains="conflicting values %s and %s", args=["U", "T"], pos=[2:14, 3:25, 4:2, 5:8]),
+		suberr=(path=kids.0.t.extra, contains="field not allowed", pos=[6:36]))
 }
 
 // A disjunct declares a definition, directly or through a comprehension.
@@ -411,8 +411,8 @@ closedExtra: {
 	}
 	r: {a: 1, c: 2}
 	@test(err, code=eval,
-		suberr=(code=eval, path=r.a, contains="field not allowed", pos=[6:6]),
-		suberr=(code=eval, path=r.c, contains="field not allowed", pos=[6:12]))
+		suberr=(path=r.a, contains="field not allowed", pos=[6:6]),
+		suberr=(path=r.c, contains="field not allowed", pos=[6:12]))
 }
 closeInDef: {
 	#A: close({a: int})
@@ -435,8 +435,8 @@ dataExtraNested: {
 	Type: "A"
 	s: {n: 1, m: 2}
 	@test(err, code=eval,
-		suberr=(code=eval, path=Type, contains="conflicting values %s and %s", args=["B", "A"], pos=[3:14, 4:21, 5:8]),
-		suberr=(code=eval, path=s.m, contains="field not allowed", pos=[6:12]))
+		suberr=(path=Type, contains="conflicting values %s and %s", args=["B", "A"], pos=[3:14, 4:21, 5:8]),
+		suberr=(path=s.m, contains="field not allowed", pos=[6:12]))
 }
 listOfDef: {
 	#A: {l: [...#E]}
@@ -445,8 +445,8 @@ listOfDef: {
 	#A | #B
 	l: [{e: 1}, {e: 2, f: 3}]
 	@test(err, code=eval,
-		suberr=(code=eval, path=l, contains="field not allowed", pos=[5:2]),
-		suberr=(code=eval, path=l.1.f, contains="field not allowed", pos=[5:21]))
+		suberr=(path=l, contains="field not allowed", pos=[5:2]),
+		suberr=(path=l.1.f, contains="field not allowed", pos=[5:21]))
 }
 
 // Other shapes of disjunctions.
@@ -466,9 +466,9 @@ twoDisjunctions: {
 	#A | #B
 	#C | #D
 	@test(err, code=eval,
-		suberr=(code=eval, path=b, contains="field not allowed", pos=[2:7]),
-		suberr=(code=eval, path=c, contains="field not allowed", pos=[3:7]),
-		suberr=(code=eval, path=d, contains="field not allowed", pos=[4:7]))
+		suberr=(path=b, contains="field not allowed", pos=[2:7]),
+		suberr=(path=c, contains="field not allowed", pos=[3:7]),
+		suberr=(path=d, contains="field not allowed", pos=[4:7]))
 }
 defaults: {
 	#A: {a: 1}

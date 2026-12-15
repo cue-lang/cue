@@ -13,8 +13,8 @@ b: #A & {
 	c: 3
 	d: 4
 } @test(err, code=eval, contains="2 errors in empty disjunction",,
-	suberr=(code=eval, contains="field not allowed", pos=[1:2]),
-	suberr=(code=eval, contains="field not allowed", pos=[2:2])
+	suberr=(contains="field not allowed", pos=[1:2]),
+	suberr=(contains="field not allowed", pos=[2:2])
 )
 -- out/errors.txt --
 [eval] b: 2 errors in empty disjunction:

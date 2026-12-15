@@ -38,10 +38,10 @@ es3: #Size & {
 	min: 10
 	max: 5
 } @test(err, code=eval,
-	suberr=(code=eval, path=max, contains="%d errors in empty disjunction:", args=[2], pos=[]),
-	suberr=(code=eval, path=max, contains="conflicting values %s and %s", args=[1, 5], pos=[-24:16, -23:15, 0:6, 2:7]),
-	suberr=(code=eval, path=max, contains="conflicting values %s and %s", args=[10, 5], pos=[-23:15, 0:6, 1:7, 2:7]),
-	suberr=(code=eval, path=max, contains="invalid value %v (out of bound %s)", args=[5, >10], pos=[-23:7, 2:7]))
+	suberr=(path=max, contains="%d errors in empty disjunction:", args=[2], pos=[]),
+	suberr=(path=max, contains="conflicting values %s and %s", args=[1, 5], pos=[-24:16, -23:15, 0:6, 2:7]),
+	suberr=(path=max, contains="conflicting values %s and %s", args=[10, 5], pos=[-23:15, 0:6, 1:7, 2:7]),
+	suberr=(path=max, contains="invalid value %v (out of bound %s)", args=[5, >10], pos=[-23:7, 2:7]))
 
 // Disjunctions with cycles
 // TODO: improve error message here. Logic is correct, though.
@@ -68,9 +68,9 @@ er3: #nonEmptyRange & {
 	min: 5
 	max: 5
 } @test(err, code=eval,
-	suberr=(code=eval, path=min, contains="conflicting values %s and %s", args=[1, 5], pos=[-18:8, 0:6, 1:7]),
-	suberr=(code=eval, path=min, contains="invalid value %v (out of bound %s)", args=[5, <5], pos=[-17:7, 1:7]),
-	suberr=(code=eval, path=min, contains="invalid value %v (out of bound %s)", args=[5, <5], pos=[-17:7, 1:7]))
+	suberr=(path=min, contains="conflicting values %s and %s", args=[1, 5], pos=[-18:8, 0:6, 1:7]),
+	suberr=(path=min, contains="invalid value %v (out of bound %s)", args=[5, <5], pos=[-17:7, 1:7]),
+	suberr=(path=min, contains="invalid value %v (out of bound %s)", args=[5, <5], pos=[-17:7, 1:7]))
 -- out/errors.txt --
 [eval] es3.max: 2 errors in empty disjunction:
 es3.max: 4 errors in empty disjunction:

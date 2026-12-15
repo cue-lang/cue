@@ -233,7 +233,6 @@ f4: {} # line 4
 # Trailing
 `,
 	}, {
-		// TODO: support this at some point
 		name: "embed",
 		in: `
 	// hex

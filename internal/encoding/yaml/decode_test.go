@@ -1294,9 +1294,9 @@ d: 5
 		},
 		{
 			name: "BlockAliasMapping",
-			// Alias to a block mapping: the anchor's Lbrace should be at
-			// the first key 'b' (skipping '&x\n  '), and the alias's
-			// braces should reflect the *x reference site.
+			// Alias to a block mapping: the anchor's Lbrace is just after
+			// the newline following '&x', keeping the range greedy, and
+			// the alias's braces reflect the *x reference site.
 			yaml: `
 a: &x
   b: 1
@@ -1306,7 +1306,7 @@ e: 3
 `[1:],
 			want: []structInfo{
 				{LbraceOffset: 0, RbraceOffset: 30},  // top-level: last \n
-				{LbraceOffset: 6, RbraceOffset: 19},  // anchor: Lbrace at 'b', Rbrace at \n ending "  c: 2"
+				{LbraceOffset: 6, RbraceOffset: 19},  // anchor: Lbrace after "&x\n", Rbrace at \n ending "  c: 2"
 				{LbraceOffset: 23, RbraceOffset: 24}, // alias *x: spans the alias reference
 			},
 		},

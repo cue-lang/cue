@@ -1084,7 +1084,7 @@ func (n *nodeContext) insertValueConjunct(env *Environment, v Value, id CloseInf
 					goto patchConjunct
 				}
 			}
-			if !BinOpBool(ctx, errOnDiffType, EqualOp, x, y) {
+			if !BinOpBool(ctx, nil, EqualOp, x, y) {
 				n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
 			}
 			break

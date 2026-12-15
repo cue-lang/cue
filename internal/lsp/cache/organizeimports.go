@@ -365,15 +365,6 @@ func buildOrganizedDecls(decls []*ast.ImportDecl, kept []*ast.ImportSpec, region
 	slices.SortStableFunc(detached, func(a, b placed) int { return cmp.Compare(a.off, b.off) })
 	slices.SortStableFunc(front, func(a, b placed) int { return cmp.Compare(a.off, b.off) })
 
-	// Authored leading separation of every spec (kept or removed),
-	// read before the grouped normalization below.
-	authoredRel := make(map[*ast.ImportSpec]token.RelPos)
-	for _, d := range decls {
-		for _, s := range d.Specs {
-			authoredRel[s] = pretty.LeadingRelPos(s)
-		}
-	}
-
 	// Order the survivors by source run: runs keep their source order,
 	// and within every run standard-library imports sort before module
 	// imports, each side ordered by path (stable, so duplicate paths

@@ -224,9 +224,6 @@ type cueLoginsTransport struct {
 	cfg    *Config
 	getenv func(string) string
 
-	// initOnce guards initErr, logins, and transport.
-	initOnce sync.Once
-	initErr  error
 	// loginsMu guards the logins pointer below.
 	// Note that an instance of cueconfig.Logins is read-only and
 	// does not have to be guarded.
@@ -245,12 +242,6 @@ type cueLoginsTransport struct {
 }
 
 func (t *cueLoginsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// newRegistry has already called init, so this only
-	// returns its cached result.
-	if err := t.init(); err != nil {
-		return nil, err
-	}
-
 	t.loginsMu.Lock()
 	logins := t.logins
 	t.loginsMu.Unlock()
@@ -312,14 +303,8 @@ func (t *cueLoginsTransport) updateLogin(host string, new *oauth2.Token) error {
 	return nil
 }
 
+// init loads the auth configuration. It must be called before t is used.
 func (t *cueLoginsTransport) init() error {
-	t.initOnce.Do(func() {
-		t.initErr = t._init()
-	})
-	return t.initErr
-}
-
-func (t *cueLoginsTransport) _init() error {
 	// If a registry was authenticated via `cue login`, use that.
 	// If not, fall back to authentication via Docker's config.json.
 	// Note that the order below is backwards, since we layer interfaces.

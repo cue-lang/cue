@@ -129,8 +129,8 @@ func newDecoder(filename string, b []byte) *decoder {
 
 // Decode consumes a YAML value and returns it as a CUE syntax tree node.
 //
-// A nil node with an io.EOF error is returned once no more YAML values
-// are available for decoding.
+// Empty input decodes as a single `*null | _`. A nil node with an io.EOF
+// error is returned once no more YAML values are available for decoding.
 func (d *decoder) Decode() (ast.Expr, error) {
 	if err := d.decodeErr; err != nil {
 		return nil, err
@@ -197,9 +197,6 @@ func Unmarshal(filename string, data []byte) (ast.Expr, error) {
 	d := NewDecoder(filename, data)
 	n, err := d.Decode()
 	if err != nil {
-		if err == io.EOF {
-			return nil, nil // empty input
-		}
 		return nil, err
 	}
 	// TODO(mvdan): decoding the entire next value is unnecessary;

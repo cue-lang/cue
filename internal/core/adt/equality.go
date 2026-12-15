@@ -255,7 +255,7 @@ func equalTerminal(ctx *OpContext, v, w Value, flags Flag) bool {
 		return ok
 
 	case *Num, *String, *Bool, *Bytes, *Null:
-		return BinOpBool(ctx, errOnDiffType, EqualOp, v, w)
+		return BinOpBool(ctx, nil, EqualOp, v, w)
 
 	// TODO: for the remainder we are dealing with non-concrete values, so we
 	// could also just not bother.

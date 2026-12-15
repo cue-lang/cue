@@ -24,10 +24,6 @@ var checkConcrete = &ValidateConfig{
 	Final:    true,
 }
 
-// errOnDiffType is a node without a source, passed to [BinOpBool] by callers
-// that have no node of their own for the operation.
-var errOnDiffType = &UnaryExpr{}
-
 // BinOpBool is like [BinOp] but it avoids allocating a [Bool] for boolean operators
 // such as [EqualOp].
 func BinOpBool(c *OpContext, node Node, op Op, left, right Value) bool {
@@ -48,7 +44,7 @@ func BinOpBool(c *OpContext, node Node, op Op, left, right Value) bool {
 //
 // The node argument is the adt node corresponding to the binary expression. It
 // is used to determine the source position of the operation, which in turn is
-// used to determine the experiment context.
+// used to determine the experiment context. It may be nil.
 //
 // A boolean result for a [BoundValue] node has no source, as its callers,
 // [BoundValue.validate] and [BinOpBool], only read whether it is true.

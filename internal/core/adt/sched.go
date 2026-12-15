@@ -1259,12 +1259,6 @@ func runTask(t *task, mode runMode) {
 	}
 }
 
-// updateCI stitches back the closeContext that more removed from the CloseInfo
-// before in the given CloseInfo.
-func (t *task) updateCI(ci CloseInfo) CloseInfo {
-	return ci
-}
-
 // waitFor blocks task t until the needs for scheduler s are met.
 func (t *task) waitFor(s *scheduler, needs condition) {
 	if s.meets(needs) {

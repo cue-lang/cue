@@ -104,7 +104,6 @@ func processExpr(ctx *OpContext, t *task, mode runMode) *Bottom {
 		// This is an optional cycle that we will ignore.
 		return nil
 	}
-	ci = t.updateCI(ci)
 	t.node.insertValueConjunct(t.env, v, ci)
 	return nil
 }

@@ -188,28 +188,14 @@ func SimplifyBounds(ctx *OpContext, k Kind, x, y *BoundValue) Value {
 		}
 		switch diff, err := d.Int64(); {
 		case diff == 1:
-			if k&FloatKind == 0 {
-				if x.Op == GreaterEqualOp && y.Op == LessThanOp {
-					return nil
-				}
-				if x.Op == GreaterThanOp && y.Op == LessEqualOp {
-					return nil
-				}
-				if x.Op == GreaterThanOp && y.Op == LessThanOp {
-					return ctx.NewErrf("incompatible integer bounds %v and %v", x, y)
-				}
-			}
-
-		case diff == 2:
 			if k&FloatKind == 0 && x.Op == GreaterThanOp && y.Op == LessThanOp {
-				return nil
+				return ctx.NewErrf("incompatible integer bounds %v and %v", x, y)
 			}
 
 		case diff == 0 && err == nil:
-			if x.Op == GreaterEqualOp && y.Op == LessEqualOp {
-				return nil
+			if x.Op != GreaterEqualOp || y.Op != LessEqualOp {
+				return errIncompatibleBounds(ctx, k, x, y)
 			}
-			return errIncompatibleBounds(ctx, k, x, y)
 		}
 
 	case x.Op == EqualOp:

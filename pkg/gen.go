@@ -344,8 +344,7 @@ func emitMembers(pkg *packages.Package, cuePkgPath string, e emitter) {
 // dropped: the blob is unified into the package vertex, which supplies the
 // name, and imports have never been supported here.
 //
-// Comments are kept, as the declarations are re-emitted individually
-// into the definition file rather than copied as a block of source.
+// Comments are dropped, as the result is data the binary carries at run time.
 //
 // It avoids the cue/load and cuecontext packages because they depend
 // on the standard library which is what this command is generating -
@@ -371,7 +370,7 @@ func loadSupplementalCUE(dir string) (*ast.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		file, err := parser.ParseFile(name, b, parser.ParseComments)
+		file, err := parser.ParseFile(name, b)
 		if err != nil {
 			return nil, err
 		}
@@ -622,14 +621,7 @@ func (g *goEmitter) cueBlob() (string, error) {
 		return "", nil
 	}
 
-	// The blob is data the binary carries at run time, so the comments
-	// the sources are parsed with are dropped: they are for the
-	// definition file, which is written for people to read.
-	stripped, err := parser.ParseFile(g.pkgPath, src.Bytes())
-	if err != nil {
-		return "", err
-	}
-	b, err := cueformat.Node(stripped)
+	b, err := cueformat.Source(src.Bytes())
 	if err != nil {
 		return "", err
 	}
@@ -796,7 +788,7 @@ func deriveCallForm(fn *types.Func) string {
 	params := sign.Params()
 	defParams := make([]string, params.Len())
 	for i := range defParams {
-		defParams[i] = defParam(fn.Name(), params.At(i))
+		defParams[i] = defParam(params.At(i))
 	}
 	return fmt.Sprintf("func(%s) -> %s",
 		strings.Join(defParams, ", "), cueResultType(sign.Results().At(0).Type()))
@@ -820,24 +812,6 @@ func bareValidator(fn *types.Func) bool {
 	return ok && b.Kind() == types.Bool
 }
 
-// pathOSRequired lists the pkg/path builtins whose trailing OS
-// parameter is required rather than optional with the "unix" default.
-// It mirrors the hand-written pkg/path/pkg.go; drift between the two
-// is caught by this directory's tests, which compare every sig
-// attribute against the registered builtin's parameters.
-var pathOSRequired = map[string]bool{
-	"SplitList": true,
-	"ToSlash":   true,
-	"FromSlash": true,
-}
-
-// paramHasDefault reports whether a parameter carries a default when
-// its function is called with fewer arguments.
-func paramHasDefault(funcName string, param *types.Var) bool {
-	return param.Type().String() == "cuelang.org/go/pkg/path.OS" &&
-		!pathOSRequired[funcName]
-}
-
 // defParam returns the declaration of a function parameter for use in
 // a signature. A plain named parameter is positional as well, so the
 // name is the raw builtin slot's contract label and, through the attached
@@ -846,19 +820,11 @@ func paramHasDefault(funcName string, param *types.Var) bool {
 // typed pkg.Schema in Go, so deliberately accepting a non-concrete value —
 // carries the @schema() attribute, which the definition files declare as
 // well.
-func defParam(funcName string, param *types.Var) string {
+func defParam(param *types.Var) string {
 	name := param.Name()
 	typ := cueType(param.Type())
-	switch param.Type().String() {
-	case "cuelang.org/go/internal/pkg.Schema":
+	if param.Type().String() == "cuelang.org/go/internal/pkg.Schema" {
 		typ += " @schema()"
-	case "cuelang.org/go/pkg/path.OS":
-		name = "os"
-		if paramHasDefault(funcName, param) {
-			// A parameter default is declared with "=" after the
-			// constraint; a default mark in the constraint is rejected.
-			typ += ` = "unix"`
-		}
 	}
 	if name == "" {
 		return typ
@@ -936,8 +902,6 @@ func cueType(typ types.Type) string {
 		"cuelang.org/go/cue/ast.Expr",
 		"cuelang.org/go/internal/pkg.Schema":
 		return "_"
-	case "cuelang.org/go/pkg/path.OS":
-		return "string"
 
 	// Some builtin functions return custom types, like [cuelang.org/go/pkg/time.Split].
 	case "*cuelang.org/go/pkg/time.Parts":

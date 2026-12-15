@@ -93,22 +93,14 @@ func Format(f *File) ([]byte, error) {
 	// Sanity check that it can be parsed.
 	// TODO this could be more efficient by checking all the file fields
 	// before formatting the output.
-	rt, actualSchemaVersion, err := parse(data, "-", "")
+	rt, err := parse(data, "-", "")
 	if err == nil {
 		err = rt.InitNonStrict()
 	}
 	if err != nil {
 		return nil, err
 	}
-	if f.Language != nil && actualSchemaVersion == "v0.0.0" {
-		// It's not a legacy module file (because the language field is present)
-		// but we've used the legacy schema to parse it, which means that
-		// it's almost certainly a bogus version because all versions
-		// we care about fail when there are unknown fields, but the
-		// original schema allowed all fields.
-		return nil, fmt.Errorf("language version %v is too early for module.cue (need at least %v)", f.Language.Version, EarliestClosedSchemaVersion())
-	}
-	return data, err
+	return data, nil
 }
 
 // FormatLocal formats f as a cue.mod/local-module.cue file: a deps-only
@@ -177,32 +169,22 @@ type noDepsFile struct {
 	Module string `json:"module"`
 }
 
-var (
-	moduleSchemaOnce sync.Once // guards the creation of _schemas
-	_schemas         schemaInfo
-)
-
-type schemaInfo struct {
-	Versions                    map[string]cue.Value `json:"versions"`
-	EarliestClosedSchemaVersion string               `json:"earliestClosedSchemaVersion"`
-}
-
-// moduleSchemaDo runs f with information about all the schema versions
-// present in schema.cue, which it builds the first time it is called.
-func moduleSchemaDo[T any](f func(*schemaInfo) (T, error)) (T, error) {
-	moduleSchemaOnce.Do(func() {
-		// It is important that this cue.Context not be used for building any other cue.Value,
-		// such as in [Parse] or [ParseLegacy].
-		// A value holds memory as long as the context it was built with is kept alive for,
-		// and this context is alive forever via the _schemas global.
-		ctx := cuecontext.New()
-		schemav := ctx.CompileString(moduleSchemaData, cue.Filename(schemaFile))
-		if err := schemav.Decode(&_schemas); err != nil {
-			panic(fmt.Errorf("internal error: invalid CUE module.cue schema: %v", errors.Details(err, nil)))
-		}
-	})
-	return f(&_schemas)
-}
+// moduleSchemas returns the schemas present in schema.cue, keyed by version.
+var moduleSchemas = sync.OnceValue(func() map[string]cue.Value {
+	// It is important that this cue.Context not be used for building any other cue.Value,
+	// such as in [Parse] or [ParseLegacy].
+	// A value holds memory as long as the context it was built with is kept alive for,
+	// and this context is alive forever via the moduleSchemas global.
+	ctx := cuecontext.New()
+	schemav := ctx.CompileString(moduleSchemaData, cue.Filename(schemaFile))
+	var info struct {
+		Versions map[string]cue.Value `json:"versions"`
+	}
+	if err := schemav.Decode(&info); err != nil {
+		panic(fmt.Errorf("internal error: invalid CUE module.cue schema: %v", errors.Details(err, nil)))
+	}
+	return info.Versions
+})
 
 func lookup(v cue.Value, sels ...cue.Selector) cue.Value {
 	return v.LookupPath(cue.MakePath(sels...))
@@ -217,15 +199,12 @@ func EarliestClosedSchemaVersion() string {
 }
 
 var earliestClosedSchemaVersion = sync.OnceValue(func() string {
-	earliest, _ := moduleSchemaDo(func(info *schemaInfo) (string, error) {
-		earliest := ""
-		for v := range info.Versions {
-			if earliest == "" || semver.Compare(v, earliest) < 0 {
-				earliest = v
-			}
+	earliest := ""
+	for v := range moduleSchemas() {
+		if earliest == "" || semver.Compare(v, earliest) < 0 {
+			earliest = v
 		}
-		return earliest, nil
-	})
+	}
 	return earliest
 })
 
@@ -235,7 +214,7 @@ var earliestClosedSchemaVersion = sync.OnceValue(func() string {
 // All dependencies must be specified correctly: with major
 // versions in the module paths and canonical dependency versions.
 func Parse(modfile []byte, filename string) (*File, error) {
-	f, _, err := parse(modfile, filename, "")
+	f, err := parse(modfile, filename, "")
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +233,7 @@ func ParseLegacy(modfile []byte, filename string) (*File, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, token.NoPos, "invalid module file syntax")
 	}
-	// Unfortunately we need a new context. See the note inside [moduleSchemaDo].
+	// Unfortunately we need a new context. See the note inside [moduleSchemas].
 	v := ctx.BuildFile(file)
 	if err := v.Err(); err != nil {
 		return nil, errors.Wrapf(err, token.NoPos, "invalid module file")
@@ -274,7 +253,7 @@ func ParseLegacy(modfile []byte, filename string) (*File, error) {
 //
 // The file name is used for error messages.
 func ParseNonStrict(modfile []byte, filename string) (*File, error) {
-	f, _, err := parse(modfile, filename, "")
+	f, err := parse(modfile, filename, "")
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +283,7 @@ func ParseLocal(data []byte, filename string, base *File) (*File, error) {
 	if base.Language != nil {
 		langVersion = base.Language.Version
 	}
-	local, _, err := parse(data, filename, langVersion)
+	local, err := parse(data, filename, langVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -427,26 +406,26 @@ func FixLegacy(modfile []byte, filename string) (*File, error) {
 // defaultLangVersion is non-empty, that version is used instead; this
 // supports parsing a local-module.cue file, which inherits its language
 // version from the accompanying module.cue file.
-func parse(modfile []byte, filename string, defaultLangVersion string) (file *File, actualSchemaVersion string, err error) {
-	// Unfortunately we need a new context. See the note inside [moduleSchemaDo].
+func parse(modfile []byte, filename string, defaultLangVersion string) (*File, error) {
+	// Unfortunately we need a new context. See the note inside [moduleSchemas].
 	ctx := cuecontext.New()
 	astFile, err := parseDataOnlyCUE(ctx, modfile, filename)
 	if err != nil {
-		return nil, "", errors.Wrapf(err, token.NoPos, "invalid module file syntax")
+		return nil, errors.Wrapf(err, token.NoPos, "invalid module file syntax")
 	}
 
 	v := ctx.BuildFile(astFile)
 	if err := v.Validate(cue.Concrete(true)); err != nil {
-		return nil, "", errors.Wrapf(err, token.NoPos, "invalid module file value")
+		return nil, errors.Wrapf(err, token.NoPos, "invalid module file value")
 	}
 	// First determine the declared version of the module file.
 	var base baseFileVersion
 	if err := v.Decode(&base); err != nil {
-		return nil, "", errors.Wrapf(err, token.NoPos, "cannot determine language version")
+		return nil, errors.Wrapf(err, token.NoPos, "cannot determine language version")
 	}
 	if base.Language.Version == "" {
 		if defaultLangVersion == "" {
-			return nil, "", ErrNoLanguageVersion
+			return nil, ErrNoLanguageVersion
 		}
 		// Inherit the language version from the accompanying module.cue
 		// file so that schema selection and #File validation (which both
@@ -454,77 +433,46 @@ func parse(modfile []byte, filename string, defaultLangVersion string) (file *Fi
 		base.Language.Version = defaultLangVersion
 		v = v.Unify(ctx.CompileString(fmt.Sprintf("language: version: %q", defaultLangVersion)))
 		if err := v.Validate(cue.Concrete(true)); err != nil {
-			return nil, "", errors.Wrapf(err, token.NoPos, "invalid module file value")
+			return nil, errors.Wrapf(err, token.NoPos, "invalid module file value")
 		}
 	}
 	if !semver.IsValid(base.Language.Version) {
-		return nil, "", fmt.Errorf("language version %q in module.cue is not valid semantic version", base.Language.Version)
+		return nil, fmt.Errorf("language version %q in module.cue is not valid semantic version", base.Language.Version)
 	}
 	if mv, lv := base.Language.Version, cueversion.LanguageVersion(); semver.Compare(mv, lv) > 0 {
-		return nil, "", fmt.Errorf("language version %q declared in module.cue is too new for current language version %q", mv, lv)
+		return nil, fmt.Errorf("language version %q declared in module.cue is too new for current language version %q", mv, lv)
 	}
-	type result struct {
-		file                *File
-		actualSchemaVersion string
+	// Now that we're happy we're within bounds, find the latest
+	// schema that applies to the declared version.
+	latest := ""
+	var latestSchema cue.Value
+	for vers, schema := range moduleSchemas() {
+		if semver.Compare(vers, base.Language.Version) > 0 {
+			continue
+		}
+		if latest == "" || semver.Compare(vers, latest) > 0 {
+			latest = vers
+			latestSchema = schema
+		}
 	}
-	r, err := moduleSchemaDo(func(schemas *schemaInfo) (result, error) {
-		// Now that we're happy we're within bounds, find the latest
-		// schema that applies to the declared version.
-		latest := ""
-		var latestSchema cue.Value
-		for vers, schema := range schemas.Versions {
-			if semver.Compare(vers, base.Language.Version) > 0 {
-				continue
-			}
-			if latest == "" || semver.Compare(vers, latest) > 0 {
-				latest = vers
-				latestSchema = schema
-			}
-		}
-		if latest == "" {
-			// The declared version is earlier than every schema.
-			return result{}, fmt.Errorf("cannot find schema suitable for reading module file with language version %q", base.Language.Version)
-		}
-		schema := latestSchema
-		v = v.Unify(lookup(schema, cue.Def("#File")))
-		if err := v.Validate(); err != nil {
-			return result{}, newCUEError(err)
-		}
-		if latest == "v0.0.0" {
-			// The chosen schema is the earliest schema which allowed
-			// all fields. We don't actually want a module.cue file with
-			// an old version to treat those fields as special, so don't try
-			// to decode into *File because that will do so.
-			// This mirrors the behavior of [ParseLegacy].
-			var f noDepsFile
-			if err := v.Decode(&f); err != nil {
-				return result{}, newCUEError(err)
-			}
-			return result{
-				file: &File{
-					Module: f.Module,
-				},
-				actualSchemaVersion: latest,
-			}, nil
-		}
-		var mf File
-		if err := v.Decode(&mf); err != nil {
-			return result{}, errors.Wrapf(err, token.NoPos, "internal error: cannot decode into modFile struct")
-		}
-		return result{
-			file:                &mf,
-			actualSchemaVersion: latest,
-		}, nil
-	})
-	if err != nil {
-		return nil, "", err
+	if latest == "" {
+		// The declared version is earlier than every schema.
+		return nil, fmt.Errorf("cannot find schema suitable for reading module file with language version %q", base.Language.Version)
+	}
+	v = v.Unify(lookup(latestSchema, cue.Def("#File")))
+	if err := v.Validate(); err != nil {
+		return nil, newCUEError(err)
+	}
+	var mf File
+	if err := v.Decode(&mf); err != nil {
+		return nil, errors.Wrapf(err, token.NoPos, "internal error: cannot decode into modFile struct")
 	}
 	// Note: the caller is responsible for calling [File.Init] or
 	// [File.InitNonStrict] on the returned file. This allows
 	// [ParseLocal] to defer initialization until it has merged in the
 	// identity (including the module path) of the accompanying module.cue
 	// file, which a local-module.cue file does not declare itself.
-	return r.file, r.actualSchemaVersion, nil
+	return &mf, nil
 }
 
 // ErrNoLanguageVersion is returned by [Parse] and [ParseNonStrict]

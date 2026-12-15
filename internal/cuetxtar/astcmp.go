@@ -127,7 +127,9 @@ func (c *cmpCtx) astCmp(path cue.Path, expr ast.Expr, val cue.Value) error {
 	case *ast.ParenExpr:
 		return c.astCmp(path, e.X, val)
 	case *ast.BottomLit:
-		if val.Err() == nil && val.Kind() != cue.BottomKind {
+		// Kind is BottomKind for any non-concrete value, such as int, so
+		// it does not tell an error apart.
+		if val.Err() == nil && checkIsErr(val) != nil {
 			return pathErr(path, "_|_: expected error, got %v", val)
 		}
 		return nil
@@ -474,18 +476,17 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			return pathErr(path, "value has embedded %v but expected struct has no embedded expression",
 				scalar)
 		}
-		// Reject when val itself is a leaf error (BaseValue=*adt.Bottom
-		// with no surviving child arcs). An expected struct without an
-		// embedded _|_ is asserting a struct shape; matching it against
-		// a leaf-erroneous value would silently pass when the expected
-		// field set is empty (Fields() yields nothing on a Bottom). A
-		// struct-shaped value that carries errored descendants but
-		// retains its arcs falls through here — the field loop below
-		// finds the error at the child path. The lenient hasEmbedBottom
-		// path is the explicit way to opt into accepting an error here.
+	}
+	// Reject a value which is itself an error, including an incomplete one,
+	// even when it keeps its arcs, as with an unsatisfied struct validator:
+	// an expected struct without an embedded _|_ asserts a struct, not an
+	// error. An error which is only a descendant's, marked as a child error,
+	// is left to the field loop below, which finds it at the child's path,
+	// unless the descendant is another node's, as with a reference to a
+	// structural cycle, which holds the error without the fields.
+	if !hasEmbedBottom {
 		if vx := val.Core().V; vx != nil {
-			deref := vx.DerefValue()
-			if b, ok := deref.BaseValue.(*adt.Bottom); ok && len(deref.Arcs) == 0 {
+			if b := vx.Bottom(); b != nil && !(b.ChildError && b.Node == vx.DerefValue()) {
 				return pathErr(path, "value is an error (%v) but expected struct has no embedded _|_; use {_|_, ...} to assert error", b.Err)
 			}
 		}

@@ -105,6 +105,14 @@ ordering, let-binding substitution, comment presence) are ignored.  Error
 *message text* is ignored; error *kind* and *code* are compared.  An `int`
 and a `float` are different values, so `1` does not match `1.0`.
 
+An expected `_|_` matches any error, incomplete or not, but not a
+non-concrete value such as `int`, and an error matches nothing else. This
+holds for a struct which is itself an error but keeps its fields, as with an
+unsatisfied `struct.MinFields`: write it as `_|_ @test(err, code=incomplete)`,
+or as `{_|_, @test(err, ...), ...}`, whose other fields are then not
+compared. A struct whose only errors are in its fields matches a struct
+literal which asserts those errors on the fields.
+
 #### Pattern and element constraints
 
 A struct literal listing pattern constraints, such as `{[string]: int}`,

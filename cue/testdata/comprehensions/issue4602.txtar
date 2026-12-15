@@ -154,7 +154,7 @@ cycles: {
 	}
 	mutual: {
 		a: {for k, v in b if k != "y" {"a\(k)": v}}        @test(err, code=incomplete) @test(eq:todo, {ax: 1}, hint="open question: each iteration only adds fields, so this is the smallest answer; or should two structs iterating over each other be incomplete in either order?")
-		b: {x: 1, for k, v in a if k != "ax" {"b\(k)": v}} @test(err, code=incomplete, contains="cannot range over a", incorrect) @test(eq, {x: 1})
+		b: {x: 1, for k, v in a if k != "ax" {"b\(k)": v}} @test(err, code=incomplete, contains="cannot range over a", incorrect) @test(eq:todo, {x: 1})
 	}
 
 	// The same cycles give another result with the fields in another order,

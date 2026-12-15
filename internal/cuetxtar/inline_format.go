@@ -69,21 +69,21 @@ func (w *eqWriter) makeSafeVal(v adt.Value) cue.Value {
 	return value.Make(w.opCtx, v)
 }
 
-// eqFillAttr builds an @test(eq, <value>[, at=<atStr>]) attribute for fill/force-update.
-func (r *inlineRunner) eqFillAttr(v cue.Value, atStr string, pa parsedTestAttr) string {
+// eqFillAttr builds an @test(eq, <value>[, at=<pa.at>]) attribute for fill/force-update.
+func (r *inlineRunner) eqFillAttr(v cue.Value, pa parsedTestAttr) string {
 	if r.isError(v) {
 		return "@test(err)"
 	}
-	return r.eqFillAttrStr(r.formatValue(v, pa.srcFileName, pa.baseLine), atStr, pa)
+	return r.eqFillAttrStr(r.formatValue(v, pa.srcFileName, pa.baseLine), pa)
 }
 
-// eqFillAttrStr builds @test(eq, <exprStr>[, at=<atStr>]).
+// eqFillAttrStr builds @test(eq, <exprStr>[, at=<pa.at>]).
 // For multi-line expressions, if the compact single-line form is < 20 chars it
 // is used directly; otherwise lines after the first are re-indented using the
 // leading whitespace of the source line containing the @test attribute (the
 // same offset trick as formatDebugAttr, but without an extra tab because
 // format.Node already carries one tab of relative indentation).
-func (r *inlineRunner) eqFillAttrStr(exprStr, atStr string, pa parsedTestAttr) string {
+func (r *inlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
 	if strings.Contains(exprStr, "\n") {
 		if compact := compactCUEExpr(exprStr); len(compact) < 20 {
 			exprStr = compact
@@ -103,8 +103,8 @@ func (r *inlineRunner) eqFillAttrStr(exprStr, atStr string, pa parsedTestAttr) s
 			exprStr = strings.Join(lines, "\n")
 		}
 	}
-	if atStr != "" {
-		return fmt.Sprintf("@test(eq, %s, at=%s)", exprStr, atStr)
+	if pa.at != "" {
+		return fmt.Sprintf("@test(eq, %s, at=%s)", exprStr, pa.at)
 	}
 	return fmt.Sprintf("@test(eq, %s)", exprStr)
 }
@@ -571,54 +571,13 @@ func stripComments(node ast.Node) {
 	}, nil)
 }
 
-// eqBodySupportedDirectives lists the @test directive names that are
-// intentionally processed by astCmp when they appear inside an @test(eq, ...)
-// body (as field-level attributes or struct-level decl attributes).
-// Any other directive has no effect there.
-var eqBodySupportedDirectives = map[string]bool{
-	"final":      true, // field-level and struct-level: resolve default before comparing
-	"ignore":     true, // field-level: skip eq descent; field need not exist
-	"err":        true, // field-level: check that value is an error
-	"shareID":    true, // field-level: sharing assertion (handled by extractShareIDsFromEqExpr)
-	"checkOrder": true, // struct-level decl: require fields in declaration order
-}
-
-// reportEqBodyTestAttrs walks the expected expression of an @test(eq, ...)
-// body and reports any @test field attributes that have no effect there.
-// Directives listed in eqBodySupportedDirectives are intentionally processed
-// by astCmp and are excluded from the error.
-func reportEqBodyTestAttrs(t testing.TB, path cue.Path, expr ast.Node) {
-	t.Helper()
-	ast.Walk(expr, func(n ast.Node) bool {
-		f, ok := n.(*ast.Field)
-		if !ok {
-			return true
-		}
-		for _, a := range f.Attrs {
-			k, _ := a.Split()
-			if k != "test" {
-				continue
-			}
-			pa, err := parseTestAttr(a)
-			if err != nil {
-				continue
-			}
-			if eqBodySupportedDirectives[pa.directive] {
-				continue
-			}
-			t.Errorf("path %s: @test(%s) in @test(eq, ...) body has no effect; place it as a field attribute on the actual value", path, pa.directive)
-		}
-		return true
-	}, nil)
-}
-
 // runDebugCheckInline checks the debug printer output of val against the
 // expected string in the @test(debugCheck, "...") attribute.
 // When CUE_UPDATE modes are active, enqueues a write-back.
 func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	name := pa.raw.Fields[0].Value() // preserves any :vN version suffix
-	if len(pa.raw.Fields) < 2 {
+	if pa.arg == nil {
 		// Empty @test(debugCheck) — fill placeholder. A :todo directive states
 		// an output the evaluator does not produce yet, so never fill it in.
 		if cuetest.UpdateOrDiffGoldenFiles() && !pa.isTodo {
@@ -627,7 +586,7 @@ func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 		}
 		return
 	}
-	expected := pa.raw.Fields[1].Value()
+	expected := pa.arg.Value()
 	actual := r.debugPrinterOutput(val)
 	match := normalizeLines(actual) == normalizeLines(expected)
 	// @test(debugCheck:todo, "...") — expected-to-fail form, as for eq and
@@ -661,14 +620,14 @@ func (r *inlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue
 	t.Helper()
 	name := pa.raw.Fields[0].Value() // preserves any :vN version suffix
 	actual := r.debugPrinterOutput(val)
-	if len(pa.raw.Fields) < 2 {
+	if pa.arg == nil {
 		// Empty @test(debug) — fill placeholder.
 		if cuetest.UpdateOrDiffGoldenFiles() {
 			r.enqueueInlineFill(pa, r.formatDebugAttr(name, actual, pa))
 		}
 		return
 	}
-	expected := pa.raw.Fields[1].Value()
+	expected := pa.arg.Value()
 	match := normalizeLines(actual) == normalizeLines(expected)
 	if match {
 		return

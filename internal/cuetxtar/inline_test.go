@@ -721,14 +721,123 @@ func TestHintFlag(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown flag rejected for skip and todo", func(t *testing.T) {
+	t.Run("unknown flag rejected for skip, todo, permute and shareID", func(t *testing.T) {
 		for _, src := range []string{
 			`x: 1 @test(skip, reason="x")`,
 			`x: 1 @test(todo, reason="x")`,
+			`x: 1 @test(permute, cnt=2)`,
+			`x: 1 @test(shareID=A, why="x")`,
 		} {
 			_, err := parseAttr(src)
 			if err == nil || !strings.Contains(err.Error(), "unknown flag") {
 				t.Errorf("%s: expected unknown flag error, got: %v", src, err)
+			}
+		}
+	})
+
+	t.Run("unexpected positional arguments rejected", func(t *testing.T) {
+		for _, src := range []string{
+			`x: 1 @test(err, cycle)`,
+			`x: 1 @test(err, =incomplete)`,
+			`x: 1 @test(eq, 1, 2)`,
+			`x: 1 @test(eq, {a: 1 @test(err, cycle)})`,
+			`x: 1 @test(eq:todo, {a: 1 @test(err, cycle)})`,
+			`x: 1 @test(eq, {@test(err, cycle)})`,
+			`x: 1 @test(closed, true)`,
+			`x: 1 @test(allows, a, b)`,
+			`x: 1 @test(eq, incorrect, 1, 2)`,
+			`x: 1 @test(permute, count=2, x)`,
+			`x: 1 @test(shareID=A, x)`,
+		} {
+			_, err := parseAttr(src)
+			if err == nil || !strings.Contains(err.Error(), "unexpected argument") {
+				t.Errorf("%s: expected unexpected argument error, got: %v", src, err)
+			}
+		}
+	})
+
+	t.Run("unknown directive and unparsable eq body rejected", func(t *testing.T) {
+		for _, tc := range []struct{ src, want string }{
+			{`x: 1 @test(foo)`, "unknown @test directive"},
+			{`x: 1 @test(eq:todo, {a: 1 b: 2})`, "cannot parse expected expression"},
+			{`x: 1 @test(eq, {a: 1 @test(foo)})`, "unknown @test directive"},
+		} {
+			_, err := parseAttr(tc.src)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%s: got error %v, want %q", tc.src, err, tc.want)
+			}
+		}
+	})
+
+	t.Run("value is the argument parseTestAttr classified", func(t *testing.T) {
+		for _, tc := range []struct{ src, want string }{
+			{`x: 1 @test(eq, incorrect, 1)`, "1"},
+			{`x: 1 @test(eq, skip:v3, 1)`, "1"},
+			{`x: 1 @test(eq, at=a, {})`, "{}"},
+			{`x: 1 @test(debugCheck, hint="h")`, ""},
+		} {
+			pa, err := parseAttr(tc.src)
+			if err != nil {
+				t.Fatalf("%s: %v", tc.src, err)
+			}
+			got := ""
+			if pa.arg != nil {
+				got = strings.TrimSpace(pa.arg.Text())
+			}
+			if got != tc.want {
+				t.Errorf("%s: got value %q, want %q", tc.src, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("eq body attribute without effect rejected", func(t *testing.T) {
+		for _, tc := range []struct {
+			src     string
+			wantErr bool
+		}{
+			{`x: 1 @test(eq, {a: 1 @test(kind=int)})`, true},
+			{`x: 1 @test(eq:todo, {a: 1 @test(kind=int)})`, true},
+			{`x: 1 @test(eq, {a: 1, @test(kind=struct)})`, true},
+			{`x: 1 @test(eq, {a: 1 @test(checkOrder)})`, true},
+			{`x: 1 @test(eq, {a: 1, @test(ignore)})`, true},
+			{`x: 1 @test(eq, {a: 1 @test(final), @test(checkOrder)})`, false},
+			{`x: 1 @test(eq, {a: 1 @test(ignore), @test(final), @test(err, any)})`, false},
+		} {
+			_, err := parseAttr(tc.src)
+			if got := err != nil && strings.Contains(err.Error(), "has no effect"); got != tc.wantErr {
+				t.Errorf("%s: got error %v, want no-effect error: %v", tc.src, err, tc.wantErr)
+			}
+		}
+	})
+
+	t.Run("documented positional arguments accepted", func(t *testing.T) {
+		for _, src := range []string{
+			`x: 1 @test(eq, 1, incorrect)`,
+			`x: 1 @test(err, any, code=eval, incorrect)`,
+			`x: 1 @test(err, code=eval,)`,
+			`x: 1 @test(allows=false, a)`,
+			`x: 1 @test(debugCheck, "(int){ 1 }")`,
+		} {
+			if _, err := parseAttr(src); err != nil {
+				t.Errorf("%s: unexpected error: %v", src, err)
+			}
+		}
+	})
+
+	t.Run("quoted flag is a value", func(t *testing.T) {
+		for _, tc := range []struct {
+			src     string
+			wantErr bool
+		}{
+			{`x: "incorrect" @test(eq, "incorrect")`, false},
+			{`x: "x" @test(eq, "x", "incorrect")`, true},
+		} {
+			pa, err := parseAttr(tc.src)
+			if pa.isIncorrect {
+				t.Errorf("%s: quoted string parsed as the incorrect flag", tc.src)
+			}
+			if (err != nil) != tc.wantErr {
+				t.Errorf("%s: got error %v, want error: %v", tc.src, err, tc.wantErr)
 			}
 		}
 	})

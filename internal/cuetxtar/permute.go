@@ -27,7 +27,6 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/cuetest"
 	"golang.org/x/sync/errgroup"
@@ -89,7 +88,7 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 				g.fields = append(g.fields, fieldName)
 				// The count= option may be on any field of the group, such
 				// as the last of several declarations of one field.
-				if !hasPermuteCount(g.permutePA) && hasPermuteCount(pa) {
+				if g.permutePA.count == nil && pa.count != nil {
 					g.permutePA = pa
 				}
 			} else {
@@ -112,41 +111,20 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 	}
 }
 
-// hasPermuteCount reports whether a permute directive has a count= option.
-func hasPermuteCount(pa parsedTestAttr) bool {
-	return slices.ContainsFunc(pa.raw.Fields[1:], func(kv internal.KeyValue) bool { return kv.Key() == "count" })
-}
-
 // checkPermuteCount verifies or auto-updates the count= option inside a
 // @test(permute, count=N) directive after all permutations for a group have
 // run. Under CUE_UPDATE modes the count is filled or replaced with the actual
 // value.
 func (r *inlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedTestAttr, actualCount int) {
 	t.Helper()
-	// Find the count= option.
-	countVal := ""
-	hasCount := false
-	for _, f := range pa.raw.Fields[1:] {
-		if f.Key() == "count" {
-			hasCount = true
-			countVal = f.Value()
-			break
-		}
-	}
-	if !hasCount {
-		// No count= option yet — add it when updating.
+	if pa.count == nil || pa.count.Value() == "" {
+		// No count= option yet, or an empty placeholder: fill it in when updating.
 		if cuetest.UpdateOrDiffGoldenFiles() {
 			r.enqueueInlineFill(pa, buildPermuteAttr(pa, actualCount))
 		}
 		return
 	}
-	if countVal == "" {
-		// Empty count= placeholder — fill with actual count.
-		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, buildPermuteAttr(pa, actualCount))
-		}
-		return
-	}
+	countVal := pa.count.Value()
 	expected, err := strconv.Atoi(countVal)
 	if err != nil {
 		t.Errorf("path %s: @test(permute, count=%q): cannot parse as integer", path, countVal)

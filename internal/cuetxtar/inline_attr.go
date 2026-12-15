@@ -53,6 +53,23 @@ type parsedTestAttr struct {
 	// raw is the parsed internal.Attr for accessing remaining arguments.
 	raw *internal.Attr
 
+	// arg is the positional value of eq, allows, debugCheck, and debug:
+	// the expected value or the selector. Nil if there is none.
+	arg *internal.KeyValue
+
+	// eqExpr is arg parsed as an expression, for eq.
+	eqExpr ast.Expr
+
+	// at is the value of at=, for eq, err, and shareID.
+	at string
+
+	// count is the count= option of permute. Nil if there is none.
+	count *internal.KeyValue
+
+	// hasSkip marks an eq directive carrying a skip or skip:<version>
+	// positional argument, recording a known discrepancy.
+	hasSkip bool
+
 	// For "err" directives, parsed sub-options are stored here.
 	errArgs *errArgs
 
@@ -146,6 +163,11 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 		}
 	}
 
+	spec, ok := directiveSpecs[result.directive]
+	if !ok {
+		return result, fmt.Errorf("unknown @test directive %q", result.directive)
+	}
+
 	// Parse directive-specific sub-options.
 	switch result.directive {
 	case "err":
@@ -156,49 +178,125 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 		result.errArgs = &ea
 	}
 
-	// Extract universal flags and reject unknown key= flags.
-	// Positional args (kv.Key() == "") are accepted by directives as needed.
-	// Directives with their own flag parsers (err, shareID, permute) are
-	// responsible for validating their own flags.
-	for _, kv := range attr.Fields[1:] {
-		switch kv.Key() {
-		case "hint":
+	// Classify the remaining arguments, rejecting any which the directive
+	// does not take.
+	for i := 1; i < len(attr.Fields); i++ {
+		kv := &attr.Fields[i]
+		switch key := kv.Key(); {
+		case key == "hint":
 			result.hint = kv.Value()
-		case "p":
+		case key == "p":
 			// p= is a universal priority flag (e.g. p=1 on err:todo).
 			result.todoPriority = kv.Value()
-		case "":
-			// Positional arg — check for universal flags.
-			if kv.Value() == "incorrect" {
+		case key == "at" && spec.at:
+			result.at = kv.Value()
+		case key == "why" && spec.why:
+			result.why = kv.Value()
+		case key == "":
+			// Flags are bare words; a quoted "incorrect" is a value.
+			switch v := strings.TrimSpace(kv.Text()); {
+			case v == "incorrect":
 				result.isIncorrect = true
-			}
-		case "at":
-			// at= is accepted by eq, err, and shareID; each validates it
-			// in its own handler.
-			switch result.directive {
-			case "eq", "err", "shareID":
-				// Validated in their respective handlers.
+			case v == "":
+				// An empty argument after a trailing comma.
+			case spec.skip && (v == "skip" || strings.HasPrefix(v, "skip:")):
+				result.hasSkip = true
+			case spec.arg && result.arg == nil:
+				result.arg = kv
+			case spec.ownArgs:
+				// Validated by parseErrArgs.
 			default:
-				return result, fmt.Errorf("@test(%s): unknown flag %q", result.directive, kv.Key())
+				return result, fmt.Errorf("@test(%s): unexpected argument %q", result.directive, v)
 			}
-		case "why":
-			switch result.directive {
-			case "skip", "todo":
-				result.why = kv.Value()
-			default:
-				return result, fmt.Errorf("@test(%s): unknown flag %q", result.directive, kv.Key())
+		case key == "count" && spec.count:
+			if result.count == nil {
+				result.count = kv
 			}
-		default:
-			switch result.directive {
-			case "err", "shareID", "permute":
-				// These directives parse their own flags elsewhere.
-			default:
-				return result, fmt.Errorf("@test(%s): unknown flag %q", result.directive, kv.Key())
-			}
+		case !spec.ownArgs:
+			return result, fmt.Errorf("@test(%s): unknown flag %q", result.directive, key)
 		}
 	}
-
+	if result.directive == "eq" && result.arg != nil {
+		expr, err := parseEqBody(result.arg.Text())
+		if err != nil {
+			return result, err
+		}
+		result.eqExpr = expr
+	}
 	return result, nil
+}
+
+// directiveSpec describes the arguments which a @test directive takes,
+// besides the universal hint=, p=, and incorrect.
+type directiveSpec struct {
+	arg      bool // one positional argument: expected value or selector
+	at       bool // at=
+	why      bool // why=
+	count    bool // count=
+	skip     bool // skip or skip:<version> positional
+	ownArgs  bool // other arguments are validated by parseErrArgs
+	eqField  bool // allowed on a field within an @test(eq, ...) body
+	eqDecl   bool // allowed as a declaration within an @test(eq, ...) body
+	topLevel bool // has an effect outside an @test(eq, ...) body
+}
+
+var directiveSpecs = map[string]directiveSpec{
+	"":           {topLevel: true},                                                // @test() placeholder, run as eq
+	"eq":         {topLevel: true, eqDecl: true, arg: true, at: true, skip: true}, // an update writes a struct's own @test(eq) back with it
+	"err":        {topLevel: true, eqField: true, eqDecl: true, at: true, ownArgs: true},
+	"kind":       {topLevel: true},
+	"closed":     {topLevel: true},
+	"allows":     {topLevel: true, arg: true},
+	"debugCheck": {topLevel: true, arg: true},
+	"debug":      {topLevel: true, arg: true},
+	"skip":       {topLevel: true, why: true},
+	"todo":       {topLevel: true, why: true},
+	"permute":    {topLevel: true, count: true},
+	"shareID":    {topLevel: true, eqField: true, eqDecl: true, at: true},
+	"desc":       {topLevel: true},
+	"final":      {eqField: true, eqDecl: true},
+	"ignore":     {eqField: true},
+	"checkOrder": {eqDecl: true},
+}
+
+// parseEqBody parses the expected value of an @test(eq, ...). It reports an
+// error for the first @test attribute within it which fails to parse, or
+// whose directive has no effect as a field or declaration attribute there,
+// so that it belongs to the enclosing attribute and no todo marker can
+// hide it.
+func parseEqBody(body string) (ast.Expr, error) {
+	expr, err := parser.ParseExpr("@test(eq)", body)
+	if err != nil {
+		return nil, fmt.Errorf("@test(eq, ...): cannot parse expected expression: %v", err)
+	}
+	if !strings.Contains(body, "@test(") {
+		return expr, nil
+	}
+	fieldAttrs := make(map[*ast.Attribute]bool)
+	ast.Walk(expr, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.Field:
+			for _, a := range n.Attrs {
+				fieldAttrs[a] = true
+			}
+		case *ast.Attribute:
+			if err != nil || n.Name() != "test" {
+				break
+			}
+			pa, perr := parseTestAttr(n)
+			spec := directiveSpecs[pa.directive]
+			switch {
+			case perr != nil:
+				err = fmt.Errorf("%s in @test(eq, ...) body: %w", n.Text, perr)
+			case fieldAttrs[n] && !spec.eqField:
+				err = fmt.Errorf("@test(%s) on a field of an @test(eq, ...) body has no effect", pa.directive)
+			case !fieldAttrs[n] && !spec.eqDecl:
+				err = fmt.Errorf("@test(%s) as a declaration of an @test(eq, ...) body has no effect", pa.directive)
+			}
+		}
+		return err == nil
+	}, nil)
+	return expr, err
 }
 
 // logHint logs hint as an additional note following a test failure.
@@ -257,6 +355,9 @@ type attrExtractor struct {
 func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, isDeclAttr, fileLevel bool, baseLine int) {
 	ex.visited[a] = true
 	pa, err := parseTestAttr(a)
+	if err == nil && !directiveSpecs[pa.directive].topLevel {
+		err = fmt.Errorf("@test(%s) has an effect only within an @test(eq, ...) body", pa.directive)
+	}
 	if err != nil {
 		ex.records = append(ex.records, attrRecord{
 			path:       path,
@@ -455,10 +556,8 @@ func directiveKey(pa parsedTestAttr) string {
 	if pa.directive == "allows" {
 		key += "\x01" + allowsSelector(pa)
 	}
-	for i := 1; i < len(pa.raw.Fields); i++ {
-		if kv := pa.raw.Fields[i]; kv.Key() == "at" {
-			return key + "\x00" + kv.Value()
-		}
+	if pa.at != "" {
+		return key + "\x00" + pa.at
 	}
 	return key
 }
@@ -467,12 +566,10 @@ func directiveKey(pa parsedTestAttr) string {
 // its first positional argument after the directive itself, or "" if there
 // is none.
 func allowsSelector(pa parsedTestAttr) string {
-	for i := 1; i < len(pa.raw.Fields); i++ {
-		if kv := pa.raw.Fields[i]; kv.Key() == "" {
-			return kv.RawValue()
-		}
+	if pa.arg == nil {
+		return ""
 	}
-	return ""
+	return pa.arg.RawValue()
 }
 
 // parseAtPath parses an at= selector string into a cue.Path.
@@ -563,22 +660,14 @@ func atPkgQualifier(q string) (string, error) {
 }
 
 // applyShareIDAt applies the at= field from a @test(shareID=...) attribute
-// to base. For integer at=N it appends a list index; for a non-integer at=sel
-// it parses sel as a CUE path and appends its selectors. Returns base
-// unchanged if no at= is present or if the at= value cannot be parsed.
+// to base, appending the selectors of its path. Returns base unchanged if no
+// at= is present or if the at= value cannot be parsed.
 func applyShareIDAt(base cue.Path, pa parsedTestAttr) cue.Path {
-	for _, kv := range pa.raw.Fields[1:] {
-		if kv.Key() != "at" {
-			continue
-		}
-		val := kv.Value()
-		if n, err := strconv.Atoi(val); err == nil {
-			return base.Append(cue.Index(n))
-		}
-		if p, err := parseAtPath(val); err == nil {
-			return base.Append(p.Selectors()...)
-		}
-		break
+	if pa.at == "" {
+		return base
+	}
+	if p, err := parseAtPath(pa.at); err == nil {
+		return base.Append(p.Selectors()...)
 	}
 	return base
 }

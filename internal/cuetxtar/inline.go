@@ -48,10 +48,8 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 	cueerrors "cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/load"
-	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/stats"
 	"cuelang.org/go/cue/token"
-	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/cuetdtest"
@@ -848,28 +846,16 @@ func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 
-	// Extract at= and the expected-value expression from extra fields.
-	// Both may appear in any order; at= is named, expression is unnamed.
-	var atStr, exprStr string
-	for _, kv := range pa.raw.Fields[1:] {
-		switch {
-		case kv.Key() == "at" && atStr == "":
-			atStr = kv.Value()
-		case kv.Key() == "" && exprStr == "":
-			exprStr = kv.Text()
-		}
-	}
-
 	// Navigate val to the at= sub-path if specified.
-	if atStr != "" {
-		atPath, err := parseAtPath(atStr)
+	if pa.at != "" {
+		atPath, err := parseAtPath(pa.at)
 		if err != nil {
-			t.Errorf("path %s: @test(eq, at=%s): invalid path: %v", path, atStr, err)
+			t.Errorf("path %s: @test(eq, at=%s): invalid path: %v", path, pa.at, err)
 			return
 		}
 		sub := val.LookupPath(atPath)
 		if !sub.Exists() {
-			t.Errorf("path %s: @test(eq, at=%s): sub-path not found", path, atStr)
+			t.Errorf("path %s: @test(eq, at=%s): sub-path not found", path, pa.at)
 			return
 		}
 		path = path.Append(atPath.Selectors()...)
@@ -884,21 +870,16 @@ func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	// already inspects) rather than in test output that would risk being
 	// mistaken for a failure.
 	if pa.isTodo {
-		if exprStr == "" {
-			return
-		}
-		expr, err := parser.ParseExpr("@test(eq:todo)", exprStr)
-		if err != nil {
-			t.Logf("path %s: @test(eq:todo, ...): cannot parse expected expression: %v", path, err)
+		if pa.eqExpr == nil {
 			return
 		}
 		ctx := &cmpCtx{
 			baseLine:    pa.baseLine,
 			experiments: pa.experimentPrefix(),
 		}
-		cmpErr := ctx.astCmp(cue.Path{}, expr, val)
+		cmpErr := ctx.astCmp(cue.Path{}, pa.eqExpr, val)
 		if cmpErr == nil {
-			t.Logf("WARNING: path %s: TODO eq:todo now passes — consider upgrading to @test(eq, %s)", path, exprStr)
+			t.Logf("WARNING: path %s: TODO eq:todo now passes — consider upgrading to @test(eq, %s)", path, pa.arg.Text())
 			if cuetest.UpdateOrDiffGoldenFiles() {
 				r.enqueueTodoPromote(pa, path)
 			}
@@ -916,26 +897,13 @@ func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 		}
 		return
 	}
-	if exprStr == "" {
+	if pa.eqExpr == nil {
 		// Empty @test(eq) or @test(eq, at=N) — fill placeholder.
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, r.eqFillAttr(val, atStr, pa))
+			r.enqueueInlineFill(pa, r.eqFillAttr(val, pa))
 		}
 		return
 	}
-	expr, err := parser.ParseExpr("@test(eq)", exprStr)
-	if err != nil {
-		t.Errorf("path %s: @test(eq, ...): cannot parse expected expression: %v", path, err)
-		return
-	}
-
-	// Detect any @test(...) field attributes inside the eq body — they have no
-	// effect there and are almost certainly misplaced.
-	reportEqBodyTestAttrs(t, path, expr)
-
-	// Detect stale-skip: an existing skip:<ver> positional arg on this attr
-	// marks a known discrepancy recorded by a prior manual annotation.
-	_, hasSkip := attrHasSkip(pa.raw)
 
 	ctx := &cmpCtx{
 		baseLine: pa.baseLine,
@@ -944,13 +912,13 @@ func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 		},
 		experiments: pa.experimentPrefix(),
 	}
-	cmpErr := ctx.astCmp(cue.Path{}, expr, val)
+	cmpErr := ctx.astCmp(cue.Path{}, pa.eqExpr, val)
 	if cmpErr == nil {
 		// Assertion passes via AST comparison.
-		if hasSkip && cuetest.UpdateOrDiffGoldenFiles() {
+		if pa.hasSkip && cuetest.UpdateOrDiffGoldenFiles() {
 			// Stale-skip cleanup: the assertion now passes; strip the skip,
 			// restoring @test(eq, <expr>[, at=<sel>]).
-			r.enqueueInlineFill(pa, r.eqFillAttrStr(exprStr, atStr, pa))
+			r.enqueueInlineFill(pa, r.eqFillAttrStr(pa.arg.Text(), pa))
 		}
 		return
 	}
@@ -958,11 +926,11 @@ func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	// Comparison failed — genuine mismatch.
 	if cuetest.ForceUpdateGoldenFiles() {
 		// CUE_UPDATE=force: overwrite the assertion with the actual value.
-		r.enqueueInlineFill(pa, r.eqFillAttr(val, atStr, pa))
+		r.enqueueInlineFill(pa, r.eqFillAttr(val, pa))
 		return
 	}
 	// Report the failure (unless already annotated with a skip).
-	if !hasSkip {
+	if !pa.hasSkip {
 		t.Errorf("path %s: %v", path, cmpErr)
 		logHint(t, pa.hint)
 	}
@@ -1104,22 +1072,6 @@ func (r *inlineRunner) runAllowsAssertion(t testing.TB, path cue.Path, val cue.V
 		t.Errorf("path %s: @test(allows, %s): got Allows=%v, want %v", path, rawSel, got, expected)
 		logHint(t, pa.hint)
 	}
-}
-
-// attrHasSkip reports whether the raw attribute body contains a skip:<ver> arg
-// at position 2 or later.  Returns the version string (e.g. "v3") and true
-// when a skip arg is found; returns "", false otherwise.
-func attrHasSkip(raw *internal.Attr) (ver string, ok bool) {
-	for i := 2; i < len(raw.Fields); i++ {
-		text := raw.Fields[i].Text()
-		if text == "skip" {
-			return "", true
-		}
-		if strings.HasPrefix(text, "skip:") {
-			return text[5:], true
-		}
-	}
-	return "", false
 }
 
 // promoteTodoAttr returns the replacement text for a @test(dir:todo, ...)

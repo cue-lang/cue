@@ -7,7 +7,7 @@ t: {
 }
 ti: t & {c: int}   @test(eq, {
 	c: int
-	d: _|_ @test(err, code=incomplete, contains="non-concrete value number in operand to *", pos=[5:5 4:5 7:13])
+	d: _|_ @test(err, code=incomplete, contains="non-concrete value int in operand to *", pos=[-2:5, -3:5, 0:13])
 })
 -- out/errors.txt --
 [incomplete] t.d: non-concrete value number in operand to *:

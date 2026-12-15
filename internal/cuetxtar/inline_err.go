@@ -244,9 +244,13 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 		case kv.Key() == "p":
 			// p= is a universal priority flag handled at the parsedTestAttr level; skip here.
 		case kv.Key() == "":
-			// Positional arg (e.g. "any"); already handled above.
-			if v := strings.TrimSpace(kv.Value()); strings.HasPrefix(v, "suberr(") {
+			// "any" is handled above, and "incorrect" by parseTestAttr.
+			switch v := strings.TrimSpace(kv.Text()); {
+			case v == "incorrect", v == "":
+			case strings.HasPrefix(v, "suberr("):
 				return ea, fmt.Errorf("@test(err): %q looks like suberr=(...) with missing '='; use suberr=(...)", v)
+			default:
+				return ea, fmt.Errorf("@test(err): unexpected argument %q", v)
 			}
 		default:
 			return ea, fmt.Errorf("@test(err): unknown flag %q", kv.Key())

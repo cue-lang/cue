@@ -313,20 +313,21 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			// Look for @test directives; ignore other attributes.
 			if k, _ := d.Split(); k == "test" {
 				pa, err := parseTestAttr(d)
-				if err == nil {
-					switch pa.directive {
-					case "checkOrder":
-						checkOrder = true
-					case "final":
-						allFinal = true
-					case "err":
-						// Top-level @test(err, ...) refers to the error
-						// carried by the struct's BaseValue (paired with an
-						// embedded _|_ on the same struct).
-						ea := cmp.Or(pa.errArgs, &errArgs{})
-						ea.srcAttrText = d.Text
-						embedErrChecks = append(embedErrChecks, ea)
-					}
+				if err != nil {
+					return pathErr(path, "%v", err)
+				}
+				switch pa.directive {
+				case "checkOrder":
+					checkOrder = true
+				case "final":
+					allFinal = true
+				case "err":
+					// Top-level @test(err, ...) refers to the error
+					// carried by the struct's BaseValue (paired with an
+					// embedded _|_ on the same struct).
+					ea := cmp.Or(pa.errArgs, &errArgs{})
+					ea.srcAttrText = d.Text
+					embedErrChecks = append(embedErrChecks, ea)
 				}
 			}
 		case *ast.LetClause:
@@ -342,28 +343,29 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			for _, a := range d.Attrs {
 				if k, _ := a.Split(); k == "test" {
 					pa, err := parseTestAttr(a)
-					if err == nil {
-						switch pa.directive {
-						case "final":
-							isFinal = true
-						case "ignore":
-							isIgnore = true
-						case "err":
-							ea := cmp.Or(pa.errArgs, &errArgs{}) // bare @test(err) → empty errArgs
-							ea.srcAttrText = a.Text
-							errCks = append(errCks, ea)
-						case "shareID":
-							// The first field with a given shareID name runs the eq check
-							// normally so every value-expr pair is checked at least once.
-							// Subsequent fields with the same shareID name skip the eq
-							// check; sharing is verified separately by runShareIDChecks.
-							if len(pa.raw.Fields) > 0 {
-								name := pa.raw.Fields[0].Value()
-								if seenShareIDs[name] {
-									isIgnore = true
-								} else {
-									seenShareIDs[name] = true
-								}
+					if err != nil {
+						return pathErr(path, "%v", err)
+					}
+					switch pa.directive {
+					case "final":
+						isFinal = true
+					case "ignore":
+						isIgnore = true
+					case "err":
+						ea := cmp.Or(pa.errArgs, &errArgs{}) // bare @test(err) → empty errArgs
+						ea.srcAttrText = a.Text
+						errCks = append(errCks, ea)
+					case "shareID":
+						// The first field with a given shareID name runs the eq check
+						// normally so every value-expr pair is checked at least once.
+						// Subsequent fields with the same shareID name skip the eq
+						// check; sharing is verified separately by runShareIDChecks.
+						if len(pa.raw.Fields) > 0 {
+							name := pa.raw.Fields[0].Value()
+							if seenShareIDs[name] {
+								isIgnore = true
+							} else {
+								seenShareIDs[name] = true
 							}
 						}
 					}

@@ -21,12 +21,10 @@ package cuetxtar
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/internal/cuetest"
 )
 
@@ -81,7 +79,7 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string)
 		// Struct body: look for @test(shareID=name) on fields.
 		for _, d := range x.Elts {
 			f, ok := d.(*ast.Field)
-			if !ok {
+			if !ok || len(f.Attrs) == 0 {
 				continue
 			}
 			collectShareIDAttrs(f.Attrs, basePath.Append(labelSelector(f.Label, "")))
@@ -126,13 +124,6 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 		shareGroups[id] = append(shareGroups[id], p)
 	}
 
-	// Track processed eq attrs by (fileName, offset) to avoid double-counting.
-	type attrKey struct {
-		file   string
-		offset int
-	}
-	seenEq := make(map[attrKey]bool)
-
 	for _, rec := range records {
 		if !pathHasPrefix(rec.path, rootPath) {
 			continue
@@ -158,23 +149,7 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 
 		case "eq":
 			// Eq body: extract @test(shareID=name) from fields in the struct literal.
-			if len(pa.raw.Fields) < 2 {
-				continue
-			}
-			key := attrKey{file: pa.srcFileName, offset: pa.srcAttr.Pos().Offset()}
-			if seenEq[key] {
-				continue
-			}
-			seenEq[key] = true
-			body := pa.raw.Fields[1].Text()
-			if !strings.Contains(body, "shareID") {
-				continue // no @test(shareID) attributes to parse
-			}
-			eqExpr, err := parser.ParseExpr("shareID", body)
-			if err != nil {
-				continue
-			}
-			for id, paths := range extractShareIDsFromEqExpr(eqExpr, rec.path, version) {
+			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, rec.path, version) {
 				for _, p := range paths {
 					add(id, p)
 				}
@@ -190,12 +165,7 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 // This is used for cross-root sharing assertions where fields from different
 // roots share a vertex.
 func (r *inlineRunner) collectDirectShareIDs(records []attrRecord, version string) map[string][]cue.Path {
-	type attrKey struct {
-		file   string
-		offset int
-	}
 	var shareGroups map[string][]cue.Path
-	seenEq := make(map[attrKey]bool)
 	add := func(id string, p cue.Path) {
 		if shareGroups == nil {
 			shareGroups = make(map[string][]cue.Path)
@@ -215,23 +185,7 @@ func (r *inlineRunner) collectDirectShareIDs(records []attrRecord, version strin
 
 		case "eq":
 			// Extract in-place @test(shareID=name) from fields in the eq body.
-			if len(pa.raw.Fields) < 2 {
-				continue
-			}
-			key := attrKey{file: pa.srcFileName, offset: pa.srcAttr.Pos().Offset()}
-			if seenEq[key] {
-				continue
-			}
-			seenEq[key] = true
-			body := pa.raw.Fields[1].Text()
-			if !strings.Contains(body, "shareID") {
-				continue // no @test(shareID) attributes to parse
-			}
-			eqExpr, err := parser.ParseExpr("shareID", body)
-			if err != nil {
-				continue
-			}
-			for id, paths := range extractShareIDsFromEqExpr(eqExpr, rec.path, version) {
+			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, rec.path, version) {
 				for _, p := range paths {
 					add(id, p)
 				}

@@ -89,11 +89,13 @@ Several assertions of one kind on the same field, such as two `eq` or two
 `err` directives, are each checked; give distinct `at=` paths to assert errors
 on several sub-fields.
 
+A directive or argument which the runner does not know, such as `cycle` in
+`@test(err, cycle)` where `code=cycle` was meant, is reported as an error.
+
 ### `eq` — exact equality
 
 ```cue
-simple: 42 @test(eq, 42)                          // inline: argument is a CUE expression
-complex: {a: 1} @test(file, "expected/r.cue")     // inline: expected value in a txtar section
+simple: 42 @test(eq, 42)   // inline: argument is a CUE expression
 ```
 
 Comparison uses `internal/core/diff`.  Insignificant differences (field
@@ -204,8 +206,8 @@ x: ({a: int & string} | {b: int & bool}) @test(err,
 Specifies expected error positions. Each position is written as `deltaLine:col`
 relative to a base line, or `file:line:col` for positions in other files.
 Positions are matched **order-independently** — the order of specs does not
-need to match the order of actual positions. Commas between specs are
-optional:
+need to match the order of actual positions. Specs are separated by
+commas:
 
 ```cue
 bad: x & y @test(err, code=eval, pos=[0:5, 0:9])

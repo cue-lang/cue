@@ -573,7 +573,8 @@ func stripComments(node ast.Node) {
 
 // runDebugCheckInline checks the debug printer output of val against the
 // expected string in the @test(debugCheck, "...") attribute.
-// When CUE_UPDATE modes are active, enqueues a write-back.
+// CUE_UPDATE fills an empty placeholder; only CUE_UPDATE=force
+// overwrites a mismatched expectation.
 func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	name := pa.raw.Fields[0].Value() // preserves any :vN version suffix
@@ -604,7 +605,7 @@ func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 	if match {
 		return
 	}
-	if cuetest.UpdateOrDiffGoldenFiles() {
+	if cuetest.ForceUpdateGoldenFiles() {
 		r.enqueueInlineFill(pa, r.formatDebugAttr(name, actual, pa))
 		return
 	}

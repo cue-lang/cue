@@ -104,8 +104,8 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 
 // checkPermuteCount verifies or auto-updates the count= option inside a
 // @test(permute, count=N) directive after all permutations for a group have
-// run. Under CUE_UPDATE modes the count is filled or replaced with the actual
-// value.
+// run. CUE_UPDATE fills a missing or empty count; only CUE_UPDATE=force
+// replaces a wrong one.
 func (r *inlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedTestAttr, actualCount int) {
 	t.Helper()
 	if pa.count == nil || pa.count.Value() == "" {
@@ -124,7 +124,7 @@ func (r *inlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedT
 	if expected == actualCount {
 		return // matches
 	}
-	if cuetest.UpdateOrDiffGoldenFiles() {
+	if cuetest.ForceUpdateGoldenFiles() {
 		r.enqueueInlineFill(pa, buildPermuteAttr(pa, actualCount))
 		return
 	}

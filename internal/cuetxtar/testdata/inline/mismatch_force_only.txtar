@@ -1,0 +1,30 @@
+# A mismatched non-empty debugCheck or permute count= fails, and CUE_UPDATE=1
+# leaves it for the test author to check; only CUE_UPDATE=force overwrites it,
+# as for eq.
+-- in/test.cue --
+wrongDebug: 42 @test(debugCheck, "(int){ 41 }")
+
+wrongCount: {
+	@test(permute, count=2)
+	a: 1
+	b: 2
+	c: 3
+	@test(eq, {a: 1, b: 2, c: 3})
+}
+-- out/run/errors.txt --
+path wrongDebug: @test(debugCheck) mismatch:
+got:  "(int){ 42 }"
+want: "(int){ 41 }"
+path wrongCount: @test(permute, count=...): got 6 permutations, want 2
+-- out/force/test.cue --
+wrongDebug: 42 @test(debugCheck, "(int){ 42 }")
+
+wrongCount: {
+	@test(permute, count=6)
+	a: 1
+	b: 2
+	c: 3
+	@test(eq, {a: 1, b: 2, c: 3})
+}
+-- out/status.txt --
+update: identical to input

@@ -328,7 +328,8 @@ debugStruct: {a: 1} @test(debugCheck, "(struct){\n  a: (int){ 1 }\n}")
 
 Compares the string output of `internal/core/debug`'s printer applied to the
 evaluated value.  Useful for verifying internal representation details that `eq`
-does not capture.
+does not capture.  `@test(debugCheck)` with no expected output is a fill-in
+placeholder; `CUE_UPDATE=force` overwrites a mismatched expectation.
 
 ### `debug` — informational debug-printer annotation
 
@@ -386,7 +387,8 @@ permuteStruct: {
 ```
 
 In the field attribute form, any one of the group's attributes may carry the
-`count=N` option. `CUE_UPDATE=1` inserts or updates the count automatically.
+`count=N` option. `CUE_UPDATE=1` inserts a missing count automatically;
+`CUE_UPDATE=force` also overwrites a wrong one.
 
 ### `todo` — expected-to-fail wrapper
 

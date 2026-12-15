@@ -32,6 +32,7 @@ import (
 // a resolution racing with it must see the encoding — a nil return must
 // never coexist with a resolution that froze a snapshot lacking it.
 func TestFreezeAtomicity(t *testing.T) {
+	t.Cleanup(ResetDynamicRegistryForTesting)
 	const trials = 4000
 	for i := 0; i < trials; i++ {
 		ResetDynamicRegistryForTesting()
@@ -66,7 +67,6 @@ func TestFreezeAtomicity(t *testing.T) {
 			t.Fatalf("trial %d: RegisterEncoding succeeded but a racing resolution did not see it: %v", i, resolveErr)
 		}
 	}
-	ResetDynamicRegistryForTesting()
 }
 
 func stubDecoder(f *build.File, r io.Reader) (Decoder, error) {

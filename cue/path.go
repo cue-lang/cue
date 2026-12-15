@@ -319,6 +319,9 @@ func MakePath(selectors ...Selector) Path {
 }
 
 // pathToString is a utility function for creating debugging info.
+//
+// TODO: share this with the copies in encoding/jsonschema, encoding/openapi
+// and tools/flow, for example as an exported method or an internal helper.
 func pathToStrings(p Path) (a []string) {
 	for _, sel := range p.Selectors() {
 		a = append(a, sel.String())

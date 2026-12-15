@@ -642,10 +642,25 @@ type generator struct {
 	widenedItems map[internItem]bool
 }
 
-// addError records err at the position of pos, keeping any of its own.
+// addError records err at the path and position of pos, keeping its positions.
 func (g *generator) addError(pos cue.Value, err error) {
-	g.err = errors.Append(g.err, errors.Wrapf(err, pos.Pos(), ""))
+	e := &valueError{pos: pos.Pos()}
+	for _, sel := range pos.Path().Selectors() {
+		e.path = append(e.path, sel.String())
+	}
+	g.err = errors.Append(g.err, errors.Wrap(e, err))
 }
+
+// valueError places an error from [generator.addError] at the value at fault.
+type valueError struct {
+	pos  token.Pos
+	path []string
+	errors.Message
+}
+
+func (e *valueError) Path() []string              { return e.path }
+func (e *valueError) Position() token.Pos         { return e.pos }
+func (e *valueError) InputPositions() []token.Pos { return nil }
 
 // isDefinition reports whether the given path represents a definition,
 // which is indicated by a selector for a definition, hidden or not.

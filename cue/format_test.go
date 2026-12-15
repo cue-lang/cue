@@ -140,6 +140,10 @@ func TestFormat(t *testing.T) {
 			"%X", "1A",
 			"%q", `"26"`,
 			"%0.3d", "026",
+			// %b is documented but falls back to %v, while %U is passed to
+			// big.Int, which does not support it.
+			"%b", "26",
+			"%U", "%!U(big.Int=26)",
 		),
 	}, {
 		desc: "float",

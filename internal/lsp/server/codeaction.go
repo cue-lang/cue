@@ -29,6 +29,7 @@ var supportedCodeActions = []protocol.CodeActionKind{
 	protocol.RefactorRewriteConvertFromStruct,
 	protocol.RefactorRewriteConvertToFromStruct,
 	protocol.RefactorRewriteConvertToStruct,
+	protocol.SourceOrganizeImports,
 }
 
 func (s *server) CodeAction(ctx context.Context, params *protocol.CodeActionParams) ([]protocol.CodeAction, error) {

@@ -1,6 +1,5 @@
 #NameFunc: toUpper
 #DescriptionFunc: randomish
-#skip
 -- in.cue --
 // OpenAPI title.
 
@@ -512,49 +511,24 @@ $version: "v1alpha1"
                   ]
                },
                {
-                  "allOf": [
-                     {
-                        "required": [
-                           "shared",
-                           "extra"
-                        ],
-                        "properties": {
-                           "shared": {
-                              "description": "Randomly picked description from a set of size one.",
-                              "type": "object",
-                              "additionalProperties": {
-                                 "description": "Randomly picked description from a set of size one.",
-                                 "type": "integer"
-                              }
-                           },
-                           "extra": {
-                              "description": "Randomly picked description from a set of size one.",
-                              "type": "integer"
-                           }
+                  "required": [
+                     "shared",
+                     "extra"
+                  ],
+                  "properties": {
+                     "shared": {
+                        "description": "Randomly picked description from a set of size one.",
+                        "type": "object",
+                        "additionalProperties": {
+                           "description": "Randomly picked description from a set of size one.",
+                           "type": "integer"
                         }
                      },
-                     {
-                        "not": {
-                           "anyOf": [
-                              {
-                                 "required": [
-                                    "shared"
-                                 ],
-                                 "properties": {
-                                    "shared": {
-                                       "description": "Randomly picked description from a set of size one.",
-                                       "type": "object",
-                                       "additionalProperties": {
-                                          "description": "Randomly picked description from a set of size one.",
-                                          "type": "integer"
-                                       }
-                                    }
-                                 }
-                              }
-                           ]
-                        }
+                     "extra": {
+                        "description": "Randomly picked description from a set of size one.",
+                        "type": "integer"
                      }
-                  ]
+                  }
                },
                {
                   "required": [

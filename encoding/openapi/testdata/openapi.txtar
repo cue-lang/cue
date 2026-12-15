@@ -1,4 +1,6 @@
-#skip
+# Note that "port?: #Port & {}" generates a schema with "type" alongside "$ref",
+# which OpenAPI 3.0 ignores, so extracting the generated schema fails.
+#ExpectExtractError: ignoring keyword "type" alongside \$ref.*
 -- in.cue --
 // An OpenAPI testing package.
 package openapi

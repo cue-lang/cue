@@ -1,5 +1,12 @@
 #ExpandReferences
-#skip
+# Note that the schema of #WithMap wrongly rejects any value with "extra":
+# the second and third disjuncts have identical schemas, as "shared" has a
+# different type in each, so such a value always matches both.
+#
+# TODO: without structure sharing, generating #Embed fails with
+# "#Embed.d: undefined field: #T": dereferencing the field of a disjunct
+# loses the scope of the struct embedding the disjunction, which declares #T.
+#skip-v3-noshare
 -- in.cue --
 // OpenAPI title.
 
@@ -565,24 +572,9 @@ $version: "v1alpha1"
                   ]
                },
                {
-                  "allOf": [
-                     {
-                        "required": [
-                           "shared",
-                           "extra"
-                        ]
-                     },
-                     {
-                        "not": {
-                           "anyOf": [
-                              {
-                                 "required": [
-                                    "shared"
-                                 ]
-                              }
-                           ]
-                        }
-                     }
+                  "required": [
+                     "shared",
+                     "extra"
                   ]
                },
                {

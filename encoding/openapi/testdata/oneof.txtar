@@ -1,4 +1,3 @@
-#skip
 -- in.cue --
 // OpenAPI title.
 
@@ -473,44 +472,21 @@ $version: "v1alpha1"
                   ]
                },
                {
-                  "allOf": [
-                     {
-                        "required": [
-                           "shared",
-                           "extra"
-                        ],
-                        "properties": {
-                           "shared": {
-                              "type": "object",
-                              "additionalProperties": {
-                                 "type": "integer"
-                              }
-                           },
-                           "extra": {
-                              "type": "integer"
-                           }
+                  "required": [
+                     "shared",
+                     "extra"
+                  ],
+                  "properties": {
+                     "shared": {
+                        "type": "object",
+                        "additionalProperties": {
+                           "type": "integer"
                         }
                      },
-                     {
-                        "not": {
-                           "anyOf": [
-                              {
-                                 "required": [
-                                    "shared"
-                                 ],
-                                 "properties": {
-                                    "shared": {
-                                       "type": "object",
-                                       "additionalProperties": {
-                                          "type": "integer"
-                                       }
-                                    }
-                                 }
-                              }
-                           ]
-                        }
+                     "extra": {
+                        "type": "integer"
                      }
-                  ]
+                  }
                },
                {
                   "required": [

@@ -1,0 +1,45 @@
+# Tests that hidden and aliased top-level fields are test roots whose
+# assertions run, with hidden fields scoped to the package of a module,
+# and that field coverage sees an aliased root.
+-- in/cue.mod/module.cue --
+module: "test.example"
+language: version: "v0.17.0"
+-- in/test.cue --
+package p
+
+_a: 1 @test(eq, 2)
+B=b: 1 @test(eq, 2)
+c: B @test(eq, 1)
+
+// Field coverage looks through the alias: fixture is covered, and d.y is not.
+fixture: 3
+D=d: {
+	x: fixture @test(eq, 3)
+	y: 2
+	z: D.x @test(eq, 3)
+}
+-- out/run/errors.txt --
+test.cue:11: field d.y is not covered: add a @test directive or reference it from a tested field
+path _a: expected 2, got 1
+path b: expected 2, got 1
+-- out/force/cue.mod/module.cue --
+module: "test.example"
+language: version: "v0.17.0"
+-- out/force/test.cue --
+package p
+
+_a: 1 @test(eq, 1)
+B=b: 1 @test(eq, 1)
+c: B @test(eq, 1)
+
+// Field coverage looks through the alias: fixture is covered, and d.y is not.
+fixture: 3
+D=d: {
+	x: fixture @test(eq, 3)
+	y: 2
+	z: D.x @test(eq, 3)
+}
+-- out/force/errors.txt --
+test.cue:11: field d.y is not covered: add a @test directive or reference it from a tested field
+-- out/status.txt --
+update: identical to input

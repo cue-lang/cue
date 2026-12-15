@@ -334,16 +334,21 @@ func (r *inlineRunner) runArchive() {
 	// Determine which top-level fields are test-case roots.
 	// A field is a root if it has any @test attribute (other than file-level).
 	// Fields with no @test attributes are silently skipped (fixture fields).
+	// The records are in declaration order, and so are the roots.
 	rootNames := make(map[cue.Selector]bool)
+	var roots []testCaseRoot
 	for _, rec := range allRecords {
 		if rec.fileLevel || rec.parseErr != nil {
 			continue // file-level and error records are handled separately
 		}
 		sels := rec.path.Selectors()
-		if len(sels) == 0 {
+		if len(sels) == 0 || rootNames[sels[0]] {
 			continue
 		}
 		rootNames[sels[0]] = true
+		if subpath == "" || sels[0].String() == subpath {
+			roots = append(roots, testCaseRoot{sel: sels[0]})
+		}
 	}
 
 	// Check that every top-level field in a @test-bearing file is either
@@ -364,28 +369,6 @@ func (r *inlineRunner) runArchive() {
 			seenFilePaths[rec.path.String()] = true
 			directives := selectActiveDirectives(r.byPath, rec.path, version)
 			r.runDirectivesForPath(r.sinkOrT(), cue.Path{}, val, directives)
-		}
-	}
-
-	// Build ordered roots preserving declaration order.
-	var roots []testCaseRoot
-	for _, f := range r.cueFiles {
-		for _, decl := range f.strippedAST.Decls {
-			field, ok := decl.(*ast.Field)
-			if !ok {
-				continue
-			}
-			sel := cue.Label(field.Label)
-			if !rootNames[sel] {
-				continue
-			}
-			if subpath != "" && sel.String() != subpath {
-				continue
-			}
-			roots = append(roots, testCaseRoot{
-				sel: sel,
-			})
-			delete(rootNames, sel) // avoid duplicates across files
 		}
 	}
 
@@ -627,7 +610,7 @@ func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Coun
 	var allRecords []attrRecord
 	for _, f := range inst.Files {
 		relName := r.relFilename(f.Filename)
-		records := extractTestAttrs(f, relName)
+		records := extractTestAttrs(f, relName, inst.ID())
 		allRecords = append(allRecords, records...)
 		r.cueFiles = append(r.cueFiles, &cueFileResult{
 			name:         relName,

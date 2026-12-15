@@ -161,7 +161,7 @@ letWithDynamicInComprehension: {
 // https://cuelang.org/issue/2218
 _parent_configs: {
 	PARENT: true
-} @test(eq)
+}
 _configs: {
 	CHILD1: {
 		property: true
@@ -170,7 +170,7 @@ _configs: {
 		property: true
 		parent:      "PARENT"
 	}
-} @test(ignore)
+}
 disabled_parent_test: {
 	for k, v in _configs {
 		let parent_config = (*_parent_configs[v.parent] | false)

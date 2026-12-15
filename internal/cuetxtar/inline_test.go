@@ -509,7 +509,7 @@ func TestShareIDPathAliasing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	records := extractTestAttrs(f, "test.cue")
+	records := extractTestAttrs(f, "test.cue", "_")
 
 	r := &inlineRunner{}
 	rootPath := cue.MakePath(cue.Str("p"), cue.Str("q"), cue.Str("r"))
@@ -822,7 +822,7 @@ func TestUnreachableTestAttr(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse error: %v", err)
 			}
-			records := extractTestAttrs(f, "test.cue")
+			records := extractTestAttrs(f, "test.cue", "_")
 
 			var errMsgs []string
 			for _, r := range records {

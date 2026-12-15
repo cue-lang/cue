@@ -198,6 +198,9 @@ func parseDecls(
 			if name == "" {
 				continue
 			}
+			if alias, ok := d.Label.(*ast.Alias); ok {
+				aliasToField[alias.Ident.Name] = name
+			}
 			if pa := d.Alias; pa != nil {
 				if pa.Field != nil && pa.Field.Name != "_" {
 					aliasToField[pa.Field.Name] = name

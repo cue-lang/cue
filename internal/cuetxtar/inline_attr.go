@@ -382,14 +382,8 @@ func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
 // Returns the collected records.
 // File-level decl attributes produce records with an empty path and
 // fileLevel=true; these check the entire file's evaluated value.
-func extractTestAttrs(f *ast.File, fileName string) []attrRecord {
-	// hidPkg is the package scope for hidden fields in this file.
-	// Inline-compiled sources use ":" + pkgname; anonymous files use "_".
-	hidPkg := ":" + f.PackageName()
-	if hidPkg == ":" {
-		hidPkg = "_"
-	}
-
+// Hidden fields are scoped to hidPkg, the ID of the instance f belongs to.
+func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 	ex := &attrExtractor{
 		hidPkg:   hidPkg,
 		fileName: fileName,
@@ -439,8 +433,12 @@ func extractTestAttrs(f *ast.File, fileName string) []attrRecord {
 }
 
 // identStr returns the string form of an AST label that is a simple identifier
-// or string literal. Returns empty string for complex labels.
+// or string literal, looking through an alias such as X=foo. Returns empty
+// string for complex labels.
 func identStr(label ast.Label) string {
+	if alias, ok := label.(*ast.Alias); ok {
+		label, _ = alias.Expr.(ast.Label)
+	}
 	switch l := label.(type) {
 	case *ast.Ident:
 		return l.Name
@@ -458,8 +456,8 @@ func identStr(label ast.Label) string {
 // labelSelector returns the cue.Selector for an AST label, correctly handling
 // hidden fields (_foo) in two contexts:
 //
-//   - Source-file context: pass hidPkg = ":" + f.PackageName() (or "_" for
-//     anonymous packages). The package scope is applied to all hidden idents.
+//   - Source-file context: pass hidPkg = the ID of the file's instance. The
+//     package scope is applied to all hidden idents.
 //   - Eq-body context: pass hidPkg = "". The caller signals that the name may
 //     carry a $pkg suffix (e.g. "_foo$mypkg"), which is stripped and converted
 //     to ":" + pkgname. Without a suffix, "_" is used (anonymous hidden field).

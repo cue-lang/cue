@@ -26,12 +26,10 @@ import (
 	_ "cuelang.org/go/pkg" // register the builtin packages
 )
 
-// TestBuildDataConcurrent tests that concurrent access to BuildData and
-// SetBuildData is race-free. This is a regression test for
-// https://github.com/cue-lang/cue/issues/2733
-//
-// The race occurred when one goroutine called SetBuildData (map write) while
-// another called BuildData (map read) on the same runtime's loaded map.
+// TestBuildDataConcurrent checks that goroutines calling BuildData, which
+// reads a runtime's loaded map, and SetBuildData, which writes it, do not
+// race, and that every value stored is then found.
+// This is a regression test for https://github.com/cue-lang/cue/issues/2733
 func TestBuildDataConcurrent(t *testing.T) {
 	r := runtime.New()
 
@@ -41,9 +39,7 @@ func TestBuildDataConcurrent(t *testing.T) {
 		instances[i] = &build.Instance{}
 	}
 
-	// Concurrently read and write to the loaded map.
-	// Without the fix, this would cause a fatal error:
-	// "concurrent map read and map write"
+	// Concurrently read and write the loaded map, which must not race.
 	var wg sync.WaitGroup
 	for range 100 {
 		wg.Add(2)
@@ -66,10 +62,10 @@ func TestBuildDataConcurrent(t *testing.T) {
 
 	// Verify data integrity after concurrent access.
 	for i, inst := range instances {
-		if v, ok := r.BuildData(inst); ok {
-			if v != i {
-				t.Errorf("BuildData(%d) = %v, want %d", i, v, i)
-			}
+		if v, ok := r.BuildData(inst); !ok {
+			t.Errorf("BuildData(%d) found no data", i)
+		} else if v != i {
+			t.Errorf("BuildData(%d) = %v, want %d", i, v, i)
 		}
 	}
 }

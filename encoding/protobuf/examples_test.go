@@ -52,6 +52,6 @@ func ExampleExtract() {
 	// 	// A method must start with a capital letter.
 	// 	method?:     [...string]        @protobuf(2,string)
 	// 	method?:     [...=~"^[A-Z]"]
-	// 	exampleMap?: {[string]: string} @protobuf(3,map[string]string,example_map)
+	// 	exampleMap?: {[string]: string} @protobuf(3,map[string]string,name=example_map)
 	// }
 }

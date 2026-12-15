@@ -588,7 +588,7 @@ func (p *protoConverter) messageField(s *ast.StructLit, i int, v proto.Visitee) 
 		o := optionParser{conv: p, message: s, field: f}
 		o.tags = fmt.Sprintf(`%d,map[%s]%s`, x.Sequence, x.KeyType, x.Type)
 		if x.Name != name.Name {
-			o.tags += "," + x.Name
+			o.tags += ",name=" + x.Name
 		}
 		s.Elts = append(s.Elts, f)
 		o.parse(x.Options)

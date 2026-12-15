@@ -124,7 +124,7 @@ import (
 	bytes?: {[string]: bytes_1} @protobuf(8,map[sint32]bytes)
 
 	// Holds attributes of type STRING_MAP
-	stringMaps?: {[string]: #StringMap} @protobuf(9,map[sint32]StringMap,string_maps,"(gogoproto.nullable)=false")
+	stringMaps?: {[string]: #StringMap} @protobuf(9,map[sint32]StringMap,name=string_maps,"(gogoproto.nullable)=false")
 }
 
 // A map of string to string. The keys and values in this map are dictionary

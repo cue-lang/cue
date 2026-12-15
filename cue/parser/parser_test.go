@@ -910,10 +910,9 @@ missing ',' in struct literal (and 1 more errors)`,
 
 			a: {
 				if true { x: 1 } else { y: 2 } else { z: 3 }
-			}
-		}`,
+			}`,
 			out: `@experiment(try), a: {if true {x: 1} else {y: 2}, {z: 3}}
-missing ',' in struct literal (and 1 more errors)`,
+missing ',' in struct literal`,
 		},
 		{
 			desc:    "else requires experiment even with latest version",

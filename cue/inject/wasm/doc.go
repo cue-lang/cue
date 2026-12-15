@@ -16,8 +16,9 @@
 // them available to CUE via Wasm modules.
 //
 // To enable Wasm support, pass the result of [New] to
-// [cuelang.org/go/cue/cuecontext.New]. Wasm is enabled by default in
-// the command line tool.
+// [cuelang.org/go/cue/cuecontext.New] via
+// [cuelang.org/go/cue/cuecontext.WithInjection]. The command line tool
+// enables Wasm only when built with the cuewasm build tag.
 //
 // Wasm is an experimental feature and the interface described in this
 // document may change in the future.
@@ -33,9 +34,9 @@
 // Individual functions can then be imported from Wasm modules using
 // a field attribute:
 //
-//	add: _ @extern("foo.wasm", abi=c, sig="func(int64, int64): int64")
-//	mul: _ @extern("foo.wasm", abi=c, sig="func(float64, float64): float64")
-//	not: _ @extern("foo.wasm", abi=c, sig="func(bool): bool")
+//	add: _ @wasm("foo.wasm", abi=c, sig="func(int64, int64): int64")
+//	mul: _ @wasm("foo.wasm", abi=c, sig="func(float64, float64): float64")
+//	not: _ @wasm("foo.wasm", abi=c, sig="func(bool): bool")
 //
 // The first attribute argument specifies the file name of the Wasm
 // module, which must reside in the same directory as the CUE file
@@ -56,7 +57,7 @@
 // specify this in the attribute using an optional name parameter, for
 // example:
 //
-//	isPrime: _ @extern("bar.wasm", abi=c, name=is_prime, sig="func(uint64): bool")
+//	isPrime: _ @wasm("bar.wasm", abi=c, name=is_prime, sig="func(uint64): bool")
 //
 // # Runtime requirements for Wasm modules
 //

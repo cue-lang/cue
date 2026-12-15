@@ -560,8 +560,7 @@ $ref: "#/$defs/foo"
 	qt.Check(t, qt.DeepEquals(calls, []string{
 		"id=https://this.test#/$defs/foo localPath=$defs.foo",
 		"id=https://this.test#/$defs/bar localPath=$defs.bar",
-		// The path of the root is empty, but that of the nested schema is used.
-		"id=https://this.test localPath=$defs.baz",
+		"id=https://this.test localPath=",
 		"id=https://other.test localPath=$defs.baz",
 		"id=https://this.test localPath=",
 	}))

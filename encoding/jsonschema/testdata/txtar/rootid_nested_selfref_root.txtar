@@ -2,8 +2,8 @@
 #root: #/$defs/
 
 A reference to the root ID itself from within a schema with its own $id,
-when only the schemas under Config.Root are extracted, should refer to
-the root of the result, but it refers to the nested schema instead.
+when only the schemas under Config.Root are extracted, refers to the
+root of the result.
 
 -- schema.json --
 {
@@ -36,7 +36,7 @@ _schema: {
 
 	#foo: {
 		@jsonschema(id="https://other.test")
-		c?: #foo
+		c?: _schema
 		...
 	}
 }
@@ -51,7 +51,7 @@ _schema: {
 
 	#foo: {
 		@jsonschema(id="https://other.test")
-		c?: #foo
+		c?: _schema
 		...
 	}
 }

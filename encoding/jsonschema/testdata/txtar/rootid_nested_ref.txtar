@@ -1,8 +1,7 @@
 #id: https://this.test
 
 A reference to the root ID from within a schema with its own $id
-should be resolved from the root, but it is looked up in the nested
-schema instead.
+is resolved from the root, unless that $id is the root ID itself.
 
 -- schema.json --
 {
@@ -15,18 +14,65 @@ schema instead.
       "properties": {
         "c": {"$ref": "https://this.test#/properties/x"}
       }
+    },
+    "bar": {
+      "$id": "https://this.test",
+      "type": "object",
+      "properties": {
+        "a": {"type": "string"},
+        "b": {"$ref": "#/properties/a"}
+      }
     }
   },
   "properties": {
     "x": {"type": "integer"},
-    "y": {"$ref": "#/$defs/foo"}
+    "y": {"$ref": "#/$defs/foo"},
+    "z": {"$ref": "#/$defs/bar"}
   }
 }
 -- out/decode-v3/extract --
-ERROR:
-reference to non-existent schema:
-    schema.json:9:16
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+x?: _#defs."/properties/x"
+y?: #foo
+z?: #bar
+
+#bar: {
+	@jsonschema(id="https://this.test")
+	a?: _#defs."/$defs/bar/properties/a"
+	b?: _#defs."/$defs/bar/properties/a"
+	...
+}
+
+#foo: {
+	@jsonschema(id="https://other.test")
+	c?: _#defs."/properties/x"
+	...
+}
+
+_#defs: "/$defs/bar/properties/a": string
+
+_#defs: "/properties/x": int
+...
 -- out/decode-v3-noshare/extract --
-ERROR:
-reference to non-existent schema:
-    schema.json:9:16
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+x?: _#defs."/properties/x"
+y?: #foo
+z?: #bar
+
+#bar: {
+	@jsonschema(id="https://this.test")
+	a?: _#defs."/$defs/bar/properties/a"
+	b?: _#defs."/$defs/bar/properties/a"
+	...
+}
+
+#foo: {
+	@jsonschema(id="https://other.test")
+	c?: _#defs."/properties/x"
+	...
+}
+
+_#defs: "/$defs/bar/properties/a": string
+
+_#defs: "/properties/x": int
+...

@@ -1,7 +1,7 @@
 #id: https://this.test
 
 A reference to the root ID itself from within a schema with its own $id
-should refer to the root, but it refers to the nested schema instead.
+refers to the root.
 
 -- schema.json --
 {
@@ -23,23 +23,29 @@ should refer to the root, but it refers to the nested schema instead.
 }
 -- out/decode-v3/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-x?: int
-y?: #foo
+_schema
+_schema: {
+	x?: int
+	y?: #foo
 
-#foo: {
-	@jsonschema(id="https://other.test")
-	c?: #foo
+	#foo: {
+		@jsonschema(id="https://other.test")
+		c?: _schema
+		...
+	}
 	...
 }
-...
 -- out/decode-v3-noshare/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-x?: int
-y?: #foo
+_schema
+_schema: {
+	x?: int
+	y?: #foo
 
-#foo: {
-	@jsonschema(id="https://other.test")
-	c?: #foo
+	#foo: {
+		@jsonschema(id="https://other.test")
+		c?: _schema
+		...
+	}
 	...
 }
-...

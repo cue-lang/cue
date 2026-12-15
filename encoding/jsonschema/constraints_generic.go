@@ -116,7 +116,15 @@ func constraintRef(key string, n cue.Value, s *state) {
 		return
 	}
 	schemaRoot := s.schemaRoot()
-	if u.Fragment == "" && schemaRoot.isRoot && sameSchemaRoot(u, schemaRoot.id) {
+	var refersToRoot bool
+	if sameSchemaRoot(u, schemaRoot.id) {
+		refersToRoot = schemaRoot.isRoot
+	} else if s.cfg.Root != "" || s.cfg.Roots != nil {
+		// The document root is not itself decoded as a schema,
+		// so there is no definition for [Config.MapRef] to place.
+		refersToRoot = sameSchemaRoot(u, s.rootID)
+	}
+	if u.Fragment == "" && refersToRoot {
 		// It's a reference to the root of the schema being
 		// generated. This never maps to something different.
 		s.all.add(n, s.refExpr(n, "", cue.Path{}))
@@ -152,14 +160,14 @@ func cueLocationForRef(s *state, n cue.Value, u *url.URL, schemaRoot *state) (im
 		// TODO: s.rootID is [Config.ID] rather than the root schema's own $id,
 		// so a reference to the latter from within a nested $id is treated
 		// as external.
-		if sameSchemaRoot(u, s.rootID) {
-			base = s.root
-		} else if sameSchemaRoot(u, schemaRoot.id) {
+		if sameSchemaRoot(u, schemaRoot.id) {
 			// it's within the current schema.
 			base = schemaRoot.pos
+		} else if sameSchemaRoot(u, s.rootID) {
+			base = s.root
 		}
 		if base.Exists() {
-			target, err := lookupJSONPointer(schemaRoot.pos, u.Fragment)
+			target, err := lookupJSONPointer(base, u.Fragment)
 			if err != nil {
 				if errors.Is(err, errRefNotFound) {
 					return "", cue.Path{}, fmt.Errorf("reference to non-existent schema")

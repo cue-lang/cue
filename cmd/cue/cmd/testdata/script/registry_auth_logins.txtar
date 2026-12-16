@@ -18,6 +18,13 @@ env CUE_CONFIG_DIR=$WORK/badconfig
 ! exec cue export .
 stderr 'cannot load CUE registry logins: json: cannot unmarshal string into Go struct field'
 
+# A relative CUE_CONFIG_DIR should result in an immediate error too.
+# TODO: it is not an error yet, and names a directory below the current one,
+# which holds the wrong token.
+env CUE_CONFIG_DIR=cueconfig
+! exec cue export .
+stderr 'import failed: cannot find package .* 401 Unauthorized: authentication required: invalid bearer credentials'
+
 # Setting CUE_CONFIG_DIR to an empty directory should still try Docker auth.
 # Note that Docker auth fails entirely, but we don't refuse to continue without a logins.json.
 env CUE_CONFIG_DIR=$WORK/emptyconfig

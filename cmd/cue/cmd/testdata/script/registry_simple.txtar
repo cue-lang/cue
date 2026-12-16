@@ -7,6 +7,13 @@ cmp stdout expect-stdout-json
 exec cue trim .
 exec cue vet .
 exec cue fmt .
+
+# A relative CUE_CACHE_DIR is an error once the cache is needed.
+# TODO: it is not an error yet, and names a directory below the current one.
+env CUE_CACHE_DIR=cache
+exec cue export .
+! stderr .
+exists cache
 -- expect-stdout --
 "bar.com@v0":           "v0.5.0"
 "baz.org@v0":           "v0.10.1"

@@ -78,6 +78,10 @@ type decoder struct {
 	// structure that have not yet been resolved.
 	danglingRefs int
 
+	// refTargets holds the nodes referred to before being defined,
+	// in the order they were found.
+	refTargets []cue.Value
+
 	// defs holds the set of named schemas, indexed by URI (both
 	// canonical, and root-relative if known), including external
 	// schemas that aren't known.
@@ -251,15 +255,10 @@ func (d *decoder) decode(v cue.Value) *ast.File {
 			// There are still dangling references but we've been through the
 			// schema twice, so we know that there's a reference
 			// to a non-schema node. Technically this is not necessarily valid,
-			// but we do see this in the wild. This should be rare,
-			// so efficiency (re-parsing paths) shouldn't be a great issue.
-			for path, def := range d.defForValue.byPath {
-				if def != nil {
+			// but we do see this in the wild.
+			for _, n := range d.refTargets {
+				if d.defForValue.get(n) != nil {
 					continue
-				}
-				n := d.root.LookupPath(cue.ParsePath(path))
-				if !n.Exists() {
-					panic("failed to find entry for dangling reference")
 				}
 				extraSchemas = append(extraSchemas, n)
 				basePass = pass
@@ -434,6 +433,7 @@ func (d *decoder) ensureDefinition(n cue.Value) {
 	if _, ok := d.defForValue.lookup(n); !ok {
 		d.defForValue.set(n, nil)
 		d.danglingRefs++
+		d.refTargets = append(d.refTargets, n)
 	}
 }
 

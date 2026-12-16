@@ -2,8 +2,6 @@
 
 A reference to a location which is not otherwise a schema,
 in a schema extracted from a value which is not the root of its file.
-Extraction panics, as the target's absolute path is looked up
-from the extracted value.
 
 -- schema.json --
 {
@@ -16,8 +14,20 @@ from the extracted value.
   }
 }
 -- out/decode-v3/extract --
-ERROR:
-PANIC: failed to find entry for dangling reference
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+
+null | bool | number | string | [...] | {
+	a?: _#defs."/other"
+	...
+}
+
+_#defs: "/other": string
 -- out/decode-v3-noshare/extract --
-ERROR:
-PANIC: failed to find entry for dangling reference
+@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
+
+null | bool | number | string | [...] | {
+	a?: _#defs."/other"
+	...
+}
+
+_#defs: "/other": string

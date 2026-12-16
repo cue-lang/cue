@@ -160,14 +160,7 @@ func TestDecode(t *testing.T) {
 		cfg.TargetLanguageVersion, _ = t.Value("targetLanguageVersion")
 
 		w := t.Writer("extract")
-		expr, err := func() (_ *ast.File, err error) {
-			defer func() {
-				if r := recover(); r != nil {
-					err = fmt.Errorf("PANIC: %v", r)
-				}
-			}()
-			return jsonschema.Extract(v, cfg)
-		}()
+		expr, err := jsonschema.Extract(v, cfg)
 		if err != nil {
 			got := "ERROR:\n" + errors.Details(err, nil)
 			w.Write([]byte(got))

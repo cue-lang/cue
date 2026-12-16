@@ -99,18 +99,40 @@ type subsumer struct {
 	gt      adt.Value
 	lt      adt.Value
 
-	// active holds the pairs of vertices whose constraints are being
-	// compared by [subsumer.constraints].
-	active [][2]*adt.Vertex
-
-	// defaults holds the defaults of the vertices which are not their own
-	// default, as returned by [subsumer.defaultOf].
-	defaults map[*adt.Vertex]*adt.Vertex
+	// compared holds the results of [subsumer.vertices], and held the pairs
+	// in it which hold or are in progress, oldest first.
+	compared map[vertexPair]comparison
+	held     []vertexPair
 
 	// xOpened and yOpened report whether the vertices being compared are
 	// below one shared through a reference opened with the postfix ...
 	// operator, on the subsuming and subsumed side.
 	xOpened, yOpened bool
+}
+
+// vertexPair identifies a comparison of two vertices by all it depends on.
+type vertexPair struct {
+	x, y foundVertex
+}
+
+// foundVertex identifies a vertex by the one it shares, if any, and by what the
+// vertex as found says about the fields it allows. The vertex as found may be a
+// new one each time, such as one made by [adt.Vertex.MatchAndInsert].
+type foundVertex struct {
+	shared *adt.Vertex
+
+	opened      bool // at this level
+	openedBelow bool // at the levels below
+	closed      bool // as [adt.Vertex.ClosedNonRecursive]
+	openStruct  bool // as [adt.Vertex.IsOpenStruct]
+}
+
+// comparison is the result of comparing a [vertexPair], along with the missing
+// field it reported, if any, to report it again when reused. One which holds may
+// have one too, from a disjunct which failed.
+type comparison struct {
+	holds   bool
+	missing adt.Feature
 }
 
 func (s *subsumer) errf(msg string, args ...interface{}) {

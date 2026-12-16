@@ -15,6 +15,7 @@
 package subsume_test
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -36,12 +37,29 @@ const (
 	subSimplify
 )
 
+// ring returns a test input comparing two rings of definitions with the bodies
+// a and b, where NEXT refers to the next definition in the same ring.
+func ring(a, b string) string {
+	const n = 30
+	var buf strings.Builder
+	buf.WriteString("a: #A0, b: #B0\n")
+	for i := range n {
+		next := fmt.Sprint((i + 1) % n)
+		fmt.Fprintf(&buf, "#A%d: %s\n", i, strings.ReplaceAll(a, "NEXT", "#A"+next))
+		fmt.Fprintf(&buf, "#B%d: %s\n", i, strings.ReplaceAll(b, "NEXT", "#B"+next))
+	}
+	return buf.String()
+}
+
 func TestValues(t *testing.T) {
 	type subsumeTest struct {
 		// the result of b ⊑ a, where a and b are defined in "in"
 		err  string
 		in   string
 		mode int
+		// sharing is set for inputs which, without structure sharing, take
+		// exponential time to evaluate or give an equivalent error.
+		sharing bool
 	}
 	const openlists = "@experiment(openlists)\n"
 	testCases := []subsumeTest{
@@ -1546,6 +1564,122 @@ func TestValues(t *testing.T) {
 			err: "value not an instance",
 		},
 
+		// Definitions reachable along exponentially many paths are each
+		// compared once.
+		{
+			in: ring(
+				`{[=~"^a"]: NEXT, [=~"^b"]: NEXT, [=~"^c"]: NEXT}`,
+				`{[=~"^a"]: NEXT, [=~"^b"]: NEXT, [=~"^c"]: NEXT}`),
+			err:     "",
+			sharing: true,
+		},
+		{
+			in: ring(
+				`{[=~"^a"]: NEXT, [=~"^b"]: NEXT, [=~"^c"]: NEXT}`,
+				`{a?: NEXT, b?: NEXT, c?: NEXT}`),
+			err:     "",
+			sharing: true,
+		},
+		{
+			in: ring(
+				`{a?: NEXT, b?: NEXT, c?: NEXT}`,
+				`{a?: NEXT, b?: NEXT, c?: NEXT}`),
+			err:     "",
+			sharing: true,
+		},
+		{
+			in: ring(
+				`{a?: [...NEXT], b?: [...NEXT], c?: [...NEXT]}`,
+				`{a?: [...NEXT], b?: [...NEXT], c?: [...NEXT]}`),
+			err:     "",
+			sharing: true,
+		},
+		{
+			in: ring(
+				`{a?: NEXT} | {b?: NEXT} | {c?: NEXT}`,
+				`{a?: NEXT} | {b?: NEXT} | {c?: NEXT}`),
+			err:     "",
+			sharing: true,
+		},
+		// Opening a reference opens the vertex found, not the one it shares.
+		{
+			in: ring(
+				`{[=~"^a"]: NEXT..., [=~"^b"]: NEXT..., [=~"^c"]: NEXT...}`,
+				`{a?: NEXT, b?: NEXT, c?: NEXT}`),
+			err:     "",
+			sharing: true,
+		},
+		// The disjuncts only differ after the field leading to the next ones.
+		{
+			in: ring(
+				`{a?: NEXT, b: 3} | {a?: NEXT, b: 2} | {a?: NEXT, b: 1}`,
+				`{a?: NEXT, b: 1} | {a?: NEXT, b: 2} | {a?: NEXT, b: 3}`),
+			err:     "",
+			sharing: true,
+		},
+		{
+			in: ring(
+				`{a?: [...NEXT], b: 3} | {a?: [...NEXT], b: 2} | {a?: [...NEXT], b: 1}`,
+				`{a?: [...NEXT], b: 1} | {a?: [...NEXT], b: 2} | {a?: [...NEXT], b: 3}`),
+			err:     "",
+			sharing: true,
+		},
+		// Comparing #P with #Q holds while comparing #X with #Y, which then
+		// fails, so it must not be taken to hold for q.
+		{
+			in: `a: {p?: {r?: #X} | {...}, q?: #P}, b: {p?: {r?: #Y}, q?: #Q}, #X: {[=~"a"]: #P, [=~"b"]: 1}, #Y: {[=~"a"]: #Q, [=~"b"]: 2}, #P: {[string]: #X}, #Q: {[string]: #Y}`,
+			err: `
+				field q not present in {p?:{r?:{}},q?:{}}:
+				    subsume:1:39
+				field r not present in {r?:{}}:
+				    subsume:1:44
+				missing field "q"`,
+		},
+
+		// Both disjuncts fail on comparing #P with #Q, and report the same
+		// missing field.
+		{
+			in: `a: {k: #P} | {[string]: #P}, b: {[string]: #Q, k: #Q}, #P: m: 2, #Q: m: 1`,
+			err: `
+				field k not present in {k:~(#Q)}:
+				    subsume:1:33
+				field m not present in {m:1}:
+				    subsume:1:70
+				missing field "m"`,
+			sharing: true,
+		},
+		// As above, where #P and #Q do not match as a whole, so the field k of
+		// the first disjunct remains the one reported.
+		{
+			in: `a: {k: #P} | {[string]: #P}, b: {[string]: #Q, k: #Q}, #P: 2, #Q: 1`,
+			err: `
+				field k not present in {k:1}:
+				    subsume:1:33
+				missing field "k"`,
+		},
+		// The last two disjuncts fail on the same required field.
+		{
+			in: `a: {[=~"^k"]: {r!: 1}} | {k: #P} | {[string]: #P}, b: {[=~"^k"]: #Q, [string]: #Q, k: #Q}, #P: {r!: 1}, #Q: {}`,
+			err: `
+				field k not present in {k:{}}:
+				    subsume:1:55
+				missing field "r"
+				required field r not present in {}:
+				    subsume:1:109`,
+			sharing: true,
+		},
+		// Comparing #P with #Q holds after a disjunct misses m. The field m does
+		// so again, so that is reported rather than the z missed in between.
+		{
+			in: `a: {k: #P, l: {z: 1} | {z: 2}, m: #P, [=~"^y"]: 3}, b: {k: #Q, l: {z: 2}, m: #Q, [=~"^y"]: 4}, #P: n: {m: 2} | {m: 1}, #Q: n: m: 1`,
+			err: `
+				field m not present in {m:1}:
+				    subsume:1:127
+				field z not present in {z:2}:
+				    subsume:1:67
+				missing field "m"`,
+		},
+
 		// The value of an ellipsis is part of the list value.
 		// See https://cuelang.org/issue/1654.
 		{
@@ -2029,6 +2163,9 @@ func TestValues(t *testing.T) {
 	cuetdtest.Run(t, testCases, func(t *cuetdtest.T, tc *subsumeTest) {
 		if tc.in == "" {
 			t.Skip("empty test case")
+		}
+		if tc.sharing && !t.M.Flags.Sharing {
+			t.Skip("requires structure sharing")
 		}
 
 		m := re.FindStringSubmatch(strings.Join(strings.Split(tc.in, "\n"), ""))

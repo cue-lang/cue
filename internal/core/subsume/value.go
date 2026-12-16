@@ -39,7 +39,7 @@ func (s *subsumer) values(a, b adt.Value) (result bool) {
 		} else if _, ok := a.(*adt.Vertex); !ok {
 			// For two vertices, vertices takes the default itself, after
 			// it compares their arc types.
-			b = s.defaultOf(y)
+			b = y.DefaultDisjunct()
 		}
 	}
 

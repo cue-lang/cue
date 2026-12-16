@@ -15,18 +15,19 @@
 package subsume
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
 	"cuelang.org/go/internal/core/adt"
 )
 
-// Notes:
-//   - Can optional fields of y always be ignored here? Maybe not in the
-//     schema case.
-//   - Definitions of y can be ignored in data mode.
+// vertices reports whether the vertex x subsumes the vertex y.
 //
-// TODO(perf): use merge sort where possible, rather than a lookup per arc.
+// Recursive definitions may reach a pair again while it is being compared, or
+// along exponentially many paths, so each result is kept, and a pair in
+// progress is taken to hold. Others may then hold only because of it, so a
+// failure discards those which held during it. A failure itself is final.
 func (s *subsumer) vertices(x, y *adt.Vertex) bool {
 	if x == y {
 		return true
@@ -36,7 +37,69 @@ func (s *subsumer) vertices(x, y *adt.Vertex) bool {
 	if a, b := x.ArcType, y.ArcType; a < b {
 		return false
 	}
+	if isScalar(x) && isScalar(y) {
+		return s.compareVertices(x, y)
+	}
+	pair := vertexPair{found(x, s.xOpened), found(y, s.yOpened)}
+	if c, ok := s.compared[pair]; ok {
+		s.missing = cmp.Or(c.missing, s.missing)
+		return c.holds
+	}
+	if s.compared == nil {
+		s.compared = make(map[vertexPair]comparison)
+	}
+	start := len(s.held)
+	s.compared[pair] = comparison{holds: true}
+	s.held = append(s.held, pair)
 
+	before := s.missing
+	s.missing = 0
+	holds := s.compareVertices(x, y)
+	if !holds {
+		for _, pair := range s.held[start:] {
+			delete(s.compared, pair)
+		}
+		s.held = s.held[:start]
+	}
+	s.compared[pair] = comparison{holds, s.missing}
+	s.missing = cmp.Or(s.missing, before)
+	return holds
+}
+
+// isScalar reports whether v has nothing in it to compare as a vertex, so that
+// comparing two such vertices costs less than remembering the result.
+func isScalar(v *adt.Vertex) bool {
+	v = v.DerefValue()
+	switch v.BaseValue.(type) {
+	case *adt.StructMarker, *adt.ListMarker, *adt.Disjunction, *adt.Conjunction, *adt.FuncValue:
+		return false
+	}
+	return len(v.Arcs) == 0 && v.PatternConstraints == nil
+}
+
+// found returns the identity of v, where opened is set if v is below a vertex
+// shared through an opened reference.
+func found(v *adt.Vertex, opened bool) foundVertex {
+	w := v.DerefValue()
+	return foundVertex{
+		shared:      w,
+		opened:      opened || v.IsOpened(),
+		openedBelow: opened || (v != w && v.IsOpened()),
+		closed:      v.ClosedNonRecursive,
+		openStruct:  v.IsOpenStruct(),
+	}
+}
+
+// compareVertices implements [subsumer.vertices] for two distinct vertices
+// whose arc types are compatible.
+//
+// Notes:
+//   - Can optional fields of y always be ignored here? Maybe not in the
+//     schema case.
+//   - Definitions of y can be ignored in data mode.
+//
+// TODO(perf): use merge sort where possible, rather than a lookup per arc.
+func (s *subsumer) compareVertices(x, y *adt.Vertex) bool {
 	// A reference opened with the postfix ... operator opens the vertex it
 	// shares at every level. Only the vertex as found records that, so it
 	// is carried over to the vertices below the shared one.
@@ -45,7 +108,9 @@ func (s *subsumer) vertices(x, y *adt.Vertex) bool {
 	xFound, yFound := x, y
 
 	if s.Defaults {
-		y = s.defaultOf(y)
+		// This leaves an open list open, as closing it would make
+		// [...string] subsume [...int].
+		y = y.DefaultDisjunct()
 	}
 
 	// x0 and y0 are the vertices as found, which may share x and y.
@@ -283,7 +348,7 @@ outerConstraint:
 	for i := range apairs {
 		for j := range bpc.Pairs {
 			if adt.Equal(s.ctx, apairs[i].Pattern, bpc.Pairs[j].Pattern, adt.CheckStructural) {
-				if !s.constraints(x, y, x.PatternConstraint(s.ctx, i), y.PatternConstraint(s.ctx, j)) {
+				if !s.values(x.PatternConstraint(s.ctx, i), y.PatternConstraint(s.ctx, j)) {
 					return false
 				}
 				continue outerConstraint
@@ -337,42 +402,5 @@ func (s *subsumer) listVertices(x, y *adt.Vertex, final bool) bool {
 			return false
 		}
 	}
-	return yClosed || s.constraints(x, y, tail, s.ctx.ListTail(y))
-}
-
-// constraints reports whether a, a constraint of x, subsumes b, the matching
-// constraint of y, such as two pattern constraints or list tails.
-//
-// The constraints of a recursive definition lead back to x and y, so they
-// are taken to hold when reached again while being compared. The pair is
-// that of x and y, as a list tail is a new vertex each time it is computed.
-func (s *subsumer) constraints(x, y *adt.Vertex, a, b adt.Value) bool {
-	pair := [2]*adt.Vertex{x.DerefValue(), y.DerefValue()}
-	if slices.Contains(s.active, pair) {
-		return true
-	}
-	s.active = append(s.active, pair)
-	defer func() { s.active = s.active[:len(s.active)-1] }()
-	return s.values(a, b)
-}
-
-// defaultOf returns the default of v, leaving an open list open, as closing
-// it would make [...string] subsume [...int].
-//
-// A default may be a new vertex, so each one is kept: a vertex reached
-// again, as a recursive definition is, must give the same default for
-// [subsumer.constraints] to recognize it.
-func (s *subsumer) defaultOf(v *adt.Vertex) *adt.Vertex {
-	v = v.DerefValue()
-	if d, ok := s.defaults[v]; ok {
-		return d
-	}
-	d := v.DefaultDisjunct()
-	if d != v {
-		if s.defaults == nil {
-			s.defaults = make(map[*adt.Vertex]*adt.Vertex)
-		}
-		s.defaults[v] = d
-	}
-	return d
+	return yClosed || s.values(tail, s.ctx.ListTail(y))
 }

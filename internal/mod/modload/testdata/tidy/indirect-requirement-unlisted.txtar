@@ -1,0 +1,62 @@
+# Test an import by an indirect dependency whose module the dependency
+# in between does not list: example.com requires foo.com but not
+# baz.org, and foo.com requires baz.org v0.1.0.
+#
+# TODO: baz.org is taken at its latest version, v0.2.0.
+
+-- tidy-check-error --
+module is not tidy: missing dependency providing package baz.org@v0:baz
+-- want --
+module: "main.org@v0"
+language: version: "v0.8.100"
+deps: {
+	"baz.org@v0": v:     "v0.2.0"
+	"example.com@v0": v: "v0.0.1"
+	"foo.com@v0": v:     "v0.1.0"
+}
+-- cue.mod/module.cue --
+module: "main.org@v0"
+language: version: "v0.8.100"
+deps: "example.com@v0": v: "v0.0.1"
+-- main.cue --
+package main
+
+import "example.com@v0:main"
+
+main
+-- _registry/example.com_v0.0.1/cue.mod/module.cue --
+module: "example.com@v0"
+language: version: "v0.8.0"
+deps: "foo.com@v0": v: "v0.1.0"
+-- _registry/example.com_v0.0.1/top.cue --
+package main
+
+import "foo.com@v0:foo"
+
+foo
+"example.com@v0": "v0.0.1"
+-- _registry/foo.com_v0.1.0/cue.mod/module.cue --
+module: "foo.com@v0"
+language: version: "v0.8.0"
+deps: "baz.org@v0": v: "v0.1.0"
+-- _registry/foo.com_v0.1.0/foo.cue --
+package foo
+
+import "baz.org@v0:baz"
+
+baz
+"foo.com@v0": "v0.1.0"
+-- _registry/baz.org_v0.1.0/cue.mod/module.cue --
+module: "baz.org@v0"
+language: version: "v0.8.0"
+-- _registry/baz.org_v0.1.0/baz.cue --
+package baz
+
+"baz.org@v0": "v0.1.0"
+-- _registry/baz.org_v0.2.0/cue.mod/module.cue --
+module: "baz.org@v0"
+language: version: "v0.8.0"
+-- _registry/baz.org_v0.2.0/baz.cue --
+package baz
+
+"baz.org@v0": "v0.2.0"

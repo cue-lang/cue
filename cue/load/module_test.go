@@ -18,6 +18,8 @@ import (
 	"cuelang.org/go/cue/load"
 	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/mod/modcache"
+	"cuelang.org/go/mod/modconfig"
+	"cuelang.org/go/mod/modregistry"
 	"cuelang.org/go/mod/modregistrytest"
 	"cuelang.org/go/mod/module"
 )
@@ -86,6 +88,19 @@ func TestModuleLoadWithInvalidRegistryConfig(t *testing.T) {
 	}
 	insts = load.Instances([]string{"."}, cfg)
 	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `import failed: .*main.cue:2:8: cannot find package "example.com@v0": cannot fetch example.com@v0.0.1: \$CUE_CACHE_DIR must be an absolute path, not "cache"`))
+
+	// A registry may still keep its cache at a relative path,
+	// which is relative to the current directory.
+	//
+	// TODO: the module is downloaded there, and then not found.
+	resolver, err := modconfig.NewResolver(&modconfig.Config{Env: cfg.Env})
+	qt.Assert(t, qt.IsNil(err))
+	cfg.Registry, err = modcache.New(modregistry.NewClientWithResolver(resolver), "cache")
+	qt.Assert(t, qt.IsNil(err))
+	// The fetched files are read-only.
+	defer modcache.RemoveAll("cache")
+	insts = load.Instances([]string{"."}, cfg)
+	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `import failed: cannot find package "example.com@v0:main"`))
 }
 
 func TestModuleFetch(t *testing.T) {

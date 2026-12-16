@@ -1,0 +1,52 @@
+# The main module lists bar.com at v0.0.2 and example.com requires
+# v0.5.0, which minimal version selection picks.
+#
+# TODO: the packages are loaded from bar.com v0.0.2 as listed.
+
+-- cue.mod/module.cue --
+module: "main.org"
+language: version: "v0.9.0-main"
+deps: {
+	"bar.com@v0": v:     "v0.0.2"
+	"example.com@v0": v: "v0.0.1"
+}
+-- main.cue --
+package main
+
+import "example.com@v0:main"
+
+main
+-- _registry/example.com_v0.0.1/cue.mod/module.cue --
+module: "example.com@v0"
+language: version: "v0.9.0-example.com.v0.0.1"
+deps: "bar.com@v0": v: "v0.5.0"
+-- _registry/example.com_v0.0.1/top.cue --
+package main
+
+import "bar.com/bar@v0"
+
+bar
+"example.com@v0": "v0.0.1"
+-- _registry/bar.com_v0.0.2/cue.mod/module.cue --
+module: "bar.com@v0"
+language: version: "v0.9.0-bar.com.v0.0.2"
+-- _registry/bar.com_v0.0.2/bar/x.cue --
+package bar
+
+"bar.com@v0": "v0.0.2"
+-- _registry/bar.com_v0.5.0/cue.mod/module.cue --
+module: "bar.com@v0"
+language: version: "v0.9.0-bar.com.v0.5.0"
+-- _registry/bar.com_v0.5.0/bar/x.cue --
+package bar
+
+"bar.com@v0": "v0.5.0"
+-- out/modfetch/instance-info --
+main.org@v0:main module=main.org@v0 version=v0.9.0-main
+	example.com@v0:main module=example.com@v0 version=v0.9.0-example.com.v0.0.1
+		bar.com/bar@v0 module=bar.com@v0 version=v0.9.0-bar.com.v0.0.2
+-- out/modfetch/result --
+{
+	"bar.com@v0":     "v0.0.2"
+	"example.com@v0": "v0.0.1"
+}

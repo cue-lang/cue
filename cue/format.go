@@ -78,21 +78,38 @@ func (v Value) Format(state fmt.State, verb rune) {
 	case 'v':
 		formatCUE(state, v, false, false)
 
-	case 'b', 'd', 'o', 'O':
-		var i big.Int
-		if _, err := v.Int(&i); err != nil {
+	// The verbs below check the kind of the default first, as errors from
+	// Int, Decimal, and Bytes can be costly to build.
+
+	case 'b', 'd', 'o', 'O', 'x', 'X':
+		d, _ := v.Default()
+		switch k := d.Kind(); {
+		case k&IntKind != 0:
+			var i big.Int
+			_, _ = d.Int(&i)
+			i.Format(state, verb)
+
+		case k&(StringKind|BytesKind) != 0 && (verb == 'x' || verb == 'X'):
+			b, _ := d.Bytes()
+			// TODO: this drops other formatting directives
+			msg := "%x"
+			if verb == 'X' {
+				msg = "%X"
+			}
+			fmt.Fprintf(state, msg, b)
+
+		default:
 			formatCUE(state, v, false, false)
-			return
 		}
-		i.Format(state, verb)
 
 	case 'f', 'e', 'E', 'g', 'G':
-		d, err := v.Decimal()
-		if err != nil {
+		d, _ := v.Default()
+		if d.Kind()&NumberKind == 0 {
 			formatCUE(state, v, false, false)
 			return
 		}
-		d.Format(state, verb)
+		dec, _ := d.Decimal()
+		dec.Format(state, verb)
 
 	case 's', 'q':
 		// TODO: this drops other formatting directives
@@ -101,35 +118,12 @@ func (v Value) Format(state fmt.State, verb rune) {
 			msg = "%q"
 		}
 
-		if b, err := v.Bytes(); err == nil {
+		if d, _ := v.Default(); d.Kind()&(StringKind|BytesKind) != 0 {
+			b, _ := d.Bytes()
 			fmt.Fprintf(state, msg, b)
 		} else {
 			s := fmt.Sprintf("%+v", v)
 			fmt.Fprintf(state, msg, s)
-		}
-
-	case 'x', 'X':
-		switch v.Kind() {
-		case StringKind, BytesKind:
-			b, _ := v.Bytes()
-			// TODO: this drops other formatting directives
-			msg := "%x"
-			if verb == 'X' {
-				msg = "%X"
-			}
-			fmt.Fprintf(state, msg, b)
-
-		case IntKind, NumberKind:
-			var i big.Int
-			_, _ = v.Int(&i)
-			i.Format(state, verb)
-
-		case FloatKind:
-			dec, _ := v.Decimal()
-			dec.Format(state, verb)
-
-		default:
-			formatCUE(state, v, false, false)
 		}
 
 	default:

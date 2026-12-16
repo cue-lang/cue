@@ -154,24 +154,22 @@ func TestFormat(t *testing.T) {
 			"%08E", "02.66E+1",
 			"%g", "26.6",
 			"%3G", "26.6",
-			// %x is passed to apd.Decimal, which does not support it.
-			"%x", "%!x(*apd.Decimal=26.6)",
+			// %x is not a float verb, so it falls back to %v.
+			"%x", "26.6",
 		),
 	}, {
 		desc: "int default",
 		in:   `*26 | 1.5`,
 		out: tests(
 			"%d", "26",
-			// %x does not use the default.
-			"%x", "*26 | 1.5",
+			"%x", "1a",
 		),
 	}, {
 		desc: "string default",
 		in:   `*"ab" | string`,
 		out: tests(
 			"%s", "ab",
-			// %x does not use the default.
-			"%x", `*"ab" | string`,
+			"%x", "6162",
 		),
 	}, {
 		desc: "strings",

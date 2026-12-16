@@ -376,6 +376,59 @@ import (
 		},
 
 		{
+			// Attributes between the package clause and the imports
+			// are file attributes only while an import follows them.
+			// Removing every import leaves this one after the package
+			// clause, where it is a package attribute instead.
+			name:   "removal_of_every_import_hoists_attributes",
+			unused: []string{`"strings"`},
+			src: `
+// Package p doc.
+package p
+
+// Enables functions.
+@experiment(functions)
+
+import "strings"
+
+x: 1
+`,
+			want: `
+// Package p doc.
+package p
+
+// Enables functions.
+@experiment(functions)
+
+x: 1
+`,
+		},
+
+		{
+			name:   "removal_keeps_attributes_before_a_surviving_import",
+			unused: []string{`"strings"`},
+			src: `
+package p
+
+@experiment(functions)
+
+import "strings"
+import "list"
+
+x: list.Sum([1])
+`,
+			want: `
+package p
+
+@experiment(functions)
+
+import "list"
+
+x: list.Sum([1])
+`,
+		},
+
+		{
 			name: "all_std_single_group",
 			src: `
 package p

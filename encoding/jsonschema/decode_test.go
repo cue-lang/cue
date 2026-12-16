@@ -72,6 +72,9 @@ import (
 // The #targetLanguageVersion: <version> tag selects the CUE language version
 // that the extracted syntax must be valid at, which is also the version it is
 // verified at. Note that this is a CUE version, unlike #version.
+//
+// The #valuePath: <path> tag extracts the value at that CUE path within
+// the schema file, rather than the whole file.
 func TestDecode(t *testing.T) {
 	t.Parallel()
 	test := cuetxtar.TxTarTest{
@@ -90,6 +93,9 @@ func TestDecode(t *testing.T) {
 		v, err := readSchema(ctx, fsys)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if p, ok := t.Value("valuePath"); ok {
+			v = v.LookupPath(cue.ParsePath(p))
 		}
 
 		cfg := &jsonschema.Config{}
@@ -154,7 +160,14 @@ func TestDecode(t *testing.T) {
 		cfg.TargetLanguageVersion, _ = t.Value("targetLanguageVersion")
 
 		w := t.Writer("extract")
-		expr, err := jsonschema.Extract(v, cfg)
+		expr, err := func() (_ *ast.File, err error) {
+			defer func() {
+				if r := recover(); r != nil {
+					err = fmt.Errorf("PANIC: %v", r)
+				}
+			}()
+			return jsonschema.Extract(v, cfg)
+		}()
 		if err != nil {
 			got := "ERROR:\n" + errors.Details(err, nil)
 			w.Write([]byte(got))

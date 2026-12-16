@@ -1,0 +1,23 @@
+#valuePath: doc
+
+A reference to a location which is not otherwise a schema,
+in a schema extracted from a value which is not the root of its file.
+Extraction panics, as the target's absolute path is looked up
+from the extracted value.
+
+-- schema.json --
+{
+  "doc": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "other": {"type": "string"},
+    "properties": {
+      "a": {"$ref": "#/other"}
+    }
+  }
+}
+-- out/decode-v3/extract --
+ERROR:
+PANIC: failed to find entry for dangling reference
+-- out/decode-v3-noshare/extract --
+ERROR:
+PANIC: failed to find entry for dangling reference

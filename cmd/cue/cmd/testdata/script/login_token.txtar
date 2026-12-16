@@ -54,11 +54,10 @@ exec cue login --token=appv1_validtoken_null registry.mycorp.tld
 grep -count=1 '"access_token": "appv1_validtoken_null"' cueconfig/logins.json
 
 # A relative CUE_CONFIG_DIR is rejected.
-# TODO: it is not rejected yet, and names a directory below the current one.
 env CUE_CONFIG_DIR=relconfig
-exec cue login --token=appv1_validtoken_rel registry.mycorp.tld
-! stderr .
-exists relconfig
+! exec cue login --token=appv1_validtoken_rel registry.mycorp.tld
+stderr '^cannot find the path to store CUE registry logins: \$CUE_CONFIG_DIR must be an absolute path, not "relconfig"$'
+! exists relconfig
 
 -- logins_null.json --
 {"registries": null}

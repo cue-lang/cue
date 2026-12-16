@@ -72,9 +72,6 @@ func TestModuleLoadWithInvalidRegistryConfig(t *testing.T) {
 	// directory to download modules to and another, below Config.Dir,
 	// to load them from. Use a registry which serves the module and a
 	// current directory other than Config.Dir to tell the two apart.
-	//
-	// TODO: it is not an error yet, so the module is downloaded
-	// and then not found.
 	tfs, err := txtar.FS(a)
 	qt.Assert(t, qt.IsNil(err))
 	rfs, err := fs.Sub(tfs, "_registry")
@@ -87,10 +84,8 @@ func TestModuleLoadWithInvalidRegistryConfig(t *testing.T) {
 		"CUE_REGISTRY=" + r.Host() + "+insecure",
 		"CUE_CACHE_DIR=cache",
 	}
-	// The fetched files are read-only.
-	defer modcache.RemoveAll("cache")
 	insts = load.Instances([]string{"."}, cfg)
-	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `import failed: cannot find package "example.com@v0:main"`))
+	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `import failed: .*main.cue:2:8: cannot find package "example.com@v0": cannot fetch example.com@v0.0.1: \$CUE_CACHE_DIR must be an absolute path, not "cache"`))
 }
 
 func TestModuleFetch(t *testing.T) {

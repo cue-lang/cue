@@ -290,7 +290,8 @@ If an environment variable is unset or empty, a sensible default is used.
 
 	CUE_CACHE_DIR
 		A directory structure to hold files which are reused between operations.
-		It defaults to a directory for user-specific temporary data, such as:
+		It must be an absolute path, and it defaults to a directory for
+		user-specific temporary data, such as:
 
 		- "$XDG_CACHE_HOME/cue" or "$HOME/.cache/cue" on Linux
 		- "$HOME/Library/Caches/cue" on MacOS
@@ -303,7 +304,8 @@ If an environment variable is unset or empty, a sensible default is used.
 
 	CUE_CONFIG_DIR
 		A directory to hold configuration and long-lived state files.
-		It defaults to a directory for user-specific persistent data, such as:
+		It must be an absolute path, and it defaults to a directory for
+		user-specific persistent data, such as:
 
 		- "$XDG_CONFIG_HOME/cue" or "$HOME/.config/cue" on Linux
 		- "$HOME/Library/Application Support/cue" on MacOS

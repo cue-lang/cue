@@ -322,6 +322,10 @@ func (t *cueLoginsTransport) init() error {
 	// We only refuse to continue if we find an invalid logins.json file.
 	loginsPath, err := cueconfig.LoginConfigPath(t.getenv)
 	if err != nil {
+		if t.getenv("CUE_CONFIG_DIR") != "" {
+			// The directory was configured, and we cannot use it.
+			return fmt.Errorf("cannot load CUE registry logins: %v", err)
+		}
 		// TODO: this should never fail. Log a warning.
 		return nil
 	}

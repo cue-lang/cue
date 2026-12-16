@@ -53,8 +53,8 @@ func LoginConfigPath(getenv func(string) string) (string, error) {
 }
 
 func ConfigDir(getenv func(string) string) (string, error) {
-	if dir := getenv("CUE_CONFIG_DIR"); dir != "" {
-		return dir, nil
+	if dir, err := envDir(getenv, "CUE_CONFIG_DIR"); dir != "" || err != nil {
+		return dir, err
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -64,14 +64,28 @@ func ConfigDir(getenv func(string) string) (string, error) {
 }
 
 func CacheDir(getenv func(string) string) (string, error) {
-	if dir := getenv("CUE_CACHE_DIR"); dir != "" {
-		return dir, nil
+	if dir, err := envDir(getenv, "CUE_CACHE_DIR"); dir != "" || err != nil {
+		return dir, err
 	}
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return "", fmt.Errorf("cannot determine system cache directory (consider setting $CUE_CACHE_DIR): %v", err)
 	}
 	return filepath.Join(dir, "cue"), nil
+}
+
+// envDir returns the directory named by an environment variable,
+// or the empty string if it is unset or empty.
+//
+// The directory must be absolute, like Go's GOCACHE and GOMODCACHE.
+// A relative one would name another directory whenever the current directory
+// changes, such as with the cue command's -C flag.
+func envDir(getenv func(string) string, name string) (string, error) {
+	dir := getenv(name)
+	if dir != "" && !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("$%s must be an absolute path, not %q", name, dir)
+	}
+	return dir, nil
 }
 
 // readFile is a variable so that tests can intercept reads.

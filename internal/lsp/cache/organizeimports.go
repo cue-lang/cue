@@ -99,7 +99,7 @@ func (w *Workspace) CodeActionOrganizeImports(ctx context.Context, params *proto
 // its doc comment) to the last declaration's closing token, extended
 // over same-line trailing comments — is replaced by a rendering of the
 // merged declaration; all bytes outside the region are preserved
-// verbatim.
+// verbatim, except for any file attributes [hoistFileAttributes] moves.
 func organizeImports(parsed *ast.File, content []byte, lineEnding string, used func(*ast.ImportSpec) bool) []byte {
 	decls := slices.Collect(parsed.ImportDecls())
 	if len(decls) == 0 {
@@ -121,6 +121,9 @@ func organizeImports(parsed *ast.File, content []byte, lineEnding string, used f
 
 	prefix := content[:regionStart]
 	suffix := content[regionEnd:]
+	if len(kept) == 0 {
+		prefix = hoistFileAttributes(parsed, prefix, lineEnding)
+	}
 
 	parts := buildOrganizedDecls(decls, kept, regionEnd)
 
@@ -160,6 +163,109 @@ func organizeImports(parsed *ast.File, content []byte, lineEnding string, used f
 	out = append(out, rendered...)
 	out = append(out, suffix...)
 	return out
+}
+
+// hoistFileAttributes moves any attributes between the package clause
+// and the imports, along with their comments, to before the package
+// clause. Such attributes are file attributes only while an import
+// declaration follows them, as documented by [ast.File.Preamble], so
+// removing every import would otherwise turn them into package
+// attributes, disabling any experiment they enable. prefix is the
+// content before the imports region.
+//
+// Build attributes stay in place: they apply only before the package
+// clause, so hoisting them would change which builds include the file.
+func hoistFileAttributes(parsed *ast.File, prefix []byte, lineEnding string) []byte {
+	insert := -1 // where the package clause starts, with its doc comment
+	var hoisted []byte
+	var rest []byte   // prefix from insert on, minus the hoisted attributes
+	last := 0         // end of the content already added to hoisted or rest
+	adjacent := false // whether the previous declaration was hoisted
+decls:
+	for _, d := range parsed.Decls {
+		switch d := d.(type) {
+		case *ast.Package:
+			insert, _ = commentedSpan(d)
+			last = insert
+		case *ast.Attribute:
+			if insert < 0 {
+				continue
+			}
+			if name := d.Name(); name == "if" || name == "ignore" {
+				adjacent = false
+				continue
+			}
+			start, end := commentedSpan(d)
+			if adjacent {
+				// Keep the space between adjacent hoisted attributes.
+				hoisted = append(hoisted, prefix[last:start]...)
+			} else {
+				if len(hoisted) > 0 {
+					hoisted = append(hoisted, lineEnding...)
+				}
+				rest = joinDecls(rest, prefix[last:start], lineEnding)
+			}
+			hoisted = append(hoisted, prefix[start:end]...)
+			last = end
+			adjacent = true
+		case *ast.ImportDecl:
+			break decls
+		}
+	}
+	if len(hoisted) == 0 {
+		return prefix
+	}
+	rest = joinDecls(rest, prefix[last:], lineEnding)
+
+	out := slices.Clip(prefix[:insert])
+	out = append(out, hoisted...)
+	out = append(out, lineEnding...)
+	out = append(out, lineEnding...)
+	return append(out, rest...)
+}
+
+// joinDecls appends b to a, where the declaration between them was
+// removed. Of the space on either side of that declaration, it keeps
+// the one with the most newlines, so that no extra blank lines are left
+// behind. Declarations which shared a line remain separated by a comma.
+func joinDecls(a, b []byte, lineEnding string) []byte {
+	if len(a) == 0 {
+		return append(a, b...)
+	}
+	newline := []byte("\n")
+	decls := bytes.TrimLeft(b, " \t\r\n,")
+	after := bytes.TrimLeft(b[:len(b)-len(decls)], " \t,")
+	trimmed := bytes.TrimRight(a, " \t\r\n")
+	before := a[len(trimmed):]
+	if !bytes.Contains(before, newline) {
+		// Only trim a comma on the same line as the removed declaration,
+		// as any other may be part of a comment.
+		trimmed = bytes.TrimRight(trimmed, " \t,")
+		before = nil
+	}
+
+	sep := before
+	if bytes.Count(after, newline) > bytes.Count(before, newline) {
+		sep = after
+	}
+	if len(sep) == 0 {
+		if len(decls) > 0 {
+			sep = []byte(", ")
+		} else {
+			sep = []byte(lineEnding)
+		}
+	}
+	return slices.Concat(trimmed, sep, decls)
+}
+
+// commentedSpan returns the byte range of n along with its comments.
+func commentedSpan(n ast.Node) (start, end int) {
+	start, end = n.Pos().Offset(), n.End().Offset()
+	for _, cg := range ast.Comments(n) {
+		start = min(start, cg.Pos().Offset())
+		end = max(end, cg.End().Offset())
+	}
+	return start, end
 }
 
 // importsRegion returns the byte range of the imports region: from

@@ -377,9 +377,9 @@ import (
 
 		{
 			// Attributes between the package clause and the imports
-			// are file attributes only while an import follows them.
-			// Removing every import leaves this one after the package
-			// clause, where it is a package attribute instead.
+			// are file attributes only while an import follows them,
+			// so removing every import moves them before the package
+			// clause.
 			name:   "removal_of_every_import_hoists_attributes",
 			unused: []string{`"strings"`},
 			src: `
@@ -394,13 +394,147 @@ import "strings"
 x: 1
 `,
 			want: `
-// Package p doc.
-package p
-
 // Enables functions.
 @experiment(functions)
 
+// Package p doc.
+package p
+
 x: 1
+`,
+		},
+
+		{
+			// Hoisting keeps the attributes' comments and the space
+			// between them, and the function syntax of the result
+			// parses only while the experiment stays enabled.
+			name:   "removal_of_every_import_hoists_commented_attributes",
+			unused: []string{`"strings"`},
+			src: `
+// Package p doc.
+package p, @experiment(functions) // functions
+
+// detached
+
+@extern(wasm)
+// glued
+
+import "strings"
+
+f: func(a: int) -> int: a
+`,
+			want: `
+@experiment(functions) // functions
+
+// detached
+
+@extern(wasm)
+// glued
+
+// Package p doc.
+package p
+
+f: func(a: int) -> int: a
+`,
+		},
+
+		{
+			// Build attributes apply only before the package clause,
+			// so they stay where they are.
+			name:   "removal_of_every_import_leaves_build_attributes",
+			unused: []string{`"strings"`},
+			src: `
+package p
+
+@if(foo)
+@experiment(functions)
+
+import "strings"
+
+f: func(a: int) -> int: a
+`,
+			want: `
+@experiment(functions)
+
+package p
+
+@if(foo)
+
+f: func(a: int) -> int: a
+`,
+		},
+
+		{
+			// Attributes hoisted from around a build attribute are
+			// separated from each other, as is what they leave behind.
+			name:   "removal_of_every_import_hoists_around_build_attributes",
+			unused: []string{`"strings"`},
+			src: `
+package p, @experiment(functions) // functions
+
+@if(foo), @extern(wasm)
+@ignore()
+
+import "strings"
+
+f: func(a: int) -> int: a
+`,
+			want: `
+@experiment(functions) // functions
+@extern(wasm)
+
+package p
+
+@if(foo)
+@ignore()
+
+f: func(a: int) -> int: a
+`,
+		},
+
+		{
+			// A comment which outlives the imports stays on a line of
+			// its own.
+			name:   "removal_of_every_import_hoists_before_comment",
+			unused: []string{`"strings"`},
+			src: `
+package p, @experiment(functions)
+
+import (
+	// note
+
+	"strings"
+)
+
+f: func(a: int) -> int: a
+`,
+			want: `
+@experiment(functions)
+
+package p
+
+// note
+
+f: func(a: int) -> int: a
+`,
+		},
+
+		{
+			// Without a package clause, leading attributes are file
+			// attributes whether or not an import follows them.
+			name:   "removal_of_every_import_without_package_clause",
+			unused: []string{`"strings"`},
+			src: `
+@experiment(functions)
+
+import "strings"
+
+f: func(a: int) -> int: a
+`,
+			want: `
+@experiment(functions)
+
+f: func(a: int) -> int: a
 `,
 		},
 

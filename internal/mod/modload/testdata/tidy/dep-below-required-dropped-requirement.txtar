@@ -1,0 +1,95 @@
+# Test that tidy does not keep the requirements of a module which it
+# drops: q.com v0.2.0 no longer imports z.com, whose v0.2.0 requires
+# w.com v0.2.0.
+#
+# TODO: q.com stays at v0.1.0 and z.com is kept, and the check passes.
+
+-- want --
+module: "main.org@v0"
+language: version: "v0.8.100"
+deps: {
+	"example.com@v0": v: "v0.1.0"
+	"q.com@v0": v:       "v0.1.0"
+	"w.com@v0": v:       "v0.1.0"
+	"z.com@v0": v:       "v0.1.0"
+}
+-- cue.mod/module.cue --
+module: "main.org@v0"
+language: version: "v0.8.100"
+deps: {
+	"example.com@v0": v: "v0.1.0"
+	"q.com@v0": v:       "v0.1.0"
+	"w.com@v0": v:       "v0.1.0"
+	"z.com@v0": v:       "v0.1.0"
+}
+-- main.cue --
+package main
+
+import (
+	"example.com@v0:example"
+	"w.com@v0:w"
+)
+
+example
+w
+-- _registry/example.com_v0.1.0/cue.mod/module.cue --
+module: "example.com@v0"
+language: version: "v0.8.0"
+deps: {
+	"q.com@v0": v: "v0.2.0"
+	"z.com@v0": v: "v0.2.0"
+}
+-- _registry/example.com_v0.1.0/x.cue --
+package example
+
+import "q.com@v0:q"
+
+"example.com@v0": "v0.1.0"
+q
+-- _registry/q.com_v0.1.0/cue.mod/module.cue --
+module: "q.com@v0"
+language: version: "v0.8.0"
+deps: "z.com@v0": v: "v0.1.0"
+-- _registry/q.com_v0.1.0/x.cue --
+package q
+
+import "z.com@v0:z"
+
+"q.com@v0": "v0.1.0"
+z
+-- _registry/q.com_v0.2.0/cue.mod/module.cue --
+module: "q.com@v0"
+language: version: "v0.8.0"
+-- _registry/q.com_v0.2.0/x.cue --
+package q
+
+"q.com@v0": "v0.2.0"
+-- _registry/z.com_v0.1.0/cue.mod/module.cue --
+module: "z.com@v0"
+language: version: "v0.8.0"
+-- _registry/z.com_v0.1.0/x.cue --
+package z
+
+"z.com@v0": "v0.1.0"
+-- _registry/z.com_v0.2.0/cue.mod/module.cue --
+module: "z.com@v0"
+language: version: "v0.8.0"
+deps: "w.com@v0": v: "v0.2.0"
+-- _registry/z.com_v0.2.0/x.cue --
+package z
+
+"z.com@v0": "v0.2.0"
+-- _registry/w.com_v0.1.0/cue.mod/module.cue --
+module: "w.com@v0"
+language: version: "v0.8.0"
+-- _registry/w.com_v0.1.0/x.cue --
+package w
+
+"w.com@v0": "v0.1.0"
+-- _registry/w.com_v0.2.0/cue.mod/module.cue --
+module: "w.com@v0"
+language: version: "v0.8.0"
+-- _registry/w.com_v0.2.0/x.cue --
+package w
+
+"w.com@v0": "v0.2.0"

@@ -1284,7 +1284,6 @@ func (n *navigable) exported() bool {
 	navsWorkqueue := newWorkqueue(n)
 
 	traversedNavs := make(map[*navigable]struct{})
-	evaluatedNavs := make(map[*navigable]struct{})
 
 	for nav := range navsWorkqueue.items() {
 		if _, seen := traversedNavs[nav]; seen {
@@ -1299,7 +1298,7 @@ func (n *navigable) exported() bool {
 		for _, target := range targetNavs {
 			traversedNavs[target] = struct{}{}
 		}
-		root.evalTree(evaluatedNavs)
+		root.evalTree()
 		for _, target := range targetNavs {
 			navsWorkqueue.enqueueSeq(target.escapesInto())
 		}
@@ -1308,27 +1307,22 @@ func (n *navigable) exported() bool {
 }
 
 // evalTree evaluates n's frames and their descendants, except those
-// in embedded packages, skipping the navigables in evaluated and
-// adding to it each one it evaluates.
+// in embedded packages, visiting each frame's children only once
+// across calls.
 //
 // An embedded package, such as a json file, is assumed not to support
 // references, so evaluating it cannot find a use of anything: skipping
 // it avoids evaluating an enormous json file for nothing.
-func (n *navigable) evalTree(evaluated map[*navigable]struct{}) {
-	evalWorkqueue := newWorkqueue(n)
-	for nav := range evalWorkqueue.items() {
-		if _, seen := evaluated[nav]; seen {
-			continue
-		}
-		evaluated[nav] = struct{}{}
-		if nav.evaluator.config.PackageIsEmbedded {
-			continue
-		}
-		nav.eval()
-		for _, fr := range nav.frames {
-			for _, childFr := range fr.childFrames {
-				evalWorkqueue.enqueue(childFr.navigable)
-			}
+func (n *navigable) evalTree() {
+	if n.evaluator.config.PackageIsEmbedded {
+		return
+	}
+	n.eval()
+	frames := n.frames[n.treeEvalCursor:]
+	n.treeEvalCursor = len(n.frames)
+	for _, fr := range frames {
+		for _, childFr := range fr.childFrames {
+			childFr.navigable.evalTree()
 		}
 	}
 }
@@ -1353,7 +1347,6 @@ func usages(navsWorklist []*navigable) {
 	navsWorkqueue := newWorkqueue(navsWorklist...)
 
 	traversedNavs := make(map[*navigable]struct{})
-	evaluatedNavs := make(map[*navigable]struct{})
 
 	for nav := range navsWorkqueue.items() {
 		if _, seen := traversedNavs[nav]; seen {
@@ -1371,7 +1364,7 @@ func usages(navsWorklist []*navigable) {
 		for _, target := range targetNavs {
 			traversedNavs[target] = struct{}{}
 		}
-		root.evalTree(evaluatedNavs)
+		root.evalTree()
 
 		// We must evaluate every frame (and consider their ancestors
 		// for evaluation) that uses any navigable in targetNavs.
@@ -1655,6 +1648,9 @@ type navigable struct {
 	// evaluated. Therefore it is not sufficient to rely on finding
 	// unevaluated frames within a navigable.
 	frameEvalCursor int
+	// treeEvalCursor is like frameEvalCursor, but for the frames whose
+	// children [navigable.evalTree] has visited.
+	treeEvalCursor int
 	// parent is the parent navigable. The graph of navigables can be
 	// different from the graph of frames, because two frames in a
 	// parent-child relationship can reuse the same navigable. A good

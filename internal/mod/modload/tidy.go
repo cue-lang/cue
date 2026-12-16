@@ -90,6 +90,7 @@ type TidyResult struct {
 // considered tidy. A module is considered tidy when:
 // - its module.cue can be parsed OK and has a canonical language version
 // - it includes valid modules for all of its dependencies
+// - it lists each dependency at its selected version
 // - it does not include any unnecessary dependencies.
 //
 // See [Tidy] for the meaning of opts.
@@ -284,10 +285,6 @@ func (ld *loader) tidyOnce(ctx context.Context, rootPkgPaths []string, origRs *m
 		if pkg.Error() != nil {
 			return nil, fmt.Errorf("failed to resolve %q: %v", pkg.ImportPath(), pkg.Error())
 		}
-	}
-	rs, err = ld.tidyRoots(ctx, rs, pkgs)
-	if err != nil {
-		return nil, fmt.Errorf("cannot tidy requirements: %v", err)
 	}
 	return rs, nil
 }
@@ -675,6 +672,8 @@ func (ld *loader) shouldIncludePkgFile(pkgPath string, mod module.Version, fsys 
 	return ok
 }
 
+// resolveDependencies loads the packages, resolving any missing imports,
+// and returns them with their tidy requirements, as per [loader.tidyRoots].
 func (ld *loader) resolveDependencies(ctx context.Context, rootPkgPaths []string, rs *modrequirements.Requirements) (*modrequirements.Requirements, *modpkgload.Packages, error) {
 	for {
 		logf("---- LOADING from requirements %q", rs.RootModules())
@@ -693,34 +692,46 @@ func (ld *loader) resolveDependencies(ctx context.Context, rootPkgPaths []string
 				}
 				return nil, nil, err
 			}
-			// All packages could be loaded OK so there are no new
-			// dependencies to be resolved and nothing to do.
-			// Specifically, if there are no packages in error, then
-			// resolveMissingImports will never return any entries
-			// in modAddedBy and the default major versions won't
-			// change.
-			return rs, pkgs, nil
 		}
 
-		// TODO the original code calls updateRequirements at this point.
-		// /home/rogpeppe/go/src/cmd/go/internal/modload/load.go:1124
+		tidy, err := ld.tidyRoots(ctx, rs, pkgs)
+		if err != nil {
+			return nil, nil, fmt.Errorf("cannot tidy requirements: %v", err)
+		}
+		selected, err := ld.selectedRoots(ctx, tidy)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ld.checkTidy {
+			// All packages could be loaded OK, so there are no new
+			// dependencies to be resolved. A raised version differs from
+			// the module file, which the caller reports as not tidy.
+			return selected, pkgs, nil
+		}
+		if !slices.Equal(selected.RootModules(), tidy.RootModules()) {
+			// A module listed below its selected version may import or
+			// require other modules there, so load the packages again
+			// before resolving missing imports.
+			rs = selected
+			continue
+		}
 
 		modAddedBy, defaultMajorVersions := ld.resolveMissingImports(ctx, pkgs, rs)
-		if !maps.Equal(defaultMajorVersions, rs.DefaultMajorVersions()) {
-			rs = rs.WithDefaultMajorVersions(defaultMajorVersions)
-		}
 		if len(modAddedBy) == 0 {
 			// The roots are stable, and we've resolved all of the missing packages
-			// that we can.
+			// that we can. The default major versions only change with a
+			// module to add, so tidy still holds.
 			logf("dependencies are stable at %q", rs.RootModules())
-			return rs, pkgs, nil
+			return tidy, pkgs, nil
+		}
+		if !maps.Equal(defaultMajorVersions, rs.DefaultMajorVersions()) {
+			rs = rs.WithDefaultMajorVersions(defaultMajorVersions)
 		}
 		for m, p := range modAddedBy {
 			logf("added: %v (by %v)", m, p.ImportPath())
 		}
 		toAdd := slices.SortedFunc(maps.Keys(modAddedBy), module.Version.Compare) // to make errors deterministic
 		oldRs := rs
-		var err error
 		rs, err = ld.updateRoots(ctx, rs, pkgs, toAdd)
 		if err != nil {
 			return nil, nil, err
@@ -734,6 +745,25 @@ func (ld *loader) resolveDependencies(ctx context.Context, rootPkgPaths []string
 		}
 		logf("after loading, requirements: %v", rs.RootModules())
 	}
+}
+
+// selectedRoots returns rs with each root at its selected version, which is
+// higher where another root requires more. It makes a single pass, without
+// following the requirements of a raised version, as loading the packages
+// again may drop its module.
+func (ld *loader) selectedRoots(ctx context.Context, rs *modrequirements.Requirements) (*modrequirements.Requirements, error) {
+	mg, err := rs.Graph(ctx)
+	if err != nil {
+		return nil, err
+	}
+	roots := slices.Clone(rs.RootModules())
+	for i, m := range roots {
+		roots[i], err = module.NewVersion(m.Path(), mg.Selected(m.Path()))
+		if err != nil {
+			return nil, err
+		}
+	}
+	return modrequirements.NewRequirements(ld.mainModule.Path(), ld.registry, roots, rs.DefaultMajorVersions()), nil
 }
 
 // updateRoots returns a set of root requirements that maintains the
@@ -1002,9 +1032,8 @@ func (ld *loader) resolveMissingImports(ctx context.Context, pkgs *modpkgload.Pa
 // If any module that provided a package has been upgraded above its previous
 // version, the caller may need to reload and recompute the package graph.
 //
-// To ensure that the loading process eventually converges, the caller should
-// add any needed roots from the tidy root set (without removing existing untidy
-// roots) until the set of roots has converged.
+// [loader.resolveDependencies] does so from the tidy roots alone, at their
+// selected versions.
 func (ld *loader) tidyRoots(ctx context.Context, old *modrequirements.Requirements, pkgs *modpkgload.Packages) (*modrequirements.Requirements, error) {
 	var (
 		roots      []module.Version

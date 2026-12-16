@@ -32,6 +32,18 @@ cmp stdout want-resolve7
 exec cue mod resolve .
 cmp stdout want-resolve7
 
+# The path to the configuration file above is relative, and such a path
+# is read against the current directory, including one set with -C.
+# Note that relative paths were never documented nor shown to work;
+# "cue help registryconfig" only shows an absolute path.
+mkdir sub
+! exec cue -C sub mod resolve a.com/b
+stderr '^open registry-config.cue: '
+env CUE_REGISTRY=file:../registry-config.cue
+exec cue -C sub mod resolve a.com/b
+cmp stdout want-resolve4
+env CUE_REGISTRY=file:registry-config.cue
+
 # Test --deps flag with no dependencies (should produce no output)
 exec cue mod resolve --deps
 ! stdout .

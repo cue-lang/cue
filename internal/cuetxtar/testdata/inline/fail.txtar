@@ -1,8 +1,23 @@
 -- in/test.cue --
 a: 1 @test(eq, 100)
+
+// Neither attribute takes effect: a top-level field has no struct to
+// permute, and a shareID without a name joins no group.
+b: 1 @test(eq, 1) @test(permute)
+c: 1 @test(eq, 1) @test(shareID="")
 -- out/run/errors.txt --
 path a: expected 100, got 1
+test.cue:5: @test(permute) took no effect: the runner did not run it
+test.cue:6: @test(shareID) took no effect: the runner did not run it
 -- out/force/test.cue --
 a: 1 @test(eq, 1)
+
+// Neither attribute takes effect: a top-level field has no struct to
+// permute, and a shareID without a name joins no group.
+b: 1 @test(eq, 1) @test(permute)
+c: 1 @test(eq, 1) @test(shareID="")
+-- out/force/errors.txt --
+test.cue:5: @test(permute) took no effect: the runner did not run it
+test.cue:6: @test(shareID) took no effect: the runner did not run it
 -- out/status.txt --
 update: identical to input

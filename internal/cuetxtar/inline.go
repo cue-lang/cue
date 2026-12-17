@@ -151,6 +151,18 @@ type inlineRunner struct {
 	// it would turn the silent per-ordering todo failures into hard @test(eq)
 	// failures, breaking the permute on re-run.
 	todoFailedUnderPermute map[string]bool
+
+	// effective holds the @test attributes which took effect: their
+	// directive ran or configured the runner. See reportIneffective.
+	effective map[*ast.Attribute]bool
+}
+
+// markEffective records that pa took effect.
+func (r *inlineRunner) markEffective(pa parsedTestAttr) {
+	if r.effective == nil {
+		r.effective = make(map[*ast.Attribute]bool)
+	}
+	r.effective[pa.srcAttr] = true
 }
 
 // sinkOrSub returns the errSink if set, otherwise the given sub-test t.
@@ -232,6 +244,7 @@ func (r *inlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue
 		return
 	}
 	todo := directives[i]
+	r.markEffective(todo)
 	label := path.String()
 	if label == "" {
 		label = "(file level)"
@@ -369,10 +382,14 @@ func (r *inlineRunner) runArchive() {
 		}
 	}
 
+	// filteredRoots holds the roots whose sub-test -run filtered out.
+	filteredRoots := make(map[cue.Selector]bool)
 	for _, root := range roots {
 		root := root
 		name := r.subTestName(root, allRecords)
+		filteredRoots[root.sel] = true
 		r.t.Run(name, func(t *testing.T) {
+			delete(filteredRoots, root.sel)
 			// Skip the sub-test itself rather than the error sink: a
 			// skip is not a failure, and in capture mode the sink is
 			// the parent test, which a sub-test must not skip.
@@ -402,6 +419,10 @@ func (r *inlineRunner) runArchive() {
 	// Byte-level write-backs (pos, inline-fill) run first so subsequent
 	// AST-based write-backs re-parse the updated bytes.
 	r.applyInlineFillWritebacks()
+
+	if subpath == "" {
+		r.reportIneffective(r.sinkOrT(), runRecords, version, filteredRoots)
+	}
 
 	if r.recordErrors {
 		// Update the optional out/errors.txt documentary section.
@@ -716,6 +737,14 @@ func selectActiveDirectives(records recordsByPath, path cue.Path, version string
 	return result
 }
 
+// isActive reports whether the attribute of rec is among the
+// [selectActiveDirectives] at its path.
+func (r *inlineRunner) isActive(rec attrRecord, version string) bool {
+	return slices.ContainsFunc(selectActiveDirectives(r.byPath, rec.path, version), func(pa parsedTestAttr) bool {
+		return pa.srcAttr == rec.parsed.srcAttr
+	})
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Section 6: Inline Form — Directive Assertions
 // ─────────────────────────────────────────────────────────────────────────────
@@ -784,6 +813,14 @@ func pathHasPrefix(path, prefix cue.Path) bool {
 // runDirective dispatches a single parsed directive against a cue.Value.
 func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
+	switch pa.directive {
+	case "skip", "todo", "permute", "shareID":
+		// Handled by runArchive, which drops what a skip covers, and
+		// by runDirectivesForPath and the permute and shareID
+		// collectors, which mark what they consume as effective.
+		return
+	}
+	r.markEffective(pa)
 	// @test(..., incorrect) — run the directive normally (failures are still
 	// reported), but log a NOTE when it passes so readers know this is
 	// documenting known-incorrect behavior and that a change here might be
@@ -813,19 +850,10 @@ func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 		r.runClosedAssertion(t, path, val, pa)
 	case "allows":
 		r.runAllowsAssertion(t, path, val, pa)
-	case "skip":
-		// Handled by runArchive, which drops skipped paths.
 	case "debugCheck":
 		r.runDebugCheckInline(t, path, val, pa)
 	case "debug":
 		r.runDebugOutputInline(t, path, val, pa)
-	case "todo":
-		// @test(todo) is handled by runDirectivesForPath; no-op here.
-	case "permute":
-		// Handled by permute-group collection in runInline; no-op here.
-	case "shareID":
-		// @test(shareID=name) annotations appear on fields within @test(eq, {...})
-		// bodies; sharing is verified by runShareIDChecks in runInline — no-op here.
 	case "desc":
 		// @test(desc="...") is a human-readable description annotation — no assertions.
 	case "":
@@ -1156,4 +1184,25 @@ func (pa parsedTestAttr) experimentPrefix() string {
 		return ""
 	}
 	return fileExperimentPrefix(pa.srcAttr.Pos())
+}
+
+// reportIneffective reports each of records which took no effect and was
+// not left out for a known reason, as its assertion was silently not checked.
+// The records are those not under a @test(skip), and filteredRoots holds the
+// roots whose sub-test did not run. It is a safety net: no archive should be
+// able to trigger it.
+func (r *inlineRunner) reportIneffective(t testing.TB, records []attrRecord, version string, filteredRoots map[cue.Selector]bool) {
+	t.Helper()
+	for _, rec := range records {
+		pa := rec.parsed
+		sels := rec.path.Selectors()
+		switch {
+		case r.effective[pa.srcAttr]:
+		case len(sels) > 0 && filteredRoots[sels[0]]:
+		case !r.isActive(rec, version):
+			// A parse error, or another version's form or one it replaces.
+		default:
+			t.Errorf("%s:%d: @test(%s) took no effect: the runner did not run it", pa.srcFileName, pa.srcAttr.Pos().Line(), pa.directive)
+		}
+	}
 }

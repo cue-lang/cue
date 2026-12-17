@@ -146,6 +146,7 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 				continue
 			}
 			add(shareIDName, applyShareIDAt(rec.path, pa))
+			r.markEffective(pa)
 
 		case "eq":
 			// Eq body: extract @test(shareID=name) from fields in the struct literal.
@@ -181,6 +182,7 @@ func (r *inlineRunner) collectDirectShareIDs(records []attrRecord, version strin
 		case "shareID":
 			if name, p, ok := shareIDMember(rec); ok {
 				add(name, p)
+				r.markEffective(pa)
 			}
 
 		case "eq":
@@ -272,6 +274,7 @@ func (r *inlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]to
 			todos = make(map[string][]todoShareID)
 		}
 		todos[name] = append(todos[name], todoShareID{pa, p})
+		r.markEffective(pa)
 	}
 	return todos
 }

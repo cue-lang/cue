@@ -61,6 +61,7 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 				continue
 			}
 			if rec.isDeclAttr {
+				r.markEffective(pa)
 				// Decl form: @test(permute[, count=N]) inside a struct → permute all
 				// fields in that struct. The path points to the struct itself.
 				key := rec.path.String()
@@ -80,6 +81,7 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 			if len(sels) < 2 {
 				continue // top-level field permute not supported in inline form
 			}
+			r.markEffective(pa)
 			parentPath := cue.MakePath(sels[:len(sels)-1]...)
 			fieldName := sels[len(sels)-1].String()
 			key := parentPath.String()

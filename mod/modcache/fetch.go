@@ -33,9 +33,18 @@ const logging = false // TODO hook this up to CUE_DEBUG
 // allowing a caller to find the native OS filepath where modules
 // are stored.
 //
+// A relative directory is relative to the current directory
+// at the time of the call.
+//
 // The returned type implements [cuelang.org/go/mod/modconfig.Registry]
 // and [cuelang.org/go/mod/modconfig.CachedRegistry].
 func New(registry *modregistry.Client, dir string) (*Cache, error) {
+	// The cache remembers the locations it returns,
+	// which must not move if the current directory changes.
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
 	info, err := os.Stat(dir)
 	if err == nil && !info.IsDir() {
 		return nil, fmt.Errorf("%q is not a directory", dir)

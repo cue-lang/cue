@@ -91,8 +91,6 @@ func TestModuleLoadWithInvalidRegistryConfig(t *testing.T) {
 
 	// A registry may still keep its cache at a relative path,
 	// which is relative to the current directory.
-	//
-	// TODO: the module is downloaded there, and then not found.
 	resolver, err := modconfig.NewResolver(&modconfig.Config{Env: cfg.Env})
 	qt.Assert(t, qt.IsNil(err))
 	cfg.Registry, err = modcache.New(modregistry.NewClientWithResolver(resolver), "cache")
@@ -100,7 +98,10 @@ func TestModuleLoadWithInvalidRegistryConfig(t *testing.T) {
 	// The fetched files are read-only.
 	defer modcache.RemoveAll("cache")
 	insts = load.Instances([]string{"."}, cfg)
-	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `import failed: cannot find package "example.com@v0:main"`))
+	qt.Assert(t, qt.IsNil(insts[0].Err))
+	cwd, err := os.Getwd()
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(insts[0].Imports[0].Root, filepath.Join(cwd, "cache", "mod", "extract", "example.com@v0.0.1")))
 }
 
 func TestModuleFetch(t *testing.T) {

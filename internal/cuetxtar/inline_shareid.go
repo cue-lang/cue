@@ -63,7 +63,7 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string)
 			if pa.version != "" && pa.version != version {
 				continue
 			}
-			addResult(pa.value, applyShareIDAt(path, pa))
+			addResult(pa.value, applyAt(path, pa))
 		}
 	}
 
@@ -133,12 +133,13 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 		case "shareID":
 			// Direct field attribute: @test(shareID=name) on a source field.
 			// Optional at=N sub-option selects list element N within the field.
-			add(pa.value, applyShareIDAt(rec.path, pa))
+			add(pa.value, applyAt(rec.path, pa))
 			r.markEffective(pa)
 
 		case "eq":
-			// Eq body: extract @test(shareID=name) from fields in the struct literal.
-			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, rec.path, version) {
+			// Eq body: extract @test(shareID=name) from fields in the struct
+			// literal, which is compared with the value at the at= path.
+			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, applyAt(rec.path, pa), version) {
 				for _, p := range paths {
 					add(id, p)
 				}
@@ -206,7 +207,7 @@ func (r *inlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]to
 		if todos == nil {
 			todos = make(map[string][]todoShareID)
 		}
-		todos[pa.value] = append(todos[pa.value], todoShareID{pa, applyShareIDAt(rec.path, pa)})
+		todos[pa.value] = append(todos[pa.value], todoShareID{pa, applyAt(rec.path, pa)})
 		r.markEffective(pa)
 	}
 	return todos

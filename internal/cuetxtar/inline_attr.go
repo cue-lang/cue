@@ -670,10 +670,10 @@ func atPkgQualifier(q string) (string, error) {
 	return ":" + q, nil
 }
 
-// applyShareIDAt applies the at= field from a @test(shareID=...) attribute
-// to base, appending the selectors of its path. Returns base unchanged if no
-// at= is present or if the at= value cannot be parsed.
-func applyShareIDAt(base cue.Path, pa parsedTestAttr) cue.Path {
+// applyAt applies the at= option of a @test(eq, ...) or @test(shareID=...)
+// attribute to base, appending the selectors of its path. Returns base
+// unchanged if no at= is present or if the at= value cannot be parsed.
+func applyAt(base cue.Path, pa parsedTestAttr) cue.Path {
 	if pa.at == "" {
 		return base
 	}

@@ -37,6 +37,18 @@ listRoot: {
 	})
 }
 
+// shareID inside an eq body with at= names fields under the at= path
+atRoot: {
+	child: {
+		c: {x: 1}
+		d: c
+	}
+	@test(eq, {
+		c: {x: 1} @test(shareID=AT)
+		d: c      @test(shareID=AT)
+	}, at=child)
+}
+
 // Nested fields across different roots — both inner fields reference g2
 g2: {x: 1}
 outer1: {inner: g2 @test(shareID=W)}

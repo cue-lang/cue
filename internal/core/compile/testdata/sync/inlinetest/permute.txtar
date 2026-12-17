@@ -38,7 +38,53 @@ concretePermute: {
 		gamma: 3
 	}
 }
+
+// ── References to other top-level fields ──
+
+base: 1
+let offset = base + 1
+fromComprehension: int
+if base == 1 {
+	fromComprehension: 4
+}
+
+referencePermute: {
+	a: b + offset
+	b: indirect.x
+	c: fromComprehension
+}
+indirect: x: base + 2
+-- alias.cue --
+@experiment(aliasv2)
+
+aliased~X: n: 5
+
+aliasPermute: {
+	a: X.n + b
+	b: 1
+}
+
+selfPermute: {
+	a: File["ali" + "ased"].n + b
+	b: 1
+}
+let File = self
 -- out/compile --
+--- alias.cue
+{
+  aliased: {
+    n: 5
+  }
+  aliasPermute: {
+    a: (〈1;aliased〉.n + 〈0;b〉)
+    b: 1
+  }
+  selfPermute: {
+    a: (〈1;let File#1〉[("ali" + "ased")].n + 〈0;b〉)
+    b: 1
+  }
+  let File#1 = 〈1〉
+}
 --- in.cue
 {
   threeFieldPermute: {
@@ -66,5 +112,19 @@ concretePermute: {
       beta: 2
       gamma: 3
     }
+  }
+  base: 1
+  let offset#2 = (〈0;base〉 + 1)
+  fromComprehension: int
+  if (〈0;base〉 == 1) {
+    fromComprehension: 4
+  }
+  referencePermute: {
+    a: (〈0;b〉 + 〈1;let offset#2〉)
+    b: 〈1;indirect〉.x
+    c: 〈1;fromComprehension〉
+  }
+  indirect: {
+    x: (〈1;base〉 + 2)
   }
 }

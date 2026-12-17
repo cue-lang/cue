@@ -69,6 +69,53 @@ concretePermute: {
 		}
 	})
 }
+
+// ── References to other top-level fields ──
+
+base: 1
+let offset = base + 1
+fromComprehension: int
+if base == 1 {
+	fromComprehension: 4
+}
+
+referencePermute: {
+	@test(permute, count=6)
+	a: b + offset
+	b: indirect.x
+	c: fromComprehension
+	@test(eq, {
+		a: 5
+		b: 3
+		c: 4
+	})
+}
+indirect: x: base + 2
+-- alias.cue --
+@experiment(aliasv2)
+
+aliased~X: n: 5
+
+aliasPermute: {
+	@test(permute, count=2)
+	a: X.n + b
+	b: 1
+	@test(eq, {
+		a: 6
+		b: 1
+	})
+}
+
+selfPermute: {
+	@test(permute, count=2)
+	a: File["ali" + "ased"].n + b
+	b: 1
+	@test(eq, {
+		a: 6
+		b: 1
+	})
+}
+let File = self
 -- out/eval/stats --
 Leaks:  0
 Freed:  21

@@ -357,7 +357,8 @@ evaluator version `v3`.
 
 Asserts that the marked fields produce the same result in all N! orderings.
 The runner logs the number of permutations evaluated for each group via
-`t.Logf`.
+`t.Logf`. Each ordering evaluates only the top-level field holding the group
+and what it may refer to, not the other tests in the archive.
 
 Two placement forms:
 

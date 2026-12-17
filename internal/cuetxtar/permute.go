@@ -28,6 +28,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/internal/core/adt"
+	"cuelang.org/go/internal/core/walk"
 	"cuelang.org/go/internal/cuetest"
 	"golang.org/x/sync/errgroup"
 )
@@ -202,12 +203,14 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 	}
 	generate(n)
 
+	compiled := r.neededBy(structPath)
+
 	// Evaluating the orderings dominates the cost, so do it in parallel.
 	var g errgroup.Group
 	g.SetLimit(runtime.GOMAXPROCS(0))
 	for _, o := range orderings {
 		g.Go(func() error {
-			o.val, o.err = r.buildPermuted(targetLit, fields, o.perm)
+			o.val, o.err = r.buildPermuted(compiled, targetLit, fields, o.perm)
 			return nil
 		})
 	}
@@ -267,7 +270,58 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 	return len(orderings)
 }
 
-// buildPermuted evaluates the archive with the fields of target reordered so
+// neededBy returns the compiled files without the top-level fields and lets
+// which evaluating path cannot need, as each ordering would otherwise evaluate
+// the entire archive. What remains is the field holding path, the declarations
+// without a fixed label, such as embeddings and pattern constraints, and any
+// field or let which those refer to, directly or not.
+//
+// References are matched by label alone, so a reference to a nested field also
+// keeps a top-level field with the same label.
+func (r *inlineRunner) neededBy(path cue.Path) []adt.Conjunct {
+	root := path.Selectors()[0].String()
+	needed := map[adt.Feature]bool{}
+	needAll := false
+	refs := walk.Visitor{Before: func(n adt.Node) bool {
+		switch x := n.(type) {
+		case *adt.FieldReference:
+			needed[x.Label] = true
+		case *adt.LetReference:
+			needed[x.Label] = true
+		case *adt.ValueReference:
+			needAll = true // `self` may select any field
+		}
+		return true
+	}}
+	unneeded := func(d adt.Decl) bool {
+		switch x := d.(type) {
+		case *adt.Field:
+			return !needed[x.Label] && labelKey(x.Src.Label) != root
+		case *adt.LetField:
+			return !needed[x.Label]
+		}
+		return false
+	}
+
+	// Each declaration kept may refer to others, so repeat until none is added.
+	conjuncts := slices.Clone(r.compiled)
+	for n := -1; n < len(needed); {
+		n = len(needed)
+		for i, c := range r.compiled {
+			lit := c.Expr().(*adt.StructLit)
+			decls := slices.DeleteFunc(slices.Clone(lit.Decls), unneeded)
+			lit = &adt.StructLit{Src: lit.Src, Decls: decls}
+			refs.Elem(lit)
+			conjuncts[i] = adt.MakeRootConjunct(c.Env, lit)
+		}
+	}
+	if needAll {
+		return r.compiled
+	}
+	return conjuncts
+}
+
+// buildPermuted evaluates compiled with the fields of target reordered so
 // that the position of fields[i] holds fields[perm[i]]. Rather than compiling
 // a reordered copy of the file, it reorders the compiled declarations, copying
 // only the structs and fields on the path to them. Evaluation does not modify
@@ -275,8 +329,8 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 //
 // The fields keep their source positions, so only the evaluation order
 // changes, and errors still point at the archive's source lines.
-func (r *inlineRunner) buildPermuted(target *ast.StructLit, fields []ast.Node, perm []int) (cue.Value, error) {
-	conjuncts := slices.Clone(r.compiled)
+func (r *inlineRunner) buildPermuted(compiled []adt.Conjunct, target *ast.StructLit, fields []ast.Node, perm []int) (cue.Value, error) {
+	conjuncts := slices.Clone(compiled)
 	for i, c := range conjuncts {
 		if lit := permuteCompiled(c.Expr(), target, fields, perm); lit != nil {
 			// Reuse the archive's context, which is safe for concurrent use,

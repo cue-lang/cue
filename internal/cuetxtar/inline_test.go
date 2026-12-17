@@ -218,85 +218,49 @@ func TestParsePosSpecs(t *testing.T) {
 		})
 	}
 }
-func TestFindPermFieldsAtPath(t *testing.T) {
+func TestPermFieldIndices(t *testing.T) {
 	tests := []struct {
 		name       string
 		src        string
-		path       string
 		fieldNames []string // nil means all fields
-		wantCount  int
 		wantNames  []string
 	}{
 		{
-			name:      "all fields in top-level struct",
-			src:       "myStruct: {\n\ta: 1\n\tb: 2\n\tc: 3\n}",
-			path:      "myStruct",
-			wantCount: 3,
+			name:      "all fields",
+			src:       "{\n\ta: 1\n\t@attr()\n\tb: 2\n\tx\n\tc: 3\n}",
 			wantNames: []string{"a", "b", "c"},
 		},
 		{
 			name:       "named subset of fields",
-			src:        "myStruct: {\n\ta: 1\n\tb: 2\n\tc: 3\n}",
-			path:       "myStruct",
+			src:        "{\n\ta: 1\n\tb: 2\n\tc: 3\n}",
 			fieldNames: []string{"a", "c"},
-			wantCount:  2,
 			wantNames:  []string{"a", "c"},
 		},
 		{
-			name:      "nested path",
-			src:       "outer: {\n\tinner: {\n\t\tx: 1\n\t\ty: 2\n\t}\n}",
-			path:      "outer.inner",
-			wantCount: 2,
-			wantNames: []string{"x", "y"},
+			name:       "every declaration of a named field",
+			src:        "{\n\ta: 1\n\tb: 2\n\ta: 1\n}",
+			fieldNames: []string{"a"},
+			wantNames:  []string{"a", "a"},
 		},
 		{
-			name:      "missing path returns nil",
-			src:       "outer: {\n\tinner: {\n\t\tx: 1\n\t}\n}",
-			path:      "outer.missing",
-			wantCount: 0,
-		},
-		{
-			name:      "non-struct field returns nil",
-			src:       "outer: 42",
-			path:      "outer",
-			wantCount: 0,
+			name:       "no field of that name",
+			src:        "{\n\ta: 1\n}",
+			fieldNames: []string{"b"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f, err := parser.ParseFile("test.cue", tt.src)
+			expr, err := parser.ParseExpr("test.cue", tt.src)
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
-			structLit, indices := findPermFieldsAtPath(f, testMakePath(tt.path), tt.fieldNames)
-			if tt.wantCount == 0 {
-				if len(indices) != 0 {
-					t.Errorf("want 0 indices, got %d", len(indices))
-				}
-				return
-			}
-			if structLit == nil {
-				t.Fatal("structLit is nil, want non-nil")
-			}
-			if len(indices) != tt.wantCount {
-				t.Errorf("got %d indices, want %d", len(indices), tt.wantCount)
-				return
-			}
-			// Verify the field names at the returned indices.
+			lit := expr.(*ast.StructLit)
 			var gotNames []string
-			for _, idx := range indices {
-				if f2, ok := structLit.Elts[idx].(*ast.Field); ok {
-					gotNames = append(gotNames, identStr(f2.Label))
-				}
+			for _, idx := range permFieldIndices(lit, tt.fieldNames) {
+				gotNames = append(gotNames, identStr(lit.Elts[idx].(*ast.Field).Label))
 			}
-			if len(gotNames) != len(tt.wantNames) {
+			if !slices.Equal(gotNames, tt.wantNames) {
 				t.Errorf("got field names %v, want %v", gotNames, tt.wantNames)
-				return
-			}
-			for i, name := range tt.wantNames {
-				if gotNames[i] != name {
-					t.Errorf("field[%d]: got %q, want %q", i, gotNames[i], name)
-				}
 			}
 		})
 	}

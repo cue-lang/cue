@@ -112,7 +112,7 @@ type inlineRunner struct {
 	archive  *txtar.Archive
 	dir      string
 	filePath string           // path to the archive file on disk; empty for in-memory tests
-	cueFiles []*cueFileResult // set by runArchive; used by runPermuteAssertion
+	cueFiles []*cueFileResult // set by runArchive; used by the field coverage check
 	byPath   recordsByPath    // set by runArchive; all @test records by path
 	ctx      *cue.Context     // set by runArchive; the context cueFiles were built with
 	compiled []adt.Conjunct   // set by runArchive; the unevaluated root conjuncts of cueFiles

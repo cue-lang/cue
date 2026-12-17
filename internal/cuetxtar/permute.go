@@ -44,71 +44,55 @@ import (
 //     that CUE_UPDATE=1 fills automatically.
 func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, records []attrRecord, version string) {
 	type permuteGroup struct {
-		parentPath cue.Path
-		fields     []string       // nil means permute all fields
-		permutePA  parsedTestAttr // permute directive (decl form); used for count
-		hasPA      bool           // true when permutePA is set (decl form)
+		lit     *ast.StructLit // the struct whose fields are permuted
+		path    cue.Path       // the path of lit
+		all     bool           // decl form: permute all fields
+		fields  []string       // field form: the fields to permute
+		countPA parsedTestAttr // the directive which holds, or is to hold, count=
 	}
-	var permuteGroups []permuteGroup
-	parentSeen := map[string]int{} // parentPath.String() → index in permuteGroups
+	var groups []*permuteGroup
+	byLit := make(map[*ast.StructLit]*permuteGroup)
 
 	for _, rec := range records {
-		if !pathHasPrefix(rec.path, rootPath) {
+		if !pathHasPrefix(rec.path, rootPath) || rec.structLit == nil {
+			continue // a top-level field has no struct to permute
+		}
+		if rec.parsed.directive != "permute" || !r.isActive(rec, version) {
 			continue
 		}
-		for _, pa := range selectActiveDirectives(r.byPath, rec.path, version) {
-			if pa.directive != "permute" {
-				continue
-			}
-			if rec.isDeclAttr {
-				r.markEffective(pa)
-				// Decl form: @test(permute[, count=N]) inside a struct → permute all
-				// fields in that struct. The path points to the struct itself.
-				key := rec.path.String()
-				if _, ok := parentSeen[key]; !ok {
-					parentSeen[key] = len(permuteGroups)
-					permuteGroups = append(permuteGroups, permuteGroup{
-						parentPath: rec.path,
-						permutePA:  pa,
-						hasPA:      true,
-					})
-				}
-				continue
-			}
-
-			// Field form: @test(permute) on a field → collect into parent group.
-			sels := rec.path.Selectors()
-			if len(sels) < 2 {
-				continue // top-level field permute not supported in inline form
-			}
-			r.markEffective(pa)
-			parentPath := cue.MakePath(sels[:len(sels)-1]...)
-			fieldName := sels[len(sels)-1].String()
-			key := parentPath.String()
-			if idx, ok := parentSeen[key]; ok {
-				g := &permuteGroups[idx]
-				g.fields = append(g.fields, fieldName)
-				// The count= option may be on any field of the group, such
-				// as the last of several declarations of one field.
-				if g.permutePA.count == nil && pa.count != nil {
-					g.permutePA = pa
-				}
-			} else {
-				parentSeen[key] = len(permuteGroups)
-				permuteGroups = append(permuteGroups, permuteGroup{
-					parentPath: parentPath,
-					fields:     []string{fieldName},
-					permutePA:  pa,
-					hasPA:      true,
-				})
-			}
+		pa := rec.parsed
+		r.markEffective(pa)
+		// The decl form sits in the struct at the record's path,
+		// and the field form on one of its fields.
+		path, field := rec.path, ""
+		if !rec.isDeclAttr {
+			sels := path.Selectors()
+			path, field = cue.MakePath(sels[:len(sels)-1]...), sels[len(sels)-1].String()
+		}
+		g := byLit[rec.structLit]
+		if g == nil {
+			g = &permuteGroup{lit: rec.structLit, path: path, countPA: pa}
+			byLit[rec.structLit] = g
+			groups = append(groups, g)
+		} else if g.countPA.count == nil && pa.count != nil {
+			// The count= option may be on any attribute of the group,
+			// such as the last of several declarations of one field.
+			g.countPA = pa
+		}
+		if rec.isDeclAttr {
+			g.all = true
+		} else {
+			g.fields = append(g.fields, field)
 		}
 	}
 
-	for _, group := range permuteGroups {
-		groupPerms := r.runPermuteAssertion(t, group.parentPath, group.fields, records, version)
-		if groupPerms > 0 && group.hasPA {
-			r.checkPermuteCount(t, group.parentPath, group.permutePA, groupPerms)
+	for _, g := range groups {
+		fields := g.fields
+		if g.all {
+			fields = nil
+		}
+		if n := r.runPermuteAssertion(t, g.lit, g.path, fields, records, version); n > 0 {
+			r.checkPermuteCount(t, g.path, g.countPA, n)
 		}
 	}
 }
@@ -163,28 +147,16 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 }
 
 // runPermuteAssertion evaluates all N! field-order permutations of the struct
-// at structPath and asserts that every ordering passes the @test directives
-// within that struct, as the source ordering does.
+// literal targetLit, which is at structPath, and asserts that every ordering
+// passes the @test directives within that struct, as the source ordering does.
 // fieldNames lists the fields to permute; nil means permute all fields.
 // Uses Heap's algorithm to enumerate the permutations by in-place swaps.
 // Returns the total number of permutations evaluated (N!), or 0 if skipped
 // (fewer than 2 permutable fields).
-func (r *inlineRunner) runPermuteAssertion(t testing.TB, structPath cue.Path, fieldNames []string, records []attrRecord, version string) int {
+func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord, version string) int {
 	t.Helper()
-	if r.cueFiles == nil {
-		return 0
-	}
-
-	// Locate the struct literal and the indices of permutable fields in the AST.
-	var targetLit *ast.StructLit
-	var permIndices []int
-	for _, cf := range r.cueFiles {
-		targetLit, permIndices = findPermFieldsAtPath(cf.strippedAST, structPath, fieldNames)
-		if targetLit != nil && len(permIndices) >= 2 {
-			break
-		}
-	}
-	if targetLit == nil || len(permIndices) < 2 {
+	permIndices := permFieldIndices(targetLit, fieldNames)
+	if len(permIndices) < 2 {
 		return 0 // fewer than two permutable fields — nothing to test
 	}
 
@@ -195,11 +167,7 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, structPath cue.Path, fi
 	labels := make([]string, n)
 	for i, idx := range permIndices {
 		fields[i] = targetLit.Elts[idx]
-		if f, ok := targetLit.Elts[idx].(*ast.Field); ok {
-			labels[i] = identStr(f.Label)
-		} else {
-			labels[i] = fmt.Sprintf("[%d]", i)
-		}
+		labels[i] = identStr(targetLit.Elts[idx].(*ast.Field).Label)
 	}
 
 	// perm[i] = which original field goes to permuted position i.
@@ -207,7 +175,6 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, structPath cue.Path, fi
 	for i := range perm {
 		perm[i] = i
 	}
-	c := make([]int, n)
 
 	type ordering struct {
 		perm []int
@@ -231,7 +198,6 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, structPath cue.Path, fi
 			} else {
 				perm[0], perm[k-1] = perm[k-1], perm[0]
 			}
-			c[i]++
 		}
 	}
 	generate(n)
@@ -363,66 +329,15 @@ func permuteCompiled(x adt.Expr, target *ast.StructLit, fields []ast.Node, perm 
 	return nil
 }
 
-// findPermFieldsAtPath walks file following structPath and returns the
-// *ast.StructLit at that location together with the indices of permutable
-// *ast.Field entries inside it.  If fieldNames is nil or empty every
-// *ast.Field in the struct is included; otherwise only the named ones.
-func findPermFieldsAtPath(file *ast.File, structPath cue.Path, fieldNames []string) (*ast.StructLit, []int) {
-	sels := structPath.Selectors()
-	if len(sels) == 0 {
-		return nil, nil
-	}
-
-	// Navigate the AST following each selector.
-	decls := file.Decls
-	var targetLit *ast.StructLit
-	for i, sel := range sels {
-		name := sel.String()
-		var found *ast.Field
-		for _, d := range decls {
-			f, ok := d.(*ast.Field)
-			if !ok {
-				continue
-			}
-			if identStr(f.Label) == name {
-				found = f
-				break
-			}
-		}
-		if found == nil {
-			return nil, nil
-		}
-		sl, ok := found.Value.(*ast.StructLit)
-		if !ok {
-			return nil, nil
-		}
-		if i == len(sels)-1 {
-			targetLit = sl
-		} else {
-			decls = sl.Elts
-		}
-	}
-	if targetLit == nil {
-		return nil, nil
-	}
-
-	// Collect the indices of fields to permute.
-	permSet := make(map[string]bool, len(fieldNames))
-	for _, name := range fieldNames {
-		permSet[name] = true
-	}
-	allFields := len(fieldNames) == 0
-
+// permFieldIndices returns the indices in lit.Elts of the fields to permute:
+// those named in fieldNames, or every field if fieldNames is empty.
+func permFieldIndices(lit *ast.StructLit, fieldNames []string) []int {
 	var indices []int
-	for i, elt := range targetLit.Elts {
+	for i, elt := range lit.Elts {
 		f, ok := elt.(*ast.Field)
-		if !ok {
-			continue
-		}
-		name := identStr(f.Label)
-		if allFields || permSet[name] {
+		if ok && (len(fieldNames) == 0 || slices.Contains(fieldNames, identStr(f.Label))) {
 			indices = append(indices, i)
 		}
 	}
-	return targetLit, indices
+	return indices
 }

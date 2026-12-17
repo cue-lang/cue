@@ -336,6 +336,11 @@ type attrRecord struct {
 	// struct" whereas a field attr means "this field participates in
 	// permutation within its parent struct."
 	isDeclAttr bool
+
+	// structLit is the struct literal which holds the attribute as a
+	// declaration, or which holds the attribute's field. Nil at the top
+	// level of a file.
+	structLit *ast.StructLit
 }
 
 // attrExtractor holds state for the extractTestAttrs walk.
@@ -352,37 +357,34 @@ type attrExtractor struct {
 
 // processAttr handles a single @test attribute: marks it visited, parses it,
 // and appends an attrRecord (or an error record on parse failure).
-func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, isDeclAttr, fileLevel bool, baseLine int) {
+func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.StructLit, isDeclAttr, fileLevel bool, baseLine int) {
 	ex.visited[a] = true
 	pa, err := parseTestAttr(a)
 	if err == nil && !directiveSpecs[pa.directive].topLevel {
 		err = fmt.Errorf("@test(%s) has an effect only within an @test(eq, ...) body", pa.directive)
 	}
-	if err != nil {
-		ex.records = append(ex.records, attrRecord{
-			path:       path,
-			parsed:     parsedTestAttr{srcAttr: a, srcFileName: ex.fileName},
-			parseErr:   err,
-			isDeclAttr: isDeclAttr,
-			fileLevel:  fileLevel,
-		})
-		return
-	}
-	pa.baseLine = baseLine
-	pa.srcFileName = ex.fileName
-	ex.records = append(ex.records, attrRecord{
+	rec := attrRecord{
 		path:       path,
 		parsed:     pa,
 		isDeclAttr: isDeclAttr,
 		fileLevel:  fileLevel,
-	})
+		structLit:  sl,
+	}
+	if err != nil {
+		rec.parsed = parsedTestAttr{srcAttr: a}
+		rec.parseErr = err
+	} else {
+		rec.parsed.baseLine = baseLine
+	}
+	rec.parsed.srcFileName = ex.fileName
+	ex.records = append(ex.records, rec)
 }
 
 // walkField records @test field attrs, then recurses into the field's
 // struct value (if any). Attributes are NOT stripped from the AST so that
 // the evaluated value is built from the original source; CUE ignores
 // attributes during evaluation, so positions reference original source lines.
-func (ex *attrExtractor) walkField(field *ast.Field, path cue.Path) {
+func (ex *attrExtractor) walkField(field *ast.Field, path cue.Path, parent *ast.StructLit) {
 	fieldBaseLine := field.Pos().Line()
 
 	for _, a := range field.Attrs {
@@ -390,7 +392,7 @@ func (ex *attrExtractor) walkField(field *ast.Field, path cue.Path) {
 		if k != "test" {
 			continue
 		}
-		ex.processAttr(a, path, false, false, fieldBaseLine)
+		ex.processAttr(a, path, parent, false, false, fieldBaseLine)
 	}
 
 	expr := field.Value
@@ -417,14 +419,14 @@ func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
 			if k != "test" {
 				continue
 			}
-			ex.processAttr(e, path, true, false, structBaseLine)
+			ex.processAttr(e, path, sl, true, false, structBaseLine)
 
 		case *ast.Field:
 			// A field with a dynamic label, such as (k) or a pattern
 			// constraint, has no path to check an assertion at; it is not
 			// walked, so the unreachable-attr check reports its @test attrs.
 			if subPath := path.Append(labelSelector(e.Label, ex.hidPkg)); subPath.Err() == nil {
-				ex.walkField(e, subPath)
+				ex.walkField(e, subPath, sl)
 			}
 
 			// EmbedDecl and other element types are not recursed into.
@@ -457,7 +459,7 @@ func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 		if a, ok := decl.(*ast.Attribute); ok {
 			k, _ := a.Split()
 			if k == "test" {
-				ex.processAttr(a, cue.Path{}, false, true, a.Pos().Line())
+				ex.processAttr(a, cue.Path{}, nil, false, true, a.Pos().Line())
 			}
 		}
 	}
@@ -467,7 +469,7 @@ func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 		if d, ok := decl.(*ast.Field); ok {
 			fieldPath := cue.MakePath(labelSelector(d.Label, ex.hidPkg))
 			if fieldPath.Err() == nil {
-				ex.walkField(d, fieldPath)
+				ex.walkField(d, fieldPath, nil)
 			}
 		}
 	}

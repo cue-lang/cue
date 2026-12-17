@@ -230,28 +230,28 @@ err: t1: {
 }
 
 err: t2: {
-	@test(permute)
+	@test(permute, count=6)
 	#S: { { c: d: 1 } }
 	V: #S
 	V: { c: e: 1 @test(err, code=eval, contains="field not allowed", pos=[0:10]) }
 }
 
 err: t3: {
-	@test(permute)
+	@test(permute, count=6)
 	#D: {}
 	a: #D
 	a: c: "C" @test(err, code=eval, contains="field not allowed", pos=[0:5])
 }
 
 err: t4: {
-	@test(permute)
+	@test(permute, count=6)
 	a: #A
 	#A: b: f: 1
 	a: b: h: 1 @test(err, code=eval, contains="field not allowed", pos=[0:8])
 }
 
 err: t5: {
-	@test(permute)
+	@test(permute, count=120)
 	// Since v0.18.0 a itself fails, not only the field asserted below:
 	// each embedded definition closes a.b to its own field.
 	a: {#A, #B}
@@ -262,7 +262,7 @@ err: t5: {
 }
 
 err: t6: {
-	@test(permute)
+	@test(permute, count=120)
 	// Since v0.18.0 a itself fails, not only the field asserted below:
 	// each embedded definition closes a.b.c.d.e to its own field.
 	a: {#A, #B}
@@ -273,14 +273,14 @@ err: t6: {
 }
 
 err: t7: {
-	@test(permute)
+	@test(permute, count=6)
 	#D: _ & {a: 2}
 	a: #D
 	a: b: 1 @test(err, code=eval, contains="field not allowed", pos=[0:5])
 }
 
 err: t8: {
-	@test(permute)
+	@test(permute, count=6)
 	// nested embedding
 	#S: { { c: d: 1 } }
 	V: #S

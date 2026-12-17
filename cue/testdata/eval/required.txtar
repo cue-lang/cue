@@ -18,7 +18,7 @@ unify: t1: {
 }
 
 unify: t2: {
-	@test(permute)
+	@test(permute, count=2)
 	a!: int
 	a?: int
 	@test(eq, {a!: int})

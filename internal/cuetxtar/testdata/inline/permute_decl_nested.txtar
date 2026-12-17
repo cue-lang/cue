@@ -1,0 +1,59 @@
+# Tests the decl form of @test(permute) in sibling structs which also carry
+# a field attribute, and in the structs of a field declared more than once.
+-- in/test.cue --
+r: {
+	t1: {
+		@test(permute, count=)
+		a: b
+		b: 1
+	} @test(eq, {a: 1, b: 1})
+	t2: {
+		@test(permute, count=)
+		a: b
+		b: 2
+	} @test(eq, {a: 2, b: 2})
+}
+
+// A field declared more than once: each struct is found by its attribute.
+s: t1: {
+	@test(permute, count=)
+	a: b
+	b: 1
+	@test(eq, {a: 1, b: 1})
+}
+s: t2: {
+	@test(permute, count=)
+	a: b
+	b: 2
+	@test(eq, {a: 2, b: 2})
+}
+-- out/update/test.cue --
+r: {
+	t1: {
+		@test(permute, count=2)
+		a: b
+		b: 1
+	} @test(eq, {a: 1, b: 1})
+	t2: {
+		@test(permute, count=2)
+		a: b
+		b: 2
+	} @test(eq, {a: 2, b: 2})
+}
+
+// A field declared more than once: each struct is found by its attribute.
+s: t1: {
+	@test(permute, count=2)
+	a: b
+	b: 1
+	@test(eq, {a: 1, b: 1})
+}
+s: t2: {
+	@test(permute, count=2)
+	a: b
+	b: 2
+	@test(eq, {a: 2, b: 2})
+}
+-- out/status.txt --
+update: output passes run
+force:  identical to update

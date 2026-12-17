@@ -167,6 +167,14 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 	if !ok {
 		return result, fmt.Errorf("unknown @test directive %q", result.directive)
 	}
+	switch isKey := f0.Key() != ""; {
+	case spec.key == keyNone && isKey:
+		return result, fmt.Errorf("@test(%s=...): the directive takes no value of its own; separate its arguments with commas", result.directive)
+	case spec.key == keyBool && isKey && result.value != "true" && result.value != "false":
+		return result, fmt.Errorf("@test(%s=%s): the value must be true or false", result.directive, result.value)
+	case spec.key == keyValue && result.value == "":
+		return result, fmt.Errorf("@test(%s): missing value; write @test(%[1]s=...)", result.directive)
+	}
 
 	// Parse directive-specific sub-options.
 	switch result.directive {
@@ -229,31 +237,41 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 // directiveSpec describes the arguments which a @test directive takes,
 // besides the universal hint=, p=, and incorrect.
 type directiveSpec struct {
-	arg      bool // one positional argument: expected value or selector
-	at       bool // at=
-	why      bool // why=
-	count    bool // count=
-	skip     bool // skip or skip:<version> positional
-	ownArgs  bool // other arguments are validated by parseErrArgs
-	eqField  bool // allowed on a field within an @test(eq, ...) body
-	eqDecl   bool // allowed as a declaration within an @test(eq, ...) body
-	topLevel bool // has an effect outside an @test(eq, ...) body
+	key      keyForm // the directive=value form
+	arg      bool    // one positional argument: expected value or selector
+	at       bool    // at=
+	why      bool    // why=
+	count    bool    // count=
+	skip     bool    // skip or skip:<version> positional
+	ownArgs  bool    // other arguments are validated by parseErrArgs
+	eqField  bool    // allowed on a field within an @test(eq, ...) body
+	eqDecl   bool    // allowed as a declaration within an @test(eq, ...) body
+	topLevel bool    // has an effect outside an @test(eq, ...) body
 }
+
+// keyForm describes whether a directive is written as directive=value.
+type keyForm int
+
+const (
+	keyNone  keyForm = iota // never, as in eq
+	keyBool                 // optionally, with true or false, as in closed=false
+	keyValue                // always, as in kind=int
+)
 
 var directiveSpecs = map[string]directiveSpec{
 	"":           {topLevel: true},                                                // @test() placeholder, run as eq
 	"eq":         {topLevel: true, eqDecl: true, arg: true, at: true, skip: true}, // an update writes a struct's own @test(eq) back with it
 	"err":        {topLevel: true, eqField: true, eqDecl: true, at: true, ownArgs: true},
-	"kind":       {topLevel: true},
-	"closed":     {topLevel: true},
-	"allows":     {topLevel: true, arg: true},
+	"kind":       {topLevel: true, key: keyValue},
+	"closed":     {topLevel: true, key: keyBool},
+	"allows":     {topLevel: true, key: keyBool, arg: true},
 	"debugCheck": {topLevel: true, arg: true},
 	"debug":      {topLevel: true, arg: true},
 	"skip":       {topLevel: true, why: true},
 	"todo":       {topLevel: true, why: true},
 	"permute":    {topLevel: true, count: true},
-	"shareID":    {topLevel: true, eqField: true, eqDecl: true, at: true},
-	"desc":       {topLevel: true},
+	"shareID":    {topLevel: true, eqField: true, eqDecl: true, key: keyValue, at: true},
+	"desc":       {topLevel: true, key: keyValue},
 	"final":      {eqField: true, eqDecl: true},
 	"ignore":     {eqField: true},
 	"checkOrder": {eqDecl: true},

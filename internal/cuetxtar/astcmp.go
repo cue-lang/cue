@@ -360,13 +360,10 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 						// normally so every value-expr pair is checked at least once.
 						// Subsequent fields with the same shareID name skip the eq
 						// check; sharing is verified separately by runShareIDChecks.
-						if len(pa.raw.Fields) > 0 {
-							name := pa.raw.Fields[0].Value()
-							if seenShareIDs[name] {
-								isIgnore = true
-							} else {
-								seenShareIDs[name] = true
-							}
+						if seenShareIDs[pa.value] {
+							isIgnore = true
+						} else {
+							seenShareIDs[pa.value] = true
 						}
 					}
 				} else {

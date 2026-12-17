@@ -91,6 +91,8 @@ on several sub-fields.
 
 A directive or argument which the runner does not know, such as `cycle` in
 `@test(err, cycle)` where `code=cycle` was meant, is reported as an error.
+So is a directive written with a value it does not take, as in `@test(eq=1)`,
+or without the value it needs, as in `@test(shareID)`.
 
 ### `eq` — exact equality
 

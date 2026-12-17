@@ -409,7 +409,7 @@ func (r *inlineRunner) runArchive() {
 	// nesting depth may form groups spanning different roots. These cross-root
 	// sharing assertions cannot be detected per-root, so we collect them once
 	// over all records and check after all subtests run.
-	fileShareGroups := r.collectDirectShareIDs(runRecords, version)
+	fileShareGroups := r.collectShareIDsForRoot(runRecords, cue.Path{}, version)
 	if len(fileShareGroups) > 0 {
 		r.runShareIDChecks(r.sinkOrT(), val, fileShareGroups)
 	}
@@ -968,12 +968,7 @@ func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 // Syntax: @test(kind=int) or @test(kind=int|string).
 func (r *inlineRunner) runKindAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-	// The directive is the key ("kind") and the expected kind(s) are the value.
-	if len(pa.raw.Fields) == 0 || pa.raw.Fields[0].Value() == "" {
-		t.Errorf("path %s: @test(kind=...) requires a kind value", path)
-		return
-	}
-	expectedStr := pa.raw.Fields[0].Value()
+	expectedStr := pa.value
 	gotKind := val.IncompleteKind()
 
 	// Parse expected kind(s) — may be pipe-separated like "int|string".

@@ -63,14 +63,7 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string)
 			if pa.version != "" && pa.version != version {
 				continue
 			}
-			if len(pa.raw.Fields) == 0 {
-				continue
-			}
-			name := pa.raw.Fields[0].Value()
-			if name == "" {
-				continue
-			}
-			addResult(name, applyShareIDAt(path, pa))
+			addResult(pa.value, applyShareIDAt(path, pa))
 		}
 	}
 
@@ -115,6 +108,8 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path, version string)
 //  2. @test(shareID=name) annotations on fields inside @test(eq, STRUCT) bodies
 //     — the struct is parsed and fields carrying shareID annotations are mapped
 //     to their absolute paths (basePath + fieldLabel).
+//
+// An empty rootPath scans all records, for sharing across roots.
 func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue.Path, version string) map[string][]cue.Path {
 	var shareGroups map[string][]cue.Path
 	add := func(id string, p cue.Path) {
@@ -138,55 +133,11 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 		case "shareID":
 			// Direct field attribute: @test(shareID=name) on a source field.
 			// Optional at=N sub-option selects list element N within the field.
-			if len(pa.raw.Fields) == 0 {
-				continue
-			}
-			shareIDName := pa.raw.Fields[0].Value()
-			if shareIDName == "" {
-				continue
-			}
-			add(shareIDName, applyShareIDAt(rec.path, pa))
+			add(pa.value, applyShareIDAt(rec.path, pa))
 			r.markEffective(pa)
 
 		case "eq":
 			// Eq body: extract @test(shareID=name) from fields in the struct literal.
-			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, rec.path, version) {
-				for _, p := range paths {
-					add(id, p)
-				}
-			}
-		}
-	}
-	return shareGroups
-}
-
-// collectDirectShareIDs builds a shareID group map from direct @test(shareID=name)
-// field attributes and in-place @test(shareID=name) inside @test(eq, ...) bodies,
-// across ALL records at any nesting depth (no root filtering).
-// This is used for cross-root sharing assertions where fields from different
-// roots share a vertex.
-func (r *inlineRunner) collectDirectShareIDs(records []attrRecord, version string) map[string][]cue.Path {
-	var shareGroups map[string][]cue.Path
-	add := func(id string, p cue.Path) {
-		if shareGroups == nil {
-			shareGroups = make(map[string][]cue.Path)
-		}
-		shareGroups[id] = append(shareGroups[id], p)
-	}
-	for _, rec := range records {
-		pa := rec.parsed
-		if pa.version != "" && pa.version != version {
-			continue
-		}
-		switch pa.directive {
-		case "shareID":
-			if name, p, ok := shareIDMember(rec); ok {
-				add(name, p)
-				r.markEffective(pa)
-			}
-
-		case "eq":
-			// Extract in-place @test(shareID=name) from fields in the eq body.
 			for id, paths := range extractShareIDsFromEqExpr(pa.eqExpr, rec.path, version) {
 				for _, p := range paths {
 					add(id, p)
@@ -243,20 +194,6 @@ type todoShareID struct {
 	path cue.Path
 }
 
-// shareIDMember returns the group name and asserted path of a direct
-// shareID attribute record, or false for one without a group name.
-func shareIDMember(rec attrRecord) (name string, p cue.Path, ok bool) {
-	pa := rec.parsed
-	if len(pa.raw.Fields) == 0 {
-		return "", cue.Path{}, false
-	}
-	name = pa.raw.Fields[0].Value()
-	if name == "" {
-		return "", cue.Path{}, false
-	}
-	return name, applyShareIDAt(rec.path, pa), true
-}
-
 // collectTodoShareIDs collects the direct @test(shareID:todo=name)
 // attributes by group name.
 func (r *inlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]todoShareID {
@@ -266,14 +203,10 @@ func (r *inlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]to
 		if pa.directive != "shareID" || pa.version != "todo" {
 			continue
 		}
-		name, p, ok := shareIDMember(rec)
-		if !ok {
-			continue
-		}
 		if todos == nil {
 			todos = make(map[string][]todoShareID)
 		}
-		todos[name] = append(todos[name], todoShareID{pa, p})
+		todos[pa.value] = append(todos[pa.value], todoShareID{pa, applyShareIDAt(rec.path, pa)})
 		r.markEffective(pa)
 	}
 	return todos

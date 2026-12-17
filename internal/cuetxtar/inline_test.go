@@ -774,12 +774,36 @@ func TestHintFlag(t *testing.T) {
 		}
 	})
 
+	t.Run("value of the directive itself", func(t *testing.T) {
+		for src, want := range map[string]string{
+			`x: 1 @test(eq=1)`:                           "takes no value of its own",
+			`x: 1 @test(err=cycle)`:                      "takes no value of its own",
+			`x: 1 @test(permute=2)`:                      "takes no value of its own",
+			`x: 1 @test(eq, {a: 1 @test(ignore=false)})`: "takes no value of its own",
+			`x: 1 @test(closed=0)`:                       "must be true or false",
+			`x: 1 @test(allows=no, a)`:                   "must be true or false",
+			`x: 1 @test(kind)`:                           "missing value",
+			`x: 1 @test(shareID)`:                        "missing value",
+			`x: 1 @test(shareID:todo="")`:                "missing value",
+			`x: 1 @test(eq, {a: 1 @test(shareID)})`:      "missing value",
+		} {
+			_, err := parseAttr(src)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: expected error containing %q, got: %v", src, want, err)
+			}
+		}
+	})
 	t.Run("documented positional arguments accepted", func(t *testing.T) {
 		for _, src := range []string{
 			`x: 1 @test(eq, 1, incorrect)`,
 			`x: 1 @test(err, any, code=eval, incorrect)`,
 			`x: 1 @test(err, code=eval,)`,
 			`x: 1 @test(allows=false, a)`,
+			`x: 1 @test(closed)`,
+			`x: 1 @test(closed=true)`,
+			`x: 1 @test(kind=int|string)`,
+			`x: 1 @test(shareID:v3=A, at=0)`,
+			`x: 1 @test(desc="a description")`,
 			`x: 1 @test(debugCheck, "(int){ 1 }")`,
 		} {
 			if _, err := parseAttr(src); err != nil {

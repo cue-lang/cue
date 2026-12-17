@@ -1,6 +1,6 @@
 # Tests that hidden and aliased top-level fields are test roots whose
 # assertions run, with hidden fields scoped to the package of a module,
-# and that field coverage sees an aliased root.
+# and that field coverage sees an aliased root, and one with a quoted label.
 -- in/cue.mod/module.cue --
 module: "test.example"
 language: version: "v0.17.0"
@@ -18,8 +18,15 @@ D=d: {
 	y: 2
 	z: D.x @test(eq, 3)
 }
+
+// Field coverage keys a field by its label without quotes, so it reports
+// these two as not covered, though their assertions run.
+E="e-f": {a: 1, b: E.a} @test(eq, {a: 1, b: 1})
+d: "g-h": 1 @test(eq, 1)
 -- out/run/errors.txt --
 test.cue:11: field d.y is not covered: add a @test directive or reference it from a tested field
+test.cue:17: field e-f is not covered: add a @test directive or reference it from a tested field
+test.cue:18: field d.g-h is not covered: add a @test directive or reference it from a tested field
 path _a: expected 2, got 1
 path b: expected 2, got 1
 -- out/force/cue.mod/module.cue --
@@ -39,7 +46,14 @@ D=d: {
 	y: 2
 	z: D.x @test(eq, 3)
 }
+
+// Field coverage keys a field by its label without quotes, so it reports
+// these two as not covered, though their assertions run.
+E="e-f": {a: 1, b: E.a} @test(eq, {a: 1, b: 1})
+d: "g-h": 1 @test(eq, 1)
 -- out/force/errors.txt --
 test.cue:11: field d.y is not covered: add a @test directive or reference it from a tested field
+test.cue:17: field e-f is not covered: add a @test directive or reference it from a tested field
+test.cue:18: field d.g-h is not covered: add a @test directive or reference it from a tested field
 -- out/status.txt --
 update: identical to input

@@ -17,6 +17,21 @@ single: {
 	b: 2
 } @test(eq, {a: 1, b: 2})
 
+// Fields with quoted labels: the runner matches neither field to its
+// attribute, so it permutes nothing and adds no count.
+quoted: {
+	"a-b": 1 @test(permute)
+	"c-d": 2 @test(permute)
+} @test(eq, {"a-b": 1, "c-d": 2})
+
+// A quoted label spelled like a hidden one: the runner matches no field
+// to its attribute either, so it permutes nothing and adds no count.
+quotedHidden: {
+	"_x": 1 @test(permute) @test(eq, 1)
+	b:    2 @test(permute) @test(eq, 2)
+	_x:   3 @test(eq, 3)
+}
+
 all: {
 	@test(permute, count=)
 	a: 1
@@ -53,6 +68,21 @@ single: {
 	a: 1 @test(permute)
 	b: 2
 } @test(eq, {a: 1, b: 2})
+
+// Fields with quoted labels: the runner matches neither field to its
+// attribute, so it permutes nothing and adds no count.
+quoted: {
+	"a-b": 1 @test(permute)
+	"c-d": 2 @test(permute)
+} @test(eq, {"a-b": 1, "c-d": 2})
+
+// A quoted label spelled like a hidden one: the runner matches no field
+// to its attribute either, so it permutes nothing and adds no count.
+quotedHidden: {
+	"_x": 1 @test(permute) @test(eq, 1)
+	b:    2 @test(permute) @test(eq, 2)
+	_x:   3 @test(eq, 3)
+}
 
 all: {
 	@test(permute, count=24)

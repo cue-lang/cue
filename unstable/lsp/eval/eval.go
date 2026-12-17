@@ -533,7 +533,7 @@ func (e *Evaluator) Reset() {
 
 	for _, fe := range e.byFilename {
 		clear(fe.likelyUseOffsets)
-		clear(fe.labelOffsets)
+		clear(fe.labelsRead)
 		clear(fe.importSpecNavigables)
 		fileFr := fe.newFrame(pkgFrame, fe.File, fileFramesNavigable)
 		fileFr.kind = DeclFile
@@ -702,10 +702,8 @@ type FileEvaluator struct {
 	// likely to reference imported packages. It is lazily populated by
 	// [FileEvaluator.findLikelyUseOffsets].
 	likelyUseOffsets map[string]useOffsets
-	// labelOffsets contains the file offsets of the call labels and
-	// parameter labels spelled like a given name. It is lazily
-	// populated by [FileEvaluator.findLabelOffsets].
-	labelOffsets map[string][]int
+	// labelsRead holds the names [FileEvaluator.readLabels] has read.
+	labelsRead map[string]struct{}
 	// importSpecNavigables contains entries for every import within this
 	// file. Within this file, all import specs that are of the
 	// same (canonical) import path, share the same
@@ -1216,10 +1214,7 @@ func (n *navigable) readLabels() {
 			pkgs.enqueue(pkg.config.PkgImporters()...)
 		}
 		for _, fe := range pkg.byFilename {
-			// Reading a label resolves its path, which records the use;
-			// the definitions themselves are not needed here.
-			for range fe.definitionsForOffset(fe.findLabelOffsets(n.name)...) {
-			}
+			fe.readLabels(n.name)
 		}
 	}
 }
@@ -1527,39 +1522,37 @@ func (fe *FileEvaluator) findLikelyUseOffsets(name string) useOffsets {
 	return offsets
 }
 
-// findLabelOffsets walks the file's syntax for the call labels and
-// parameter labels spelled like the given name, and returns their
-// offsets. Unlike [FileEvaluator.findLikelyUseOffsets], it prunes
-// nothing: a label binds a parameter by spelling, whatever is in
-// scope around it.
-func (fe *FileEvaluator) findLabelOffsets(name string) []int {
-	labelOffsets := fe.labelOffsets
-	if labelOffsets == nil {
-		labelOffsets = make(map[string][]int)
-		fe.labelOffsets = labelOffsets
+// readLabels resolves the file's call labels and parameter labels
+// spelled like the given name, which records their uses. They stay
+// resolved, so each name is read only once. Unlike
+// [FileEvaluator.findLikelyUseOffsets], it prunes nothing: a label
+// binds a parameter by spelling, whatever is in scope around it.
+func (fe *FileEvaluator) readLabels(name string) {
+	if _, found := fe.labelsRead[name]; found {
+		return
 	}
-
-	offsets, found := labelOffsets[name]
-	if !found {
-		ast.Walk(fe.File, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.CallExpr:
-				for _, label := range n.ArgLabels {
-					if ident, ok := label.(*ast.Ident); ok && ident.Name == name {
-						offsets = append(offsets, ident.Pos().Offset())
-					}
-				}
-			case *ast.FuncParam:
-				if label, ok := n.Label.(*ast.Ident); ok && label.Name == name {
-					offsets = append(offsets, label.Pos().Offset())
+	if fe.labelsRead == nil {
+		fe.labelsRead = make(map[string]struct{})
+	}
+	fe.labelsRead[name] = struct{}{}
+	var offsets []int
+	ast.Walk(fe.File, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			for _, label := range n.ArgLabels {
+				if ident, ok := label.(*ast.Ident); ok && ident.Name == name {
+					offsets = append(offsets, ident.Pos().Offset())
 				}
 			}
-			return true
-		}, nil)
-		labelOffsets[name] = offsets
+		case *ast.FuncParam:
+			if label, ok := n.Label.(*ast.Ident); ok && label.Name == name {
+				offsets = append(offsets, label.Pos().Offset())
+			}
+		}
+		return true
+	}, nil)
+	for range fe.definitionsForOffset(offsets...) {
 	}
-
-	return offsets
 }
 
 // newFrame creates a new [frame]. All arguments other than parent may

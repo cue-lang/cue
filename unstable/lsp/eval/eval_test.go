@@ -7322,7 +7322,7 @@ z: _ @embed(file=z.json)
 // TestUsagesFindUnevaluatedLabels checks that the references at a
 // parameter include the call labels binding it in fields that nothing
 // has evaluated: the first query of a fresh evaluator finds the label
-// in q.
+// in q, and so does the first one after a reset.
 func TestUsagesFindUnevaluatedLabels(t *testing.T) {
 	src := `
 @experiment(functions)
@@ -7333,15 +7333,18 @@ q: p(b: 2)
 	qt.Assert(t, qt.IsNil(err))
 	fileAst.Pos().File().SetContent([]byte(src))
 	ev := eval.New(eval.Config{IP: ast.ImportPath{Path: "p"}.Canonical()}, fileAst)
-	fe := ev.ForFile("a.cue")
 
-	var got []string
-	for _, node := range fe.UsagesForOffset(strings.Index(src, "b: int"), true) {
-		pos := node.Pos().Position()
-		got = append(got, fmt.Sprintf("%d:%d", pos.Line, pos.Column))
+	for range 2 {
+		fe := ev.ForFile("a.cue")
+		var got []string
+		for _, node := range fe.UsagesForOffset(strings.Index(src, "b: int"), true) {
+			pos := node.Pos().Position()
+			got = append(got, fmt.Sprintf("%d:%d", pos.Line, pos.Column))
+		}
+		slices.Sort(got)
+		qt.Assert(t, qt.DeepEquals(got, []string{"2:18", "2:38", "3:6"}))
+		ev.Reset()
 	}
-	slices.Sort(got)
-	qt.Assert(t, qt.DeepEquals(got, []string{"2:18", "2:38", "3:6"}))
 }
 
 // definitionKeysForOffset reports the source-level keys of the

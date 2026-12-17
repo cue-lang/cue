@@ -1,5 +1,39 @@
+# A value closed by a definition can be passed to builtins from a tool file.
 exec cue cmd main
 cmp stdout out/main
+
+# Tool files are regular files of their package, so they may add fields to
+# a package which embeds a closed definition at its top level, just like its
+# other files may at language versions before v0.18.0.
+exec cue export ./closed
+cmp stdout out/export
+
+# TODO: each command on a single package below is rejected, as its tool files
+# are unified with the value of the package, which is closed, rather than
+# with its files.
+! exec cue cmd print ./closed
+cmp stderr out/print
+
+# A field of the package can be used, and a disjunction in the task's schema
+# is resolved as usual.
+! exec cue cmd list ./closed
+cmp stderr out/list
+
+# The same holds for a hidden definition.
+! exec cue cmd print ./hidden
+cmp stderr out/hidden
+
+# Data files named on the command line are unified with the package first.
+! exec cue cmd field ./datafile name.json
+cmp stderr out/datafile
+
+# Several packages are merged as data, which is not closed.
+exec cue cmd print ./multi/...
+cmp stdout out/plain
+
+# Closedness within the package applies to tool files like to any other file.
+! exec cue cmd print ./nested
+cmp stderr out/nested
 
 -- cue.mod/module.cue --
 module: "foo.test/main"
@@ -47,6 +81,88 @@ _Output: {
 	}
 	out: [_gen.user, _gen.secret]
 }
+-- closed/closed.cue --
+package closed
+
+#Schema: {
+	name: string
+}
+#Schema
+-- closed/data.cue --
+package closed
+
+name:  "plain"
+other: "regular"
+-- closed/closed_tool.cue --
+package closed
+
+import (
+	"tool/cli"
+	"tool/exec"
+)
+
+command: print: cli.Print & {text: "plain"}
+command: list: exec.Run & {cmd: ["echo", name]}
+-- hidden/hidden.cue --
+package hidden
+
+_#Schema: {
+	name: "plain"
+}
+_#Schema
+-- hidden/hidden_tool.cue --
+package hidden
+
+import "tool/cli"
+
+command: print: cli.Print & {text: "plain"}
+-- name.json --
+{"name": "plain"}
+-- datafile/datafile.cue --
+package datafile
+
+#Schema: {
+	name: string
+}
+#Schema
+-- datafile/datafile_tool.cue --
+package datafile
+
+import "tool/cli"
+
+command: field: cli.Print & {text: name}
+-- multi/multi.cue --
+package multi
+
+#Schema: {
+	name: string
+}
+#Schema
+-- multi/multi_tool.cue --
+package multi
+
+import "tool/cli"
+
+command: print: cli.Print & {text: "plain"}
+-- multi/sub/sub.cue --
+package multi
+
+name: "plain"
+-- nested/nested.cue --
+package nested
+
+#Schema: {
+	name: string
+}
+x: #Schema
+-- nested/nested_tool.cue --
+package nested
+
+import "tool/cli"
+
+x: extra: "plain"
+
+command: print: cli.Print & {text: x.extra}
 -- out/main --
 kind: Secret
 metadata:
@@ -56,3 +172,34 @@ kind: User
 spec:
   passwordRef: secret123
 
+-- out/export --
+{
+    "name": "plain",
+    "other": "regular"
+}
+-- out/print --
+command.print: field not allowed:
+    ./closed/closed_tool.cue:8:10
+-- out/list --
+command.list.cmd: 3 errors in empty disjunction:
+command.list.cmd: conflicting values ["echo",name] and string (mismatched types list and string):
+    ./closed/closed_tool.cue:9:16
+    ./closed/closed_tool.cue:9:33
+    tool/exec:5:15
+command.list.cmd.0: field not allowed:
+    ./closed/closed_tool.cue:9:34
+    tool/exec:5:25
+command.list.cmd.1: field not allowed:
+    ./closed/closed_tool.cue:9:42
+    tool/exec:5:36
+-- out/hidden --
+command.print: field not allowed:
+    ./hidden/hidden_tool.cue:5:10
+-- out/datafile --
+command.field: field not allowed:
+    ./datafile/datafile_tool.cue:5:10
+-- out/plain --
+plain
+-- out/nested --
+x.extra: field not allowed:
+    ./nested/nested_tool.cue:5:4

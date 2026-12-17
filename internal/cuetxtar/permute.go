@@ -33,6 +33,10 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+// maxPermuteFields limits the fields in a @test(permute) group, as each of the
+// N! orderings is evaluated: 120 for five fields, but 720 for six.
+const maxPermuteFields = 5
+
 // runInlinePermutes processes @test(permute) attributes within an inline-form
 // test root. It supports two forms:
 //
@@ -153,7 +157,7 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 // fieldNames lists the fields to permute; nil means permute all fields.
 // Uses Heap's algorithm to enumerate the permutations by in-place swaps.
 // Returns the total number of permutations evaluated (N!), or 0 if skipped
-// (fewer than 2 permutable fields).
+// (fewer than 2 permutable fields, or more than [maxPermuteFields]).
 func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord, version string) int {
 	t.Helper()
 	permIndices := permFieldIndices(targetLit, fieldNames)
@@ -162,6 +166,11 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 	}
 
 	n := len(permIndices)
+	if n > maxPermuteFields {
+		t.Errorf("path %s: @test(permute): cannot permute %d fields, the limit is %d; mark only the fields whose order matters with @test(permute)",
+			structPath, n, maxPermuteFields)
+		return 0
+	}
 
 	// Name the permuted fields, for reporting a failing ordering.
 	fields := make([]ast.Node, n)

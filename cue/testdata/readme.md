@@ -360,6 +360,9 @@ The runner logs the number of permutations evaluated for each group via
 `t.Logf`. Each ordering evaluates only the top-level field holding the group
 and what it may refer to, not the other tests in the archive.
 
+A group may have at most five fields, which is 120 orderings. In a larger
+struct, mark only the fields whose order matters.
+
 Two placement forms:
 
 ```cue

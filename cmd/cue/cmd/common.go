@@ -824,7 +824,7 @@ func buildInstances(cmd *Command, binst []*build.Instance) ([]*instance, error) 
 // buildToolInstances and buildTools still use the deprecated [cue.Instance]
 // API, as [cue.Merge] and [cue.Instance.Build] have no exact replacement:
 // Merge keeps only the regular fields of each package, and Build compiles the
-// tool files in the scope of the package before unifying the two.
+// tool files in the scope of the package and unifies them with its files.
 func buildToolInstances(cmd *Command, binst []*build.Instance) ([]*cue.Instance, error) {
 	// Note that cmd.ctx is nil for help text such as `cue help cmd`.
 	// It is left that way, as [mergeToolData] relies on it.

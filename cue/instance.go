@@ -238,6 +238,8 @@ func Merge(inst ...*Instance) *Instance {
 // Build creates a new instance from the build instances, allowing unbound
 // identifiers to bind to the top-level field in inst. The top-level fields in
 // inst take precedence over predeclared identifiers and builtin functions.
+// The files of p are unified with the conjuncts of inst, such as the files
+// of its package, so that a closed inst does not reject the fields p adds.
 //
 // Deprecated: use [Context.BuildInstance]
 func (inst *hiddenInstance) Build(p *build.Instance) *Instance {
@@ -253,7 +255,14 @@ func (inst *hiddenInstance) Build(p *build.Instance) *Instance {
 	// Just like [runtime.Runtime.Build], ensure that the @embed injector is run as needed.
 	err = errors.Append(err, r.InjectImplementations(p, v))
 
-	v.AddConjunct(adt.MakeRootConjunct(nil, root))
+	// A vertex which is data, or has no conjuncts, stands for its value alone.
+	if root.IsData() {
+		v.AddConjunct(adt.MakeRootConjunct(nil, root))
+	} else {
+		for _, c := range root.Conjuncts {
+			v.AddConjunct(c)
+		}
+	}
 
 	i := newInstance(idx, p, v)
 	if p.ResolutionErr != nil {

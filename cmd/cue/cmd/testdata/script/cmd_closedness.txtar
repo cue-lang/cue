@@ -8,24 +8,21 @@ cmp stdout out/main
 exec cue export ./closed
 cmp stdout out/export
 
-# TODO: each command on a single package below is rejected, as its tool files
-# are unified with the value of the package, which is closed, rather than
-# with its files.
-! exec cue cmd print ./closed
-cmp stderr out/print
+exec cue cmd print ./closed
+cmp stdout out/plain
 
 # A field of the package can be used, and a disjunction in the task's schema
 # is resolved as usual.
-! exec cue cmd list ./closed
-cmp stderr out/list
+exec cue cmd list ./closed
+cmp stdout out/plain
 
 # The same holds for a hidden definition.
-! exec cue cmd print ./hidden
-cmp stderr out/hidden
+exec cue cmd print ./hidden
+cmp stdout out/plain
 
 # Data files named on the command line are unified with the package first.
-! exec cue cmd field ./datafile name.json
-cmp stderr out/datafile
+exec cue cmd field ./datafile name.json
+cmp stdout out/plain
 
 # Several packages are merged as data, which is not closed.
 exec cue cmd print ./multi/...
@@ -177,27 +174,6 @@ spec:
     "name": "plain",
     "other": "regular"
 }
--- out/print --
-command.print: field not allowed:
-    ./closed/closed_tool.cue:8:10
--- out/list --
-command.list.cmd: 3 errors in empty disjunction:
-command.list.cmd: conflicting values ["echo",name] and string (mismatched types list and string):
-    ./closed/closed_tool.cue:9:16
-    ./closed/closed_tool.cue:9:33
-    tool/exec:5:15
-command.list.cmd.0: field not allowed:
-    ./closed/closed_tool.cue:9:34
-    tool/exec:5:25
-command.list.cmd.1: field not allowed:
-    ./closed/closed_tool.cue:9:42
-    tool/exec:5:36
--- out/hidden --
-command.print: field not allowed:
-    ./hidden/hidden_tool.cue:5:10
--- out/datafile --
-command.field: field not allowed:
-    ./datafile/datafile_tool.cue:5:10
 -- out/plain --
 plain
 -- out/nested --

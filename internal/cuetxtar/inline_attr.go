@@ -526,27 +526,6 @@ func labelKey(label ast.Label) string {
 	return sel.String()
 }
 
-// identStr returns the string form of an AST label that is a simple identifier
-// or string literal, looking through an alias such as X=foo. Returns empty
-// string for complex labels.
-func identStr(label ast.Label) string {
-	if alias, ok := label.(*ast.Alias); ok {
-		label, _ = alias.Expr.(ast.Label)
-	}
-	switch l := label.(type) {
-	case *ast.Ident:
-		return l.Name
-	case *ast.BasicLit:
-		// Strip quotes for string labels.
-		s := l.Value
-		if len(s) >= 2 && s[0] == '"' {
-			s = s[1 : len(s)-1]
-		}
-		return s
-	}
-	return ""
-}
-
 // labelSelector returns the cue.Selector for an AST label, correctly handling
 // hidden fields (_foo) in two contexts:
 //

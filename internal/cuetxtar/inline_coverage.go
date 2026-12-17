@@ -194,7 +194,7 @@ func parseDecls(
 			// that comprehension are covered too (see comment at top of file).
 			*compRefs = append(*compRefs, collectRefs(d))
 		case *ast.Field:
-			name := identStr(d.Label)
+			name := labelKey(d.Label)
 			if name == "" {
 				continue
 			}

@@ -64,10 +64,10 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 		r.markEffective(pa)
 		// The decl form sits in the struct at the record's path,
 		// and the field form on one of its fields.
-		path, field := rec.path, ""
-		if !rec.isDeclAttr {
+		path := rec.path
+		if rec.field != nil {
 			sels := path.Selectors()
-			path, field = cue.MakePath(sels[:len(sels)-1]...), sels[len(sels)-1].String()
+			path = cue.MakePath(sels[:len(sels)-1]...)
 		}
 		g := byLit[rec.structLit]
 		if g == nil {
@@ -79,10 +79,10 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 			// such as the last of several declarations of one field.
 			g.countPA = pa
 		}
-		if rec.isDeclAttr {
+		if rec.field == nil {
 			g.all = true
 		} else {
-			g.fields = append(g.fields, field)
+			g.fields = append(g.fields, labelKey(rec.field.Label))
 		}
 	}
 
@@ -167,7 +167,7 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 	labels := make([]string, n)
 	for i, idx := range permIndices {
 		fields[i] = targetLit.Elts[idx]
-		labels[i] = identStr(targetLit.Elts[idx].(*ast.Field).Label)
+		labels[i] = labelKey(targetLit.Elts[idx].(*ast.Field).Label)
 	}
 
 	// perm[i] = which original field goes to permuted position i.
@@ -335,7 +335,7 @@ func permFieldIndices(lit *ast.StructLit, fieldNames []string) []int {
 	var indices []int
 	for i, elt := range lit.Elts {
 		f, ok := elt.(*ast.Field)
-		if ok && (len(fieldNames) == 0 || slices.Contains(fieldNames, identStr(f.Label))) {
+		if ok && (len(fieldNames) == 0 || slices.Contains(fieldNames, labelKey(f.Label))) {
 			indices = append(indices, i)
 		}
 	}

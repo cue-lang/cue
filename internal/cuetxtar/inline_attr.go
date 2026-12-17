@@ -348,12 +348,11 @@ type attrRecord struct {
 	// A file-level @test(eq, VALUE) checks the entire file's evaluated value.
 	fileLevel bool
 
-	// isDeclAttr is true when this record comes from a decl attribute inside
-	// a struct (as opposed to a field attribute). For @test(permute), this
-	// distinction matters: a decl attr means "permute all fields within this
-	// struct" whereas a field attr means "this field participates in
-	// permutation within its parent struct."
-	isDeclAttr bool
+	// field is the field which carries the attribute, or nil for a decl
+	// attribute. For @test(permute), a decl attribute means "permute all
+	// fields within this struct", whereas a field attribute means "this
+	// field participates in permutation within its parent struct."
+	field *ast.Field
 
 	// structLit is the struct literal which holds the attribute as a
 	// declaration, or which holds the attribute's field. Nil at the top
@@ -375,18 +374,18 @@ type attrExtractor struct {
 
 // processAttr handles a single @test attribute: marks it visited, parses it,
 // and appends an attrRecord (or an error record on parse failure).
-func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.StructLit, isDeclAttr, fileLevel bool, baseLine int) {
+func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.StructLit, field *ast.Field, fileLevel bool, baseLine int) {
 	ex.visited[a] = true
 	pa, err := parseTestAttr(a)
 	if err == nil && !directiveSpecs[pa.directive].topLevel {
 		err = fmt.Errorf("@test(%s) has an effect only within an @test(eq, ...) body", pa.directive)
 	}
 	rec := attrRecord{
-		path:       path,
-		parsed:     pa,
-		isDeclAttr: isDeclAttr,
-		fileLevel:  fileLevel,
-		structLit:  sl,
+		path:      path,
+		parsed:    pa,
+		field:     field,
+		fileLevel: fileLevel,
+		structLit: sl,
 	}
 	if err != nil {
 		rec.parsed = parsedTestAttr{srcAttr: a}
@@ -410,7 +409,7 @@ func (ex *attrExtractor) walkField(field *ast.Field, path cue.Path, parent *ast.
 		if k != "test" {
 			continue
 		}
-		ex.processAttr(a, path, parent, false, false, fieldBaseLine)
+		ex.processAttr(a, path, parent, field, false, fieldBaseLine)
 	}
 
 	expr := field.Value
@@ -437,7 +436,7 @@ func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
 			if k != "test" {
 				continue
 			}
-			ex.processAttr(e, path, sl, true, false, structBaseLine)
+			ex.processAttr(e, path, sl, nil, false, structBaseLine)
 
 		case *ast.Field:
 			// A field with a dynamic label, such as (k) or a pattern
@@ -477,7 +476,7 @@ func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 		if a, ok := decl.(*ast.Attribute); ok {
 			k, _ := a.Split()
 			if k == "test" {
-				ex.processAttr(a, cue.Path{}, nil, false, true, a.Pos().Line())
+				ex.processAttr(a, cue.Path{}, nil, nil, true, a.Pos().Line())
 			}
 		}
 	}
@@ -512,6 +511,19 @@ func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 	}, nil)
 
 	return ex.records
+}
+
+// labelKey returns the String form of the [cue.Selector] of a static field
+// label, looking through an alias, or "" for a dynamic label. It keeps the
+// quotes of a string label which needs them, such as "_x", so that it does
+// not name the hidden field _x, and the whole name of a hidden label, but
+// not its package.
+func labelKey(label ast.Label) string {
+	sel := labelSelector(label, "_")
+	if cue.MakePath(sel).Err() != nil {
+		return ""
+	}
+	return sel.String()
 }
 
 // identStr returns the string form of an AST label that is a simple identifier

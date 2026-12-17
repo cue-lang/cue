@@ -17,19 +17,25 @@ single: {
 	b: 2
 } @test(eq, {a: 1, b: 2})
 
-// Fields with quoted labels: the runner matches neither field to its
-// attribute, so it permutes nothing and adds no count.
+// Fields with quoted labels are permuted like any other.
 quoted: {
 	"a-b": 1 @test(permute)
 	"c-d": 2 @test(permute)
 } @test(eq, {"a-b": 1, "c-d": 2})
 
-// A quoted label spelled like a hidden one: the runner matches no field
-// to its attribute either, so it permutes nothing and adds no count.
+// A quoted label spelled like a hidden one names a regular field, so
+// the hidden field is not permuted.
 quotedHidden: {
 	"_x": 1 @test(permute) @test(eq, 1)
 	b:    2 @test(permute) @test(eq, 2)
 	_x:   3 @test(eq, 3)
+}
+
+// A $ in a hidden label is part of its name.
+hiddenDollar: {
+	_a$b: 1 @test(permute) @test(eq, 1)
+	_a:   2 @test(eq, 2)
+	_a$c: 3 @test(permute) @test(eq, 3)
 }
 
 all: {
@@ -69,19 +75,25 @@ single: {
 	b: 2
 } @test(eq, {a: 1, b: 2})
 
-// Fields with quoted labels: the runner matches neither field to its
-// attribute, so it permutes nothing and adds no count.
+// Fields with quoted labels are permuted like any other.
 quoted: {
-	"a-b": 1 @test(permute)
+	"a-b": 1 @test(permute, count=2)
 	"c-d": 2 @test(permute)
 } @test(eq, {"a-b": 1, "c-d": 2})
 
-// A quoted label spelled like a hidden one: the runner matches no field
-// to its attribute either, so it permutes nothing and adds no count.
+// A quoted label spelled like a hidden one names a regular field, so
+// the hidden field is not permuted.
 quotedHidden: {
-	"_x": 1 @test(permute) @test(eq, 1)
+	"_x": 1 @test(permute, count=2) @test(eq, 1)
 	b:    2 @test(permute) @test(eq, 2)
 	_x:   3 @test(eq, 3)
+}
+
+// A $ in a hidden label is part of its name.
+hiddenDollar: {
+	_a$b: 1 @test(permute, count=2) @test(eq, 1)
+	_a:   2 @test(eq, 2)
+	_a$c: 3 @test(permute) @test(eq, 3)
 }
 
 all: {

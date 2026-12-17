@@ -257,7 +257,7 @@ func TestPermFieldIndices(t *testing.T) {
 			lit := expr.(*ast.StructLit)
 			var gotNames []string
 			for _, idx := range permFieldIndices(lit, tt.fieldNames) {
-				gotNames = append(gotNames, identStr(lit.Elts[idx].(*ast.Field).Label))
+				gotNames = append(gotNames, labelKey(lit.Elts[idx].(*ast.Field).Label))
 			}
 			if !slices.Equal(gotNames, tt.wantNames) {
 				t.Errorf("got field names %v, want %v", gotNames, tt.wantNames)

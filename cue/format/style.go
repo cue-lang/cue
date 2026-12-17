@@ -99,6 +99,10 @@ import (
 // RelPos: if curr's leading position already carries NewSection, a
 // Newline-targeting rule leaves it alone.
 //
+// A braced struct body of two or more decls also breaks after its
+// opening brace and before its closing one, unless its decls are all
+// on one line, as in `{a: 1, b: 2}`.
+//
 // # Interpolations that span lines
 //
 // Once the other RelPos rules have run, the RelPos pass rewrites a
@@ -660,7 +664,7 @@ func (w *walker) breakComprehensionBody(body *ast.StructLit) {
 // RelPos), we also upgrade the first decl to Newline so the body breaks
 // after the opening brace. A Blank/NoSpace on any decl signals an
 // authored compact body (e.g. `{a: 1, b: 2}`), so we suppress this
-// openFirst upgrade.
+// openFirst upgrade, unless a decl after the first starts a new line.
 //
 // We exclude file bodies from openFirst because their first decl's
 // leading RelPos describes placement relative to BOF / leading
@@ -675,7 +679,8 @@ func (w *walker) breakComprehensionBody(body *ast.StructLit) {
 func (w *walker) annotateBody(decls []ast.Decl, isStructBody, alwaysOpenFirst, isFile bool) (openFirstFired bool) {
 	anyInlineHint := false
 	anyComment := false
-	for _, d := range decls {
+	multiLine := false
+	for i, d := range decls {
 		// An explicit Blank/NoSpace RelPos on a decl is the AST builder's
 		// "stay inline" signal: it means the decl was authored on the same
 		// line as its predecessor (e.g. a comma-separated body like `{a:
@@ -683,8 +688,13 @@ func (w *walker) annotateBody(decls []ast.Decl, isStructBody, alwaysOpenFirst, i
 		// be authored compact and leave inter-decl RelPos alone for the
 		// whole body - openFirst stays false, and we also skip the
 		// B1/B2/A4 upgrades below.
-		if r := pretty.LeadingRelPos(d); r == token.Blank || r == token.NoSpace {
+		r := pretty.LeadingRelPos(d)
+		if r == token.Blank || r == token.NoSpace {
 			anyInlineHint = true
+		}
+		// A later decl on a new line means the body is not compact.
+		if i > 0 && r >= token.Newline {
+			multiLine = true
 		}
 		// A `//` comment on a decl makes a compact body impossible: CUE
 		// line comments run to end-of-line, so a leading (doc) comment
@@ -705,7 +715,7 @@ func (w *walker) annotateBody(decls []ast.Decl, isStructBody, alwaysOpenFirst, i
 	// NoSpace Lbrace) is not an inline hint - honouring it would skip the
 	// blank-line-after-import (A2) and one-decl-per-line (B1) rules and
 	// leave the converter to emit `import "x", {...}`.
-	if anyInlineHint && !anyComment && !isFile {
+	if anyInlineHint && !multiLine && !anyComment && !isFile {
 		return false
 	}
 	// A comprehension body (alwaysOpenFirst) breaks after the opening
@@ -840,9 +850,7 @@ func (w *walker) upgradeLeading(n ast.Node, target token.RelPos) {
 		// The leading token resolves into a braceless struct's first
 		// element. We materialise the absent opening brace and put the
 		// RelPos there, so the renderer reads it as "break before the
-		// struct" rather than "break after the opening brace". A
-		// Blank/NoSpace opener would never reach here: annotateBody's
-		// anyInlineHint guard catches it first.
+		// struct" rather than "break after the opening brace".
 		s.Lbrace = token.NoPos.WithRel(target)
 	} else {
 		ast.SetRelPos(n, target)

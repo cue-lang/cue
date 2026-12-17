@@ -634,7 +634,7 @@ _foo: {
 	// skip_create_image: true
 }
 -- issue4620.input --
-// TODO: a struct which spans lines should be laid out as a block.
+// A struct which spans lines is laid out as a block.
 a: {b: 1
 	c: 2}
 
@@ -663,34 +663,51 @@ a: {for x in [1] {b: 1
 	#b
 	...}
 -- out/format/issue4620.golden --
-// TODO: a struct which spans lines should be laid out as a block.
-a: {b: 1
-	c: 2}
-
-a: {b: 1
+// A struct which spans lines is laid out as a block.
+a: {
+	b: 1
 	c: 2
 }
-
-a: {b: 1
-	c: 2
-	d: 3}
-
-a: {b: 1
-
-	c: 2}
 
 a: {
-	b: {c: 1
-		d: 2}
+	b: 1
+	c: 2
 }
 
-a: [{b: 1
-	c: 2}, {d: 3
-	e: 4}]
+a: {
+	b: 1
+	c: 2
+	d: 3
+}
 
-a: {for x in [1] {b: 1
-	c: 2}}
+a: {
+	b: 1
 
-#a: {let x = 1
+	c: 2
+}
+
+a: {
+	b: {
+		c: 1
+		d: 2
+	}
+}
+
+a: [{
+	b: 1
+	c: 2
+}, {
+	d: 3
+	e: 4
+}]
+
+a: {for x in [1] {
+	b: 1
+	c: 2
+}}
+
+#a: {
+	let x = 1
 	#b
-	...}
+	...
+}

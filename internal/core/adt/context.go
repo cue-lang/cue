@@ -1981,7 +1981,13 @@ func (c *OpContext) node(orig Node, x Expr, scalar bool, state Flags) *Vertex {
 		// while traversing values. Not evaluating the node here could lead
 		// to a lookup in an unevaluated node, resulting in erroneously failing
 		// lookups.
-		if nv.nonRooted {
+		//
+		// A node with a running task, such as a struct which one of its own
+		// comprehensions reads through self, is being evaluated up the stack.
+		// Finalizing it here would freeze its fields before that task can add
+		// them, so it is looked up as it stands, like a rooted node. Completing
+		// a finalized node changes nothing, so it needs no such check.
+		if nv.nonRooted && (nv.status == finalized || nv.state == nil || !nv.state.hasRunningTask()) {
 			nv.CompleteArcsShallow(c)
 		}
 	default:

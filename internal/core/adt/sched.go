@@ -1003,6 +1003,22 @@ func (s *scheduler) hasActiveParentTask() bool {
 	return false
 }
 
+// hasRunningTask reports whether a task of this node, or a parent task which
+// may add fields to it, is running, the current task included.
+func (s *scheduler) hasRunningTask() bool {
+	for _, t := range s.tasks {
+		if t.state == taskRUNNING {
+			return true
+		}
+	}
+	for _, t := range s.parentTasks {
+		if t.state == taskRUNNING {
+			return true
+		}
+	}
+	return false
+}
+
 // hasRunningSiblingParentTask reports whether a parent task other than the
 // currently running task is itself running. Such a task (e.g. a sibling
 // comprehension whose guard is still being evaluated) may yet add fields to

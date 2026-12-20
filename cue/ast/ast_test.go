@@ -15,6 +15,7 @@
 package ast_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/go-quicktest/qt"
@@ -253,4 +254,46 @@ func TestFileExperiments(t *testing.T) {
 	qt.Assert(t, qt.Equals(version(g), "v0.17.0"))
 	exp := g.Experiment()
 	qt.Assert(t, qt.IsTrue(exp.AliasV2))
+}
+
+func TestFilePosWithoutDecls(t *testing.T) {
+	for _, test := range []struct {
+		src string
+		opt parser.Option
+	}{
+		{src: ""},
+		{src: "// only a comment\n"},
+		{src: "a: 1\n", opt: parser.PackageClauseOnly},
+	} {
+		opts := []parser.Option{parser.ParseComments, parser.Version("v0.17.0")}
+		if test.opt != nil {
+			opts = append(opts, test.opt)
+		}
+		f, err := parser.ParseFile("p.cue", test.src, opts...)
+		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.HasLen(f.Decls, 0))
+		qt.Assert(t, qt.HasLen(ast.Comments(f), strings.Count(test.src, "//")))
+
+		// The position is in a new token file on every call, which loses
+		// the experiments.
+		pos := f.Pos()
+		qt.Assert(t, qt.IsFalse(pos == f.Pos()))
+		qt.Assert(t, qt.Equals(pos.String(), "p.cue:1:1"))
+		exp := f.Experiment()
+		qt.Assert(t, qt.Equals(exp.LanguageVersion(), ""))
+		for _, cg := range ast.Comments(f) {
+			qt.Assert(t, qt.IsFalse(cg.Pos().File() == pos.File()))
+		}
+	}
+
+	// An assembled file without declarations still reports its name.
+	f := &ast.File{Filename: "a.cue"}
+	qt.Assert(t, qt.Equals(f.Pos().String(), "a.cue:1:1"))
+
+	// An unnamed source has no position, and loses its experiments.
+	f, err := parser.ParseFile("", "", parser.Version("v0.17.0"))
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.IsFalse(f.Pos().IsValid()))
+	exp := f.Experiment()
+	qt.Assert(t, qt.Equals(exp.LanguageVersion(), ""))
 }

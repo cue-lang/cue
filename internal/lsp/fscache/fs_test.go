@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/parser"
@@ -433,6 +434,44 @@ func TestReadCUENoDecls(t *testing.T) {
 		qt.Assert(t, qt.DeepEquals(tokFile.Content(), []byte(content)), qt.Commentf("%s", name))
 		// and be correctly sized.
 		qt.Assert(t, qt.Equals(tokFile.Size(), len(content)), qt.Commentf("%s", name))
+
+		// Comments are in another token file.
+		syntax, _, err = fh.ReadCUE(parser.NewConfig(parser.ParseComments))
+		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.HasLen(ast.Comments(syntax), strings.Count(content, "//")), qt.Commentf("%s", name))
+		for _, cg := range ast.Comments(syntax) {
+			qt.Assert(t, qt.IsFalse(cg.Pos().File() == syntax.Pos().File()), qt.Commentf("%s", name))
+		}
+	}
+}
+
+// TestReadCUEDataNoDecls tests that a JSON or YAML file without declarations,
+// such as one which fails to decode, has a single stable token.File which
+// carries the file's content.
+func TestReadCUEDataNoDecls(t *testing.T) {
+	contents := map[string]string{
+		"deep.json":  strings.Repeat("[", 10001) + "\n\n",
+		"alias.yaml": "# c\na: *foo\nb: 2\n",
+	}
+	dir := t.TempDir()
+	for name, content := range contents {
+		writeFile(t, filepath.Join(dir, name), content)
+	}
+	forceMFTUpdateOnWindows(t, dir)
+
+	fs := fscache.NewCUECachedFS()
+	for name, content := range contents {
+		fh, err := fs.ReadFile(protocol.URIFromPath(filepath.Join(dir, name)))
+		qt.Assert(t, qt.IsNil(err))
+
+		syntax, _, err := fh.ReadCUE(parser.NewConfig())
+		qt.Assert(t, qt.IsNotNil(err), qt.Commentf("%s", name))
+		qt.Assert(t, qt.IsNotNil(syntax), qt.Commentf("%s", name))
+
+		tokFile := syntax.Pos().File()
+		qt.Assert(t, qt.DeepEquals(tokFile.Content(), []byte(content)), qt.Commentf("%s", name))
+		qt.Assert(t, qt.Equals(tokFile.Size(), len(content)), qt.Commentf("%s", name))
+		qt.Assert(t, qt.Equals(tokFile.LineCount(), strings.Count(content, "\n")), qt.Commentf("%s", name))
 	}
 }
 

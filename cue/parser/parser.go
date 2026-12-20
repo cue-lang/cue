@@ -2817,6 +2817,7 @@ func (p *parser) parseFile() *ast.File {
 	p.checkVersionAttrs(decls)
 
 	f := &ast.File{Decls: decls}
+	f.SetTokenFile(p.file)
 	c.closeNode(p, f)
 	return f
 }

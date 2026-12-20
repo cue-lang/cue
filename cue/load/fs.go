@@ -573,11 +573,7 @@ func (fc *fileCache) getCUESyntax(bf *build.File, cfg parser.Config) (*ast.File,
 // FilenameLoc set, so this must happen on every call, not just cache misses;
 // a token file that already has a location is left untouched.
 func setSyntaxFSLoc(f *ast.File, bf *build.File) {
-	// Note: with no declarations, f.Pos() makes up a throwaway token file.
-	// TODO(https://cuelang.org/issue/4458): give declaration-less files a
-	// persistent token file so that information like this location can be
-	// recorded on it.
-	if f == nil || len(f.Decls) == 0 || bf.FilenameLoc.IsZero() {
+	if f == nil || bf.FilenameLoc.IsZero() {
 		return
 	}
 	if tokFile := f.Pos().File(); tokFile != nil && tokFile.FSLoc().IsZero() {

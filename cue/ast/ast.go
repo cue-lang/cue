@@ -1308,6 +1308,10 @@ type File struct {
 	// than parsed, carrying the language version it is written for. A parsed
 	// file's positions carry them instead; see [hiddenFile.SetExperiments].
 	experiments *cueexperiment.File
+
+	// tokenFile is the token file a parsed file was read into; see
+	// [hiddenFile.SetTokenFile].
+	tokenFile *token.File
 }
 
 // hiddenFile allows defining methods in File that are hidden from public
@@ -1320,13 +1324,18 @@ type hiddenFile = File
 // A file assembled rather than parsed carries them itself, as its
 // declarations may hold positions of whatever they were read from, which say
 // nothing about the file they have been assembled into. Otherwise they come
-// from the file's position, as a parsed file's do.
+// from the file's position or, for a parsed file without declarations, from
+// the source it was read from, even if that is unnamed.
 //
 // A file with neither reports no experiments at all, rather than those of the
 // current language version; what to make of that is the caller's.
 func (f *hiddenFile) Experiment() cueexperiment.File {
 	if f.experiments != nil {
 		return *f.experiments
+	}
+	if len(f.Decls) == 0 && f.tokenFile != nil {
+		// Unlike [File.Pos], this also covers an unnamed source.
+		return f.tokenFile.Pos(0, token.NoRelPos).Experiment()
 	}
 	return f.Pos().Experiment()
 }
@@ -1340,6 +1349,12 @@ func (f *hiddenFile) Experiment() cueexperiment.File {
 // version.
 func (f *hiddenFile) SetExperiments(experiments *cueexperiment.File) {
 	f.experiments = experiments
+}
+
+// SetTokenFile records the token file that f's source was read into, which
+// [File.Pos] and [File.Experiment] use when f has no declarations.
+func (f *hiddenFile) SetTokenFile(tf *token.File) {
+	f.tokenFile = tf
 }
 
 // Preamble returns the declarations of the preamble at the top of the file:
@@ -1432,9 +1447,15 @@ func (f *File) PackageName() string {
 	return ""
 }
 
+// Pos returns the position of f's first declaration or, in a parsed file
+// without any, the start of its source if that was named. Either way, the
+// position keeps the name the source was parsed with.
 func (f *File) Pos() token.Pos {
 	if len(f.Decls) > 0 {
 		return f.Decls[0].Pos()
+	}
+	if f.tokenFile != nil && f.tokenFile.Name() != "" {
+		return f.tokenFile.Pos(0, token.NoRelPos)
 	}
 	if f.Filename != "" {
 		// TODO. Do something more principled and efficient.

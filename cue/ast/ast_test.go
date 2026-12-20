@@ -274,15 +274,15 @@ func TestFilePosWithoutDecls(t *testing.T) {
 		qt.Assert(t, qt.HasLen(f.Decls, 0))
 		qt.Assert(t, qt.HasLen(ast.Comments(f), strings.Count(test.src, "//")))
 
-		// The position is in a new token file on every call, which loses
-		// the experiments.
+		// The position is in the parser's token file, which records the
+		// experiments.
 		pos := f.Pos()
-		qt.Assert(t, qt.IsFalse(pos == f.Pos()))
+		qt.Assert(t, qt.IsTrue(pos == f.Pos()))
 		qt.Assert(t, qt.Equals(pos.String(), "p.cue:1:1"))
 		exp := f.Experiment()
-		qt.Assert(t, qt.Equals(exp.LanguageVersion(), ""))
+		qt.Assert(t, qt.Equals(exp.LanguageVersion(), "v0.17.0"))
 		for _, cg := range ast.Comments(f) {
-			qt.Assert(t, qt.IsFalse(cg.Pos().File() == pos.File()))
+			qt.Assert(t, qt.IsTrue(cg.Pos().File() == pos.File()))
 		}
 	}
 
@@ -290,10 +290,10 @@ func TestFilePosWithoutDecls(t *testing.T) {
 	f := &ast.File{Filename: "a.cue"}
 	qt.Assert(t, qt.Equals(f.Pos().String(), "a.cue:1:1"))
 
-	// An unnamed source has no position, and loses its experiments.
+	// An unnamed source has no position, but keeps its experiments.
 	f, err := parser.ParseFile("", "", parser.Version("v0.17.0"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.IsFalse(f.Pos().IsValid()))
 	exp := f.Experiment()
-	qt.Assert(t, qt.Equals(exp.LanguageVersion(), ""))
+	qt.Assert(t, qt.Equals(exp.LanguageVersion(), "v0.17.0"))
 }

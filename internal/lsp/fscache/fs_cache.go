@@ -146,6 +146,14 @@ func (p *cueFileParser) ReadCUE(config parser.Config) (syntax *ast.File, bf *bui
 		return nil, bf, nil
 	}
 
+	if syntax != nil && !isCUE && len(syntax.Decls) == 0 {
+		// A JSON or YAML file without declarations, such as one which
+		// failed to decode, has no token file to anchor the AST in.
+		tokFile := token.NewFile(filename, -1, len(content))
+		tokFile.SetLinesForContent(content)
+		syntax.SetTokenFile(tokFile)
+	}
+
 	if syntax != nil && !syntax.Pos().HasAbsPos() {
 		// If we don't have an abs position, then we also don't have a
 		// [token.File], so something went terribly wrong when parsing.
@@ -158,27 +166,8 @@ func (p *cueFileParser) ReadCUE(config parser.Config) (syntax *ast.File, bf *bui
 	if syntax != nil {
 		pkg, _ := internal.Package(syntax)
 		if pkg == nil {
-			pkgPos := syntax.Pos()
-			decls := syntax.Decls
-			if len(decls) == 0 {
-				// When the file has no declarations (it is empty, or
-				// contains only comments), [ast.File.Pos] fabricates
-				// a new, empty, token.File on every call. Create a
-				// single correctly-sized token.File to anchor the
-				// phantom package declaration, and hence the whole
-				// AST, stably.
-				tokFile := token.NewFile(filename, -1, len(content))
-				tokFile.SetLinesForContent(content)
-				pkgPos = tokFile.Pos(0, token.NoRelPos)
-			}
-			pkg = &ast.Package{PackagePos: pkgPos}
-			if len(decls) == 0 {
-				decls = append(decls, pkg)
-			} else {
-				decls = append(decls[:1], decls...)
-				decls[0] = pkg
-			}
-			syntax.Decls = decls
+			pkg = &ast.Package{PackagePos: syntax.Pos()}
+			syntax.Decls = slices.Insert(syntax.Decls, 0, ast.Decl(pkg))
 		}
 		if pkg.Name == nil || pkg.Name.Name == "" || pkg.Name.Name == "_" {
 			// Important that this ident has no position.

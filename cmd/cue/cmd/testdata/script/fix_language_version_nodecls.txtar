@@ -1,25 +1,22 @@
 # Outside a module, cue fix judges a file at the language version it was
 # parsed at, whether or not the file has declarations.
 exec cue fix --language-version=v0.17.0 --exp=explicitopen field.cue
-# A file without declarations is judged at the latest language version.
-! exec cue fix --language-version=v0.17.0 --exp=explicitopen comments.cue
-cmp stderr expect/stderr-explicitopen
+exec cue fix --language-version=v0.17.0 --exp=explicitopen comments.cue
 cmp comments.cue expect/comments.cue
 
 ! exec cue fix --language-version=v0.17.0 --exp=openlists field.cue
 cmp stderr expect/stderr-openlists
-exec cue fix --language-version=v0.17.0 --exp=openlists comments.cue
-cmp comments.cue expect/comments.cue
+! exec cue fix --language-version=v0.17.0 --exp=openlists comments.cue
+cmp stderr expect/stderr-openlists
 
 # The same goes for stdin, and for a file outside the module of the current
 # directory.
-# Without declarations, stdin is judged at the latest language version, and
-# the file at the module's.
 stdin comments.cue
-exec cue fix --language-version=v0.17.0 --exp=openlists -
-cmp stdout expect/comments.cue
+! exec cue fix --language-version=v0.17.0 --exp=openlists -
+cmp stderr expect/stderr-openlists
 cd mod
-exec cue fix --language-version=v0.17.0 --exp=openlists a.cue ../comments.cue
+! exec cue fix --language-version=v0.17.0 --exp=openlists a.cue ../comments.cue
+cmp stderr ../expect/stderr-openlists
 
 -- field.cue --
 a: 1
@@ -32,7 +29,5 @@ language: version: "v0.18.0"
 package m
 -- expect/comments.cue --
 // only a comment
--- expect/stderr-explicitopen --
-fix: experiment "explicitopen" is already stable as of language version v0.18.0; files at this version use it without an attribute
 -- expect/stderr-openlists --
 fix: experiment "openlists" requires language version v0.18.0 or later, have v0.17.0

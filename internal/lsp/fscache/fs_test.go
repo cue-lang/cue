@@ -435,12 +435,12 @@ func TestReadCUENoDecls(t *testing.T) {
 		// and be correctly sized.
 		qt.Assert(t, qt.Equals(tokFile.Size(), len(content)), qt.Commentf("%s", name))
 
-		// Comments are in another token file.
+		// Comments are in the same token file.
 		syntax, _, err = fh.ReadCUE(parser.NewConfig(parser.ParseComments))
 		qt.Assert(t, qt.IsNil(err))
 		qt.Assert(t, qt.HasLen(ast.Comments(syntax), strings.Count(content, "//")), qt.Commentf("%s", name))
 		for _, cg := range ast.Comments(syntax) {
-			qt.Assert(t, qt.IsFalse(cg.Pos().File() == syntax.Pos().File()), qt.Commentf("%s", name))
+			qt.Assert(t, qt.IsTrue(cg.Pos().File() == syntax.Pos().File()), qt.Commentf("%s", name))
 		}
 	}
 }

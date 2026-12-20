@@ -1,0 +1,434 @@
+# A struct may guard a field on one of its own fields read through self.
+# It evaluates the same whether a field holds it or a list comprehension
+# yields it into a list which no field holds, such as the argument of a
+# builtin: its comprehensions add their fields, and siblings can read them.
+#
+# A guard which reads the field it declares is an error.
+# https://cuelang.org/issue/4622
+-- in.cue --
+import (
+	"encoding/json"
+	"encoding/yaml"
+	"list"
+)
+
+oneGuard: {
+	t: {
+		let X = self
+		_on: true
+		if X._on {l: [1]}
+	}
+	out: list.Concat([[if true {t}]])
+}
+
+// A second comprehension, whose guard is false, declares the same field.
+twoGuards: {
+	t: {
+		let X = self
+		_on: true
+		if X._on {l: [1]}
+		if false {l: []}
+	}
+	out: list.Concat([[if true {t}]])
+}
+
+branches: {
+	#T: {
+		let X = self
+		on: bool
+		if X.on {list: [1]}
+		if !X.on {list: []}
+	}
+	items: [#T & {on: true}, #T & {on: false}]
+	marshal: json.Marshal([for t in items {t}])
+	stream:  yaml.MarshalStream([for t in items {t}])
+}
+
+// An index reads the elements of the list like a builtin does.
+index: {
+	t: {
+		let X = self
+		_on: true
+		if X._on {l: [1]}
+		if false {l: []}
+	}
+	out: [if true {t}][0].l[0]
+}
+
+structField: {
+	t: {
+		let X = self
+		_in: ["a", "b"]
+		for i, v in X._in {s: (v): [i]}
+	}
+	out: list.Concat([[if true {t}]])
+}
+
+nestedGuards: {
+	t: {
+		let X = self
+		_on: true
+		if X._on {
+			if X._on {l: [1]}
+		}
+	}
+	out: list.Concat([[if true {t}]])
+}
+
+// The comprehension iterates over a regular field of self.
+iterateMember: {
+	t: {
+		let X = self
+		l: [1]
+		for i, v in X.l {m: "\(i)": v}
+	}
+	out: list.Concat([[if true {t}]])
+}
+
+// Sibling comprehensions read the list which the guard declares.
+siblingsRead: {
+	t: {
+		let X = self
+		_on: true
+		if X._on {l: [1]}
+		if len(X.l) > 0 {m: [2]}
+		for i, v in X.l {n: "\(i)": [v]}
+	}
+	out: json.Marshal([if true {t}])
+}
+
+// The siblings come before the guard. The result is read back, so that the
+// order of its fields is not asserted.
+siblingsReadFirst: {
+	t: {
+		let X = self
+		for i, v in X.l {n: "\(i)": [v]}
+		if len(X.l) > 0 {m: [2]}
+		if X._on {l: [1]}
+		_on: true
+	}
+	out: json.Unmarshal(json.Marshal([if true {t}]))
+}
+
+// The guard reads a struct which is declared, and the comprehension adds a
+// list to it.
+nestedField: {
+	t: {
+		let X = self
+		a: {k: 1}
+		if X.a.k == 1 {a: l: [1]}
+	}
+	out: list.Concat([[if true {t}]])
+}
+
+// The guard reads the field which only it can declare.
+readsOwnField: {
+	t: {
+		let X = self
+		if len(X.l) == 0 {l: [1]}
+	}
+	out: json.Marshal([if true {t}])
+}
+
+iteratesOwnField: {
+	t: {
+		let X = self
+		for v in X.l {l: [1, 2]}
+	}
+	out: json.Marshal([if true {t}])
+}
+
+// The guard holds only while the list is empty, and the comprehension adds
+// an element to it, so no value satisfies both.
+readsDeclaredField: {
+	t: {
+		let X = self
+		l: [...]
+		if len(X.l) == 0 {l: [1]}
+	}
+	out: json.Marshal([if true {t}])
+}
+-- out/compile --
+--- in.cue
+{
+  oneGuard: {
+    t: {
+      let X#1 = 〈1〉
+      _on: true
+      if 〈0;let X#1〉._on {
+        l: [
+          1,
+        ]
+      }
+    }
+    out: 〈import;list〉.Concat([
+      [
+        if true {
+          〈3;t〉
+        },
+      ],
+    ])
+  }
+  twoGuards: {
+    t: {
+      let X#2 = 〈1〉
+      _on: true
+      if 〈0;let X#2〉._on {
+        l: [
+          1,
+        ]
+      }
+      if false {
+        l: []
+      }
+    }
+    out: 〈import;list〉.Concat([
+      [
+        if true {
+          〈3;t〉
+        },
+      ],
+    ])
+  }
+  branches: {
+    #T: {
+      let X#3 = 〈1〉
+      on: bool
+      if 〈0;let X#3〉.on {
+        list: [
+          1,
+        ]
+      }
+      if !〈0;let X#3〉.on {
+        list: []
+      }
+    }
+    items: [
+      (〈1;#T〉 & {
+        on: true
+      }),
+      (〈1;#T〉 & {
+        on: false
+      }),
+    ]
+    marshal: 〈import;"encoding/json"〉.Marshal([
+      for _, t in 〈1;items〉 {
+        〈1;t〉
+      },
+    ])
+    stream: 〈import;"encoding/yaml"〉.MarshalStream([
+      for _, t in 〈1;items〉 {
+        〈1;t〉
+      },
+    ])
+  }
+  index: {
+    t: {
+      let X#4 = 〈1〉
+      _on: true
+      if 〈0;let X#4〉._on {
+        l: [
+          1,
+        ]
+      }
+      if false {
+        l: []
+      }
+    }
+    out: [
+      if true {
+        〈2;t〉
+      },
+    ][0].l[0]
+  }
+  structField: {
+    t: {
+      let X#5 = 〈1〉
+      _in: [
+        "a",
+        "b",
+      ]
+      for i, v in 〈0;let X#5〉._in {
+        s: {
+          〈2;v〉: [
+            〈3;i〉,
+          ]
+        }
+      }
+    }
+    out: 〈import;list〉.Concat([
+      [
+        if true {
+          〈3;t〉
+        },
+      ],
+    ])
+  }
+  nestedGuards: {
+    t: {
+      let X#6 = 〈1〉
+      _on: true
+      if 〈0;let X#6〉._on {
+        if 〈1;let X#6〉._on {
+          l: [
+            1,
+          ]
+        }
+      }
+    }
+    out: 〈import;list〉.Concat([
+      [
+        if true {
+          〈3;t〉
+        },
+      ],
+    ])
+  }
+  iterateMember: {
+    t: {
+      let X#7 = 〈1〉
+      l: [
+        1,
+      ]
+      for i, v in 〈0;let X#7〉.l {
+        m: {
+          "\(〈2;i〉)": 〈2;v〉
+        }
+      }
+    }
+    out: 〈import;list〉.Concat([
+      [
+        if true {
+          〈3;t〉
+        },
+      ],
+    ])
+  }
+  siblingsRead: {
+    t: {
+      let X#8 = 〈1〉
+      _on: true
+      if 〈0;let X#8〉._on {
+        l: [
+          1,
+        ]
+      }
+      if (len(〈0;let X#8〉.l) > 0) {
+        m: [
+          2,
+        ]
+      }
+      for i, v in 〈0;let X#8〉.l {
+        n: {
+          "\(〈2;i〉)": [
+            〈3;v〉,
+          ]
+        }
+      }
+    }
+    out: 〈import;"encoding/json"〉.Marshal([
+      if true {
+        〈2;t〉
+      },
+    ])
+  }
+  siblingsReadFirst: {
+    t: {
+      let X#9 = 〈1〉
+      for i, v in 〈0;let X#9〉.l {
+        n: {
+          "\(〈2;i〉)": [
+            〈3;v〉,
+          ]
+        }
+      }
+      if (len(〈0;let X#9〉.l) > 0) {
+        m: [
+          2,
+        ]
+      }
+      if 〈0;let X#9〉._on {
+        l: [
+          1,
+        ]
+      }
+      _on: true
+    }
+    out: 〈import;"encoding/json"〉.Unmarshal(〈import;"encoding/json"〉.Marshal([
+      if true {
+        〈2;t〉
+      },
+    ]))
+  }
+  nestedField: {
+    t: {
+      let X#A = 〈1〉
+      a: {
+        k: 1
+      }
+      if (〈0;let X#A〉.a.k == 1) {
+        a: {
+          l: [
+            1,
+          ]
+        }
+      }
+    }
+    out: 〈import;list〉.Concat([
+      [
+        if true {
+          〈3;t〉
+        },
+      ],
+    ])
+  }
+  readsOwnField: {
+    t: {
+      let X#B = 〈1〉
+      if (len(〈0;let X#B〉.l) == 0) {
+        l: [
+          1,
+        ]
+      }
+    }
+    out: 〈import;"encoding/json"〉.Marshal([
+      if true {
+        〈2;t〉
+      },
+    ])
+  }
+  iteratesOwnField: {
+    t: {
+      let X#C = 〈1〉
+      for _, v in 〈0;let X#C〉.l {
+        l: [
+          1,
+          2,
+        ]
+      }
+    }
+    out: 〈import;"encoding/json"〉.Marshal([
+      if true {
+        〈2;t〉
+      },
+    ])
+  }
+  readsDeclaredField: {
+    t: {
+      let X#D = 〈1〉
+      l: [
+        ...,
+      ]
+      if (len(〈0;let X#D〉.l) == 0) {
+        l: [
+          1,
+        ]
+      }
+    }
+    out: 〈import;"encoding/json"〉.Marshal([
+      if true {
+        〈2;t〉
+      },
+    ])
+  }
+}

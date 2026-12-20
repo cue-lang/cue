@@ -6,8 +6,9 @@
 # that is left for other tests, so that this test can focus
 # on the various rules of get go.
 
-# cue get go
-exec cue get go --local ./...
+# cue get go, with two packages under testdata which ./... skips.
+# All are generated at once, as each run type-checks their dependencies.
+exec cue get go --local ./... ./testdata/promoted ./testdata/dotimport
 cmp ./pkg3/pkg3_go_gen.cue ./pkg3/pkg3_go_gen.cue.golden
 # A Go file with directives but no declarations or documentation.
 ! exists ./pkg3/generate_go_gen.cue
@@ -29,14 +30,11 @@ cd ..
 
 # A time.Time field promoted from a struct declared in another Go file
 # which, unlike the file declaring the embedding struct, imports time.
-# The package is generated on its own, as ./... skips testdata directories.
-exec cue get go --local ./testdata/promoted
 cmp ./testdata/promoted/a_go_gen.cue ./testdata/promoted/a_go_gen.cue.golden
 cmp ./testdata/promoted/b_go_gen.cue ./testdata/promoted/b_go_gen.cue.golden
 exec cue vet -c=false ./testdata/promoted
 
 # Packages imported with a dot or blank name are referred to by their own name.
-exec cue get go --local ./testdata/dotimport
 cmp ./testdata/dotimport/a_go_gen.cue ./testdata/dotimport/a_go_gen.cue.golden
 cmp ./testdata/dotimport/b_go_gen.cue ./testdata/dotimport/b_go_gen.cue.golden
 exec cue vet -c=false ./testdata/dotimport

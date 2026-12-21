@@ -1323,9 +1323,9 @@ type hiddenFile = File
 //
 // A file assembled rather than parsed carries them itself, as its
 // declarations may hold positions of whatever they were read from, which say
-// nothing about the file they have been assembled into. Otherwise they come
-// from the file's position or, for a parsed file without declarations, from
-// the source it was read from, even if that is unnamed.
+// nothing about the file they have been assembled into. A parsed file reports
+// those of the source it was read from, even if its declarations have since
+// been rewritten. Otherwise they come from the file's position.
 //
 // A file with neither reports no experiments at all, rather than those of the
 // current language version; what to make of that is the caller's.
@@ -1333,8 +1333,7 @@ func (f *hiddenFile) Experiment() cueexperiment.File {
 	if f.experiments != nil {
 		return *f.experiments
 	}
-	if len(f.Decls) == 0 && f.tokenFile != nil {
-		// Unlike [File.Pos], this also covers an unnamed source.
+	if f.tokenFile != nil {
 		return f.tokenFile.Pos(0, token.NoRelPos).Experiment()
 	}
 	return f.Pos().Experiment()
@@ -1352,7 +1351,7 @@ func (f *hiddenFile) SetExperiments(experiments *cueexperiment.File) {
 }
 
 // SetTokenFile records the token file that f's source was read into, which
-// [File.Pos] and [File.Experiment] use when f has no declarations.
+// [File.Experiment] reads, and [File.Pos] uses when f has no declarations.
 func (f *hiddenFile) SetTokenFile(tf *token.File) {
 	f.tokenFile = tf
 }

@@ -15,6 +15,7 @@
 package ast_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -229,6 +230,17 @@ func TestFileExperiments(t *testing.T) {
 	parsed, err := parser.ParseFile("p.cue", "a: 1\n", parser.Version("v0.17.0"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.Equals(version(parsed), "v0.17.0"))
+
+	// It keeps them when its declarations are rewritten, even when the first
+	// one no longer has a position, or comes from another source.
+	other, err := parser.ParseFile("o.cue", "b: 2\n", parser.Version("v0.15.0"))
+	qt.Assert(t, qt.IsNil(err))
+	rewritten, err := parser.ParseFile("r.cue", "a: 1\n", parser.Version("v0.17.0"))
+	qt.Assert(t, qt.IsNil(err))
+	rewritten.Decls = slices.Insert(rewritten.Decls, 0, ast.Decl(&ast.Package{Name: ast.NewIdent("p")}))
+	qt.Assert(t, qt.Equals(version(rewritten), "v0.17.0"))
+	rewritten.Decls = other.Decls
+	qt.Assert(t, qt.Equals(version(rewritten), "v0.17.0"))
 
 	// Declarations assembled from elsewhere keep the positions they were
 	// parsed with, which report the version of the file they came from. What

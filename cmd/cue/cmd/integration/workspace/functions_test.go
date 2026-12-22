@@ -284,20 +284,15 @@ guarded: {if cond{inc: func(a: int) -> int: a + 2}}
 		{fln("a/a.cue", 12, 1, "sub"), "sub", []string{`func "sub" func(a: int, b: int) -> int: a - b`}},
 		{fln("a/a.cue", 16, 1, "mul"), "mul", []string{`func "mul" func(a: int, b: int) -> int`}},
 		// A field of the file, and also a name in scope.
-		// TODO: the order of the two items must not vary.
 		{fln("a/a.cue", 19, 1, "neg"), "neg", []string{
-			`func "neg" func(a: int) -> int: -a` + "\n" + `func "neg: " func(a: int) -> int: -a`,
 			`func "neg: " func(a: int) -> int: -a` + "\n" + `func "neg" func(a: int) -> int: -a`,
 		}},
 		// Only the name in scope has a signature.
-		// TODO: the field must come first, as for other names.
 		{fln("a/a.cue", 22, 1, "neg"), "neg", []string{
-			`func "neg" func(a: int) -> int: -a` + "\n" + `field "neg: "`,
+			`field "neg: "` + "\n" + `func "neg" func(a: int) -> int: -a`,
 		}},
 		// A field to replace the condition with, and one to insert after it.
-		// TODO: the order of the two items must not vary.
 		{fln("a/a.cue", 25, 2, "{"), "inc", []string{
-			`func "inc" func(a: int) -> int: a + 2` + "\n" + `func "inc: " func(a: int) -> int: a + 1`,
 			`func "inc: " func(a: int) -> int: a + 1` + "\n" + `func "inc" func(a: int) -> int: a + 2`,
 		}},
 	}

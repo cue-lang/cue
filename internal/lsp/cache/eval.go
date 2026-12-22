@@ -283,10 +283,18 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 	// We must not return a nil list of completions
 	completionItems := []protocol.CompletionItem{}
 
-	for completion, names := range completions {
-		if len(names) == 0 {
-			continue
-		}
+	// Visit the completions in a fixed order, fields before variables,
+	// which the stable sort below keeps for items with equal labels.
+	ordered := slices.SortedFunc(maps.Keys(completions), func(a, b eval.Completion) int {
+		return cmp.Or(
+			cmp.Compare(a.Kind, b.Kind),
+			cmp.Compare(a.Start, b.Start),
+			cmp.Compare(a.End, b.End),
+			cmp.Compare(a.Suffix, b.Suffix),
+		)
+	})
+	for _, completion := range ordered {
+		names := completions[completion]
 		if completion.Kind == eval.VariableCompletion && (isJsonSrc || isYamlSrc) {
 			// Don't suggest values if we're in a json or yaml file,
 			// because they can't have values which are references.
@@ -369,11 +377,8 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 		}
 	}
 
-	slices.SortFunc(completionItems, func(a, b protocol.CompletionItem) int {
-		if c := cmp.Compare(a.Label, b.Label); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.Kind, b.Kind)
+	slices.SortStableFunc(completionItems, func(a, b protocol.CompletionItem) int {
+		return cmp.Compare(a.Label, b.Label)
 	})
 
 	return &protocol.CompletionList{
@@ -402,9 +407,7 @@ func yamlKeyStart(content []byte, offset int) int {
 }
 
 // completionItemKind maps the kind of an evaluator's completion to the
-// kind the protocol gives the items suggested for it. Items with the
-// same label are sent in the order of the protocol's kinds, which puts
-// a field before a variable.
+// kind the protocol gives the items suggested for it.
 func completionItemKind(kind eval.CompletionKind) protocol.CompletionItemKind {
 	switch kind {
 	case eval.FieldCompletion:

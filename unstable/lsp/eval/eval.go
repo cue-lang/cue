@@ -1057,7 +1057,15 @@ nextFrame:
 
 	processedEmbedFrames := make(map[*frame]struct{})
 	for fr, embedCompletions := range suggestEmbedsFrom {
-		nameSet := make(map[string]*Node)
+		// A file has many bindings, so size the map to not grow it repeatedly.
+		size := 0
+		for childFr, parentFr := fr, fr.parent; parentFr != nil; childFr, parentFr = parentFr, parentFr.parent {
+			if _, seen := processedEmbedFrames[childFr]; seen {
+				break
+			}
+			size += len(parentFr.bindings)
+		}
+		nameSet := make(map[string]*Node, size)
 		for childFr, parentFr := fr, fr.parent; parentFr != nil; childFr, parentFr = parentFr, parentFr.parent {
 			if _, seen := processedEmbedFrames[childFr]; seen {
 				break
@@ -1088,7 +1096,7 @@ nextFrame:
 	}
 
 	for nav, fieldCompletions := range suggestFieldsFrom {
-		nameSet := make(map[string]*Node)
+		nameSet := make(map[string]*Node, len(nav.bindings))
 		for nav := range expander([]*navigable{nav}) {
 			addBindings(nameSet, nav.bindings)
 		}
@@ -2098,15 +2106,13 @@ func (f *frame) addRange(node ast.Node) {
 }
 
 // contains reports whether the frame contains the given file-offset.
-func (f *frame) contains(fe *FileEvaluator, offset int) (r bool) {
-	start, end := f.start, f.end
-	if !start.IsValid() || !end.IsValid() {
-		return false
-	} else if f.fileEvaluator != fe {
-		return false
-	} else {
-		return token.WithinInclusive(offset, start, end)
-	}
+//
+// Every query calls this for each frame of a file, so it stops at the
+// first bound which excludes the offset, rather than checking that both
+// are valid before calling [token.WithinInclusive].
+func (f *frame) contains(fe *FileEvaluator, offset int) bool {
+	return f.fileEvaluator == fe && f.start.IsValid() && offset >= f.start.Offset() &&
+		f.end.IsValid() && offset <= f.end.Offset()
 }
 
 // addUnknownRange ensures that no completions will be offered for

@@ -33,6 +33,8 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
+// TestEval and the tests named after it share one kind of test case. They are
+// separate functions as the compiler is much slower for a single huge one.
 func TestEval(t *testing.T) {
 	testCases{
 		{
@@ -1746,7 +1748,11 @@ x: c: x
 				or(28, 31): {f: []string{"c"}, e: []string{"c", "x", "y"}},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalAliases(t *testing.T) {
+	testCases{
 		{
 			name:        "Alias_Plain_Label_Internal",
 			langVersion: oldAliasVersion,
@@ -2656,7 +2662,11 @@ a: n=(2 * (div(n, 2))) | error("\(n) is not even")
 				or(49, 51): {e: []string{"a", "n"}},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalExpressions(t *testing.T) {
+	testCases{
 		{
 			name: "Call_Arg_Expr",
 			archive: `-- a.cue --
@@ -3560,7 +3570,11 @@ y: x."💩"
 				or(27, 34): {e: []string{"💩"}},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalComprehensions(t *testing.T) {
+	testCases{
 		{
 			name:        "Comprehension_If",
 			langVersion: oldAliasVersion,
@@ -3907,7 +3921,11 @@ i: g[0].h`,
 				or(68, 70): {e: []string{"h"}},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalPackages(t *testing.T) {
+	testCases{
 		{
 			name: "Definitions",
 			archive: `-- a.cue --
@@ -4701,7 +4719,11 @@ o: c.o.z
 				"c": {"d"},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalFields(t *testing.T) {
+	testCases{
 		{
 			name: "Fields",
 			archive: `-- a.cue --
@@ -5182,7 +5204,11 @@ a: b: c: d: e: f: f
 				or(37, 40): {e: []string{"a", "b", "c", "d", "e", "f"}},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalTryElse(t *testing.T) {
+	testCases{
 		{
 			name: "Comprehension_Try_Struct",
 			archive: `-- a.cue --
@@ -5542,7 +5568,11 @@ out: {
 				or1(116):     {f: []string{"a", "b", "c", "d", "x", "y"}, e: []string{"out"}},
 			},
 		},
+	}.run(t)
+}
 
+func TestEvalFunctions(t *testing.T) {
+	testCases{
 		{
 			name: "Func_AliasInBody",
 			archive: `-- a.cue --

@@ -1,4 +1,4 @@
-package modrequirements
+package modrequirements_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
 
+	"cuelang.org/go/internal/mod/modrequirements"
 	"cuelang.org/go/internal/mod/mvs"
 	"cuelang.org/go/mod/modfile"
 	"cuelang.org/go/mod/modregistry"
@@ -66,7 +67,7 @@ language: version: "v0.8.0"
 
 	rootVersion := mustParseVersion("example.com@v0")
 
-	rs := NewRequirements(rootVersion.Path(), reg, versions("foo.com/bar/hello@v0.2.3"), nil)
+	rs := modrequirements.NewRequirements(rootVersion.Path(), reg, versions("foo.com/bar/hello@v0.2.3"), nil)
 
 	v, ok := rs.RootSelected(rootVersion.Path())
 	qt.Assert(t, qt.IsTrue(ok))
@@ -117,7 +118,7 @@ deps: "bar.com@v0": v: "v0.0.2"	// doesn't exist
 	reg := newRegistry(t, registryContents)
 
 	rootVersion := mustParseVersion("example.com@v0")
-	rs := NewRequirements(rootVersion.Path(), reg, versions(
+	rs := modrequirements.NewRequirements(rootVersion.Path(), reg, versions(
 		"bar.com@v0.0.2",
 		"foo.com/bar/hello@v0.2.3",
 	), nil)
@@ -127,7 +128,7 @@ deps: "bar.com@v0": v: "v0.0.2"	// doesn't exist
 }
 
 func TestRequirementsWithDefaultMajorVersions(t *testing.T) {
-	rs := NewRequirements("example.com@v0", nil, versions(
+	rs := modrequirements.NewRequirements("example.com@v0", nil, versions(
 		"bar.com@v0.0.2",
 		"bar.com@v1.2.3",
 		"bar.com@v2.0.1",
@@ -143,22 +144,22 @@ func TestRequirementsWithDefaultMajorVersions(t *testing.T) {
 	tests := []struct {
 		mpath       string
 		wantVersion string
-		wantStatus  MajorVersionDefaultStatus
+		wantStatus  modrequirements.MajorVersionDefaultStatus
 	}{{
 		mpath:       "bar.com",
 		wantVersion: "v1",
-		wantStatus:  ExplicitDefault,
+		wantStatus:  modrequirements.ExplicitDefault,
 	}, {
 		mpath:      "baz.org",
-		wantStatus: AmbiguousDefault,
+		wantStatus: modrequirements.AmbiguousDefault,
 	}, {
 		mpath:       "foo.com/bar/hello",
 		wantVersion: "v0",
-		wantStatus:  NonExplicitDefault,
+		wantStatus:  modrequirements.NonExplicitDefault,
 	}, {
 		mpath:       "other.com",
 		wantVersion: "",
-		wantStatus:  NoDefault,
+		wantStatus:  modrequirements.NoDefault,
 	}}
 	for _, test := range tests {
 		t.Run("", func(t *testing.T) {
@@ -174,7 +175,7 @@ type registryImpl struct {
 	reg *modregistry.Client
 }
 
-var _ Registry = (*registryImpl)(nil)
+var _ modrequirements.Registry = (*registryImpl)(nil)
 
 func (r *registryImpl) ModFile(ctx context.Context, mv module.Version) (*modfile.File, error) {
 	m, err := r.reg.GetModule(ctx, mv)
@@ -213,7 +214,7 @@ func mustParseVersion(s string) module.Version {
 	return v
 }
 
-func newRegistry(t *testing.T, registryContents string) Registry {
+func newRegistry(t *testing.T, registryContents string) modrequirements.Registry {
 	t.Helper()
 	regFS, err := txtar.FS(txtar.Parse([]byte(registryContents)))
 	qt.Assert(t, qt.IsNil(err))

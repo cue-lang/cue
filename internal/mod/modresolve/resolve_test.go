@@ -1,4 +1,4 @@
-package modresolve
+package modresolve_test
 
 import (
 	"crypto/sha256"
@@ -8,11 +8,12 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/internal/mod/modresolve"
 	"github.com/go-quicktest/qt"
 )
 
 func TestRegistryConfigSchema(t *testing.T) {
-	schema := RegistryConfigSchema()
+	schema := modresolve.RegistryConfigSchema()
 	// Sanity check that it parses OK as CUE and can
 	// validate a legitimate schema.
 	ctx := cuecontext.New()
@@ -31,8 +32,8 @@ func TestParseCUERegistry(t *testing.T) {
 		in              string
 		catchAllDefault string
 		err             string
-		wantAllHosts    []Host
-		lookups         map[string]*Location
+		wantAllHosts    []modresolve.Host
+		lookups         map[string]*modresolve.Location
 	}{{
 		testName: "MultipleFallbacks",
 		in:       "registry.somewhere,registry.other",
@@ -101,8 +102,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:        "SingleCatchAll",
 		catchAllDefault: "registry.somewhere",
-		wantAllHosts:    []Host{{"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts:    []modresolve.Host{{"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "registry.somewhere",
 				Repository: "fruit.com/apple",
@@ -111,8 +112,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "CatchAllWithNoDefault",
 		in:           "registry.somewhere",
-		wantAllHosts: []Host{{"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "registry.somewhere",
 				Repository: "fruit.com/apple",
@@ -122,8 +123,8 @@ func TestParseCUERegistry(t *testing.T) {
 		testName:        "CatchAllWithDefault",
 		in:              "registry.somewhere",
 		catchAllDefault: "other.cue.somewhere",
-		wantAllHosts:    []Host{{"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts:    []modresolve.Host{{"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "registry.somewhere",
 				Repository: "fruit.com/apple",
@@ -133,8 +134,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "PrefixWithCatchAllNoDefault",
 		in:           "example.com=registry.example.com/offset,registry.somewhere",
-		wantAllHosts: []Host{{"registry.example.com", false}, {"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"registry.example.com", false}, {"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "registry.somewhere",
 				Repository: "fruit.com/apple",
@@ -152,8 +153,8 @@ func TestParseCUERegistry(t *testing.T) {
 		testName:        "PrefixWithCatchAllDefault",
 		in:              "example.com=registry.example.com/offset",
 		catchAllDefault: "registry.somewhere",
-		wantAllHosts:    []Host{{"registry.example.com", false}, {"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts:    []modresolve.Host{{"registry.example.com", false}, {"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "registry.somewhere",
 				Repository: "fruit.com/apple",
@@ -167,8 +168,8 @@ func TestParseCUERegistry(t *testing.T) {
 		testName:        "PrefixWithCatchAllDefaultAndExplicitNoneFallback",
 		in:              "example.com=registry.example.com/offset,none",
 		catchAllDefault: "registry.somewhere",
-		wantAllHosts:    []Host{{"registry.example.com", false}},
-		lookups: map[string]*Location{
+		wantAllHosts:    []modresolve.Host{{"registry.example.com", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": nil,
 			"example.com/blah": {
 				Host:       "registry.example.com",
@@ -179,8 +180,8 @@ func TestParseCUERegistry(t *testing.T) {
 		testName:        "PrefixWithExplicitNone",
 		in:              "example.com=none",
 		catchAllDefault: "registry.somewhere",
-		wantAllHosts:    []Host{{"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts:    []modresolve.Host{{"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "registry.somewhere",
 				Repository: "fruit.com/apple",
@@ -190,8 +191,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "LocalhostIsInsecure",
 		in:           "localhost:5000",
-		wantAllHosts: []Host{{"localhost:5000", true}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"localhost:5000", true}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "localhost:5000",
 				Insecure:   true,
@@ -201,8 +202,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "SecureLocalhost",
 		in:           "localhost:1234+secure",
-		wantAllHosts: []Host{{"localhost:1234", false}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"localhost:1234", false}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "localhost:1234",
 				Repository: "fruit.com/apple",
@@ -211,8 +212,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "127.0.0.1IsInsecure",
 		in:           "127.0.0.1",
-		wantAllHosts: []Host{{"127.0.0.1", true}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"127.0.0.1", true}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "127.0.0.1",
 				Insecure:   true,
@@ -222,8 +223,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "[::1]IsInsecure",
 		in:           "[::1]",
-		wantAllHosts: []Host{{"[::1]", true}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"[::1]", true}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "[::1]",
 				Insecure:   true,
@@ -233,8 +234,8 @@ func TestParseCUERegistry(t *testing.T) {
 	}, {
 		testName:     "[0:0::1]IsInsecure",
 		in:           "[0:0::1]",
-		wantAllHosts: []Host{{"[0:0::1]", true}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"[0:0::1]", true}},
+		lookups: map[string]*modresolve.Location{
 			"fruit.com/apple": {
 				Host:       "[0:0::1]",
 				Insecure:   true,
@@ -245,7 +246,7 @@ func TestParseCUERegistry(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.testName, func(t *testing.T) {
-			r, err := ParseCUERegistry(tc.in, tc.catchAllDefault)
+			r, err := modresolve.ParseCUERegistry(tc.in, tc.catchAllDefault)
 			if tc.err != "" {
 				qt.Assert(t, qt.ErrorMatches(err, tc.err))
 				return
@@ -263,8 +264,8 @@ func TestParseConfig(t *testing.T) {
 		in              string
 		catchAllDefault string
 		err             string
-		wantAllHosts    []Host
-		lookups         map[string]*Location
+		wantAllHosts    []modresolve.Host
+		lookups         map[string]*modresolve.Location
 	}{{
 		testName:        "NoRegistryOrDefault",
 		catchAllDefault: "",
@@ -284,8 +285,8 @@ defaultRegistry: {
 	prefixForTags: "mod-"
 }
 `,
-		wantAllHosts: []Host{{"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"foo.com/bar v1.2.3": {
 				Host:       "registry.somewhere",
 				Repository: "hello/" + hashOf("foo.com/bar"),
@@ -301,8 +302,8 @@ defaultRegistry: {
 	prefixForTags: "mod-"
 }
 `,
-		wantAllHosts: []Host{{"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"foo.com/bar v1.2.3": {
 				Host:       "registry.somewhere",
 				Repository: "hello",
@@ -321,8 +322,8 @@ moduleRegistries: {
 	}
 }
 `,
-		wantAllHosts: []Host{{"registry.otherwhere", false}, {"registry.somewhere", false}},
-		lookups: map[string]*Location{
+		wantAllHosts: []modresolve.Host{{"registry.otherwhere", false}, {"registry.somewhere", false}},
+		lookups: map[string]*modresolve.Location{
 			"a.com v0.0.1": {
 				Host:       "registry.otherwhere",
 				Repository: "a.com",
@@ -359,7 +360,7 @@ moduleRegistries: {
 	}
 }
 `,
-		wantAllHosts: []Host{{
+		wantAllHosts: []modresolve.Host{{
 			Name: "default.example",
 		}, {
 			Name:     "r1.example",
@@ -369,7 +370,7 @@ moduleRegistries: {
 		}, {
 			Name: "r3.example",
 		}},
-		lookups: map[string]*Location{
+		lookups: map[string]*modresolve.Location{
 			"a.com/other/bar/baz v0.0.1": {
 				Host:       "r1.example",
 				Insecure:   true,
@@ -478,7 +479,7 @@ moduleRegistries: {
 
 	for _, tc := range testCases {
 		t.Run(tc.testName, func(t *testing.T) {
-			r, err := ParseConfig([]byte(tc.in), "somefile.cue", tc.catchAllDefault)
+			r, err := modresolve.ParseConfig([]byte(tc.in), "somefile.cue", tc.catchAllDefault)
 			if tc.err != "" {
 				qt.Assert(t, qt.ErrorMatches(err, tc.err))
 				return
@@ -490,7 +491,7 @@ moduleRegistries: {
 	}
 }
 
-func testLookups(t *testing.T, r LocationResolver, lookups map[string]*Location) {
+func testLookups(t *testing.T, r modresolve.LocationResolver, lookups map[string]*modresolve.Location) {
 	for key, want := range lookups {
 		t.Run(key, func(t *testing.T) {
 			m, v, _ := strings.Cut(key, " ")

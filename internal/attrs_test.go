@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package internal
+package internal_test
 
 import (
 	"fmt"
@@ -20,6 +20,7 @@ import (
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/token"
+	"cuelang.org/go/internal"
 	"github.com/go-quicktest/qt"
 )
 
@@ -103,7 +104,7 @@ func TestParseAttr(t *testing.T) {
 	for i, tc := range testdata {
 		t.Run(fmt.Sprintf("%d-%s", i, tc.in), func(t *testing.T) {
 			f := token.NewFile("test", -1, len(tc.in))
-			pa := ParseAttr(&ast.Attribute{
+			pa := internal.ParseAttr(&ast.Attribute{
 				At:   f.Pos(0, token.NoRelPos),
 				Text: "@attr(" + tc.in + ")",
 			})

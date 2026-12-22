@@ -5,13 +5,14 @@
 
 // Derived from golang.org/x/mod/module/module_test.go at v0.6.0.
 
-package module
+package module_test
 
 import (
 	"strings"
 	"testing"
 
 	"cuelang.org/go/internal/cuetest"
+	"cuelang.org/go/mod/module"
 	"github.com/go-quicktest/qt"
 )
 
@@ -44,7 +45,7 @@ var checkTests = []struct {
 
 func TestCheck(t *testing.T) {
 	for _, tt := range checkTests {
-		err := Check(tt.path, tt.version)
+		err := module.Check(tt.path, tt.version)
 		if tt.ok && err != nil {
 			t.Errorf("Check(%q, %q) = %v, wanted nil error", tt.path, tt.version, err)
 		} else if !tt.ok && err == nil {
@@ -511,21 +512,21 @@ var checkPathTests = []checkPathTest{{
 func TestCheckPathWithoutVersion(t *testing.T) {
 	cuetest.Run(t, checkPathTests, func(t *cuetest.T, test *checkPathTest) {
 		t.Logf("path: `%s`", test.path)
-		t.Equal(errStr(CheckPathWithoutVersion(test.path)), test.modErr)
+		t.Equal(errStr(module.CheckPathWithoutVersion(test.path)), test.modErr)
 	})
 }
 
 func TestCheckImportPath(t *testing.T) {
 	cuetest.Run(t, checkPathTests, func(t *cuetest.T, test *checkPathTest) {
 		t.Logf("path: `%s`", test.path)
-		t.Equal(errStr(CheckImportPath(test.path)), test.importErr)
+		t.Equal(errStr(module.CheckImportPath(test.path)), test.importErr)
 	})
 }
 
 func TestCheckFilePath(t *testing.T) {
 	cuetest.Run(t, checkPathTests, func(t *cuetest.T, test *checkPathTest) {
 		t.Logf("path: `%s`", test.path)
-		t.Equal(errStr(CheckFilePath(test.path)), test.fileErr)
+		t.Equal(errStr(module.CheckFilePath(test.path)), test.fileErr)
 	})
 }
 
@@ -591,7 +592,7 @@ var newVersionTests = []struct {
 func TestNewVersion(t *testing.T) {
 	for _, test := range newVersionTests {
 		t.Run(test.path+"@"+test.vers, func(t *testing.T) {
-			v, err := NewVersion(test.path, test.vers)
+			v, err := module.NewVersion(test.path, test.vers)
 			if test.wantError != "" {
 				qt.Assert(t, qt.ErrorMatches(err, test.wantError))
 				return
@@ -614,7 +615,7 @@ var parseVersionTests = []struct {
 func TestParseVersion(t *testing.T) {
 	for _, test := range parseVersionTests {
 		t.Run(test.s, func(t *testing.T) {
-			v, err := ParseVersion(test.s)
+			v, err := module.ParseVersion(test.s)
 			if test.wantError != "" {
 				qt.Assert(t, qt.ErrorMatches(err, test.wantError))
 				return
@@ -636,7 +637,7 @@ var escapeVersionTests = []struct {
 
 func TestEscapeVersion(t *testing.T) {
 	for _, tt := range escapeVersionTests {
-		esc, err := EscapeVersion(tt.v)
+		esc, err := module.EscapeVersion(tt.v)
 		if err != nil {
 			t.Errorf("EscapeVersion(%q): unexpected error: %v", tt.v, err)
 			continue
@@ -655,14 +656,14 @@ func TestEscapePath(t *testing.T) {
 	// Check invalid paths.
 	for _, tt := range checkPathTests {
 		if tt.modErr != "" {
-			_, err := EscapePath(tt.path)
+			_, err := module.EscapePath(tt.path)
 			if err == nil {
 				t.Errorf("EscapePath(%q): succeeded, want error (invalid path)", tt.path)
 			}
 		}
 	}
 	path := "foo.com/bar"
-	esc, err := EscapePath(path)
+	esc, err := module.EscapePath(path)
 	if err != nil {
 		t.Fatal(err)
 	}

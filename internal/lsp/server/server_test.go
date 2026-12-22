@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package server
+package server_test
 
 import (
 	"context"
@@ -24,6 +24,7 @@ import (
 	"cuelang.org/go/internal/golangorgx/gopls/settings"
 	"cuelang.org/go/internal/golangorgx/tools/jsonrpc2"
 	"cuelang.org/go/internal/lsp/cache"
+	"cuelang.org/go/internal/lsp/server"
 )
 
 // testClient is a client which accepts every message the server
@@ -198,7 +199,7 @@ func TestLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s := New(c, &test.client, settings.DefaultOptions())
+			s := server.New(c, &test.client, settings.DefaultOptions())
 			// Nothing waits for the work which the server defers.
 			s.SetEnqueuer(func(func()) {})
 			handler := s.Handler(jsonrpc2.MethodNotFound)

@@ -1,4 +1,4 @@
-package modpkgload
+package modpkgload_test
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/internal/mod/modimports"
+	"cuelang.org/go/internal/mod/modpkgload"
 	"cuelang.org/go/internal/mod/modrequirements"
 	"cuelang.org/go/mod/modfile"
 	"cuelang.org/go/mod/module"
@@ -57,7 +58,7 @@ func TestLoadPackages(t *testing.T) {
 				printf := func(f string, a ...any) {
 					fmt.Fprintf(&out, f, a...)
 				}
-				pkgs := LoadPackages(
+				pkgs := modpkgload.LoadPackages(
 					t.Context(),
 					mainModulePath,
 					module.SourceLoc{FS: tfs, Dir: "."},
@@ -74,7 +75,7 @@ func TestLoadPackages(t *testing.T) {
 					printf("\tflags: %v\n", pkg.Flags())
 					if pkg.Error() != nil {
 						printf("\terror: %v\n", pkg.Error())
-						printf("\tmissing: %v\n", errors.As(pkg.Error(), new(*ImportMissingError)))
+						printf("\tmissing: %v\n", errors.As(pkg.Error(), new(*modpkgload.ImportMissingError)))
 					} else {
 						printf("\tmod: %v\n", pkg.Mod())
 						printf("\texternal: %v\n", pkg.FromExternalModule())
@@ -165,7 +166,7 @@ package C
 			return module.SourceLoc{}, false, fmt.Errorf("no module")
 		}
 	}
-	locs, err := FindPackageLocations(t.Context(), "foo.bar/a/b/c/d", versionForModule, fetch)
+	locs, err := modpkgload.FindPackageLocations(t.Context(), "foo.bar/a/b/c/d", versionForModule, fetch)
 	qt.Assert(t, qt.IsNil(err))
 	var dirs []string
 	for _, loc := range locs {

@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package json
+package json_test
 
 import (
 	"slices"
@@ -21,6 +21,7 @@ import (
 	"github.com/go-quicktest/qt"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/encoding/json"
 )
 
 func TestPointerFromTokens(t *testing.T) {
@@ -78,7 +79,7 @@ func TestPointerFromTokens(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := PointerFromTokens(slices.Values(tt.tokens))
+			got := json.PointerFromTokens(slices.Values(tt.tokens))
 			qt.Check(t, qt.Equals(string(got), tt.want))
 		})
 	}
@@ -149,7 +150,7 @@ func TestPointerTokens(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ptr := Pointer(tt.pointer)
+			ptr := json.Pointer(tt.pointer)
 			got := slices.Collect(ptr.Tokens())
 			qt.Check(t, qt.DeepEquals(got, tt.want))
 		})
@@ -172,7 +173,7 @@ func TestPointerRoundTrip(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pointer := PointerFromTokens(slices.Values(tt.tokens))
+			pointer := json.PointerFromTokens(slices.Values(tt.tokens))
 			roundTrip := slices.Collect(pointer.Tokens())
 			qt.Check(t, qt.DeepEquals(roundTrip, tt.tokens))
 		})
@@ -245,7 +246,7 @@ func TestPointerFromCUEPath(t *testing.T) {
 				t.Fatalf("failed to parse path %q: %v", tt.path, path.Err())
 			}
 
-			got, err := PointerFromCUEPath(path)
+			got, err := json.PointerFromCUEPath(path)
 			if tt.wantErr != "" {
 				qt.Check(t, qt.ErrorMatches(err, tt.wantErr))
 				qt.Check(t, qt.Equals(string(got), ""))

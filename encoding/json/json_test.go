@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package json
+package json_test
 
 import (
 	"bytes"
@@ -25,6 +25,7 @@ import (
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/format"
+	"cuelang.org/go/encoding/json"
 )
 
 func TestExtract(t *testing.T) {
@@ -129,12 +130,12 @@ func TestExtract(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			out := &bytes.Buffer{}
-			e, err := Extract(tc.name, []byte(tc.in))
+			e, err := json.Extract(tc.name, []byte(tc.in))
 			toString(out, e, err)
 			qt.Assert(t, qt.Equals(out.String(), tc.out))
 
 			out = &bytes.Buffer{}
-			d := NewDecoder(nil, tc.name, strings.NewReader(tc.in))
+			d := json.NewDecoder(nil, tc.name, strings.NewReader(tc.in))
 			for {
 				e, err := d.Extract()
 				if err == io.EOF {
@@ -167,7 +168,7 @@ func TestExtractNilAndEmpty(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			out := &bytes.Buffer{}
-			e, err := Extract(tc.name, tc.data)
+			e, err := json.Extract(tc.name, tc.data)
 			toString(out, e, err)
 			qt.Assert(t, qt.Equals(out.String(), tc.out))
 		})

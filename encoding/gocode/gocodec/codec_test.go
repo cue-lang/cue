@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package gocodec
+package gocodec_test
 
 import (
 	"fmt"
@@ -25,6 +25,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/token"
+	"cuelang.org/go/encoding/gocode/gocodec"
 )
 
 type Sum struct {
@@ -78,7 +79,7 @@ func TestValidate(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := cuecontext.New()
-			codec := New(ctx, nil)
+			codec := gocodec.New(ctx, nil)
 
 			v, err := codec.ExtractType(tc.value)
 			if err != nil {
@@ -98,7 +99,7 @@ func TestValidate(t *testing.T) {
 
 			// Smoke test that it seems to work OK with deprecated *cue.Runtime argument
 			r := &cue.Runtime{} //lint:ignore SA1019 testing the deprecated API
-			codec = New(r, nil)
+			codec = gocodec.New(r, nil)
 			if _, err := codec.ExtractType(tc.value); err != nil {
 				t.Fatal(err)
 			}
@@ -168,7 +169,7 @@ func TestComplete(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := cuecontext.New()
-			codec := New(ctx, nil)
+			codec := gocodec.New(ctx, nil)
 
 			v, err := codec.ExtractType(tc.value)
 			if err != nil {
@@ -201,7 +202,7 @@ func TestEncode(t *testing.T) {
 		want: 4,
 	}}
 	ctx := cuecontext.New()
-	c := New(ctx, nil)
+	c := gocodec.New(ctx, nil)
 
 	for _, tc := range testCases {
 		t.Run("", func(t *testing.T) {
@@ -268,7 +269,7 @@ func TestDecode(t *testing.T) {
 	t: B: 0
 }`,
 	}}
-	c := New(cuecontext.New(), nil)
+	c := gocodec.New(cuecontext.New(), nil)
 
 	for _, tc := range testCases {
 		t.Run("", func(t *testing.T) {
@@ -301,7 +302,7 @@ func TestX(t *testing.T) {
 	)
 
 	ctx := cuecontext.New()
-	codec := New(ctx, nil)
+	codec := gocodec.New(ctx, nil)
 
 	v, err := codec.ExtractType(value)
 	if err != nil {

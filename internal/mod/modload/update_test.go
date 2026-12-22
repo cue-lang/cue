@@ -1,4 +1,4 @@
-package modload
+package modload_test
 
 import (
 	"fmt"
@@ -12,6 +12,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/internal/mod/modload"
 	"cuelang.org/go/internal/mod/semver"
 	"cuelang.org/go/mod/modcache"
 	"cuelang.org/go/mod/modfile"
@@ -37,7 +38,7 @@ func TestUpdateVersions(t *testing.T) {
 			versions := strings.Fields(string(versionsData))
 
 			var out strings.Builder
-			mf, err := UpdateVersions(t.Context(), tfs, ".", reg, versions)
+			mf, err := modload.UpdateVersions(t.Context(), tfs, ".", reg, versions)
 			if err != nil {
 				fmt.Fprintf(&out, "error: %v\n", err)
 			} else {
@@ -72,8 +73,8 @@ func TestResolveAbsolutePackage(t *testing.T) {
 
 					wantData, err := fs.ReadFile(tfs, path.Join("tests", e.Name(), "want"))
 					qt.Assert(t, qt.IsNil(err))
-					testResolve := func(reg Registry, p string) {
-						mv, loc, err := ResolveAbsolutePackage(ctx, reg, pkg)
+					testResolve := func(reg modload.Registry, p string) {
+						mv, loc, err := modload.ResolveAbsolutePackage(ctx, reg, pkg)
 						var got strings.Builder
 						if err != nil {
 							fmt.Fprintf(&got, "ERROR: %v\n", err)

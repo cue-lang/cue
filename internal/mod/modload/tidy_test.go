@@ -1,4 +1,4 @@
-package modload
+package modload_test
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
 
+	"cuelang.org/go/internal/mod/modload"
 	"cuelang.org/go/mod/modcache"
 	"cuelang.org/go/mod/modfile"
 	"cuelang.org/go/mod/modregistry"
@@ -35,7 +36,7 @@ func TestTidy(t *testing.T) {
 			want, err := fs.ReadFile(tfs, "want")
 			qt.Assert(t, qt.IsNil(err))
 
-			err = CheckTidy(t.Context(), tfs, ".", reg, nil)
+			err = modload.CheckTidy(t.Context(), tfs, ".", reg, nil)
 			wantCheckTidyError := stringFromFile(tfs, "tidy-check-error")
 			if wantCheckTidyError == "" {
 				qt.Check(t, qt.IsNil(err))
@@ -46,7 +47,7 @@ func TestTidy(t *testing.T) {
 			var out strings.Builder
 			var tidyFile []byte
 			creg := &countingRegistry{Registry: reg, counts: make(map[string]int)}
-			res, err := Tidy(t.Context(), tfs, ".", creg, nil)
+			res, err := modload.Tidy(t.Context(), tfs, ".", creg, nil)
 			for mpath, n := range creg.counts {
 				qt.Check(t, qt.Equals(n, 1), qt.Commentf("number of queries for the versions of %s", mpath))
 			}
@@ -70,7 +71,7 @@ func TestTidy(t *testing.T) {
 				}
 				tfs, err := txtar.FS(ar)
 				qt.Assert(t, qt.IsNil(err))
-				err = CheckTidy(t.Context(), tfs, ".", reg, nil)
+				err = modload.CheckTidy(t.Context(), tfs, ".", reg, nil)
 				qt.Check(t, qt.IsNil(err), qt.Commentf("CheckTidy after a successful Tidy should not fail"))
 			}
 		})
@@ -79,7 +80,7 @@ func TestTidy(t *testing.T) {
 
 // countingRegistry counts the queries for the versions of each module.
 type countingRegistry struct {
-	Registry
+	modload.Registry
 
 	mu     sync.Mutex
 	counts map[string]int
@@ -99,7 +100,7 @@ func stringFromFile(fsys fs.FS, file string) string {
 	return strings.TrimSpace(string(data))
 }
 
-func newRegistry(t *testing.T, fsys fs.FS) (Registry, string) {
+func newRegistry(t *testing.T, fsys fs.FS) (modload.Registry, string) {
 	t.Helper()
 	fsys, err := fs.Sub(fsys, "_registry")
 	qt.Assert(t, qt.IsNil(err))

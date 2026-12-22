@@ -1,4 +1,4 @@
-package modregistrytest
+package modregistrytest_test
 
 import (
 	"encoding/json"
@@ -16,6 +16,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/mod/modregistry"
+	"cuelang.org/go/mod/modregistrytest"
 	"cuelang.org/go/mod/module"
 )
 
@@ -34,7 +35,7 @@ func TestRegistry(t *testing.T) {
 		t.Run(strings.TrimSuffix(name, ".txtar"), func(t *testing.T) {
 			tfs, err := txtar.FS(ar)
 			qt.Assert(t, qt.IsNil(err))
-			r, err := New(tfs, "someprefix/other")
+			r, err := modregistrytest.New(tfs, "someprefix/other")
 			qt.Assert(t, qt.IsNil(err))
 			defer r.Close()
 			client, err := ociclient.New(r.Host(), &ociclient.Options{

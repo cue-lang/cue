@@ -12,13 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuecontext
+package cuecontext_test
 
 import (
 	"testing"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/build"
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
@@ -36,7 +37,7 @@ func TestMultiInjectionUnifiesValues(t *testing.T) {
 		kind:  "test",
 		value: &adt.String{Str: "hello"},
 	}
-	ctx := New(WithInjection(inj1), WithInjection(inj2))
+	ctx := cuecontext.New(cuecontext.WithInjection(inj1), cuecontext.WithInjection(inj2))
 
 	v := ctx.CompileString(`
 		@extern(test)
@@ -68,7 +69,7 @@ func TestMultiInjectionThreeInjectors(t *testing.T) {
 		kind:  "test",
 		value: &adt.BasicType{K: adt.StringKind},
 	}
-	ctx := New(WithInjection(inj1), WithInjection(inj2), WithInjection(inj3))
+	ctx := cuecontext.New(cuecontext.WithInjection(inj1), cuecontext.WithInjection(inj2), cuecontext.WithInjection(inj3))
 
 	v := ctx.CompileString(`
 		@extern(test)
@@ -96,7 +97,7 @@ func TestMultiInjectionInjectedValueError(t *testing.T) {
 		kind:     "test",
 		valueErr: errors.Newf(token.NoPos, "injector2 failed"),
 	}
-	ctx := New(WithInjection(inj1), WithInjection(inj2))
+	ctx := cuecontext.New(cuecontext.WithInjection(inj1), cuecontext.WithInjection(inj2))
 
 	v := ctx.CompileString(`
 		@extern(test)
@@ -118,7 +119,7 @@ func TestMultiInjectionInstanceError(t *testing.T) {
 		kind:        "test",
 		instanceErr: errors.Newf(token.NoPos, "instance init failed"),
 	}
-	ctx := New(WithInjection(inj1), WithInjection(inj2))
+	ctx := cuecontext.New(cuecontext.WithInjection(inj1), cuecontext.WithInjection(inj2))
 
 	v := ctx.CompileString(`
 		@extern(test)

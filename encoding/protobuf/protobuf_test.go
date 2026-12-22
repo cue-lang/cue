@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package protobuf
+package protobuf_test
 
 import (
 	"bytes"
@@ -28,6 +28,7 @@ import (
 
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
+	"cuelang.org/go/encoding/protobuf"
 	"cuelang.org/go/internal/cuetest"
 )
 
@@ -51,13 +52,13 @@ func TestExtractDefinitions(t *testing.T) {
 			// Keep forward slashes so that error positions
 			// are the same on every OS.
 			filename := path.Join(root, file)
-			c := &Config{
+			c := &protobuf.Config{
 				Paths: []string{"testdata", root},
 			}
 
 			out := &bytes.Buffer{}
 
-			if f, err := Extract(filename, nil, c); err != nil {
+			if f, err := protobuf.Extract(filename, nil, c); err != nil {
 				fmt.Fprintln(out, err)
 			} else {
 				b, err := format.Node(f)
@@ -79,7 +80,7 @@ func TestExtractDefinitions(t *testing.T) {
 func TestBuild(t *testing.T) {
 	cwd, _ := os.Getwd()
 	root := filepath.Join(cwd, "testdata/istio.io/api")
-	c := &Config{
+	c := &protobuf.Config{
 		Root:   root,
 		Module: "istio.io/api@v0",
 		Paths: []string{
@@ -88,7 +89,7 @@ func TestBuild(t *testing.T) {
 		},
 	}
 
-	b := NewExtractor(c)
+	b := protobuf.NewExtractor(c)
 	_ = b.AddFile("networking/v1alpha3/gateway.proto", nil)
 	_ = b.AddFile("mixer/v1/attributes.proto", nil)
 	_ = b.AddFile("mixer/v1/mixer.proto", nil)
@@ -171,7 +172,7 @@ enum E {
 	}}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := Extract("x.proto", test.src, nil)
+			_, err := protobuf.Extract("x.proto", test.src, nil)
 			qt.Assert(t, qt.ErrorMatches(err, test.wantErr))
 			qt.Assert(t, qt.DeepEquals(errors.Path(err), test.wantPath))
 		})

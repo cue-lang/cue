@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuecontext
+package cuecontext_test
 
 import (
 	"fmt"
@@ -21,6 +21,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/cuecontext"
 )
 
 func TestAPI(t *testing.T) {
@@ -31,7 +32,7 @@ func TestAPI(t *testing.T) {
 	}{{
 		name: "issue1204",
 		fun: func() cue.Value {
-			ctx := New()
+			ctx := cuecontext.New()
 			expr := ast.NewCall(ast.NewIdent("close"), ast.NewStruct())
 			return ctx.BuildExpr(expr)
 		},
@@ -40,7 +41,7 @@ func TestAPI(t *testing.T) {
 		name: "issue1131",
 		fun: func() cue.Value {
 			m := make(map[string]interface{})
-			ctx := New()
+			ctx := cuecontext.New()
 			cv := ctx.Encode(m)
 			return cv
 		},
@@ -60,7 +61,7 @@ func TestAPI(t *testing.T) {
 // This test only functions well with the --race flag.
 func TestConcurrency(t *testing.T) {
 	var wg sync.WaitGroup
-	c := New()
+	c := cuecontext.New()
 	wg.Add(2)
 	go func() {
 		c.CompileString(`
@@ -85,7 +86,7 @@ func TestConcurrentImports(t *testing.T) {
 	wg.Add(5)
 	for range 5 {
 		go func() {
-			ctx := New()
+			ctx := cuecontext.New()
 			ctx.CompileString(`
 				import "strings"
 

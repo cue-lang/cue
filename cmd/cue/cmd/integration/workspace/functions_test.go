@@ -16,6 +16,7 @@ package workspace
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -231,6 +232,86 @@ Unified with: %s`[1:], rootURI, "`int`"),
 				gotValue = got.Value
 			}
 			qt.Check(t, qt.Equals(gotValue, want), qt.Commentf("hover at %v", p))
+		}
+	})
+}
+
+// TestFunctionCompletion checks how the name of a function is offered
+// as a completion: identical requests must all get the same items, with
+// the function's signature.
+func TestFunctionCompletion(t *testing.T) {
+	t.Parallel()
+	const files = `
+-- cue.mod/module.cue --
+module: "example.com/fn"
+language: version: "v0.18.0"
+-- a/a.cue --
+@experiment(functions)
+
+package a
+
+#Lib: {add: func(a: int, b: int) -> int: a + b}
+lib: #Lib & {add: _}
+redeclared: lib.add
+
+ref: {sub: #Sub.sub}
+#Sub: {sub: func(a: int, b: int) -> int: a - b}
+both: #Sub & ref
+referenced: both.sub
+
+#Type: {mul: func(a: int, b: int) -> int}
+typed: #Type & {mul: func(a: int, b: int) -> int: a * b}
+twice: typed.mul
+`
+
+	testCases := []struct {
+		pos   position
+		label string
+		// want lists the distinct results of many requests. Each has
+		// the kind, inserted text and detail of every item with the label.
+		want []string
+	}{
+		// TODO: the signature must always be shown.
+		{fln("a/a.cue", 7, 1, "add"), "add", []string{
+			`func "add" func(a: int, b: int) -> int: a + b`,
+			`var "add"`,
+		}},
+		// TODO: the signature must always be shown.
+		{fln("a/a.cue", 12, 1, "sub"), "sub", []string{
+			`func "sub" func(a: int, b: int) -> int: a - b`,
+			`var "sub"`,
+		}},
+		// TODO: the signature must not vary.
+		{fln("a/a.cue", 16, 1, "mul"), "mul", []string{
+			`func "mul" func(a: int, b: int) -> int`,
+			`func "mul" func(a: int, b: int) -> int: a * b`,
+		}},
+	}
+
+	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {
+		env.OpenFile("a/a.cue")
+		env.Await(env.DoneWithOpen())
+		mappers := makeMappers(env, files)
+
+		for _, tc := range testCases {
+			tc.pos.determinePos(mappers)
+			loc := protocol.Location{URI: tc.pos.mapper.URI, Range: protocol.Range{Start: tc.pos.pos}}
+			got := make(map[string]struct{})
+			// Two outcomes decided by the iteration order of a small map
+			// can be as uneven as 7 to 1, so 200 attempts miss the rarer
+			// one less than once in a billion runs.
+			for range 200 {
+				var lines []string
+				for _, item := range env.Completion(loc).Items {
+					if item.Label == tc.label {
+						edit := item.TextEdit
+						qt.Assert(t, qt.IsNotNil(edit))
+						lines = append(lines, strings.TrimSpace(fmt.Sprintf("%v %q %s", item.Kind, edit.NewText, item.Detail)))
+					}
+				}
+				got[strings.Join(lines, "\n")] = struct{}{}
+			}
+			qt.Check(t, qt.DeepEquals(slices.Sorted(maps.Keys(got)), tc.want), qt.Commentf("completion at %v", &tc.pos))
 		}
 	})
 }

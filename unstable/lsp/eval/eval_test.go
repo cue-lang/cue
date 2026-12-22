@@ -7372,6 +7372,51 @@ func TestCompletionsRepeatable(t *testing.T) {
 			src:  "b: {k: 1, for i, v in {k:^ int} {}}\n",
 			want: []string{"variable 0 0: b i k"},
 		},
+		{
+			name: "field declared in an operand",
+			src:  "T: {n: int}\nt: T^ & {n: 1}\n",
+			// TODO: the node must not depend on the order of the navigables.
+			want: []string{
+				"field -1 0: T.n\nvariable -1 0: T t",
+				"field -1 0: t.n\nvariable -1 0: T t",
+			},
+		},
+		{
+			name: "field of two structs, one including the other",
+			src:  "T: {n: int}\nU: {T, n: 1}\nt: T & U\nx: t.^n\n",
+			// TODO: the node must not depend on the order of the navigables.
+			want: []string{
+				"variable 0 1: T.n",
+				"variable 0 1: U.n",
+			},
+		},
+		{
+			name: "field of two unrelated structs",
+			src:  "T: {n: int}\nU: {n: 1}\nt: T & U\nx: t.^n\n",
+			// TODO: the node must not depend on the order of the navigables.
+			want: []string{
+				"variable 0 1: T.n",
+				"variable 0 1: U.n",
+			},
+		},
+		{
+			name: "field of structs in a reference cycle",
+			src:  "T: {n: int}\nX: U.w.v\nU: {n: 1, X, w: v: T}\nt: X & U\nx: t.^n\n",
+			// TODO: the node must not depend on the order of the navigables.
+			want: []string{
+				"variable 0 1: T.n U.w",
+				"variable 0 1: U.n U.w",
+			},
+		},
+		{
+			name: "field of two operands",
+			src:  "b: ^{k: 1}.k & {k: 2}\n",
+			// TODO: the nodes of both must be reported.
+			want: []string{
+				"field 0 0: b.k\nvariable 0 0: b",
+				"field 0 0: k\nvariable 0 0: b",
+			},
+		},
 	}
 
 	for _, tc := range testCases {

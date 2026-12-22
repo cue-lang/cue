@@ -1103,13 +1103,22 @@ nextFrame:
 }
 
 // fieldNodes returns the fields of navs, grouped by name as
-// [NodeSet.Fields] does.
+// [NodeSet.Fields] does, but without the cost of sorting the names.
 func fieldNodes(navs map[*navigable]struct{}) map[string]NodeSet {
-	nodes := make(NodeSet, 0, len(navs))
+	size := 0
 	for nav := range navs {
-		nodes = append(nodes, (*Node)(nav))
+		nav.eval()
+		size += len(nav.bindings)
 	}
-	return maps.Collect(nodes.Fields())
+	byName := make(map[string]NodeSet, size)
+	for nav := range navs {
+		for name, child := range nav.bindings {
+			if !strings.HasPrefix(name, "__") {
+				byName[name] = append(byName[name], (*Node)(child))
+			}
+		}
+	}
+	return byName
 }
 
 // UsagesForOffset reports the nodes that make use of whatever the

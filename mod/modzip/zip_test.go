@@ -133,6 +133,10 @@ func extractTxtarToTempZip(t *testing.T, arc *txtar.Archive) (zipPath string, er
 	return zipFile.Name(), nil
 }
 
+// maxFakeFileOpen is the largest size of a [fakeFile] without data that
+// can be opened, as reading and compressing larger ones is slow.
+const maxFakeFileOpen = max(modzip.MaxCUEMod, modzip.MaxLICENSE)
+
 type fakeFileIO struct{}
 
 func (fakeFileIO) Path(f fakeFile) string                { return f.name }
@@ -141,7 +145,7 @@ func (fakeFileIO) Open(f fakeFile) (io.ReadCloser, error) {
 	if f.data != nil {
 		return io.NopCloser(bytes.NewReader(f.data)), nil
 	}
-	if f.size >= uint64(modzip.MaxZipFile<<1) {
+	if f.size > maxFakeFileOpen {
 		return nil, fmt.Errorf("cannot open fakeFile of size %d", f.size)
 	}
 	return io.NopCloser(io.LimitReader(zeroReader{}, int64(f.size))), nil
@@ -689,6 +693,9 @@ var sizeLimitTests = [...]sizeLimitTest{
 			name: "cue.mod/module.cue",
 			data: []byte(`module: "example.com/m@v1"`),
 		}},
+		// The sizes are within the limits, so the contents are reached.
+		wantCreateErr: "cannot open fakeFile",
+		wantUnzipErr:  "unexpected EOF",
 	}, {
 		desc: "total_too_large",
 		files: []fakeFile{{
@@ -812,7 +819,19 @@ func TestUnzipSizeLimits(t *testing.T) {
 
 			zw := zip.NewWriter(tmpZipFile)
 			for _, tf := range test.files {
-				zf, err := zw.Create(fakeFileIO{}.Path(tf))
+				if tf.data == nil && tf.size > maxFakeFileOpen {
+					// Declare the size without any contents; the limits
+					// apply to the declared sizes.
+					_, err := zw.CreateRaw(&zip.FileHeader{
+						Name:               tf.name,
+						UncompressedSize64: tf.size,
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				zf, err := zw.Create(tf.name)
 				if err != nil {
 					t.Fatal(err)
 				}

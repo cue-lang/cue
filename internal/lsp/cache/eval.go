@@ -92,7 +92,7 @@ func (w *Workspace) Hover(file *File, fe *eval.FileEvaluator, srcMapper *protoco
 	}
 
 	docs := w.hoverDocs(file, fe, offset)
-	sig := w.hoverBuiltinSig(fe, offset)
+	sig := builtinSig(fe.DefinitionNodesForOffset(offset))
 	var value string
 	var tooBig bool
 	if sig == "" {
@@ -191,42 +191,31 @@ func (w *Workspace) hoverDocs(file *File, fe *eval.FileEvaluator, offset int) st
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-// hoverBuiltinSig returns the signature of the builtin function that
-// the given offset resolves to, or "" if the offset does not denote
-// one.
-func (w *Workspace) hoverBuiltinSig(fe *eval.FileEvaluator, offset int) string {
-	for _, node := range fe.DefinitionNodesForOffset(offset) {
-		if sig := builtinSig(node); sig != "" {
-			return sig
-		}
-	}
-	return ""
-}
-
 // builtinSig returns the signature of the standard library function
-// the node declares, or "" if it declares none. A name can be declared
+// the nodes declare, or "" if they declare none. A name can be declared
 // several times, and any one of its declarations may be the signature:
 // the standard library's hand-maintained definition files declare each
 // function as its signature — a function type, or for a builtin usable
 // as a validator a disjunction of its validator and call forms — so
-// the signature is that declaration rendered back to source. See
-// [cuelang.org/go/pkg.Source].
-func builtinSig(node *eval.Node) string {
-	if node == nil {
+// the signature is that declaration rendered back to source. If several
+// are signatures, the first in source order is used, as an
+// [eval.NodeSet] has no order. See [cuelang.org/go/pkg.Source].
+func builtinSig(nodes eval.NodeSet) string {
+	var sig ast.Expr
+	for decl := range nodes.Decls() {
+		v, ok := decl.Value().(ast.Expr)
+		if ok && isSignature(v) && (sig == nil || v.Pos().Compare(sig.Pos()) < 0) {
+			sig = v
+		}
+	}
+	if sig == nil {
 		return ""
 	}
-	for decl := range node.Decls() {
-		v, ok := decl.Value().(ast.Expr)
-		if !ok || !isSignature(v) {
-			continue
-		}
-		b, err := format.Node(v)
-		if err != nil {
-			continue
-		}
-		return string(b)
+	b, err := format.Node(sig)
+	if err != nil {
+		return ""
 	}
-	return ""
+	return string(b)
 }
 
 // isSignature reports whether an expression declares a function
@@ -358,7 +347,7 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 		// can be used to get the behaviour we really want here.
 		completionRange.End = pos
 
-		for name, node := range names {
+		for name, nodes := range names {
 			if isJsonSrc || !ast.IsValidIdent(name) {
 				name = strconv.Quote(name)
 			}
@@ -366,7 +355,7 @@ func (w *Workspace) Completion(file *File, fe *eval.FileEvaluator, srcMapper *pr
 				Label: name,
 				Kind:  completionItemKind(completion.Kind),
 			}
-			if sig := builtinSig(node); sig != "" {
+			if sig := builtinSig(nodes); sig != "" {
 				item.Kind = protocol.FunctionCompletion
 				item.Detail = sig
 			}

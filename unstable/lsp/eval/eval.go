@@ -828,22 +828,18 @@ type Completion struct {
 // CompletionsForOffset reports the set of strings that can form a new
 // path element following the path element indicated by the offset
 // (number of bytes from the start of the file). Each string maps to
-// the [Node] it denotes, or nil if that is not known.
-func (fe *FileEvaluator) CompletionsForOffset(offset int) map[Completion]map[string]*Node {
-	var completions map[Completion]map[string]*Node
-	addCompletions := func(completion Completion, nameSet map[string]*Node) {
+// the [Node]s it denotes: several for a field which unified structs
+// each declare.
+func (fe *FileEvaluator) CompletionsForOffset(offset int) map[Completion]map[string]NodeSet {
+	var completions map[Completion]map[string]NodeSet
+	addCompletions := func(completion Completion, nameSet map[string]NodeSet) {
 		if len(nameSet) == 0 {
 			return
 		}
 		if completions == nil {
-			completions = make(map[Completion]map[string]*Node)
+			completions = make(map[Completion]map[string]NodeSet)
 		}
-		names, found := completions[completion]
-		if !found {
-			completions[completion] = nameSet
-			return
-		}
-		maps.Copy(names, nameSet)
+		completions[completion] = nameSet
 	}
 
 	// The names in scope of replaceFrom can replace element, the path
@@ -988,14 +984,8 @@ nextFrame:
 				}
 			} else {
 				// We're in some component of a path, but not at the start.
-				nameSet := make(map[string]*Node)
-				for nav := range expandNavigables(pc.unexpanded) {
-					addBindings(nameSet, nav.bindings)
-				}
-				if len(nameSet) > 0 {
-					embedCompletions.Kind = VariableCompletion
-					addCompletions(embedCompletions, nameSet)
-				}
+				embedCompletions.Kind = VariableCompletion
+				addCompletions(embedCompletions, fieldNodes(expandNavigables(pc.unexpanded)))
 			}
 			continue nextFrame
 		}
@@ -1082,14 +1072,14 @@ nextFrame:
 			size += len(scope.bindings)
 		}
 	}
-	nameSet := make(map[string]*Node, size)
+	nameSet := make(map[string]NodeSet, size)
 	for _, scope := range scopes {
 		for name, frames := range scope.bindings {
 			if strings.HasPrefix(name, "__") {
 				continue
 			}
 			if _, found := nameSet[name]; !found {
-				nameSet[name] = (*Node)(frames[0].navigable)
+				nameSet[name] = NodeSet{(*Node)(frames[0].navigable)}
 			}
 		}
 	}
@@ -1100,33 +1090,26 @@ nextFrame:
 		expander = expandNavigablesViaPath
 	}
 
+	fieldsFrom := make(map[Completion][]*navigable)
 	for nav, fieldCompletions := range suggestFieldsFrom {
-		nameSet := make(map[string]*Node, len(nav.bindings))
-		for nav := range expander([]*navigable{nav}) {
-			addBindings(nameSet, nav.bindings)
-		}
-		if len(nameSet) == 0 {
-			continue
-		}
+		fieldsFrom[fieldCompletions] = append(fieldsFrom[fieldCompletions], nav)
+	}
+	for fieldCompletions, navs := range fieldsFrom {
 		fieldCompletions.Kind = FieldCompletion
-		addCompletions(fieldCompletions, nameSet)
+		addCompletions(fieldCompletions, fieldNodes(expander(navs)))
 	}
 
 	return completions
 }
 
-// addBindings adds the given bindings to nameSet, mapping each name
-// to the [Node] it denotes. Names that are already present, and names
-// starting with "__", are left alone.
-func addBindings(nameSet map[string]*Node, bindings map[string]*navigable) {
-	for name, binding := range bindings {
-		if strings.HasPrefix(name, "__") {
-			continue
-		}
-		if _, found := nameSet[name]; !found {
-			nameSet[name] = (*Node)(binding)
-		}
+// fieldNodes returns the fields of navs, grouped by name as
+// [NodeSet.Fields] does.
+func fieldNodes(navs map[*navigable]struct{}) map[string]NodeSet {
+	nodes := make(NodeSet, 0, len(navs))
+	for nav := range navs {
+		nodes = append(nodes, (*Node)(nav))
 	}
+	return maps.Collect(nodes.Fields())
 }
 
 // UsagesForOffset reports the nodes that make use of whatever the

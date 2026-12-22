@@ -7333,8 +7333,8 @@ func TestCompletionsRepeatable(t *testing.T) {
 		src string
 		// want lists the distinct results. Each has a line per
 		// completion: its kind, its range relative to the cursor, and
-		// the field path of the node of each name, or just the name if
-		// the node has none.
+		// the field paths of the nodes of each name, or just the name if
+		// they have none.
 		want []string
 	}{
 		{
@@ -7375,47 +7375,27 @@ func TestCompletionsRepeatable(t *testing.T) {
 		{
 			name: "field declared in an operand",
 			src:  "T: {n: int}\nt: T^ & {n: 1}\n",
-			// TODO: the node must not depend on the order of the navigables.
-			want: []string{
-				"field -1 0: T.n\nvariable -1 0: T t",
-				"field -1 0: t.n\nvariable -1 0: T t",
-			},
+			want: []string{"field -1 0: T.n|t.n\nvariable -1 0: T t"},
 		},
 		{
 			name: "field of two structs, one including the other",
 			src:  "T: {n: int}\nU: {T, n: 1}\nt: T & U\nx: t.^n\n",
-			// TODO: the node must not depend on the order of the navigables.
-			want: []string{
-				"variable 0 1: T.n",
-				"variable 0 1: U.n",
-			},
+			want: []string{"variable 0 1: T.n|U.n"},
 		},
 		{
 			name: "field of two unrelated structs",
 			src:  "T: {n: int}\nU: {n: 1}\nt: T & U\nx: t.^n\n",
-			// TODO: the node must not depend on the order of the navigables.
-			want: []string{
-				"variable 0 1: T.n",
-				"variable 0 1: U.n",
-			},
+			want: []string{"variable 0 1: T.n|U.n"},
 		},
 		{
 			name: "field of structs in a reference cycle",
 			src:  "T: {n: int}\nX: U.w.v\nU: {n: 1, X, w: v: T}\nt: X & U\nx: t.^n\n",
-			// TODO: the node must not depend on the order of the navigables.
-			want: []string{
-				"variable 0 1: T.n U.w",
-				"variable 0 1: U.n U.w",
-			},
+			want: []string{"variable 0 1: T.n|U.n U.w"},
 		},
 		{
 			name: "field of two operands",
 			src:  "b: ^{k: 1}.k & {k: 2}\n",
-			// TODO: the nodes of both must be reported.
-			want: []string{
-				"field 0 0: b.k\nvariable 0 0: b",
-				"field 0 0: k\nvariable 0 0: b",
-			},
+			want: []string{"field 0 0: b.k\nvariable 0 0: b"},
 		},
 	}
 
@@ -7440,10 +7420,17 @@ func TestCompletionsRepeatable(t *testing.T) {
 					}
 					line := fmt.Sprintf("%s %d %d:", kind, completion.Start-len(before), completion.End-len(before))
 					for _, name := range slices.Sorted(maps.Keys(names)) {
-						if path, ok := names[name].FieldPath(); ok {
-							name = strings.Join(path, ".")
+						var paths []string
+						for _, node := range names[name] {
+							if path, ok := node.FieldPath(); ok {
+								paths = append(paths, strings.Join(path, "."))
+							}
 						}
-						line += " " + name
+						if len(paths) == 0 {
+							paths = []string{name}
+						}
+						slices.Sort(paths)
+						line += " " + strings.Join(paths, "|")
 					}
 					lines = append(lines, line)
 				}
@@ -7943,8 +7930,8 @@ func (tc *testCase) testCompletions(t *testing.T, files []*ast.File, analysis te
 			ranges.Add(filename, curRange.from, curRange.to)
 
 			for i := curRange.from; i < curRange.to; i++ {
-				fieldCompletionGot := make(map[string]*eval.Node)
-				embedCompletionGot := make(map[string]*eval.Node)
+				fieldCompletionGot := make(map[string]eval.NodeSet)
+				embedCompletionGot := make(map[string]eval.NodeSet)
 				for completions, names := range fe.CompletionsForOffset(i) {
 					if completions.Kind == eval.FieldCompletion {
 						maps.Copy(fieldCompletionGot, names)
@@ -8000,8 +7987,8 @@ func (tc *testCase) dumpCompletions(t *testing.T, files []*ast.File, evalByFilen
 		var curRange *offsetRange
 		var prevFields, prevEmbeds []string
 		for i := range content {
-			fieldCompletionGot := make(map[string]*eval.Node)
-			embedCompletionGot := make(map[string]*eval.Node)
+			fieldCompletionGot := make(map[string]eval.NodeSet)
+			embedCompletionGot := make(map[string]eval.NodeSet)
 			for completions, names := range fe.CompletionsForOffset(i) {
 				if completions.Kind == eval.FieldCompletion {
 					maps.Copy(fieldCompletionGot, names)

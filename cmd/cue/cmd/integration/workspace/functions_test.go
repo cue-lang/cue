@@ -271,21 +271,9 @@ twice: typed.mul
 		// the kind, inserted text and detail of every item with the label.
 		want []string
 	}{
-		// TODO: the signature must always be shown.
-		{fln("a/a.cue", 7, 1, "add"), "add", []string{
-			`func "add" func(a: int, b: int) -> int: a + b`,
-			`var "add"`,
-		}},
-		// TODO: the signature must always be shown.
-		{fln("a/a.cue", 12, 1, "sub"), "sub", []string{
-			`func "sub" func(a: int, b: int) -> int: a - b`,
-			`var "sub"`,
-		}},
-		// TODO: the signature must not vary.
-		{fln("a/a.cue", 16, 1, "mul"), "mul", []string{
-			`func "mul" func(a: int, b: int) -> int`,
-			`func "mul" func(a: int, b: int) -> int: a * b`,
-		}},
+		{fln("a/a.cue", 7, 1, "add"), "add", []string{`func "add" func(a: int, b: int) -> int: a + b`}},
+		{fln("a/a.cue", 12, 1, "sub"), "sub", []string{`func "sub" func(a: int, b: int) -> int: a - b`}},
+		{fln("a/a.cue", 16, 1, "mul"), "mul", []string{`func "mul" func(a: int, b: int) -> int`}},
 	}
 
 	I.WithOptions(I.RootURIAsDefaultFolder()).Run(t, files, func(t *testing.T, env *I.Env) {

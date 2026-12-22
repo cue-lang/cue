@@ -3775,7 +3775,7 @@ r: o.k
 				or(48, 56):   {f: []string{"p"}, e: []string{"a", "b", "o", "q", "r"}},
 				or1(58):      {e: []string{"a", "b", "o", "q", "r"}},
 				or(61, 64):   {e: []string{"a", "b", "k", "o", "q", "r"}},
-				or(64, 66):   {f: []string{"x", "y", "z"}, e: []string{"a", "b", "k", "o", "q", "r"}},
+				or(64, 66):   {f: []string{"x", "y", "z"}, e: []string{"a", "b", "o", "q", "r"}},
 				or(66, 70):   {f: []string{"p"}, e: []string{"a", "b", "k", "o", "q", "r", "v"}},
 				or1(70):      {f: []string{"p"}},
 				or(71, 73):   {e: []string{"a", "b", "k", "o", "p", "q", "r", "v"}},
@@ -3812,8 +3812,9 @@ foo: bar: "baz"`,
 			expectCompletions: map[offsetRange]fieldEmbedCompletions{
 				or(0, 4):   {f: []string{"foo"}},
 				or1(6):     {e: []string{"foo"}},
-				or(9, 16):  {e: []string{"a", "foo"}},
-				or(16, 20): {e: []string{"a", "bar", "foo"}},
+				or(9, 12):  {e: []string{"a", "foo"}},
+				or(12, 16): {e: []string{"foo"}},
+				or(16, 20): {e: []string{"bar"}},
 				or(20, 22): {f: []string{"foo"}, e: []string{"a", "b", "foo"}},
 				or(23, 27): {f: []string{"foo"}},
 				or1(27):    {f: []string{"bar"}, e: []string{"foo"}},
@@ -4915,7 +4916,9 @@ y: {
 				or1(83):      {e: []string{"c", "items", "k", "x", "y"}},
 				or(85, 90):   {f: []string{"items"}, e: []string{"c", "x", "y"}},
 				or1(92):      {e: []string{"c", "items", "x", "y"}},
-				or(95, 109):  {e: []string{"c", "items", "k", "x", "y"}},
+				or(95, 98):   {e: []string{"c", "items", "k", "x", "y"}},
+				or(98, 103):  {e: []string{"c", "items", "x", "y"}},
+				or(103, 109): {e: []string{"items"}},
 				or(109, 113): {f: []string{"items"}, e: []string{"c", "items", "k", "v", "x", "y"}},
 				or1(113):     {f: []string{"items"}},
 				or1(117):     {e: []string{"c", "items", "k", "v", "x", "y"}},
@@ -5321,7 +5324,7 @@ c: {
 				or(51, 53):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
 				or(54, 59):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
 				or(61, 65):   {e: []string{"a", "c"}},
-				or(65, 67):   {e: []string{"a", "b", "c"}},
+				or(65, 67):   {e: []string{"b"}},
 				or1(67):      {e: []string{"a", "c"}},
 				or(68, 72):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
 				or(72, 74):   {f: []string{"d", "e", "f", "g", "h"}},
@@ -5329,14 +5332,14 @@ c: {
 				or(77, 79):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
 				or(80, 85):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
 				or(87, 92):   {e: []string{"a", "c"}},
-				or(92, 94):   {e: []string{"a", "b", "c"}},
+				or(92, 94):   {e: []string{"b"}},
 				or(94, 98):   {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
 				or(98, 100):  {f: []string{"d", "e", "f", "g", "h"}},
 				or(100, 103): {e: []string{"a", "c", "f", "x"}},
 				or(103, 105): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
 				or(106, 111): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c"}},
 				or(113, 118): {e: []string{"a", "c"}},
-				or(118, 120): {e: []string{"a", "b", "c"}},
+				or(118, 120): {e: []string{"b"}},
 				or1(120):     {e: []string{"a", "c"}},
 				or(121, 125): {f: []string{"d", "e", "f", "g", "h"}, e: []string{"a", "c", "x"}},
 				or(125, 127): {f: []string{"d", "e", "f", "g", "h"}},
@@ -5422,7 +5425,8 @@ let v = true {
 				or1(64):      {f: []string{"a", "b", "z"}, e: []string{"x"}},
 				or(66, 71):   {f: []string{"a", "b", "z"}},
 				or1(73):      {e: []string{"x"}},
-				or(76, 81):   {e: []string{"k", "x"}},
+				or(76, 79):   {e: []string{"k", "x"}},
+				or(79, 81):   {e: []string{"x"}},
 				or(81, 84):   {f: []string{"a", "b", "z"}, e: []string{"k", "v", "x"}},
 				or(84, 86):   {f: []string{"a", "b", "z"}},
 				or(86, 89):   {e: []string{"k", "v", "x", "z"}},
@@ -7336,59 +7340,37 @@ func TestCompletionsRepeatable(t *testing.T) {
 		{
 			name: "start of first operand",
 			src:  "a: 1\nb: {c: 2, x: ^a | c}\n",
-			// TODO: the range must not depend on the order of the frames.
-			want: []string{
-				"variable 0 0: a b b.c b.x",
-				"variable 0 1: a b b.c b.x",
-			},
+			want: []string{"variable 0 1: a b b.c b.x"},
 		},
 		{
 			name: "within source of for clause",
 			src:  "abc: 1\nb: {for k, v in a^bc {c: k}}\n",
-			// TODO: the range must not depend on the order of the frames.
-			want: []string{
-				"variable -1 2: abc b\nvariable 0 0: k",
-				"variable 0 0: abc b k",
-			},
+			want: []string{"variable -1 2: abc b"},
 		},
 		{
 			name: "within later element of source of for clause",
 			src:  "abc: {def: 1}\nb: {for k, v in abc.d^ef {c: k}}\n",
-			// TODO: only the path element may be completed.
-			want: []string{"variable -1 2: abc.def\nvariable 0 0: abc b k"},
+			want: []string{"variable -1 2: abc.def"},
 		},
 		{
 			name: "condition without space before struct",
 			src:  "a: true\nb: {if a^{c: 2}}\n",
-			// TODO: the range must not depend on the order of the frames.
-			want: []string{
-				"field 0 0: b.c\nvariable -1 0: a b",
-				"field 0 0: b.c\nvariable 0 0: a b",
-			},
+			want: []string{"field 0 0: b.c\nvariable -1 0: a b"},
 		},
 		{
 			name: "field with the name of a for clause's variable",
 			src:  "b: {k: 1, for k, v in ^[1] {}}\n",
-			// TODO: a name must denote what is in scope at the cursor.
-			want: []string{
-				"variable 0 0: b b.k",
-				"variable 0 0: b k",
-			},
+			want: []string{"variable 0 0: b b.k"},
 		},
 		{
 			name: "outer field with the name of a for clause's variable",
 			src:  "a: {k: 1, b: {for k, v in ^[1] {}}}\n",
-			// TODO: a name must denote what is in scope at the cursor.
-			want: []string{"variable 0 0: a a.b k"},
+			want: []string{"variable 0 0: a a.b a.k"},
 		},
 		{
 			name: "field shadowed in the source of a for clause",
 			src:  "b: {k: 1, for i, v in {k:^ int} {}}\n",
-			// TODO: a name must denote what is in scope at the cursor.
-			want: []string{
-				"variable 0 0: b i b.k",
-				"variable 0 0: b i k",
-			},
+			want: []string{"variable 0 0: b i k"},
 		},
 	}
 

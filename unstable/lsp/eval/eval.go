@@ -846,7 +846,12 @@ func (fe *FileEvaluator) CompletionsForOffset(offset int) map[Completion]map[str
 		maps.Copy(names, nameSet)
 	}
 
-	suggestEmbedsFrom := make(map[*frame]Completion)
+	// The names in scope of replaceFrom can replace element, the path
+	// element at the cursor. Only if there is none are those in scope of
+	// insertFrom inserted at the cursor, as inserting a name beside a path
+	// element is invalid.
+	var element *Completion
+	var replaceFrom, insertFrom []*frame
 	suggestFieldsFrom := make(map[*navigable]Completion)
 
 	leafFrames := fe.evalForOffset(offset)
@@ -856,7 +861,7 @@ func (fe *FileEvaluator) CompletionsForOffset(offset int) map[Completion]map[str
 	// always evaluate together. nodeOwned reports whether the offset
 	// lies within the node of at least one leaf frame. It gates only
 	// the final fallback below: the earlier cases all impose their own
-	// positional requirements, and their suggestions from sibling
+	// positional requirements, and the names they suggest from sibling
 	// operand frames coincide with the owner's (the operands share a
 	// navigable and a scope). The fallback suggests unconditionally at
 	// the cursor, where a frame whose node excludes the offset would
@@ -966,11 +971,12 @@ nextFrame:
 			if embedCompletions.Start > offset {
 				embedCompletions = Completion{Start: offset, End: offset}
 			}
+			element = &embedCompletions
 			if compIdx == 0 && !p.startsInline {
 				// We're in the first component of a path which starts
 				// with an ident. The first component must be resolvable
 				// lexically, the same as embeds.
-				suggestEmbedsFrom[fr] = embedCompletions
+				replaceFrom = append(replaceFrom, fr)
 				_, inStruct := fr.node.(*ast.StructLit)
 				if len(p.components) == 2 && (inStruct || !fr.noFieldForm()) {
 					// This path only has 1 component, so we offer to
@@ -1022,10 +1028,7 @@ nextFrame:
 					Suffix: ": ",
 				}
 			}
-			suggestEmbedsFrom[fr] = Completion{
-				Start: offset,
-				End:   offset,
-			}
+			insertFrom = append(insertFrom, fr)
 			continue nextFrame
 		}
 
@@ -1042,7 +1045,7 @@ nextFrame:
 			continue
 		}
 
-		suggestEmbedsFrom[fr] = Completion{Start: offset, End: offset}
+		insertFrom = append(insertFrom, fr)
 
 		_, isFile := node.(*ast.File)
 		if isFile || isStruct {
@@ -1055,40 +1058,42 @@ nextFrame:
 		}
 	}
 
-	processedEmbedFrames := make(map[*frame]struct{})
-	for fr, embedCompletions := range suggestEmbedsFrom {
-		// A file has many bindings, so size the map to not grow it repeatedly.
-		size := 0
-		for childFr, parentFr := fr, fr.parent; parentFr != nil; childFr, parentFr = parentFr, parentFr.parent {
-			if _, seen := processedEmbedFrames[childFr]; seen {
+	embedsFrom, embedCompletions := insertFrom, Completion{Start: offset, End: offset}
+	if element != nil {
+		embedsFrom, embedCompletions = replaceFrom, *element
+	}
+	embedCompletions.Kind = VariableCompletion
+
+	// scopes holds each scope once. A name denotes its binding in the
+	// first scope which has it: an inner scope precedes those around it,
+	// and the scopes of a for clause's source precede the clause's own,
+	// which the source is not in.
+	var scopes []*frame
+	seen := make(map[*frame]struct{})
+	// A file has many bindings, so size the map to not grow it repeatedly.
+	size := 0
+	for _, fr := range embedsFrom {
+		for scope := fr.parent; scope != nil; scope = scope.parent {
+			if _, found := seen[scope]; found {
 				break
 			}
-			size += len(parentFr.bindings)
+			seen[scope] = struct{}{}
+			scopes = append(scopes, scope)
+			size += len(scope.bindings)
 		}
-		nameSet := make(map[string]*Node, size)
-		for childFr, parentFr := fr, fr.parent; parentFr != nil; childFr, parentFr = parentFr, parentFr.parent {
-			if _, seen := processedEmbedFrames[childFr]; seen {
-				break
+	}
+	nameSet := make(map[string]*Node, size)
+	for _, scope := range scopes {
+		for name, frames := range scope.bindings {
+			if strings.HasPrefix(name, "__") {
+				continue
 			}
-			processedEmbedFrames[childFr] = struct{}{}
-			for name, frames := range parentFr.bindings {
-				if strings.HasPrefix(name, "__") {
-					continue
-				}
-				if _, found := nameSet[name]; found {
-					// The walk runs from inner to outer scopes, so the
-					// binding already seen shadows this one.
-					continue
-				}
+			if _, found := nameSet[name]; !found {
 				nameSet[name] = (*Node)(frames[0].navigable)
 			}
 		}
-		if len(nameSet) == 0 {
-			continue
-		}
-		embedCompletions.Kind = VariableCompletion
-		addCompletions(embedCompletions, nameSet)
 	}
+	addCompletions(embedCompletions, nameSet)
 
 	expander := expandNavigables
 	if fe.evaluator.config.PackageIsEmbedded {

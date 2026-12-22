@@ -50,9 +50,17 @@ import (
 // branch when the extension conflicts with the default one.
 func TestDriverMatchesCUE(t *testing.T) {
 	t.Parallel()
-	root := compileTypes(t, cuecontext.New())
 
 	modes := []filetypes.Mode{filetypes.Input, filetypes.Export, filetypes.Def, filetypes.Eval}
+	// Each mode has one oracle, shared by all subtests of that mode
+	// so that they reuse each other's cached values.
+	oracles := make(map[filetypes.Mode]*oracle)
+	for _, mode := range modes {
+		ctx := cuecontext.New()
+		oracles[mode] = newOracle(ctx, compileTypes(t, ctx), mode)
+	}
+
+	root := oracles[filetypes.Input].root
 	encodings := fieldNames(t, root.LookupPath(cue.ParsePath("modes.input.encodings")))
 	forms := append([]string{""}, fieldNames(t, root.LookupPath(cue.ParsePath("forms")))...)
 	interps := append([]string{""}, fieldNames(t, root.LookupPath(cue.ParsePath("interpretations")))...)
@@ -69,14 +77,6 @@ func TestDriverMatchesCUE(t *testing.T) {
 		}
 	}
 	filenames = append(filenames, "x.unknown", "withoutextension")
-
-	// Each mode has one oracle, shared by all subtests of that mode
-	// so that they reuse each other's cached values.
-	oracles := make(map[filetypes.Mode]*oracle)
-	for _, mode := range modes {
-		ctx := cuecontext.New()
-		oracles[mode] = newOracle(ctx, compileTypes(t, ctx), mode)
-	}
 
 	// run runs body for every mode as parallel subtests of name.
 	// The subtests of each name run one after another,
@@ -257,6 +257,11 @@ func resolveStr(v cue.Value, name string) string {
 	return ""
 }
 
+// declaresEncoding reports whether v has encoding as a regular field.
+func declaresEncoding(v cue.Value) bool {
+	return v.LookupPath(cue.MakePath(cue.Str("encoding"))).Exists()
+}
+
 func hasEncoding(v cue.Value) bool {
 	return resolveStr(v, "encoding") != ""
 }
@@ -268,8 +273,13 @@ type oracle struct {
 	root cue.Value
 	mode filetypes.Mode
 
-	// tagValues caches [oracle.tagValue] by its tags joined with "+".
+	// tagValues caches [oracle.tagValue] for up to one tag. The values of
+	// pairs are many and large, and toFiles has most of their results.
 	tagValues map[string]cue.Value
+
+	// fromFiles caches [oracle.fromFile] results with an interpretation
+	// and a form, keyed by both.
+	fromFiles map[[2]string]*filetypes.FileInfo
 
 	// toFiles caches [oracle.toFile] results without subsidiary tags,
 	// keyed by the sorted tags and the extension when it participates.
@@ -282,6 +292,7 @@ func newOracle(ctx *cue.Context, root cue.Value, mode filetypes.Mode) *oracle {
 		root:      root,
 		mode:      mode,
 		tagValues: make(map[string]cue.Value),
+		fromFiles: make(map[[2]string]*filetypes.FileInfo),
 		toFiles:   make(map[string]*build.File),
 	}
 }
@@ -301,12 +312,37 @@ func (o *oracle) tagValue(tags []string) cue.Value {
 			v = prev.Unify(ti)
 		}
 	}
-	o.tagValues[key] = v
+	if len(tags) <= 1 {
+		o.tagValues[key] = v
+	}
 	return v
 }
 
 // fromFile is the evaluator oracle for the FromFile resolution.
 func (o *oracle) fromFile(enc, interp, form string) (bool, *filetypes.FileInfo) {
+	if interp == "" || form == "" {
+		return o.fromFileUncached(enc, interp, form)
+	}
+	// Given both, the entries for the encoding and the interpretation take no
+	// part, so the encoding only affects the field of the same name. Whether
+	// the form's entry accepts each encoding is evaluated without an
+	// interpretation.
+	key := [2]string{interp, form}
+	fi, ok := o.fromFiles[key]
+	if !ok {
+		_, fi = o.fromFileUncached(enc, interp, form)
+		o.fromFiles[key] = fi
+	}
+	if fi == nil {
+		return false, nil
+	}
+	fi2 := *fi
+	fi2.Encoding = build.Encoding(enc)
+	return true, &fi2
+}
+
+// fromFileUncached is [oracle.fromFile] without the cache.
+func (o *oracle) fromFileUncached(enc, interp, form string) (bool, *filetypes.FileInfo) {
 	if enc == "" {
 		return false, nil
 	}
@@ -366,18 +402,23 @@ func (o *oracle) fromFile(enc, interp, form string) (bool, *filetypes.FileInfo) 
 // disjunction onto a non-default branch.
 func (o *oracle) toFile(tags []string, stringTags map[string]string, boolTags map[string]bool, filename string) (bool, *build.File) {
 	if len(stringTags) > 0 || len(boolTags) > 0 {
-		return o.toFileUncached(tags, stringTags, boolTags, filename)
+		return o.toFileUncached(o.tagValue(tags), stringTags, boolTags, filename)
 	}
 	// Unification is commutative, so the order of the tags does not
 	// matter, and the filename only matters when its extension does.
 	tags = slices.Sorted(slices.Values(tags))
 	key := strings.Join(tags, "+")
-	if v := o.tagValue(tags); v.Exists() && !v.LookupPath(cue.MakePath(cue.Str("encoding"))).Exists() {
-		key += " " + testFileExt(filename)
-	}
+	extKey := key + " " + testFileExt(filename)
 	f, ok := o.toFiles[key]
 	if !ok {
-		_, f = o.toFileUncached(tags, nil, nil, filename)
+		f, ok = o.toFiles[extKey]
+	}
+	if !ok {
+		v := o.tagValue(tags)
+		if v.Exists() && !declaresEncoding(v) {
+			key = extKey
+		}
+		_, f = o.toFileUncached(v, nil, nil, filename)
 		o.toFiles[key] = f
 	}
 	if f == nil {
@@ -390,10 +431,10 @@ func (o *oracle) toFile(tags []string, stringTags map[string]string, boolTags ma
 	return true, &f2
 }
 
-// toFileUncached is [oracle.toFile] without the cache.
-func (o *oracle) toFileUncached(tags []string, stringTags map[string]string, boolTags map[string]bool, filename string) (bool, *build.File) {
+// toFileUncached is [oracle.toFile] without the cache,
+// where v is the [oracle.tagValue] of the tags.
+func (o *oracle) toFileUncached(v cue.Value, stringTags map[string]string, boolTags map[string]bool, filename string) (bool, *build.File) {
 	root, mode := o.root, o.mode
-	v := o.tagValue(tags)
 	if !v.Exists() {
 		return false, nil
 	}
@@ -406,7 +447,7 @@ func (o *oracle) toFileUncached(tags []string, stringTags map[string]string, boo
 	if v.Validate() != nil {
 		return false, nil // invalid tag combination
 	}
-	if !v.LookupPath(cue.MakePath(cue.Str("encoding"))).Exists() {
+	if !declaresEncoding(v) {
 		ext := testFileExt(filename)
 		if ext == "" {
 			return false, nil // no encoding specified

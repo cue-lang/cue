@@ -7319,6 +7319,115 @@ z: _ @embed(file=z.json)
 	}
 }
 
+// TestCompletionsRepeatable checks the completions which fresh
+// evaluators of the same source offer for the same cursor, including
+// the nodes of the names.
+func TestCompletionsRepeatable(t *testing.T) {
+	testCases := []struct {
+		name string
+		// src holds the cursor as a "^".
+		src string
+		// want lists the distinct results. Each has a line per
+		// completion: its kind, its range relative to the cursor, and
+		// the field path of the node of each name, or just the name if
+		// the node has none.
+		want []string
+	}{
+		{
+			name: "start of first operand",
+			src:  "a: 1\nb: {c: 2, x: ^a | c}\n",
+			// TODO: the range must not depend on the order of the frames.
+			want: []string{
+				"variable 0 0: a b b.c b.x",
+				"variable 0 1: a b b.c b.x",
+			},
+		},
+		{
+			name: "within source of for clause",
+			src:  "abc: 1\nb: {for k, v in a^bc {c: k}}\n",
+			// TODO: the range must not depend on the order of the frames.
+			want: []string{
+				"variable -1 2: abc b\nvariable 0 0: k",
+				"variable 0 0: abc b k",
+			},
+		},
+		{
+			name: "within later element of source of for clause",
+			src:  "abc: {def: 1}\nb: {for k, v in abc.d^ef {c: k}}\n",
+			// TODO: only the path element may be completed.
+			want: []string{"variable -1 2: abc.def\nvariable 0 0: abc b k"},
+		},
+		{
+			name: "condition without space before struct",
+			src:  "a: true\nb: {if a^{c: 2}}\n",
+			// TODO: the range must not depend on the order of the frames.
+			want: []string{
+				"field 0 0: b.c\nvariable -1 0: a b",
+				"field 0 0: b.c\nvariable 0 0: a b",
+			},
+		},
+		{
+			name: "field with the name of a for clause's variable",
+			src:  "b: {k: 1, for k, v in ^[1] {}}\n",
+			// TODO: a name must denote what is in scope at the cursor.
+			want: []string{
+				"variable 0 0: b b.k",
+				"variable 0 0: b k",
+			},
+		},
+		{
+			name: "outer field with the name of a for clause's variable",
+			src:  "a: {k: 1, b: {for k, v in ^[1] {}}}\n",
+			// TODO: a name must denote what is in scope at the cursor.
+			want: []string{"variable 0 0: a a.b k"},
+		},
+		{
+			name: "field shadowed in the source of a for clause",
+			src:  "b: {k: 1, for i, v in {k:^ int} {}}\n",
+			// TODO: a name must denote what is in scope at the cursor.
+			want: []string{
+				"variable 0 0: b i b.k",
+				"variable 0 0: b i k",
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			before, after, found := strings.Cut(tc.src, "^")
+			qt.Assert(t, qt.IsTrue(found))
+			fileAst, err := parser.ParseFile("a.cue", before+after)
+			qt.Assert(t, qt.IsNil(err))
+
+			got := make(map[string]struct{})
+			// Two outcomes decided by the iteration order of a small map
+			// can be as uneven as 7 to 1, so 200 attempts miss the rarer
+			// one less than once in a billion runs.
+			for range 200 {
+				fe := eval.New(eval.Config{}, fileAst).ForFile("a.cue")
+				var lines []string
+				for completion, names := range fe.CompletionsForOffset(len(before)) {
+					kind := "field"
+					if completion.Kind == eval.VariableCompletion {
+						kind = "variable"
+					}
+					line := fmt.Sprintf("%s %d %d:", kind, completion.Start-len(before), completion.End-len(before))
+					for _, name := range slices.Sorted(maps.Keys(names)) {
+						if path, ok := names[name].FieldPath(); ok {
+							name = strings.Join(path, ".")
+						}
+						line += " " + name
+					}
+					lines = append(lines, line)
+				}
+				slices.Sort(lines)
+				got[strings.Join(lines, "\n")] = struct{}{}
+			}
+			qt.Assert(t, qt.DeepEquals(slices.Sorted(maps.Keys(got)), tc.want))
+		})
+	}
+}
+
 // TestUsagesFindUnevaluatedLabels checks that the references at a
 // parameter include the call labels binding it in fields that nothing
 // has evaluated: the first query of a fresh evaluator finds the label

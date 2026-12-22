@@ -102,7 +102,9 @@ func TestGenerate(t *testing.T) {
 		extractedSchemaFile, err := jsonschema.Extract(schemaValue, extractCfg)
 		qt.Assert(t, qt.IsNil(err), qt.Commentf("generated JSON Schema should round-trip cleanly via Extract"))
 		extractedSchemaValue := ctx.BuildFile(extractedSchemaFile)
-		t.Logf("extracted schema: %#v", extractedSchemaValue)
+		logOnFailure(t.T, func() {
+			t.Logf("extracted schema: %#v", extractedSchemaValue)
+		})
 		qt.Assert(t, qt.IsNil(extractedSchemaValue.Err()))
 
 		txfs, err := txtar.FS(t.Archive)

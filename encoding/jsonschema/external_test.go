@@ -128,9 +128,9 @@ func runExternalSchemaTests(t *testing.T, m *cuetdtest.M, ctx *cue.Context, file
 	if extractErr == nil {
 		for _, test := range s.Tests {
 			instAST, err := json.Extract("instance.json", test.Data)
-			qt.Assert(t, qt.IsNil(err), qt.Commentf("location: %v", testdataPos(test)))
+			qt.Assert(t, qt.IsNil(err), qt.Commentf("test %q", test.Description))
 			instValue := ctx.BuildExpr(instAST)
-			qt.Assert(t, qt.IsNil(instValue.Err()), qt.Commentf("location: %v", testdataPos(test)))
+			qt.Assert(t, qt.IsNil(instValue.Err()), qt.Commentf("test %q", test.Description))
 			instValues = append(instValues, instValue)
 		}
 	}

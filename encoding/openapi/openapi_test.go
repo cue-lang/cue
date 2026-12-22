@@ -114,7 +114,8 @@ func TestGenerateOpenAPI(t *testing.T) {
 		}
 
 		expectedErr, shouldErr := t.Value("ExpectError")
-		f, err := openapi.Generate(v, &config)
+		// Gen generates the schema via Generate, so this covers both.
+		data, err := openapi.Gen(v, &config)
 		if err != nil {
 			details := errors.Details(err, nil)
 			if !shouldErr || !strings.Contains(details, expectedErr) {
@@ -124,20 +125,12 @@ func TestGenerateOpenAPI(t *testing.T) {
 		}
 		if shouldErr {
 			t.Fatal("unexpected success")
-		} else {
-			_, err := openapi.Gen(v, &config)
-			if err != nil {
-				t.Fatal(err)
-			}
 		}
-		gen := ctx.BuildFile(f)
+		gen := ctx.CompileBytes(data)
 		qt.Assert(t, qt.IsNil(gen.Err()))
 		var out bytes.Buffer
-		enc := json.NewEncoder(&out)
-		enc.SetEscapeHTML(false)
-		enc.SetIndent("", "   ")
-		err = enc.Encode(gen)
-		qt.Assert(t, qt.IsNil(err))
+		qt.Assert(t, qt.IsNil(json.Indent(&out, data, "", "   ")))
+		out.WriteByte('\n')
 		_, err = t.Writer("out.json").Write(out.Bytes())
 		qt.Assert(t, qt.IsNil(err))
 

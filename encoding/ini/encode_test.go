@@ -737,7 +737,7 @@ func TestEncoder(t *testing.T) {
 				v := ctx.Encode(map[string]any{"k": s})
 				out, err := encode(cfg.config, v)
 				if err != nil {
-					qt.Assert(t, qt.ErrorMatches(err, `cannot write string at k: .*`), qt.Commentf("value %q", s))
+					qt.Assert(t, qt.IsTrue(strings.HasPrefix(err.Error(), "cannot write string at k: ")), qt.Commentf("value %q: %v", s, err))
 					qt.Assert(t, qt.Not(qt.Equals(cfg.config.Quotes, ini.QuotesEscaped)), qt.Commentf("value %q: escaped quotes spell every string", s))
 				} else {
 					roundTrip(t, cfg.config, v, out)
@@ -756,14 +756,14 @@ func TestEncoder(t *testing.T) {
 
 				v = ctx.Encode(map[string]any{s: "x"})
 				if out, err := encode(cfg.config, v); err != nil {
-					qt.Assert(t, qt.ErrorMatches(err, `cannot write key at .*`), qt.Commentf("key %q", s))
+					qt.Assert(t, qt.IsTrue(strings.HasPrefix(err.Error(), "cannot write key at ")), qt.Commentf("key %q: %v", s, err))
 				} else {
 					roundTrip(t, cfg.config, v, out)
 				}
 
 				v = ctx.Encode(map[string]any{s: map[string]any{"k": "x"}})
 				if out, err := encode(cfg.config, v); err != nil {
-					qt.Assert(t, qt.ErrorMatches(err, `cannot write section at .*`), qt.Commentf("section %q", s))
+					qt.Assert(t, qt.IsTrue(strings.HasPrefix(err.Error(), "cannot write section at ")), qt.Commentf("section %q: %v", s, err))
 				} else {
 					roundTrip(t, cfg.config, v, out)
 				}
@@ -862,7 +862,6 @@ type typedNumber string
 // comparable turns v into nested maps, slices, and scalars that compare
 // equal exactly when the round trip of [roundTrip] preserved v.
 func comparable(t testing.TB, cfg ini.Config, v cue.Value) any {
-	t.Helper()
 	typed := cfg.Values == ini.ValuesTyped
 	switch v.Kind() {
 	case cue.StructKind:

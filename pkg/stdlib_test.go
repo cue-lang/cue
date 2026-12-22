@@ -80,7 +80,7 @@ func TestEmbedsWithinPackage(t *testing.T) {
 		t.Skip("runs go list")
 	}
 	// Only the embedded files matter here, so tolerate load errors.
-	cmd := exec.Command("go", "list", "-e", "-json=ImportPath,Dir,Module,EmbedFiles,TestEmbedFiles,XTestEmbedFiles", "cuelang.org/go/...")
+	cmd := exec.Command("go", "list", "-e", "-find", "-json=ImportPath,Dir,Module,EmbedFiles,TestEmbedFiles,XTestEmbedFiles", "cuelang.org/go/...")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

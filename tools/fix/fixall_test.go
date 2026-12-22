@@ -15,7 +15,6 @@
 package fix
 
 import (
-	"bytes"
 	"fmt"
 	"slices"
 	"strings"
@@ -90,7 +89,7 @@ func TestInstances(t *testing.T) {
 func runInlineTests(t *testing.T, archive *txtar.Archive, dir, path string, fixedFiles map[string][]byte) {
 	t.Helper()
 
-	if !archiveHasTestAttrs(archive) {
+	if !cuetxtar.HasTestAttrs(archive) {
 		return
 	}
 
@@ -211,17 +210,6 @@ tests: {
 			t.Fatal("expected broken fix to fail @test assertions, but it passed")
 		}
 	})
-}
-
-// archiveHasTestAttrs reports whether any CUE file in the archive contains
-// an @test( attribute.
-func archiveHasTestAttrs(a *txtar.Archive) bool {
-	for _, f := range a.Files {
-		if strings.HasSuffix(f.Name, ".cue") && bytes.Contains(f.Data, []byte("@test(")) {
-			return true
-		}
-	}
-	return false
 }
 
 // buildPostFixArchive constructs a new txtar archive with the fixed CUE file

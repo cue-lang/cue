@@ -698,30 +698,6 @@ func applyAt(base cue.Path, pa parsedTestAttr) cue.Path {
 // Section 3: Mode Detection
 // ─────────────────────────────────────────────────────────────────────────────
 
-// isInlineMode parses the CUE files in the archive (AST only) and returns true
-// if any @test(...) attribute is found anywhere in any CUE file — as a field
-// attribute, a decl attribute inside a struct at any nesting depth, or a
-// file-level decl attribute.  No compilation is required.
-func isInlineMode(archive *txtar.Archive) bool {
-	for _, f := range archive.Files {
-		if !strings.HasSuffix(f.Name, ".cue") {
-			continue
-		}
-		// Use error-recovery parsing so that @test directives are detected
-		// even when the file has parse errors. Without this, a parse error
-		// causes us to skip the file entirely, resulting in a misleading
-		// "archive has no @test directives" report.
-		af, _ := parser.ParseFile(f.Name, f.Data, parser.AllErrors)
-		if af == nil {
-			continue
-		}
-		if declsHaveTestAttrs(af.Decls) {
-			return true
-		}
-	}
-	return false
-}
-
 // hasInlinetestExclude reports whether the archive comment contains a
 // "#inlinetest:exclude" line, meaning the archive is explicitly excluded from
 // the inline @test framework with a stated reason.
@@ -729,37 +705,6 @@ func hasInlinetestExclude(a *txtar.Archive) bool {
 	for line := range strings.SplitSeq(string(a.Comment), "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "#inlinetest:exclude") {
 			return true
-		}
-	}
-	return false
-}
-
-// declsHaveTestAttrs recursively searches decls for any @test(...) attribute,
-// descending into struct-valued fields and comprehension bodies at any depth.
-func declsHaveTestAttrs(decls []ast.Decl) bool {
-	for _, decl := range decls {
-		switch d := decl.(type) {
-		case *ast.Attribute:
-			if k, _ := d.Split(); k == "test" {
-				return true
-			}
-		case *ast.Field:
-			for _, a := range d.Attrs {
-				if k, _ := a.Split(); k == "test" {
-					return true
-				}
-			}
-			if sl, ok := d.Value.(*ast.StructLit); ok {
-				if declsHaveTestAttrs(sl.Elts) {
-					return true
-				}
-			}
-		case *ast.Comprehension:
-			if sl, ok := d.Value.(*ast.StructLit); ok {
-				if declsHaveTestAttrs(sl.Elts) {
-					return true
-				}
-			}
 		}
 	}
 	return false

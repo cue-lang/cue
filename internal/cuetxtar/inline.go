@@ -111,11 +111,11 @@ type inlineRunner struct {
 	m        *cuetdtest.M
 	archive  *txtar.Archive
 	dir      string
-	filePath string           // path to the archive file on disk; empty for in-memory tests
-	cueFiles []*cueFileResult // set by runArchive; used by the field coverage check
-	byPath   recordsByPath    // set by runArchive; all @test records by path
-	ctx      *cue.Context     // set by runArchive; the context cueFiles were built with
-	compiled []adt.Conjunct   // set by runArchive; the unevaluated root conjuncts of cueFiles
+	filePath string         // path to the archive file on disk; empty for in-memory tests
+	cueFiles []*ast.File    // set by runArchive; used by the field coverage check
+	byPath   recordsByPath  // set by runArchive; all @test records by path
+	ctx      *cue.Context   // set by runArchive; the context cueFiles were built with
+	compiled []adt.Conjunct // set by runArchive; the unevaluated root conjuncts of cueFiles
 
 	// pendingPosWrites accumulates pos= attribute updates to write back to the
 	// archive file after all subtests have run (CUE_UPDATE mode only).
@@ -287,6 +287,9 @@ func (r *inlineRunner) runArchive() {
 		return
 	}
 	r.byPath = indexRecords(allRecords)
+	if len(allRecords) == 0 {
+		r.sinkOrT().Errorf("archive has no @test attributes in the files which are loaded")
+	}
 
 	// Report any parse errors collected during attribute extraction.
 	// An invalid @test attribute is always a test failure.
@@ -584,19 +587,6 @@ type testCaseRoot struct {
 	sel cue.Selector
 }
 
-// cueFileResult holds the parsed AST for one CUE file.
-// @test attributes are recorded but not stripped; CUE ignores them during evaluation.
-type cueFileResult struct {
-	name        string
-	strippedAST *ast.File // original parsed AST (attrs retained)
-	// hasTestAttrs is true when the file contained at least one @test attribute.
-	// Files where this is false are compiled into the evaluated value (so
-	// cross-file references work) but their fields must still be reachable
-	// (transitively) from tested fields via identifier references; unreachable
-	// fields are reported as uncovered by checkFieldCoverage.
-	hasTestAttrs bool
-}
-
 // relFilename converts an absolute filename to a relative one by stripping the
 // runner's directory prefix. Falls back to the basename if stripping fails.
 func (r *inlineRunner) relFilename(absPath string) string {
@@ -626,15 +616,9 @@ func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Coun
 
 	var allRecords []attrRecord
 	for _, f := range inst.Files {
-		relName := r.relFilename(f.Filename)
-		records := extractTestAttrs(f, relName, inst.ID())
-		allRecords = append(allRecords, records...)
-		r.cueFiles = append(r.cueFiles, &cueFileResult{
-			name:         relName,
-			strippedAST:  f,
-			hasTestAttrs: len(records) > 0,
-		})
+		allRecords = append(allRecords, extractTestAttrs(f, r.relFilename(f.Filename), inst.ID())...)
 	}
+	r.cueFiles = inst.Files
 
 	// Build from the original instance so that error positions match the
 	// original source, not a reformatted stripped copy.

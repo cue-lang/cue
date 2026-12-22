@@ -1,0 +1,13 @@
+# Tests that an archive whose only @test is in a file which is not loaded fails,
+# as nothing would be checked.
+-- in/test.cue --
+x: 1 // @test(eq, 2)
+-- in/sub/sub.cue --
+package sub
+
+x: 1 @test(eq, 2)
+-- out/run/errors.txt --
+archive has no @test attributes in the files which are loaded
+-- out/status.txt --
+update: identical to input
+force:  identical to update

@@ -497,7 +497,7 @@ func (x *TxTarTest) run(t *testing.T, m *cuetdtest.M, f func(tc *Test)) {
 			// should always use inline mode (e.g. for future full-file tests
 			// that express golden-file expectations in CUE form rather than as
 			// raw text sections).
-			if x.Inline && isInlineMode(a) {
+			if x.Inline && HasTestAttrs(a) {
 				// The inline runner compares no golden output sections.
 				for _, f := range a.Files {
 					if f.Name == "out/"+x.Name || (x.Fallback != "" && f.Name == "out/"+x.Fallback) ||

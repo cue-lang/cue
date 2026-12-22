@@ -16,6 +16,8 @@ package cuetxtar
 
 import (
 	"bytes"
+	"slices"
+	"strings"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/parser"
@@ -39,6 +41,14 @@ func ArchiveLanguageVersion(a *txtar.Archive) string {
 		return mf.Language.Version
 	}
 	return ""
+}
+
+// HasTestAttrs reports whether any CUE file in the archive has a @test(...)
+// attribute, going by its text alone.
+func HasTestAttrs(a *txtar.Archive) bool {
+	return slices.ContainsFunc(a.Files, func(f txtar.File) bool {
+		return strings.HasSuffix(f.Name, ".cue") && bytes.Contains(f.Data, []byte("@test("))
+	})
 }
 
 // StripTestAttrs returns src with every @test(...) attribute removed.  Both

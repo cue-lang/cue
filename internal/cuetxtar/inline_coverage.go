@@ -122,8 +122,8 @@ func (r *inlineRunner) checkFieldCoverage(t testing.TB, fileLevelRecords []attrR
 		letRefs      = make(map[string]map[string]bool)
 		compRefs     []map[string]bool
 	)
-	for _, cf := range r.cueFiles {
-		parseDecls(cf.strippedAST.Decls, cf.name, &entries, allNames, aliasToField, letRefs, &compRefs)
+	for _, f := range r.cueFiles {
+		parseDecls(f.Decls, r.relFilename(f.Filename), &entries, allNames, aliasToField, letRefs, &compRefs)
 	}
 	if len(entries) == 0 {
 		return

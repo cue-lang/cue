@@ -794,15 +794,7 @@ func skipReason(pa parsedTestAttr) string {
 func pathHasPrefix(path, prefix cue.Path) bool {
 	ps := path.Selectors()
 	prefs := prefix.Selectors()
-	if len(ps) < len(prefs) {
-		return false
-	}
-	for i, s := range prefs {
-		if ps[i].String() != s.String() {
-			return false
-		}
-	}
-	return true
+	return len(ps) >= len(prefs) && slices.Equal(ps[:len(prefs)], prefs)
 }
 
 // runDirective dispatches a single parsed directive against a cue.Value.

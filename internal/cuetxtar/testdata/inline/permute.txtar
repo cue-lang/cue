@@ -47,6 +47,47 @@ all: {
 	@test(eq, {a: 1, b: 2, c: 3, d: 4})
 }
 
+// Each ordering evaluates only the permuted struct and what it depends on in
+// any way.
+enclosing: {
+	sibling:    1
+	viaParent:  2
+	viaDynamic: 3 @test(eq, 3)
+	let viaLet = 4
+	key: "viaDynamic" @test(eq, "viaDynamic")
+	"\(key)"~X: int
+	direct: {
+		@test(permute, count=2)
+		a: sibling + viaLet + b
+		b: 1
+		@test(eq, {a: 6, b: 1})
+	}
+	parent: {
+		@test(permute, count=2)
+		a: enclosing.viaParent + b
+		b: 1
+		@test(eq, {a: 3, b: 1})
+	}
+	dynamic: {
+		@test(permute, count=2)
+		a: X + b
+		b: 1
+		@test(eq, {a: 4, b: 1})
+	}
+}
+
+// A sibling which the permuted struct does not refer to selects its disjunct.
+viaDisjunction: {
+	{kind: 1, group: b: 1} | {kind: 2, group: b: 2}
+	kind: 2 @test(eq, 2)
+	group: {
+		@test(permute, count=2)
+		a: b
+		b: int
+		@test(eq, {a: 2, b: 2})
+	}
+}
+
 // toposort in action..
 // TODO(inline): we could perhaps modify the original positions to throw off
 // toposort so that we can make this test fail. This would allow us to test
@@ -103,6 +144,47 @@ all: {
 	c: 3
 	d: 4
 	@test(eq, {a: 1, b: 2, c: 3, d: 4})
+}
+
+// Each ordering evaluates only the permuted struct and what it depends on in
+// any way.
+enclosing: {
+	sibling:    1
+	viaParent:  2
+	viaDynamic: 3 @test(eq, 3)
+	let viaLet = 4
+	key: "viaDynamic" @test(eq, "viaDynamic")
+	"\(key)"~X: int
+	direct: {
+		@test(permute, count=2)
+		a: sibling + viaLet + b
+		b: 1
+		@test(eq, {a: 6, b: 1})
+	}
+	parent: {
+		@test(permute, count=2)
+		a: enclosing.viaParent + b
+		b: 1
+		@test(eq, {a: 3, b: 1})
+	}
+	dynamic: {
+		@test(permute, count=2)
+		a: X + b
+		b: 1
+		@test(eq, {a: 4, b: 1})
+	}
+}
+
+// A sibling which the permuted struct does not refer to selects its disjunct.
+viaDisjunction: {
+	{kind: 1, group: b: 1} | {kind: 2, group: b: 2}
+	kind: 2 @test(eq, 2)
+	group: {
+		@test(permute, count=2)
+		a: b
+		b: int
+		@test(eq, {a: 2, b: 2})
+	}
 }
 
 // toposort in action..

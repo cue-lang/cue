@@ -216,53 +216,6 @@ func TestParsePosSpecs(t *testing.T) {
 		})
 	}
 }
-func TestPermFieldIndices(t *testing.T) {
-	tests := []struct {
-		name       string
-		src        string
-		fieldNames []string // nil means all fields
-		wantNames  []string
-	}{
-		{
-			name:      "all fields",
-			src:       "{\n\ta: 1\n\t@attr()\n\tb: 2\n\tx\n\tc: 3\n}",
-			wantNames: []string{"a", "b", "c"},
-		},
-		{
-			name:       "named subset of fields",
-			src:        "{\n\ta: 1\n\tb: 2\n\tc: 3\n}",
-			fieldNames: []string{"a", "c"},
-			wantNames:  []string{"a", "c"},
-		},
-		{
-			name:       "every declaration of a named field",
-			src:        "{\n\ta: 1\n\tb: 2\n\ta: 1\n}",
-			fieldNames: []string{"a"},
-			wantNames:  []string{"a", "a"},
-		},
-		{
-			name:       "no field of that name",
-			src:        "{\n\ta: 1\n}",
-			fieldNames: []string{"b"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			expr, err := parser.ParseExpr("test.cue", tt.src)
-			if err != nil {
-				t.Fatalf("parse: %v", err)
-			}
-			lit := expr.(*ast.StructLit)
-			var gotNames []string
-			for _, idx := range permFieldIndices(lit, tt.fieldNames) {
-				gotNames = append(gotNames, labelKey(lit.Elts[idx].(*ast.Field).Label))
-			}
-			if !slices.Equal(gotNames, tt.wantNames) {
-				t.Errorf("got field names %v, want %v", gotNames, tt.wantNames)
-			}
-		})
-	}
-}
 
 // makeRec creates an attrRecord from the body of a @test attribute.
 func makeRec(path, body string) attrRecord {

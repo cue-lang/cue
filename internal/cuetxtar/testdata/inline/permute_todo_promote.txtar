@@ -11,6 +11,30 @@ s: {
 	a: 1
 	b: 2
 } @test(eq:todo, {@test(checkOrder), a: 1, b: 2})
+
+// The todo is kept even if another assertion fails in the source order already.
+failing: {
+	@test(permute, count=2)
+	a: 1 @test(eq, 7)
+	b: 2
+} @test(eq:todo, {@test(checkOrder), a: 1, b: 2})
+-- out/run/errors.txt --
+path failing.a: expected 7, got 1
+path failing: @test(permute): ordering [a, b] fails directive checks:
+path failing.a: expected 7, got 1
+got:  {a: 1, b: 2}
+-- out/force/test.cue --
+s: {
+	@test(permute, count=2)
+	a: 1
+	b: 2
+} @test(eq:todo, {@test(checkOrder), a: 1, b: 2})
+
+// The todo is kept even if another assertion fails in the source order already.
+failing: {
+	@test(permute, count=2)
+	a: 1 @test(eq, 1)
+	b: 2
+} @test(eq:todo, {@test(checkOrder), a: 1, b: 2})
 -- out/status.txt --
 update: identical to input
-force:  identical to update

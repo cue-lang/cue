@@ -370,8 +370,11 @@ evaluator version `v3`.
 
 Asserts that the marked fields produce the same result in all N! orderings.
 The runner logs the number of permutations evaluated for each group via
-`t.Logf`. Each ordering evaluates only the top-level field holding the group
-and what it may refer to, not the other tests in the archive.
+`t.Logf`. Each ordering evaluates only the struct holding the group and what it
+depends on, not the other tests in the archive. Hence it misses an order
+dependence which only shows once a field outside the struct is evaluated first.
+Nor does the struct get an error from an enclosing closed struct which does not
+allow it, so do not permute a struct whose `@test(err)` expects that error.
 
 A group may have at most five fields, which is 120 orderings. In a larger
 struct, mark only the fields whose order matters.

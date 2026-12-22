@@ -627,16 +627,11 @@ func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Coun
 		return cue.Value{}, stats.Counts{}, nil, err
 	}
 	r.compiled = slices.Clone(v.Conjuncts)
-	val, counts := finalize(ctx, v)
-	return val, counts, allRecords, nil
-}
-
-// finalize evaluates v with an OpContext of its own and returns its stats,
-// which only count this evaluation even when others run in parallel.
-func finalize(ctx *cue.Context, v *adt.Vertex) (cue.Value, stats.Counts) {
+	// Use an OpContext of our own, so that its stats only count this evaluation
+	// even when others run in parallel.
 	opCtx := adt.NewContext((*runtime.Runtime)(ctx), nil)
 	v.Finalize(opCtx)
-	return value.Make(opCtx, v), *opCtx.Stats()
+	return value.Make(opCtx, v), *opCtx.Stats(), allRecords, nil
 }
 
 // cueContext returns the appropriate cue.Context for the current matrix entry.

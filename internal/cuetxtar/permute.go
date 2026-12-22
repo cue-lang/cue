@@ -13,13 +13,10 @@
 // limitations under the License.
 
 // This file implements @test(permute) assertions for the inline test runner.
-// It contains the Heap's-algorithm permutation engine and the AST field-finder
-// that locates struct literals by CUE path.
 package cuetxtar
 
 import (
 	"fmt"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,9 +25,10 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/internal/core/adt"
+	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/core/walk"
 	"cuelang.org/go/internal/cuetest"
-	"golang.org/x/sync/errgroup"
+	"cuelang.org/go/internal/value"
 )
 
 // maxPermuteFields limits the fields in a @test(permute) group, as each of the
@@ -148,92 +146,47 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 	return fmt.Sprintf("@test(%s, count=%d)", directive, count)
 }
 
-// runPermuteAssertion evaluates all N! field-order permutations of the struct
-// literal targetLit, which is at structPath, and asserts that every ordering
-// passes the @test directives within that struct, as the source ordering does.
-// fieldNames lists the fields to permute; nil means permute all fields.
-// Uses Heap's algorithm to enumerate the permutations by in-place swaps.
-// Returns the total number of permutations evaluated (N!), or 0 if skipped
+// runPermuteAssertion evaluates targetLit, the struct at structPath, with its
+// fields in each of the N! orders, and asserts that all of them pass the @test
+// directives within that struct, as the source order does. fieldNames lists the
+// fields to permute; nil means permute all fields.
+//
+// It reorders the compiled declarations rather than the source, so the fields
+// keep their positions, and errors still point at the archive's source lines.
+//
+// Returns the number of permutations evaluated (N!), or 0 if skipped
 // (fewer than 2 permutable fields, or more than [maxPermuteFields]).
 func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord) int {
 	t.Helper()
-	permIndices := permFieldIndices(targetLit, fieldNames)
-	if len(permIndices) < 2 {
-		return 0 // fewer than two permutable fields — nothing to test
+	lit := r.compiledStruct(targetLit)
+	if lit == nil {
+		t.Errorf("path %s: @test(permute): cannot find the compiled struct", structPath)
+		return 0
 	}
-
-	n := len(permIndices)
+	var at []int // the indices in lit.Decls of the fields to permute
+	for i, d := range lit.Decls {
+		f, ok := d.Source().(*ast.Field)
+		if ok && (len(fieldNames) == 0 || slices.Contains(fieldNames, labelKey(f.Label))) {
+			at = append(at, i)
+		}
+	}
+	n := len(at)
+	if n < 2 {
+		return 0 // nothing to permute
+	}
 	if n > maxPermuteFields {
 		t.Errorf("path %s: @test(permute): cannot permute %d fields, the limit is %d; mark only the fields whose order matters with @test(permute)",
 			structPath, n, maxPermuteFields)
 		return 0
 	}
 
-	// Name the permuted fields, for reporting a failing ordering.
-	fields := make([]ast.Node, n)
-	labels := make([]string, n)
-	for i, idx := range permIndices {
-		fields[i] = targetLit.Elts[idx]
-		labels[i] = labelKey(targetLit.Elts[idx].(*ast.Field).Label)
-	}
-
-	// perm[i] = which original field goes to permuted position i.
-	perm := make([]int, n)
-	for i := range perm {
-		perm[i] = i
-	}
-
-	type ordering struct {
-		perm []int
-		val  cue.Value
-		err  error
-	}
-	var orderings []*ordering
-
-	// Heap's algorithm: generates all N! permutations via in-place swaps,
-	// starting with the identity.
-	var generate func(k int)
-	generate = func(k int) {
-		if k == 1 {
-			orderings = append(orderings, &ordering{perm: slices.Clone(perm)})
-			return
-		}
-		for i := 0; i < k; i++ {
-			generate(k - 1)
-			if k%2 == 0 {
-				perm[i], perm[k-1] = perm[k-1], perm[i]
-			} else {
-				perm[0], perm[k-1] = perm[k-1], perm[0]
-			}
-		}
-	}
-	generate(n)
-
-	compiled := r.neededBy(structPath)
-
-	// Evaluating the orderings dominates the cost, so do it in parallel.
-	var g errgroup.Group
-	g.SetLimit(runtime.GOMAXPROCS(0))
-	for _, o := range orderings {
-		g.Go(func() error {
-			o.val, o.err = r.buildPermuted(compiled, targetLit, fields, o.perm)
-			return nil
-		})
-	}
-	g.Wait()
-
-	// The identity ordering is the baseline the others are compared with.
-	if err := orderings[0].err; err != nil {
-		t.Errorf("path %s: @test(permute): baseline evaluation error: %v", structPath, err)
-		return 0
-	}
-	baseline := orderings[0].val.LookupPath(structPath)
-
 	// Select the directives to replay on each ordering once.
 	type pathDirectives struct {
 		path       cue.Path
+		rel        cue.Path // path relative to structPath
 		directives []parsedTestAttr
 	}
+	depth := len(structPath.Selectors())
 	var checks []pathDirectives
 	seenPaths := make(map[string]bool)
 	for _, rec := range records {
@@ -242,162 +195,102 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 			continue
 		}
 		seenPaths[key] = true
-		directives := slices.DeleteFunc(selectActiveDirectives(r.byPath, rec.path), func(pa parsedTestAttr) bool {
-			return pa.directive == "permute" // avoid recursion
-		})
-		checks = append(checks, pathDirectives{rec.path, directives})
+		directives := selectActiveDirectives(r.byPath, rec.path)
+		rel := cue.MakePath(rec.path.Selectors()[depth:]...)
+		checks = append(checks, pathDirectives{rec.path, rel, directives})
 	}
 
-	for _, o := range orderings[1:] {
-		if o.err != nil {
-			continue
-		}
+	// Reorder the declarations in place, as evaluating them does not keep any
+	// state in them, and the value of the entire archive is already final.
+	defer func(prev []adt.Decl) { lit.Decls = prev }(lit.Decls)
+	decls := slices.Clone(lit.Decls)
+	lit.Decls = decls
+
+	defer func(prev bool) { r.suppressWritebacks = prev }(r.suppressWritebacks)
+	r.suppressWritebacks = true
+	count, failed := 0, false
+	check := func() {
+		count++
+		// Reuse the archive's context, so that the builtin packages are only
+		// loaded once.
+		val := finalizeAt(r.ctx, &adt.Vertex{Conjuncts: slices.Clone(r.compiled)}, structPath)
 		cap := &failCapture{TB: t}
-		prevSuppress := r.suppressWritebacks
-		r.suppressWritebacks = true
 		for _, c := range checks {
-			r.runDirectivesForPath(cap, c.path, o.val.LookupPath(c.path), c.directives)
+			r.runDirectivesForPath(cap, c.path, val.LookupPath(c.rel), c.directives)
 		}
-		r.suppressWritebacks = prevSuppress
-		msgs := strings.TrimSpace(cap.msgs.String())
-		if msgs != "" {
-			permNames := make([]string, n)
-			for i, p := range o.perm {
-				permNames[i] = labels[p]
+		// Report only the first failing ordering, but check them all, as any
+		// may fail an @test(eq:todo) which must then not be promoted.
+		if failed || !cap.failed {
+			return
+		}
+		failed = true
+		var order []string
+		for _, i := range at {
+			order = append(order, labelKey(decls[i].Source().(*ast.Field).Label))
+		}
+		t.Errorf("path %s: @test(permute): ordering [%s] fails directive checks:\n%s\ngot:  %s",
+			structPath, strings.Join(order, ", "), strings.TrimSpace(cap.msgs.String()), r.formatValue(val, "", 0))
+	}
+
+	// Heap's algorithm: generates all N! permutations via in-place swaps,
+	// starting with the source order.
+	var generate func(k int)
+	generate = func(k int) {
+		if k == 1 {
+			check()
+			return
+		}
+		for i := range k {
+			generate(k - 1)
+			j := 0
+			if k%2 == 0 {
+				j = i
 			}
-			t.Errorf("path %s: @test(permute): ordering [%s] fails directive checks:\n%s\ngot:  %s\nwant: %s",
-				structPath, strings.Join(permNames, ", "),
-				msgs,
-				r.formatValue(o.val.LookupPath(structPath), "", 0), r.formatValue(baseline, "", 0))
-			break // report only the first differing permutation
+			decls[at[j]], decls[at[k-1]] = decls[at[k-1]], decls[at[j]]
 		}
 	}
-	t.Logf("path %s: @test(permute): evaluated %d permutations of %d fields", structPath, len(orderings), n)
-	return len(orderings)
+	generate(n)
+	t.Logf("path %s: @test(permute): evaluated %d permutations of %d fields", structPath, count, n)
+	return count
 }
 
-// neededBy returns the compiled files without the top-level fields and lets
-// which evaluating path cannot need, as each ordering would otherwise evaluate
-// the entire archive. What remains is the field holding path, the declarations
-// without a fixed label, such as embeddings and pattern constraints, and any
-// field or let which those refer to, directly or not.
-//
-// References are matched by label alone, so a reference to a nested field also
-// keeps a top-level field with the same label.
-func (r *inlineRunner) neededBy(path cue.Path) []adt.Conjunct {
-	root := path.Selectors()[0].String()
-	needed := map[adt.Feature]bool{}
-	needAll := false
-	refs := walk.Visitor{Before: func(n adt.Node) bool {
-		switch x := n.(type) {
-		case *adt.FieldReference:
-			needed[x.Label] = true
-		case *adt.LetReference:
-			needed[x.Label] = true
-		case *adt.ValueReference:
-			needAll = true // `self` may select any field
+// compiledStruct returns the struct compiled from lit, or nil if there is none.
+func (r *inlineRunner) compiledStruct(lit *ast.StructLit) (found *adt.StructLit) {
+	v := walk.Visitor{Before: func(n adt.Node) bool {
+		if s, ok := n.(*adt.StructLit); ok && s.Src == lit {
+			found = s
 		}
-		return true
+		return found == nil
 	}}
-	unneeded := func(d adt.Decl) bool {
-		switch x := d.(type) {
-		case *adt.Field:
-			return !needed[x.Label] && labelKey(x.Src.Label) != root
-		case *adt.LetField:
-			return !needed[x.Label]
-		}
-		return false
+	for _, c := range r.compiled {
+		v.Elem(c.Elem())
 	}
-
-	// Each declaration kept may refer to others, so repeat until none is added.
-	conjuncts := slices.Clone(r.compiled)
-	for n := -1; n < len(needed); {
-		n = len(needed)
-		for i, c := range r.compiled {
-			lit := c.Expr().(*adt.StructLit)
-			decls := slices.DeleteFunc(slices.Clone(lit.Decls), unneeded)
-			lit = &adt.StructLit{Src: lit.Src, Decls: decls}
-			refs.Elem(lit)
-			conjuncts[i] = adt.MakeRootConjunct(c.Env, lit)
-		}
-	}
-	if needAll {
-		return r.compiled
-	}
-	return conjuncts
+	return found
 }
 
-// buildPermuted evaluates compiled with the fields of target reordered so
-// that the position of fields[i] holds fields[perm[i]]. Rather than compiling
-// a reordered copy of the file, it reorders the compiled declarations, copying
-// only the structs and fields on the path to them. Evaluation does not modify
-// compiled values, so it may be called concurrently.
+// finalizeAt returns the value at path in v. It evaluates that value and what it
+// depends on, but not the other fields of v and of the structs on the way there.
 //
-// The fields keep their source positions, so only the evaluation order
-// changes, and errors still point at the archive's source lines.
-func (r *inlineRunner) buildPermuted(compiled []adt.Conjunct, target *ast.StructLit, fields []ast.Node, perm []int) (cue.Value, error) {
-	conjuncts := slices.Clone(compiled)
-	for i, c := range conjuncts {
-		if lit := permuteCompiled(c.Expr(), target, fields, perm); lit != nil {
-			// Reuse the archive's context, which is safe for concurrent use,
-			// rather than loading the builtin packages again for each ordering.
-			conjuncts[i] = adt.MakeRootConjunct(c.Env, lit)
-			val, _ := finalize(r.ctx, &adt.Vertex{Conjuncts: conjuncts})
-			return val, nil
+// Hence it lacks an error which one of those structs reports on the field
+// leading to path, such as one that a closed struct does not allow, even if a
+// test expects it. It also misses any effect of evaluating another field first.
+func finalizeAt(ctx *cue.Context, v *adt.Vertex, path cue.Path) cue.Value {
+	opCtx := adt.NewContext((*runtime.Runtime)(ctx), nil)
+	sels := path.Selectors()
+	for len(sels) > 0 {
+		v.CompleteArcsShallow(opCtx)
+		arcs := v.DerefValue().Arcs
+		i := slices.IndexFunc(arcs, func(a *adt.Vertex) bool {
+			// A constraint such as "foo?" is not a field yet.
+			return a.ArcType == adt.ArcMember &&
+				a.Label.SelectorString(opCtx) == sels[0].String() &&
+				a.Label.PkgID(opCtx) == sels[0].PkgPath()
+		})
+		if i < 0 {
+			break // no such field, which LookupPath reports
 		}
+		v, sels = arcs[i], sels[1:]
 	}
-	return cue.Value{}, fmt.Errorf("cannot find the compiled fields")
-}
-
-// permuteCompiled returns a copy of x with the declarations of the struct
-// compiled from target reordered as in [inlineRunner.buildPermuted], or nil
-// if x does not contain them.
-func permuteCompiled(x adt.Expr, target *ast.StructLit, fields []ast.Node, perm []int) *adt.StructLit {
-	lit, ok := x.(*adt.StructLit)
-	if !ok {
-		return nil
-	}
-	if lit.Src == target {
-		at := make([]int, len(fields)) // the index in lit.Decls of each field
-		found := 0
-		for i, d := range lit.Decls {
-			if k := slices.Index(fields, d.Source()); k >= 0 {
-				at[k] = i
-				found++
-			}
-		}
-		if found != len(fields) {
-			return nil
-		}
-		decls := slices.Clone(lit.Decls)
-		for i, p := range perm {
-			decls[at[i]] = lit.Decls[at[p]]
-		}
-		return &adt.StructLit{Src: lit.Src, Decls: decls}
-	}
-	for i, d := range lit.Decls {
-		if f, ok := d.(*adt.Field); ok {
-			if sub := permuteCompiled(f.Value, target, fields, perm); sub != nil {
-				f2 := *f
-				f2.Value = sub
-				decls := slices.Clone(lit.Decls)
-				decls[i] = &f2
-				return &adt.StructLit{Src: lit.Src, Decls: decls}
-			}
-		}
-	}
-	return nil
-}
-
-// permFieldIndices returns the indices in lit.Elts of the fields to permute:
-// those named in fieldNames, or every field if fieldNames is empty.
-func permFieldIndices(lit *ast.StructLit, fieldNames []string) []int {
-	var indices []int
-	for i, elt := range lit.Elts {
-		f, ok := elt.(*ast.Field)
-		if ok && (len(fieldNames) == 0 || slices.Contains(fieldNames, labelKey(f.Label))) {
-			indices = append(indices, i)
-		}
-	}
-	return indices
+	v.Finalize(opCtx)
+	return value.Make(opCtx, v).LookupPath(cue.MakePath(sels...))
 }

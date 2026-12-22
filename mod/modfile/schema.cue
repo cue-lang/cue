@@ -32,10 +32,6 @@ versions: [string]: {
 		// language.version field.
 		language!: version!: string
 	}
-
-	// #Strict can be unified with the top level schema to enforce the strict version
-	// of the schema required when publishing a module.
-	#Strict!: _
 }
 
 versions: "v0.8.0-alpha.0": {
@@ -128,26 +124,6 @@ versions: "v0.17.0": {
 
 		// #Semver constrains a semantic version.
 		#Semver: =~"."
-	}
-
-	// #Strict can be unified with the top level schema to enforce the strict version
-	// of the schema required by the registry.
-	#Strict: #File & {
-		// This regular expression is taken from https://semver.org/spec/v2.0.0.html
-		#Semver: =~#"^v(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)(?:-(?P<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+(?P<buildmetadata>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$"#
-
-		#Module: =~#"^[^@]+(@v(0|[1-9]\d*))$"#
-
-		// The module declaration is required.
-		module!: #Module
-
-		// No null versions in strict mode.
-		#Dep: {
-			v!: #Semver
-
-			// Replacements are not permitted in published modules.
-			replaceWith?: error("not allowed in published modules")
-		}
 	}
 
 	// #Source describes a source of truth for a module's content.

@@ -171,14 +171,14 @@ func TestCommand(t *testing.T) {
 func TestVersion(t *testing.T) {
 	t.Parallel()
 
-	// Check a file inside .git rather than the directory itself:
-	// the directory's mtime changes whenever git refreshes its index,
-	// which the "go run" below does, so the test would never be cached.
-	// .git is a file in a git worktree, so .git/HEAD does not exist there.
+	// Ask git for its directory, which is named .git in a git clone but not in
+	// a git worktree, as any file we looked at inside .git would become
+	// part of the test cache key, and git operations modify most of them.
 	//
 	// TODO(go1.27): drop this skip, as Go 1.27 stamps VCS information
 	// in git worktrees too.
-	if _, err := os.Lstat("../../../.git/HEAD"); err != nil {
+	gitDir, err := exec.Command("git", "rev-parse", "--absolute-git-dir").Output()
+	if err != nil || filepath.Base(strings.TrimSpace(string(gitDir))) != ".git" {
 		t.Skip("cue version only includes VCS-derived information when building from a git clone; " +
 			"VCS information is not stamped for git worktrees due to https://go.dev/issue/58218")
 	}

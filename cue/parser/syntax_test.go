@@ -33,7 +33,6 @@ import (
 	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/cueversion"
 	"cuelang.org/go/internal/mod/semver"
-	"cuelang.org/go/mod/modfile"
 )
 
 // headerPrefix starts each line of a corpus file's header.
@@ -244,7 +243,7 @@ func withoutExperiments(name string, src []byte) []byte {
 // languageVersions returns the minor language versions from the earliest a
 // module can declare to the current one, oldest first, as in v0.8.0.
 func languageVersions(t *testing.T) []string {
-	earliest := semver.MajorMinor(modfile.EarliestClosedSchemaVersion())
+	earliest := semver.MajorMinor(cueversion.EarliestLanguageVersion)
 	current := semver.MajorMinor(cueversion.LanguageVersion())
 	major := semver.Major(current)
 	if semver.Major(earliest) != major {

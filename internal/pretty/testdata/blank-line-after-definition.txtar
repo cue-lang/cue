@@ -1,4 +1,4 @@
-#houseStyle: true
+#houseStyle
 
 # A doc-commented field after a definition always gets a blank
 # line before it, regardless of authored RelPos. Definitions are a

@@ -1,4 +1,4 @@
-#houseStyle: true
+#houseStyle
 
 # A doc-commented field after a non-field decl (let, embed,
 # comprehension, attribute, ...) always gets a blank line before

@@ -15,7 +15,6 @@
 package cuetxtar
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -181,15 +180,7 @@ func (f *file) bytes() []byte {
 //
 //	#x
 func (t *Test) HasTag(key string) bool {
-	prefix := []byte("#" + key)
-	s := bufio.NewScanner(bytes.NewReader(t.Archive.Comment))
-	for s.Scan() {
-		b := s.Bytes()
-		if bytes.Equal(bytes.TrimSpace(b), prefix) {
-			return true
-		}
-	}
-	return false
+	return cuetest.HasTag(t.Archive, key)
 }
 
 // Value returns the value for the given key for this test and
@@ -202,15 +193,7 @@ func (t *Test) HasTag(key string) bool {
 //
 // White space is trimmed from the value before returning.
 func (t *Test) Value(key string) (value string, ok bool) {
-	prefix := []byte("#" + key + ":")
-	s := bufio.NewScanner(bytes.NewReader(t.Archive.Comment))
-	for s.Scan() {
-		b := s.Bytes()
-		if rest, ok := bytes.CutPrefix(b, prefix); ok {
-			return string(bytes.TrimSpace(rest)), true
-		}
-	}
-	return "", false
+	return cuetest.TagValue(t.Archive, key)
 }
 
 // Bool searches for a line starting with #key: value in the comment and
@@ -525,7 +508,7 @@ func (x *TxTarTest) run(t *testing.T, m *cuetdtest.M, f func(tc *Test)) {
 			// directives must carry a #inlinetest:exclude comment explaining
 			// why it is excluded. This prevents new unconverted files from
 			// being added silently.
-			if x.Inline && !hasInlinetestExclude(a) {
+			if why, _ := cuetest.TagValue(a, "inlinetest"); x.Inline && !strings.HasPrefix(why, "exclude ") {
 				t.Errorf("archive has no @test directives and no #inlinetest:exclude comment;\n" +
 					"\tadd @test directives or add '#inlinetest:exclude <reason>' to the archive comment")
 			}

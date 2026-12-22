@@ -14,17 +14,15 @@
 
 package cuetxtar
 
-// This file implements @test attribute parsing, AST extraction, and inline-mode
-// detection. These components are self-contained and medium-risk: they parse
-// CUE source and attribute syntax but do not interact with the evaluator.
+// This file implements @test attribute parsing and AST extraction. These
+// components are self-contained and medium-risk: they parse CUE source and
+// attribute syntax but do not interact with the evaluator.
 
 import (
 	"fmt"
 	"strconv"
 	"strings"
 	"testing"
-
-	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -692,20 +690,4 @@ func applyAt(base cue.Path, pa parsedTestAttr) cue.Path {
 		return base.Append(p.Selectors()...)
 	}
 	return base
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Section 3: Mode Detection
-// ─────────────────────────────────────────────────────────────────────────────
-
-// hasInlinetestExclude reports whether the archive comment contains a
-// "#inlinetest:exclude" line, meaning the archive is explicitly excluded from
-// the inline @test framework with a stated reason.
-func hasInlinetestExclude(a *txtar.Archive) bool {
-	for line := range strings.SplitSeq(string(a.Comment), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#inlinetest:exclude") {
-			return true
-		}
-	}
-	return false
 }

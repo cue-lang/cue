@@ -24,7 +24,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/internal/astinternal"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 
 	"github.com/go-quicktest/qt"
 )
@@ -32,12 +32,12 @@ import (
 var ptrPat = regexp.MustCompile(`0x[0-9a-z]+`)
 
 func TestDebugPrint(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "testdata",
 		Name: "debugprint",
 	}
 
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		includePointers := t.HasTag("includePointers")
 		allPositions := t.HasTag("allPositions")
 		for _, file := range t.Archive.Files {

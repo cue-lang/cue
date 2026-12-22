@@ -27,16 +27,15 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cuetest"
-	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/internal/tdtest"
 )
 
 func TestFiles(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "./testdata",
 		Name: "format",
 	}
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		var opts []format.Option
 		if t.HasTag("simplify") {
 			opts = append(opts, format.Simplify())

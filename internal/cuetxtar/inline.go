@@ -47,7 +47,6 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	cueerrors "cuelang.org/go/cue/errors"
-	"cuelang.org/go/cue/load"
 	"cuelang.org/go/cue/stats"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
@@ -275,7 +274,7 @@ func (r *inlineRunner) runArchive() {
 	r.t.Helper()
 
 	// Check for #subpath restriction.
-	subpath := r.subpath()
+	subpath, _ := cuetest.TagValue(r.archive, "subpath")
 
 	// Build and evaluate the stripped CUE.
 	// Note: val.Err() may be non-nil if sub-fields are erroneous; this is
@@ -596,7 +595,7 @@ func (r *inlineRunner) relFilename(absPath string) string {
 	return filepath.Base(absPath)
 }
 
-// buildFromArchive loads the archive via loadWithConfig, extracts @test attrs
+// buildFromArchive loads the archive via [Load], extracts @test attrs
 // from the parsed AST files, then builds the value directly from the original
 // loaded instance (with @test attrs still present). CUE ignores attributes
 // during evaluation, so the result is identical to stripping them, but error
@@ -605,7 +604,7 @@ func (r *inlineRunner) relFilename(absPath string) string {
 //
 // It also returns the stats of evaluating the value.
 func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Counts, []attrRecord, error) {
-	insts := loadWithConfig(r.archive, r.dir, load.Config{Env: []string{}})
+	insts := Load(r.archive, r.dir)
 	if len(insts) == 0 {
 		return cue.Value{}, stats.Counts{}, nil, fmt.Errorf("no instances found")
 	}
@@ -640,18 +639,6 @@ func (r *inlineRunner) cueContext() *cue.Context {
 		return r.m.CueContext()
 	}
 	return cuecontext.New()
-}
-
-// subpath returns the #subpath value from the archive comment, or empty string.
-func (r *inlineRunner) subpath() string {
-	prefix := []byte("#subpath:")
-	for line := range strings.SplitSeq(string(r.archive.Comment), "\n") {
-		b := []byte(strings.TrimSpace(line))
-		if rest, ok := bytes.CutPrefix(b, prefix); ok {
-			return strings.TrimSpace(string(rest))
-		}
-	}
-	return ""
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

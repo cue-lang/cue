@@ -28,22 +28,22 @@ import (
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/pretty"
 )
 
 // TestTxtar runs the txtar-based pretty-printer tests in testdata/ via
-// the [cuetxtar] golden-file harness. Each file holds an "in" input
+// the [cuetest.TxtarTest] golden-file harness. Each file holds an "in" input
 // section and the expected outputs "out/relpos" (RelPos honoured) and
 // "out/norelpos" (RelPos stripped); we check both outputs for
 // idempotency and comment preservation. The width / indent /
 // indentWidth / houseStyle knobs are read from the archive comment as
-// cuetxtar tags:
+// tags:
 //
 //	#width: 40
 //	#indent: "  "
 //	#indentWidth: 2
-//	#houseStyle: true
+//	#houseStyle
 //
 // CUE_UPDATE=1 regenerates the out/* sections in place (and creates
 // either when absent, so a new test can be authored with just an "in"
@@ -52,11 +52,11 @@ import (
 // regenerated golden that is itself buggy is still reported rather
 // than silently baked in.
 func TestTxtar(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "testdata",
 		Name: "",
 	}
-	test.Run(t, func(tc *cuetxtar.Test) {
+	test.Run(t, func(tc *cuetest.Txtar) {
 		intTag := func(name string, def int) int {
 			v, ok := tc.Value(name)
 			if !ok {
@@ -80,11 +80,11 @@ func TestTxtar(t *testing.T) {
 		}
 		// houseStyle is opt-in. Tests that exercise rules owned by the
 		// [format.ASTStyle] (e.g. A4's blank-line-before-doc upgrades) set
-		// #houseStyle: true, so we run the style pre-pass - mirroring how
+		// #houseStyle, so we run the style pre-pass - mirroring how
 		// cue/format invokes pretty. Tests that target the pretty layer
 		// in isolation leave it off, exercising the renderer against the
 		// raw AST.
-		houseStyle := tc.Bool("houseStyle")
+		houseStyle := tc.HasTag("houseStyle")
 		// version pins the language version used to parse the input,
 		// for tests that exercise syntax which is only accepted below
 		// (or above) a particular version.

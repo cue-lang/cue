@@ -50,11 +50,11 @@ package cuetxtar
 // in the archive's comment header.
 
 import (
-	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/internal/cuetest"
 )
 
 // fieldEntry describes one named field within a scope being coverage-checked.
@@ -82,10 +82,8 @@ type fieldEntry struct {
 // drive the recursive coverage checks into nested struct literals.
 func (r *inlineRunner) checkFieldCoverage(t testing.TB, fileLevelRecords []attrRecord, rootNames map[cue.Selector]bool, allRecords []attrRecord) {
 	// Check for opt-out tag in the archive comment.
-	for line := range strings.SplitSeq(string(r.archive.Comment), "\n") {
-		if strings.TrimSpace(line) == "#no-coverage" {
-			return
-		}
+	if cuetest.HasTag(r.archive, "no-coverage") {
+		return
 	}
 
 	// A file-level @test covers the whole evaluated value; all fields are

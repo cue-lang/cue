@@ -22,7 +22,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 // TestCommentAttachmentImports records, as golden outputs, where the
@@ -47,11 +47,11 @@ import (
 //
 // CUE_UPDATE=1 regenerates the goldens.
 func TestCommentAttachmentImports(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "testdata/comments",
 		Name: "imports",
 	}
-	test.Run(t, func(tc *cuetxtar.Test) {
+	test.Run(t, func(tc *cuetest.Txtar) {
 		for _, f := range tc.Archive.Files {
 			base, ok := strings.CutSuffix(f.Name, ".input")
 			if !ok {

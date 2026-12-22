@@ -1,4 +1,4 @@
-#houseStyle: true
+#houseStyle
 
 # Blank line before doc-commented field after package clause
 # (a non-field decl) is always inserted by the heuristic,

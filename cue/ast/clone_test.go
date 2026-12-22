@@ -16,13 +16,16 @@ package ast_test
 
 import (
 	"fmt"
+	goast "go/ast"
+	"go/build"
+	goparser "go/parser"
+	gotoken "go/token"
 	"go/types"
 	"maps"
 	"slices"
 	"testing"
 
 	"github.com/go-quicktest/qt"
-	"golang.org/x/tools/go/packages"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/ast/astutil"
@@ -149,13 +152,19 @@ func TestClone(t *testing.T) {
 // ast package whose pointer type implements [ast.Node], sorted.
 func nodeTypeNames(t *testing.T) []string {
 	t.Helper()
-	pkgs, err := packages.Load(&packages.Config{
-		Mode: packages.NeedName | packages.NeedTypes,
-	}, ".")
+	bp, err := build.ImportDir(".", 0)
 	qt.Assert(t, qt.IsNil(err))
-	qt.Assert(t, qt.Equals(len(pkgs), 1))
-	qt.Assert(t, qt.HasLen(pkgs[0].Errors, 0))
-	pkg := pkgs[0].Types
+	fset := gotoken.NewFileSet()
+	var files []*goast.File
+	for _, name := range bp.GoFiles {
+		f, err := goparser.ParseFile(fset, name, nil, goparser.SkipObjectResolution)
+		qt.Assert(t, qt.IsNil(err))
+		files = append(files, f)
+	}
+	// Imported types cannot provide the unexported methods of [ast.Node],
+	// so do not spend time on loading them, and ignore the resulting errors.
+	conf := types.Config{IgnoreFuncBodies: true, Error: func(error) {}}
+	pkg, _ := conf.Check("cuelang.org/go/cue/ast", fset, files, nil)
 	scope := pkg.Scope()
 
 	node := scope.Lookup("Node").Type().Underlying().(*types.Interface)

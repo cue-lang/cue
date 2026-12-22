@@ -73,8 +73,9 @@ func TestLanguageServerDependenciesConfined(t *testing.T) {
 		t.Skipf("no go command to list the packages with: %v", err)
 	}
 	// Outside a workspace the pattern matches the packages of this
-	// module alone, which are the ones the rule is about.
-	cmd := exec.Command(goCmd, "list", "-f", `{{.ImportPath}} {{join .Deps " "}}`, module+"/...")
+	// module alone, which are the ones the rule is about. The version
+	// control information of its main packages is not needed.
+	cmd := exec.Command(goCmd, "list", "-buildvcs=false", "-f", `{{.ImportPath}} {{join .Deps " "}}`, module+"/...")
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()

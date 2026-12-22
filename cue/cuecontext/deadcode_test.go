@@ -15,9 +15,10 @@
 package cuecontext_test
 
 import (
+	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/go-quicktest/qt"
@@ -30,10 +31,12 @@ func TestDeadcodeElimination(t *testing.T) {
 		t.Skip("builds and links a program")
 	}
 	bin := filepath.Join(t.TempDir(), "deadcode")
-	out, err := exec.Command("go", "build", "-tags=cuenotemplate", "-o", bin, "./testdata/deadcode").CombinedOutput()
+	// Omit the symbol table and debug information, which make linking slower;
+	// the names of all linked functions remain for the runtime to use.
+	out, err := exec.Command("go", "build", "-tags=cuenotemplate", "-ldflags=-s", "-o", bin, "./testdata/deadcode").CombinedOutput()
 	qt.Assert(t, qt.IsNil(err), qt.Commentf("%s", out))
-	out, err = exec.Command("go", "tool", "nm", bin).CombinedOutput()
-	qt.Assert(t, qt.IsNil(err), qt.Commentf("%s", out))
-	kept := strings.Contains(string(out), "main.canary.DeadcodeCanary")
-	qt.Check(t, qt.IsFalse(kept))
+	data, err := os.ReadFile(bin)
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.IsTrue(bytes.Contains(data, []byte("main.main"))))
+	qt.Check(t, qt.IsFalse(bytes.Contains(data, []byte("main.canary.DeadcodeCanary"))))
 }

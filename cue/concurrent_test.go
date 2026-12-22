@@ -43,9 +43,12 @@ import (
 //
 // Many of these are regression tests for https://github.com/cue-lang/cue/issues/2733.
 
+// The race detector reports two unsynchronized accesses even if they do not
+// overlap, and values are evaluated on first use, so a few calls per worker
+// are as likely to find a race as many.
 const (
 	concurrentWorkers    = 10
-	concurrentIterations = 50
+	concurrentIterations = 5
 )
 
 // TestConcurrentValueAccess tests that cue.Value read operations are race-free
@@ -2260,7 +2263,7 @@ language: version: "v0.16.0"
 		bigFS["a/a.cue"] = &fstest.MapFile{Data: []byte("package a\nimport \"example.com/test/s\"\nA: s.S\n")}
 		p := cueload.Instances([]string{"./a"}, &cueload.Config{FS: bigFS})[0]
 		// Each iteration is costly but reliably overlaps, so a few are enough.
-		for range concurrentIterations / 5 {
+		for range 10 {
 			v := cuecontext.New().BuildInstance(p)
 			start := make(chan struct{})
 			var wg sync.WaitGroup
@@ -2409,7 +2412,8 @@ import "example.com/bad"
 z: bad.x
 `)},
 	}
-	for range concurrentIterations {
+	// Each iteration builds the instances anew, for another chance to race.
+	for range 50 {
 		var insts []*build.Instance
 		for _, inst := range cueload.Instances([]string{"./usebad1", "./usebad2"}, &cueload.Config{FS: fsys}) {
 			insts = append(insts, inst, inst.Imports[0])

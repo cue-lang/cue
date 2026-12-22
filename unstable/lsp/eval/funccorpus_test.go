@@ -16,6 +16,7 @@ package eval_test
 
 import (
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/go-quicktest/qt"
@@ -27,7 +28,7 @@ import (
 	"cuelang.org/go/unstable/lsp/eval"
 )
 
-// TestFunctionCorpora queries the evaluator at every offset of every
+// TestFunctionCorpora queries the evaluator throughout every
 // standard library definition file, which declares its builtins as
 // function signatures, and of every CUE file in the evaluator's
 // functions test corpus. It checks only that each query returns: the
@@ -38,7 +39,7 @@ func TestFunctionCorpora(t *testing.T) {
 		src, found := pkg.Source(importPath)
 		qt.Assert(t, qt.IsTrue(found))
 		t.Run("pkg/"+importPath, func(t *testing.T) {
-			queryEveryOffset(t, "cue-stdlib/"+importPath+".cue", src)
+			queryOffsets(t, "cue-stdlib/"+importPath+".cue", src)
 		})
 	}
 
@@ -53,15 +54,21 @@ func TestFunctionCorpora(t *testing.T) {
 				continue
 			}
 			t.Run(filepath.Base(archive)+"/"+file.Name, func(t *testing.T) {
-				queryEveryOffset(t, file.Name, file.Data)
+				queryOffsets(t, file.Name, file.Data)
 			})
 		}
 	}
 }
 
-// queryEveryOffset parses src, keeping whatever syntax tree the parser
-// recovers from errors, and queries the evaluator at every offset.
-func queryEveryOffset(t *testing.T, filename string, src []byte) {
+// corpusToken matches a word, a gap of spaces and whole-line comments, or any
+// other single character.
+var corpusToken = regexp.MustCompile(`(?m)\w+|(^[ \t]*//.*|\s)+|.`)
+
+// queryOffsets parses src, keeping whatever syntax tree the parser
+// recovers from errors, and queries the evaluator at the bounds of each
+// [corpusToken] and at one offset inside it. As the evaluator only compares
+// offsets with the bounds of syntax nodes, the others give the same answers.
+func queryOffsets(t *testing.T, filename string, src []byte) {
 	f, _ := parser.ParseFile(filename, src, parser.ParseComments)
 	qt.Assert(t, qt.IsNotNil(f))
 	f.Pos().File().SetContent(src)
@@ -70,10 +77,17 @@ func queryEveryOffset(t *testing.T, filename string, src []byte) {
 	}, f)
 	fe := ev.ForFile(filename)
 	qt.Assert(t, qt.IsNotNil(fe))
-	for offset := range len(src) + 1 {
+	query := func(offset int) {
 		fe.DefinitionNodesForOffset(offset)
 		fe.CompletionsForOffset(offset)
 		fe.UsagesForOffset(offset, true)
 		fe.DeclsForOffset(offset)
 	}
+	for _, loc := range corpusToken.FindAllIndex(src, -1) {
+		query(loc[0])
+		if inside := loc[0] + 1; inside < loc[1] {
+			query(inside)
+		}
+	}
+	query(len(src))
 }

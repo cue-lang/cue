@@ -146,6 +146,41 @@ closedLiteralsInDef: {
 	errL: #L & [{a: 1, b: 2}]
 }
 
+// A closed literal in a definition closes one level only, also there: a
+// field which the definition itself declares below that level is allowed,
+// however the definition is used and whether or not its value is shared.
+// The definition still closes those levels for everything else.
+closedLiteralInDefDeclares: {
+	#D: {c: {m: #{p: {}}, m: {p: {z: 1}}}}
+	// The same with the conjuncts in the other order.
+	#R: {c: {m: {p: {z: 1}}, m: #{p: {}}}}
+	// The literal is the value of the definition, or two levels above.
+	#T: #{a: {}}
+	#T: {a: {z: 1}}
+	#U: {m: #{p: {u: {}}}, m: p: u: z: 1}
+	// The definition declares a field at the level of the literal itself,
+	// or below an inner closed literal: the literal rejects it.
+	#L: {m: #{p: {}}, m: {q: 1}}
+	#N: {m: #{p: #{a: {}}}, m: p: b: 1}
+
+	ref:             #D
+	noShare:         #D & __no_sharing
+	unified:         #D & {}
+	embedded:        {#D}
+	into:            #D.c.m & {}
+	reversed:        #R & {}
+	reversedNoShare: #R & __no_sharing
+	top:             #T & {}
+	deeper:          #U & {}
+
+	errLiteral:  #D & {c: m: q: 1}
+	errDef:      #D & {c: m: p: q: 1}
+	errInto:     #D.c.m & {p: q: 1}
+	errEmbedded: {#D, c: m: p: q: 1}
+	errOwnLevel: #L & {}
+	errInner:    #N & {}
+}
+
 // An index on a definition named # is written with parentheses.
 hashIndex: {
 	#: [1, 2]
@@ -547,6 +582,118 @@ closeSlice: {
         b: 2
       },
     ])
+  }
+  closedLiteralInDefDeclares: {
+    #D: {
+      c: {
+        m: {
+          p: {}
+        }
+        m: {
+          p: {
+            z: 1
+          }
+        }
+      }
+    }
+    #R: {
+      c: {
+        m: {
+          p: {
+            z: 1
+          }
+        }
+        m: {
+          p: {}
+        }
+      }
+    }
+    #T: {
+      a: {}
+    }
+    #T: {
+      a: {
+        z: 1
+      }
+    }
+    #U: {
+      m: {
+        p: {
+          u: {}
+        }
+      }
+      m: {
+        p: {
+          u: {
+            z: 1
+          }
+        }
+      }
+    }
+    #L: {
+      m: {
+        p: {}
+      }
+      m: {
+        q: 1
+      }
+    }
+    #N: {
+      m: {
+        p: {
+          a: {}
+        }
+      }
+      m: {
+        p: {
+          b: 1
+        }
+      }
+    }
+    ref: 〈0;#D〉
+    noShare: (〈0;#D〉 & _|_(no sharing))
+    unified: (〈0;#D〉 & {})
+    embedded: {
+      〈1;#D〉
+    }
+    into: (〈0;#D〉.c.m & {})
+    reversed: (〈0;#R〉 & {})
+    reversedNoShare: (〈0;#R〉 & _|_(no sharing))
+    top: (〈0;#T〉 & {})
+    deeper: (〈0;#U〉 & {})
+    errLiteral: (〈0;#D〉 & {
+      c: {
+        m: {
+          q: 1
+        }
+      }
+    })
+    errDef: (〈0;#D〉 & {
+      c: {
+        m: {
+          p: {
+            q: 1
+          }
+        }
+      }
+    })
+    errInto: (〈0;#D〉.c.m & {
+      p: {
+        q: 1
+      }
+    })
+    errEmbedded: {
+      〈1;#D〉
+      c: {
+        m: {
+          p: {
+            q: 1
+          }
+        }
+      }
+    }
+    errOwnLevel: (〈0;#L〉 & {})
+    errInner: (〈0;#N〉 & {})
   }
   hashIndex: {
     #: [

@@ -153,6 +153,41 @@ closedLiteralsInDef: {
 	errL: #L & [{a: 1, b: 2}]    @test(err, contains="not allowed")
 }
 
+// A closed literal in a definition closes one level only, also there: a
+// field which the definition itself declares below that level is allowed,
+// however the definition is used and whether or not its value is shared.
+// The definition still closes those levels for everything else.
+closedLiteralInDefDeclares: {
+	#D: {c: {m: #{p: {}}, m: {p: {z: 1}}}}
+	// The same with the conjuncts in the other order.
+	#R: {c: {m: {p: {z: 1}}, m: #{p: {}}}}
+	// The literal is the value of the definition, or two levels above.
+	#T: #{a: {}}
+	#T: {a: {z: 1}}
+	#U: {m: #{p: {u: {}}}, m: p: u: z: 1}
+	// The definition declares a field at the level of the literal itself,
+	// or below an inner closed literal: the literal rejects it.
+	#L: {m: #{p: {}}, m: {q: 1}}        @test(err, at=m.q, contains="field not allowed")
+	#N: {m: #{p: #{a: {}}}, m: p: b: 1} @test(err, at=m.p.b, contains="field not allowed")
+
+	ref:             #D                @test(eq, {c: m: p: z: 1})
+	noShare:         #D & __no_sharing @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
+	unified:         #D & {}           @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
+	embedded:        {#D}              @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
+	into:            #D.c.m & {}       @test(err, at=p.z, contains="field not allowed", incorrect) @test(eq:todo, {p: z: 1})
+	reversed:        #R & {}           @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
+	reversedNoShare: #R & __no_sharing @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
+	top:             #T & {}           @test(err, at=a.z, contains="field not allowed", incorrect) @test(eq:todo, {a: z: 1})
+	deeper:          #U & {}           @test(err, at=m.p.u.z, contains="field not allowed", incorrect) @test(eq:todo, {m: p: u: z: 1})
+
+	errLiteral:  #D & {c: m: q: 1}    @test(err, at=c.m.q, contains="field not allowed")
+	errDef:      #D & {c: m: p: q: 1} @test(err, at=c.m.p.q, contains="field not allowed")
+	errInto:     #D.c.m & {p: q: 1}   @test(err, at=p.q, contains="field not allowed")
+	errEmbedded: {#D, c: m: p: q: 1}  @test(err, at=c.m.p.q, contains="field not allowed")
+	errOwnLevel: #L & {}              @test(err, at=m.q, contains="field not allowed")
+	errInner:    #N & {}              @test(err, at=m.p.b, contains="field not allowed")
+}
+
 // An index on a definition named # is written with parentheses.
 hashIndex: {
 	#: [1, 2]
@@ -292,34 +327,76 @@ closeSlice: {
     ./in.cue:146:24
 [eval] closedLiteralsInDef.errL.0.b: field not allowed:
     ./in.cue:147:21
+[eval] closedLiteralInDefDeclares.#L.m.q: field not allowed:
+    ./in.cue:164:24
+[eval] closedLiteralInDefDeclares.#N.m.p.b: field not allowed:
+    ./in.cue:165:32
+[eval] closedLiteralInDefDeclares.noShare.c.m.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.unified.c.m.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.embedded.c.m.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.into.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.reversed.c.m.p.z: field not allowed:
+    ./in.cue:157:19
+[eval] closedLiteralInDefDeclares.reversedNoShare.c.m.p.z: field not allowed:
+    ./in.cue:157:19
+[eval] closedLiteralInDefDeclares.top.a.z: field not allowed:
+    ./in.cue:160:11
+[eval] closedLiteralInDefDeclares.deeper.m.p.u.z: field not allowed:
+    ./in.cue:161:34
+[eval] closedLiteralInDefDeclares.errLiteral.c.m.q: field not allowed:
+    ./in.cue:177:27
+[eval] closedLiteralInDefDeclares.errLiteral.c.m.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.errDef.c.m.p.q: field not allowed:
+    ./in.cue:178:30
+[eval] closedLiteralInDefDeclares.errDef.c.m.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.errInto.p.q: field not allowed:
+    ./in.cue:179:28
+[eval] closedLiteralInDefDeclares.errInto.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.errEmbedded.c.m.p.q: field not allowed:
+    ./in.cue:180:29
+[eval] closedLiteralInDefDeclares.errEmbedded.c.m.p.z: field not allowed:
+    ./in.cue:155:32
+[eval] closedLiteralInDefDeclares.errOwnLevel.m.q: field not allowed:
+    ./in.cue:164:24
+[eval] closedLiteralInDefDeclares.errInner.m.p.b: field not allowed:
+    ./in.cue:165:32
 [eval] defStructElems.err.0.b: field not allowed:
-    ./in.cue:171:20
+    ./in.cue:206:20
 [eval] defEmpty.err.0: field not allowed:
-    ./in.cue:177:13
+    ./in.cue:212:13
 [eval] defListRef.y.1: field not allowed:
-    ./in.cue:187:9
+    ./in.cue:222:9
 [eval] defListRef.z.b: field not allowed:
-    ./in.cue:189:12
+    ./in.cue:224:12
 [eval] defListRef.listVia.1: field not allowed:
-    ./in.cue:193:22
+    ./in.cue:228:22
 [eval] defListRef.structVia.b: field not allowed:
-    ./in.cue:194:25
+    ./in.cue:229:25
 [eval] defBuiltin.err.2: field not allowed:
-    ./in.cue:200:19
+    ./in.cue:235:19
 [eval] bottomEllipsis.x: incompatible list lengths (1 and 2):
-    ./in.cue:235:5
-    ./in.cue:234:5
+    ./in.cue:270:5
+    ./in.cue:269:5
 [eval] closeSlice.err.1: field not allowed:
-    ./in.cue:248:15
+    ./in.cue:283:15
 -- out/eval/stats --
-Leaks:  9
-Freed:  378
-Reused: 312
-Allocs: 75
+Leaks:  3
+Freed:  423
+Reused: 361
+Allocs: 65
 Retain: 0
 
-Unifications: 316
-Conjuncts:    638
-Disjuncts:    52
+Unifications: 402
+Conjuncts:    639
+Disjuncts:    10
 
-NumCloseIDs: 81
+GenerationMismatch: 3
+
+NumCloseIDs: 103

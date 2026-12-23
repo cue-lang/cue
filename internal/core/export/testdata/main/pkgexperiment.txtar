@@ -16,7 +16,7 @@ package p
 
 f: func(a: int) -> int: a
 y: f(3)
--- out/doc-v3 --
+-- out/doc --
 []
 - Package p uses syntax which needs experiments.
 
@@ -24,7 +24,7 @@ y: f(3)
 [x b]
 [f]
 [y]
--- out/definition-v3 --
+-- out/definition --
 @experiment(functions)
 @experiment(try)
 
@@ -40,23 +40,7 @@ x: {
 }
 f: func(a: int) -> int: a
 y: f(3)
--- out/definition-v3-noshare --
-@experiment(functions)
-@experiment(try)
-
-// Package p uses syntax which needs experiments.
-package p
-
-x: {
-	if false {
-		a: 1
-	} else {
-		b: 2
-	}
-}
-f: func(a: int) -> int: a
-y: f(3)
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	f: func(a: int) -> int: a

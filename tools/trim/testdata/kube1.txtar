@@ -26,99 +26,9 @@ service: a: {
 		extra: 3
 	}]
 }
--- out/trim-v3 --
-== in.cue
-service: [string]~(ID,_): {
-	ports: [...{
-		protocol: *"TCP" | "UDP"
-		extra:    3
-	}]
-}
-
-service: a: {
-	ports: [{
-		name: "a"
-		key:  "bar"
-	}]
-}
-
-service: a: {
-	ports: [{}]
-}
-
-service: a: {
-	ports: [{}]
-}
--- diff/-out/trim-v3<==>+out/trim --
-diff old new
---- old
-+++ new
-@@ -1,5 +1,5 @@
- == in.cue
--service: [ID=string]: {
-+service: [string]~(ID,_): {
- 	ports: [...{
- 		protocol: *"TCP" | "UDP"
- 		extra:    3
-@@ -14,9 +14,7 @@
- }
- 
- service: a: {
--	ports: [{
--		key: "bar"
--	}]
-+	ports: [{}]
- }
- 
- service: a: {
--- out/trim-v3-noshare --
-== in.cue
-service: [string]~(ID,_): {
-	ports: [...{
-		protocol: *"TCP" | "UDP"
-		extra:    3
-	}]
-}
-
-service: a: {
-	ports: [{
-		name: "a"
-		key:  "bar"
-	}]
-}
-
-service: a: {
-	ports: [{}]
-}
-
-service: a: {
-	ports: [{}]
-}
--- diff/-out/trim-v3-noshare<==>+out/trim --
-diff old new
---- old
-+++ new
-@@ -1,5 +1,5 @@
- == in.cue
--service: [ID=string]: {
-+service: [string]~(ID,_): {
- 	ports: [...{
- 		protocol: *"TCP" | "UDP"
- 		extra:    3
-@@ -14,9 +14,7 @@
- }
- 
- service: a: {
--	ports: [{
--		key: "bar"
--	}]
-+	ports: [{}]
- }
- 
- service: a: {
 -- out/trim --
 == in.cue
-service: [ID=string]: {
+service: [string]~(ID,_): {
 	ports: [...{
 		protocol: *"TCP" | "UDP"
 		extra:    3
@@ -133,9 +43,7 @@ service: a: {
 }
 
 service: a: {
-	ports: [{
-		key: "bar"
-	}]
+	ports: [{}]
 }
 
 service: a: {

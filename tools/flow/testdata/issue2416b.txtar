@@ -25,7 +25,6 @@ for _, input in inputs {
 root: print: cli.Print & {
 	text: strings.Join([for key, val in outputs {"key=\(key) val=\(val)"}], "\n")
 }
--- out/run/errors --
 -- out/run/t0 --
 graph TD
   t0("root.print [Ready]")
@@ -43,62 +42,20 @@ graph TD
 		key=bar val=bar
 		"""
 }
--- out/run-v3/t1/stats --
-Leaks:  0
-Freed:  32
-Reused: 19
-Allocs: 13
-Retain: 0
-
-Unifications: 26
-Conjuncts:    61
-Disjuncts:    6
-ResolveDep:   10
-
-NumCloseIDs: 6
--- diff/-out/run-v3/t1/stats<==>+out/run/t1/stats --
-diff old new
---- old
-+++ new
-@@ -1,13 +1,12 @@
- Leaks:  0
--Freed:  33
--Reused: 26
--Allocs: 7
--Retain: 1
--
--Unifications: 23
-+Freed:  32
-+Reused: 19
-+Allocs: 13
-+Retain: 0
-+
-+Unifications: 26
- Conjuncts:    61
--Disjuncts:    34
--
--MisalignedConjunct: 7
--
--NumCloseIDs: 4
-+Disjuncts:    6
-+ResolveDep:   10
-+
-+NumCloseIDs: 6
 -- out/run/t1/stats --
 Leaks:  0
-Freed:  33
-Reused: 26
-Allocs: 7
-Retain: 1
+Freed:  32
+Reused: 19
+Allocs: 13
+Retain: 0
 
-Unifications: 23
+Unifications: 26
 Conjuncts:    61
-Disjuncts:    34
+Disjuncts:    6
+ResolveDep:   10
 
-MisalignedConjunct: 7
-
-NumCloseIDs: 4
--- out/run-v3/stats/totals --
+NumCloseIDs: 6
+-- out/run/stats/totals --
 Leaks:  0
 Freed:  32
 Reused: 19
@@ -111,45 +68,3 @@ Disjuncts:    6
 ResolveDep:   10
 
 NumCloseIDs: 6
--- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
-diff old new
---- old
-+++ new
-@@ -1,13 +1,12 @@
- Leaks:  0
--Freed:  33
--Reused: 26
--Allocs: 7
--Retain: 1
--
--Unifications: 23
-+Freed:  32
-+Reused: 19
-+Allocs: 13
-+Retain: 0
-+
-+Unifications: 26
- Conjuncts:    61
--Disjuncts:    34
--
--MisalignedConjunct: 7
--
--NumCloseIDs: 4
-+Disjuncts:    6
-+ResolveDep:   10
-+
-+NumCloseIDs: 6
--- out/run/stats/totals --
-Leaks:  0
-Freed:  33
-Reused: 26
-Allocs: 7
-Retain: 1
-
-Unifications: 23
-Conjuncts:    61
-Disjuncts:    34
-
-MisalignedConjunct: 7
-
-NumCloseIDs: 4

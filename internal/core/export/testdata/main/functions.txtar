@@ -39,7 +39,7 @@ out6: dflt(1)
 D:    func(a: int = 2, ...) -> int
 td:   D & (func(a: int) -> int: a)
 out7: td()
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	a: {
@@ -194,41 +194,7 @@ out7: td()
 	td:   (func(a: int) -> int: a) & (func(a: int = 2, ...) -> int)
 	out7: 2
 }
--- out/definition-v3-noshare --
-@experiment(functions)
-
-import "strings"
-
-a: {
-	off: 3
-	g:   func(n: int) -> int: n + off
-}
-b: inner: {
-	pre: "p-"
-	h:   func(s: string) -> string: strings.ToUpper(pre + s)
-}
-T:     func(n: int, ...) -> number
-tight: T & a.g
-out:   a.g(1)
-out2:  b.inner.h("x")
-out3:  tight(2)
-k: {
-	off: 1
-	g:   func(x: int): x + off
-}
-out4: k.g(1)
-add:  func(x: int, y: int) -> int: x + y
-padd: add(1, ...)
-out5: padd(2)
-
-// A parameter default exports with the literal; a default declared by an
-// attached type stays in the "& type" term.
-dflt: func(a: int, b: int = 10) -> int: a + b
-out6: dflt(1)
-D:    func(a: int = 2, ...) -> int
-td:   D & (func(a: int) -> int: a)
-out7: td()
--- out/doc-v3 --
+-- out/doc --
 []
 [a]
 [a off]
@@ -257,7 +223,7 @@ attached type stays in the "& type" term.
 [D]
 [td]
 [out7]
--- out/definition-v3 --
+-- out/definition --
 @experiment(functions)
 
 import "strings"

@@ -6,7 +6,7 @@ import "list"
 ok:         list.Repeat([1, 2], 2)
 belowLimit: len(list.Repeat([0], 1000))
 tooBig:     len(list.Repeat([0], 200000000))
--- out/list-v3 --
+-- out/list --
 Errors:
 tooBig: error in call to list.Repeat: count 200000000 exceeds limit of 1000000:
     ./in.cue:5:17

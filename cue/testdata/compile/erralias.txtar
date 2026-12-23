@@ -9,7 +9,7 @@ a:             Y
 c: {}
 for x in c {a: E}
 [string]~(Z2,Z1): Z1 + Z2
--- out/evalalpha --
+-- out/eval --
 unreferenced alias or let clause X:
     ./in.cue:1:1
 a: reference "Y" not found:

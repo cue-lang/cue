@@ -17,7 +17,7 @@ out: {
 		top: "\(y)4": true
 	}
 }
--- out/doc-v3 --
+-- out/doc --
 []
 [out]
 [out top]
@@ -29,7 +29,7 @@ out: {
 [out top C4]
 [out top D3]
 [out top D4]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	out: top: {
@@ -95,22 +95,7 @@ out: {
 		D4: true
 	}
 }
--- out/definition-v3 --
-out: {
-	for x in ["A", "B"] {
-		top: {
-			{"\(x)1": true}
-			{"\(x)2": true}
-		}
-	}
-	for y in ["C", "D"] {
-		top: {
-			{"\(y)3": true}
-			{"\(y)4": true}
-		}
-	}
-}
--- out/definition-v3-noshare --
+-- out/definition --
 out: {
 	for x in ["A", "B"] {
 		top: {

@@ -27,59 +27,7 @@ out: {
 	alias:      #A
 	alias2:     #A
 }
--- out/self-v3/default --
-viaLet:     S
-viaLet2:    S
-letSource:  T
-letSource2: T
-forSource:  F.#x_1
-forSource2: F.#x_1
-alias:      A.#x_1
-alias2:     A.#x_1
-
-//cue:path: _h.s
-let S = {
-	_x~(_x_2): {
-		a: Y
-		m: {
-			_x: a: 5
-			d: _x_2.a
-		}
-	}
-}._x
-
-//cue:path: y
-let Y = string
-
-//cue:path: _i.t
-let T = {
-	_x_1~(_x_1_1): {
-		a: Y
-		m: {for k, v in {
-			_x_1: a: 5
-			q: _x_1_1.a
-		} {
-			(k): v
-		}}
-	}
-}._x_1
-
-//cue:path: #F
-let F = {
-	#x_1: {
-		a: Y
-		for k, v in {
-			#x: a: 5
-			q: #x_1.a
-		} {
-			(k): v
-		}
-	}
-}
-
-//cue:path: #A
-let A = {#x_1~(#x_1_2): {a: Y, b~(#x_1_1): "\(a)!", c: #x_1_1, d: e: #x_1_2.a}}
--- out/self-v3-noshare/default --
+-- out/self/default --
 viaLet:     S
 viaLet2:    S
 letSource:  T

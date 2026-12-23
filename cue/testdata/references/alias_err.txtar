@@ -11,7 +11,7 @@ issue2094: {
 	(X)~Y: string
 	("foo")~X: "bar"
 }
--- out/evalalpha --
+-- out/eval --
 issue2527: cyclic reference in field alias:
     ./new.cue:4:3
 issue2094: cyclic reference in field alias:

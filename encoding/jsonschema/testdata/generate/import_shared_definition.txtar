@@ -14,7 +14,7 @@ b?: lib.#S
 package lib
 
 #S: {c?: string, next?: #S}
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: S: {

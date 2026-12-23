@@ -18,7 +18,7 @@ nestedExtra: {
 	data: {n: {y: 1, extra: true}}
 	error: true // incorrect: the spread opens the value
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema:              "https://json-schema.org/draft/2020-12/schema"
 	type:                 "object"
@@ -32,9 +32,9 @@ nestedExtra: {
 		x: type: "integer"
 	}
 }
--- out/generate-v3/nestedExtra --
+-- out/generate/nestedExtra --
 nestedExtra.data.n.extra: field not allowed:
     ./datatest/testdata.cue:7:19
--- out/generate-v3/rootExtra --
+-- out/generate/rootExtra --
 rootExtra.data.extra: field not allowed:
     ./datatest/testdata.cue:3:15

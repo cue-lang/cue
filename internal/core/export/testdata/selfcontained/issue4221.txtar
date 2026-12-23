@@ -21,42 +21,22 @@ d: {
 		darwin: _t & {GOOS: flags.goos}
 	}
 }
--- out/self-v3/default --
-@experiment(aliasv2)
-
-for k, v in MATRIX {
-	(k): v
-}
-
-//cue:path: d.matrix
-let MATRIX = {
-	local:  T & {GOOS: GOOS_1}
-	linux:  T & {GOOS: "linux"}
-	darwin: T & {GOOS: GOOS_1}
-}
-
-//cue:path: d._t
-let T = {GOOS: string}
-
-//cue:path: flags.goos
-let GOOS_1 = string | *"darwin"
--- out/self-v3-noshare/default --
-@experiment(aliasv2)
-
-for k, v in MATRIX {
-	(k): v
-}
-
-//cue:path: d.matrix
-let MATRIX = {
-	local:  T & {GOOS: GOOS_1}
-	linux:  T & {GOOS: "linux"}
-	darwin: T & {GOOS: GOOS_1}
-}
-
-//cue:path: d._t
-let T = {GOOS: string}
-
-//cue:path: flags.goos
-let GOOS_1 = string | *"darwin"
 -- out/self/default --
+@experiment(aliasv2)
+
+for k, v in MATRIX {
+	(k): v
+}
+
+//cue:path: d.matrix
+let MATRIX = {
+	local:  T & {GOOS: GOOS_1}
+	linux:  T & {GOOS: "linux"}
+	darwin: T & {GOOS: GOOS_1}
+}
+
+//cue:path: d._t
+let T = {GOOS: string}
+
+//cue:path: flags.goos
+let GOOS_1 = string | *"darwin"

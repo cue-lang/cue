@@ -12,7 +12,7 @@ Retain: 0
 Unifications: 6
 Conjuncts:    8
 Disjuncts:    0
--- out/evalalpha --
+-- out/eval --
 (struct){
   a: (#list){
     0: (int){ 1 }

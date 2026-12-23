@@ -161,7 +161,7 @@ badTupleType: {
 	data: tuple: [1, "bar"]
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -246,55 +246,51 @@ badTupleType: {
 		}
 	}
 }
--- out/generate-v3/badStringList --
+-- out/generate/badStringList --
 badStringList.data.stringList.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:76:21
 badStringList.data.stringList.1: conflicting values 2 and string (mismatched types int and string):
     ./datatest/tests.cue:76:24
 badStringList.data.stringList.2: conflicting values 3 and string (mismatched types int and string):
     ./datatest/tests.cue:76:27
--- out/generate-v3/badTupleLength --
+-- out/generate/badTupleLength --
 badTupleLength.data.tuple: incompatible list lengths (1 and 2):
     1:1756
     ./datatest/tests.cue:81:15
--- out/generate-v3/badTupleType --
+-- out/generate/badTupleType --
 badTupleType.data.tuple.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:86:16
 badTupleType.data.tuple.1: conflicting values "bar" and int (mismatched types string and int):
     ./datatest/tests.cue:86:19
     1:1790
--- out/generate-v3/ok1 --
--- out/generate-v3/ok2 --
--- out/generate-v3/badBoundedPartialTuple --
+-- out/generate/badBoundedPartialTuple --
 badBoundedPartialTuple.data.boundedPartialTuple: invalid value ["a",1,2] (does not satisfy list.MaxItems(2)): len(list) > MaxItems(2) (3 > 2):
     1:232
     ./datatest/tests.cue:56:29
--- out/generate-v3/badPartialTuple --
+-- out/generate/badPartialTuple --
 badPartialTuple.data.partialTuple.1: conflicting values "b" and int (mismatched types string and int):
     ./datatest/tests.cue:46:28
     1:1231
--- out/generate-v3/badPartialTupleTail --
+-- out/generate/badPartialTupleTail --
 badPartialTupleTail.data.partialTupleTail.1: conflicting values "b" and int (mismatched types string and int):
     ./datatest/tests.cue:51:32
     1:1349
--- out/generate-v3/ok3 --
--- out/generate-v3/ok4 --
--- out/generate-v3/badGappyTuple --
+-- out/generate/badGappyTuple --
 badGappyTuple.data.gappyTuple.2: conflicting values "c" and int (mismatched types string and int):
     ./datatest/tests.cue:41:39
     1:648
--- out/generate-v3/badIntIndexed --
+-- out/generate/badIntIndexed --
 badIntIndexed.data.intIndexed.1: conflicting values "x" and int (mismatched types string and int):
     ./datatest/tests.cue:36:24
     1:813
--- out/generate-v3/badBoundedRequiredPrefix --
+-- out/generate/badBoundedRequiredPrefix --
 badBoundedRequiredPrefix.data.boundedRequiredPrefix: invalid value ["a",1,2] (does not satisfy list.MaxItems(2)): len(list) > MaxItems(2) (3 > 2):
     1:395
     ./datatest/tests.cue:71:31
--- out/generate-v3/badRequiredPrefixTail --
+-- out/generate/badRequiredPrefixTail --
 badRequiredPrefixTail.data.requiredPrefix.2: conflicting values 2 and bool (mismatched types int and bool):
     ./datatest/tests.cue:66:33
--- out/generate-v3/badRequiredPrefixTooShort --
+-- out/generate/badRequiredPrefixTooShort --
 badRequiredPrefixTooShort.data.requiredPrefix: incompatible list lengths (0 and 1):
     1:1529
     ./datatest/tests.cue:61:24

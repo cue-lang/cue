@@ -20,24 +20,11 @@ data: _
 		_v
 	}
 }
--- out/self-v3/default --
-import "mod.test/a/pkg"
-
-pkg
--- out/self-v3-noshare/default --
-import "mod.test/a/pkg"
-
-pkg
 -- out/self/default --
--- out/self-v3/expand_imports --
-data: _
-#foo: {
-	for _v_5C58A63B in data
-	for _v_5C58A63B in _v_5C58A63B {
-		_v_5C58A63B
-	}
-}
--- out/self-v3-noshare/expand_imports --
+import "mod.test/a/pkg"
+
+pkg
+-- out/self/expand_imports --
 data: _
 #foo: {
 	for _v_5C58A63B in data

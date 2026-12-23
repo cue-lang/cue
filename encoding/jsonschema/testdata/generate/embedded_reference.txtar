@@ -16,7 +16,7 @@ embeddedDefinition: {#A}
 
 defaultedStruct: *{port: 1} | {port: int}
 defaultedEmbedding: *{b: 1} | {B}
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"

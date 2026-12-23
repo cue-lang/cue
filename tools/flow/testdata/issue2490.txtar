@@ -14,7 +14,6 @@ input: [string]~(name,_): {
 root: foo: {
 	cli.Print & {text: json.Marshal(input)}
 }
--- out/run/errors --
 -- out/run/t0 --
 graph TD
   t0("root.foo [Ready]")
@@ -29,52 +28,20 @@ graph TD
 	stdout: "foo"
 	text:   "{}"
 }
--- out/run-v3/t1/stats --
-Leaks:  0
-Freed:  8
-Reused: 0
-Allocs: 8
-Retain: 0
-
-Unifications: 8
-Conjuncts:    15
-Disjuncts:    0
-ResolveDep:   3
-
-NumCloseIDs: 1
--- diff/-out/run-v3/t1/stats<==>+out/run/t1/stats --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  12
--Reused: 5
--Allocs: 7
-+Freed:  8
-+Reused: 0
-+Allocs: 8
- Retain: 0
- 
- Unifications: 8
--Conjuncts:    21
--Disjuncts:    12
-+Conjuncts:    15
-+Disjuncts:    0
-+ResolveDep:   3
-+
-+NumCloseIDs: 1
 -- out/run/t1/stats --
 Leaks:  0
-Freed:  12
-Reused: 5
-Allocs: 7
+Freed:  8
+Reused: 0
+Allocs: 8
 Retain: 0
 
 Unifications: 8
-Conjuncts:    21
-Disjuncts:    12
--- out/run-v3/stats/totals --
+Conjuncts:    15
+Disjuncts:    0
+ResolveDep:   3
+
+NumCloseIDs: 1
+-- out/run/stats/totals --
 Leaks:  0
 Freed:  8
 Reused: 0
@@ -87,35 +54,3 @@ Disjuncts:    0
 ResolveDep:   3
 
 NumCloseIDs: 1
--- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  12
--Reused: 5
--Allocs: 7
-+Freed:  8
-+Reused: 0
-+Allocs: 8
- Retain: 0
- 
- Unifications: 8
--Conjuncts:    21
--Disjuncts:    12
-+Conjuncts:    15
-+Disjuncts:    0
-+ResolveDep:   3
-+
-+NumCloseIDs: 1
--- out/run/stats/totals --
-Leaks:  0
-Freed:  12
-Reused: 5
-Allocs: 7
-Retain: 0
-
-Unifications: 8
-Conjuncts:    21
-Disjuncts:    12

@@ -12,7 +12,7 @@ overExpExpr: 9e200000 + 1
 hugeExp:     1e2147483648
 // The exponent of the last digit is also limited, as arithmetic fails beyond it.
 fracUnderExp: 1.5e-100000
--- out/evalalpha --
+-- out/eval --
 overExp: error converting number to decimal: exponent out of range in number "1e100001":
     ./in.cue:6:14
 underExp: error converting number to decimal: exponent out of range in number "1e-100020":

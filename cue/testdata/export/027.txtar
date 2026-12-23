@@ -21,7 +21,7 @@ Retain: 0
 Unifications: 3
 Conjuncts:    6
 Disjuncts:    2
--- out/evalalpha --
+-- out/eval --
 (struct){
   #Foo: (#struct){
     #Bar: (string){ string }

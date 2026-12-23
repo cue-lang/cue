@@ -53,7 +53,7 @@ v2 error paths are more verbose than v3:
   v2: cycles.a.let[].c.c, v3: cycles.a.let[].c
   v2: cycles.b.let[].c.c, v3: cycles.b.let[].c
   v2: cycles.issue1042.#Add16.let[].for[].c.for[].for[].c, v3: cycles.issue1042.#Add16.let[].for[].c
--- out/evalalpha --
+-- out/eval --
 cycles.a.let[].c: cyclic references in let clause or alias:
     ./in.cue:5:15
 cycles.b.let[].c: cyclic references in let clause or alias:

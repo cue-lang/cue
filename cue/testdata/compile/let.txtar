@@ -71,6 +71,6 @@ issue4051: reduced: {
 	let N = x
 	x: "s"
 }
--- out/evalalpha --
+-- out/eval --
 b.let[]: cyclic references in let clause or alias:
     ./in.cue:10:10

@@ -75,7 +75,9 @@ sub: {
 // foobar also defines bar.
 package foobar
 -- out.txt --
--- out/doc-v3 --
+-- diff/out/explanation --
+Reordering.
+-- out/doc --
 []
 - foobar also defines bar.
 
@@ -134,95 +136,6 @@ package foobar
 [#X]
 - X ends with a doc comment after a dropped line comment.
 
--- diff/-out/doc-v3<==>+out/doc --
-diff old new
---- old
-+++ new
-@@ -1,6 +1,10 @@
- []
-+- foobar also defines bar.
-+
- - foobar defines at least foo.
- 
-+- line comment
-+
- [Foo]
- - A Foo fooses stuff.
- 
-@@ -37,10 +41,10 @@
- 
- [baz]
- [baz field1]
--- comment from bar on field 1
--
- - comment from baz on field 1
- 
-+- comment from bar on field 1
-+
- [baz field2]
- - comment from bar on field 2
- 
-@@ -49,3 +53,6 @@
- - comment inside of if comprehension
- 
- [sub innerField]
-+[#X]
-+- X ends with a doc comment after a dropped line comment.
-+
--- diff/out/explanation --
-Reordering.
--- out/doc --
-[]
-- foobar defines at least foo.
-
-[Foo]
-- A Foo fooses stuff.
-
-[Foo field1]
-- field1 is an int.
-
-[Foo field2]
-[Foo dup3]
-- duplicate field comment
-
-[foos]
-- foos are instances of Foo.
-
-[foos MyFoo]
-- My first little foo.
-
-[foos MyFoo field1]
-- local field comment.
-
-- field1 is an int.
-
-[foos MyFoo field2]
-- other field comment.
-
-[foos MyFoo dup3]
-- duplicate field comment
-
-[bar]
-[bar field1]
-- comment from bar on field 1
-
-[bar field2]
-- comment from bar on field 2
-
-[baz]
-[baz field1]
-- comment from bar on field 1
-
-- comment from baz on field 1
-
-[baz field2]
-- comment from bar on field 2
-
-[sub]
-[sub field1]
-- comment inside of if comprehension
-
-[sub innerField]
 -- out/definition --
 // foobar also defines bar.
 //
@@ -290,566 +203,12 @@ sub: {
 #X: {
 	[string]: int // end
 }
--- out/value-v3 --
-== Simplified
-{
-
-	// A Foo fooses stuff.
-	Foo: {
-		// field1 is an int.
-		field1: int
-		field2: int
-
-		// duplicate field comment
-		dup3: int
-	}
-
-	// foos are instances of Foo.
-	foos: {
-
-		// My first little foo.
-		MyFoo: {
-			// local field comment.
-			//
-			// field1 is an int.
-			field1: 0
-
-			// other field comment.
-			field2: 1
-
-			// duplicate field comment
-			dup3: int
-		}
-	}
-	bar: {
-		// comment from bar on field 1
-		field1: int
-		// comment from bar on field 2
-		field2: int
-	}
-	baz: {
-		// comment from baz on field 1
-		//
-		// comment from bar on field 1
-		field1: int
-		// comment from bar on field 2
-		field2: int
-	}
-	sub: {
-		// comment inside of if comprehension
-		field1:     int
-		innerField: 1
-	}
-}
-== Raw
-{
-
-	// A Foo fooses stuff.
-	Foo: {
-		// field1 is an int.
-		field1: int
-		field2: int
-
-		// duplicate field comment
-		dup3: int
-	}
-
-	// foos are instances of Foo.
-	foos: {
-
-		// My first little foo.
-		MyFoo: {
-			// local field comment.
-			//
-			// field1 is an int.
-			field1: 0
-
-			// other field comment.
-			field2: 1
-
-			// duplicate field comment
-			dup3: int
-		}
-	}
-	bar: {
-		// comment from bar on field 1
-		field1: int
-		// comment from bar on field 2
-		field2: int
-	}
-	baz: {
-		// comment from baz on field 1
-		//
-		// comment from bar on field 1
-		field1: int
-		// comment from bar on field 2
-		field2: int
-	}
-	sub: {
-		// comment inside of if comprehension
-		field1:     int
-		innerField: 1
-	}
-
-	// X ends with a doc comment after a dropped line comment.
-	#X: {}
-}
-== Final
-{
-	Foo: {
-		field1: int
-		field2: int
-		dup3:   int
-	}
-	foos: MyFoo: {
-		field1: 0
-		field2: 1
-		dup3:   int
-	}
-	bar: {
-		field1: int
-		field2: int
-	}
-	baz: {
-		field1: int
-		field2: int
-	}
-	sub: {
-		field1:     int
-		innerField: 1
-	}
-}
-== All
-{
-
-	// A Foo fooses stuff.
-	Foo: {
-		// field1 is an int.
-		field1: int
-		field2: int
-
-		// duplicate field comment
-		dup3: int
-	}
-
-	// foos are instances of Foo.
-	foos: {
-
-		// My first little foo.
-		MyFoo: {
-			// local field comment.
-			//
-			// field1 is an int.
-			field1: 0
-
-			// other field comment.
-			field2: 1
-
-			// duplicate field comment
-			dup3: int
-		}
-	}
-	bar: {
-		// comment from bar on field 1
-		field1: int
-		// comment from bar on field 2
-		field2: int
-	}
-	baz: {
-		// comment from baz on field 1
-		//
-		// comment from bar on field 1
-		field1: int
-		// comment from bar on field 2
-		field2: int
-	}
-	sub: {
-		// comment inside of if comprehension
-		field1:     int
-		innerField: 1
-	}
-
-	// X ends with a doc comment after a dropped line comment.
-	#X: {}
-}
-== Eval
-{
-	Foo: {
-		field1: int
-		field2: int
-		dup3:   int
-	}
-	foos: MyFoo: {
-		field1: 0
-		field2: 1
-		dup3:   int
-	}
-	bar: {
-		field1: int
-		field2: int
-	}
-	baz: {
-		field1: int
-		field2: int
-	}
-	sub: {
-		field1:     int
-		innerField: 1
-	}
-	#X: {}
-}
--- diff/-out/value-v3<==>+out/value --
-diff old new
---- old
-+++ new
-@@ -1,41 +1,43 @@
- == Simplified
- {
--	// A Foo fooses stuff.
--	Foo: {
--		// field1 is an int.
--		field1: int
--		field2: int
--
--		// duplicate field comment
--		dup3: int
--	}
--
--	// foos are instances of Foo.
--	foos: {
--		// My first little foo.
--		MyFoo: {
--			// local field comment.
--
--			// field1 is an int.
--			field1: 0
--
--			// other field comment.
--			field2: 1
--
--			// duplicate field comment
--			dup3: int
--		}
--	}
--	bar: {
--		// comment from bar on field 1
--		field1: int
--		// comment from bar on field 2
--		field2: int
--	}
--	baz: {
--		// comment from bar on field 1
--
--		// comment from baz on field 1
-+
-+	// A Foo fooses stuff.
-+	Foo: {
-+		// field1 is an int.
-+		field1: int
-+		field2: int
-+
-+		// duplicate field comment
-+		dup3: int
-+	}
-+
-+	// foos are instances of Foo.
-+	foos: {
-+
-+		// My first little foo.
-+		MyFoo: {
-+			// local field comment.
-+			//
-+			// field1 is an int.
-+			field1: 0
-+
-+			// other field comment.
-+			field2: 1
-+
-+			// duplicate field comment
-+			dup3: int
-+		}
-+	}
-+	bar: {
-+		// comment from bar on field 1
-+		field1: int
-+		// comment from bar on field 2
-+		field2: int
-+	}
-+	baz: {
-+		// comment from baz on field 1
-+		//
-+		// comment from bar on field 1
- 		field1: int
- 		// comment from bar on field 2
- 		field2: int
-@@ -48,51 +50,56 @@
- }
- == Raw
- {
--	// A Foo fooses stuff.
--	Foo: {
--		// field1 is an int.
--		field1: int
--		field2: int
--
--		// duplicate field comment
--		dup3: int
--	}
--
--	// foos are instances of Foo.
--	foos: {
--		// My first little foo.
--		MyFoo: {
--			// local field comment.
--
--			// field1 is an int.
--			field1: 0
--
--			// other field comment.
--			field2: 1
--
--			// duplicate field comment
--			dup3: int
--		}
--	}
--	bar: {
--		// comment from bar on field 1
--		field1: int
--		// comment from bar on field 2
--		field2: int
--	}
--	baz: {
--		// comment from bar on field 1
--
--		// comment from baz on field 1
--		field1: int
--		// comment from bar on field 2
--		field2: int
--	}
--	sub: {
--		// comment inside of if comprehension
--		field1:     int
--		innerField: 1
--	}
-+
-+	// A Foo fooses stuff.
-+	Foo: {
-+		// field1 is an int.
-+		field1: int
-+		field2: int
-+
-+		// duplicate field comment
-+		dup3: int
-+	}
-+
-+	// foos are instances of Foo.
-+	foos: {
-+
-+		// My first little foo.
-+		MyFoo: {
-+			// local field comment.
-+			//
-+			// field1 is an int.
-+			field1: 0
-+
-+			// other field comment.
-+			field2: 1
-+
-+			// duplicate field comment
-+			dup3: int
-+		}
-+	}
-+	bar: {
-+		// comment from bar on field 1
-+		field1: int
-+		// comment from bar on field 2
-+		field2: int
-+	}
-+	baz: {
-+		// comment from baz on field 1
-+		//
-+		// comment from bar on field 1
-+		field1: int
-+		// comment from bar on field 2
-+		field2: int
-+	}
-+	sub: {
-+		// comment inside of if comprehension
-+		field1:     int
-+		innerField: 1
-+	}
-+
-+	// X ends with a doc comment after a dropped line comment.
-+	#X: {}
- }
- == Final
- {
-@@ -101,12 +108,10 @@
- 		field2: int
- 		dup3:   int
- 	}
--	foos: {
--		MyFoo: {
--			field1: 0
--			field2: 1
--			dup3:   int
--		}
-+	foos: MyFoo: {
-+		field1: 0
-+		field2: 1
-+		dup3:   int
- 	}
- 	bar: {
- 		field1: int
-@@ -123,51 +128,56 @@
- }
- == All
- {
--	// A Foo fooses stuff.
--	Foo: {
--		// field1 is an int.
--		field1: int
--		field2: int
--
--		// duplicate field comment
--		dup3: int
--	}
--
--	// foos are instances of Foo.
--	foos: {
--		// My first little foo.
--		MyFoo: {
--			// local field comment.
--
--			// field1 is an int.
--			field1: 0
--
--			// other field comment.
--			field2: 1
--
--			// duplicate field comment
--			dup3: int
--		}
--	}
--	bar: {
--		// comment from bar on field 1
--		field1: int
--		// comment from bar on field 2
--		field2: int
--	}
--	baz: {
--		// comment from bar on field 1
--
--		// comment from baz on field 1
--		field1: int
--		// comment from bar on field 2
--		field2: int
--	}
--	sub: {
--		// comment inside of if comprehension
--		field1:     int
--		innerField: 1
--	}
-+
-+	// A Foo fooses stuff.
-+	Foo: {
-+		// field1 is an int.
-+		field1: int
-+		field2: int
-+
-+		// duplicate field comment
-+		dup3: int
-+	}
-+
-+	// foos are instances of Foo.
-+	foos: {
-+
-+		// My first little foo.
-+		MyFoo: {
-+			// local field comment.
-+			//
-+			// field1 is an int.
-+			field1: 0
-+
-+			// other field comment.
-+			field2: 1
-+
-+			// duplicate field comment
-+			dup3: int
-+		}
-+	}
-+	bar: {
-+		// comment from bar on field 1
-+		field1: int
-+		// comment from bar on field 2
-+		field2: int
-+	}
-+	baz: {
-+		// comment from baz on field 1
-+		//
-+		// comment from bar on field 1
-+		field1: int
-+		// comment from bar on field 2
-+		field2: int
-+	}
-+	sub: {
-+		// comment inside of if comprehension
-+		field1:     int
-+		innerField: 1
-+	}
-+
-+	// X ends with a doc comment after a dropped line comment.
-+	#X: {}
- }
- == Eval
- {
-@@ -176,23 +186,22 @@
- 		field2: int
- 		dup3:   int
- 	}
--	foos: {
--		MyFoo: {
--			field1: 0
--			field2: 1
--			dup3:   int
--		}
--	}
--	bar: {
--		field1: int
--		field2: int
--	}
--	baz: {
--		field1: int
--		field2: int
--	}
--	sub: {
--		field1:     int
--		innerField: 1
--	}
-+	foos: MyFoo: {
-+		field1: 0
-+		field2: 1
-+		dup3:   int
-+	}
-+	bar: {
-+		field1: int
-+		field2: int
-+	}
-+	baz: {
-+		field1: int
-+		field2: int
-+	}
-+	sub: {
-+		field1:     int
-+		innerField: 1
-+	}
-+	#X: {}
- }
 -- diff/value/explanation --
 Reordering.
 -- out/value --
 == Simplified
 {
+
 	// A Foo fooses stuff.
 	Foo: {
 		// field1 is an int.
@@ -862,10 +221,11 @@ Reordering.
 
 	// foos are instances of Foo.
 	foos: {
+
 		// My first little foo.
 		MyFoo: {
 			// local field comment.
-
+			//
 			// field1 is an int.
 			field1: 0
 
@@ -883,9 +243,9 @@ Reordering.
 		field2: int
 	}
 	baz: {
-		// comment from bar on field 1
-
 		// comment from baz on field 1
+		//
+		// comment from bar on field 1
 		field1: int
 		// comment from bar on field 2
 		field2: int
@@ -898,6 +258,7 @@ Reordering.
 }
 == Raw
 {
+
 	// A Foo fooses stuff.
 	Foo: {
 		// field1 is an int.
@@ -910,10 +271,11 @@ Reordering.
 
 	// foos are instances of Foo.
 	foos: {
+
 		// My first little foo.
 		MyFoo: {
 			// local field comment.
-
+			//
 			// field1 is an int.
 			field1: 0
 
@@ -931,9 +293,9 @@ Reordering.
 		field2: int
 	}
 	baz: {
-		// comment from bar on field 1
-
 		// comment from baz on field 1
+		//
+		// comment from bar on field 1
 		field1: int
 		// comment from bar on field 2
 		field2: int
@@ -943,6 +305,9 @@ Reordering.
 		field1:     int
 		innerField: 1
 	}
+
+	// X ends with a doc comment after a dropped line comment.
+	#X: {}
 }
 == Final
 {
@@ -951,12 +316,10 @@ Reordering.
 		field2: int
 		dup3:   int
 	}
-	foos: {
-		MyFoo: {
-			field1: 0
-			field2: 1
-			dup3:   int
-		}
+	foos: MyFoo: {
+		field1: 0
+		field2: 1
+		dup3:   int
 	}
 	bar: {
 		field1: int
@@ -973,6 +336,7 @@ Reordering.
 }
 == All
 {
+
 	// A Foo fooses stuff.
 	Foo: {
 		// field1 is an int.
@@ -985,10 +349,11 @@ Reordering.
 
 	// foos are instances of Foo.
 	foos: {
+
 		// My first little foo.
 		MyFoo: {
 			// local field comment.
-
+			//
 			// field1 is an int.
 			field1: 0
 
@@ -1006,9 +371,9 @@ Reordering.
 		field2: int
 	}
 	baz: {
-		// comment from bar on field 1
-
 		// comment from baz on field 1
+		//
+		// comment from bar on field 1
 		field1: int
 		// comment from bar on field 2
 		field2: int
@@ -1018,6 +383,9 @@ Reordering.
 		field1:     int
 		innerField: 1
 	}
+
+	// X ends with a doc comment after a dropped line comment.
+	#X: {}
 }
 == Eval
 {
@@ -1026,12 +394,10 @@ Reordering.
 		field2: int
 		dup3:   int
 	}
-	foos: {
-		MyFoo: {
-			field1: 0
-			field2: 1
-			dup3:   int
-		}
+	foos: MyFoo: {
+		field1: 0
+		field2: 1
+		dup3:   int
 	}
 	bar: {
 		field1: int
@@ -1045,4 +411,5 @@ Reordering.
 		field1:     int
 		innerField: 1
 	}
+	#X: {}
 }

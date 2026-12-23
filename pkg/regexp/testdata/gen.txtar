@@ -36,7 +36,7 @@ t22: regexp.Match(#"f\w\w"#, "bar")
 // Invalid patterns report the error from compiling them.
 t23: regexp.Find("invalid)", "afoot")
 t24: regexp.Match("invalid)", "afoot")
--- out/regexp-v3 --
+-- out/regexp --
 Errors:
 t13: invalid value "invalid)" (does not satisfy regexp.Valid): error parsing regexp: unexpected ): `invalid)`:
     ./in.cue:15:6

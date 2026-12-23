@@ -76,7 +76,7 @@ unifyHolderExtra: {
 	data: {t08: {d: {x: 1, extra: true}}}
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: {
@@ -153,22 +153,18 @@ unifyHolderExtra: {
 		t08: $ref: "#/$defs/_unifyHolder"
 	}
 }
--- out/generate-v3/spreadValid --
--- out/generate-v3/spreadExtra --
+-- out/generate/spreadExtra --
 spreadExtra.data.t01.extra: field not allowed:
     ./datatest/testdata.cue:6:33
--- out/generate-v3/innerValid --
--- out/generate-v3/innerExtra --
+-- out/generate/innerExtra --
 innerExtra.data.t02.extra: field not allowed:
     ./datatest/testdata.cue:13:21
--- out/generate-v3/mixedValid --
--- out/generate-v3/mixedChildExtra --
+-- out/generate/mixedChildExtra --
 mixedChildExtra.data.t03.child.extra: field not allowed:
     ./datatest/testdata.cue:20:35
--- out/generate-v3/embedHolderExtra --
+-- out/generate/embedHolderExtra --
 embedHolderExtra.data.t07.d.extra: field not allowed:
     ./datatest/testdata.cue:27:25
--- out/generate-v3/spreadSharedExtra --
--- out/generate-v3/unifyHolderExtra --
+-- out/generate/unifyHolderExtra --
 unifyHolderExtra.data.t08.d.extra: field not allowed:
     ./datatest/testdata.cue:31:25

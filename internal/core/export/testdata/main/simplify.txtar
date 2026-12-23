@@ -39,7 +39,7 @@ additional: {
 [additional confs]
 -- diff/value/explanation --
 Benign change in error message.
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	x: y: int64
@@ -85,130 +85,6 @@ Benign change in error message.
 == Eval
 {
 	x: y: int & >=-9223372036854775808 & <=9223372036854775807
-	s: strings.MinRunes(4) & strings.MaxRunes(7)
-	additional: {
-		env: _
-		confs: {
-			if env {}
-		}
-	}
-}
--- diff/-out/value-v3<==>+out/value --
-diff old new
---- old
-+++ new
-@@ -1,8 +1,6 @@
- == Simplified
- {
--	x: {
--		y: int64
--	}
-+	x: y: int64
- 	s: strings.MinRunes(4) & strings.MaxRunes(7)
- 	additional: {
- 		env: _
-@@ -13,9 +11,7 @@
- }
- == Raw
- {
--	x: {
--		y: int & >=-9223372036854775808 & <=9223372036854775807
--	}
-+	x: y: int & >=-9223372036854775808 & <=9223372036854775807
- 	s: strings.MinRunes(4) & strings.MaxRunes(7)
- 	additional: {
- 		env: _
-@@ -26,20 +22,16 @@
- }
- == Final
- {
--	x: {
--		y: int64
--	}
-+	x: y: int64
- 	s: strings.MinRunes(4) & strings.MaxRunes(7)
- 	additional: {
- 		env:   _
--		confs: _|_ // incomplete bool: _
-+		confs: _|_ // additional.confs: incomplete bool: _
- 	}
- }
- == All
- {
--	x: {
--		y: int64
--	}
-+	x: y: int64
- 	s: strings.MinRunes(4) & strings.MaxRunes(7)
- 	additional: {
- 		env: _
-@@ -50,9 +42,7 @@
- }
- == Eval
- {
--	x: {
--		y: int & >=-9223372036854775808 & <=9223372036854775807
--	}
-+	x: y: int & >=-9223372036854775808 & <=9223372036854775807
- 	s: strings.MinRunes(4) & strings.MaxRunes(7)
- 	additional: {
- 		env: _
--- out/value --
-== Simplified
-{
-	x: {
-		y: int64
-	}
-	s: strings.MinRunes(4) & strings.MaxRunes(7)
-	additional: {
-		env: _
-		confs: {
-			if env {}
-		}
-	}
-}
-== Raw
-{
-	x: {
-		y: int & >=-9223372036854775808 & <=9223372036854775807
-	}
-	s: strings.MinRunes(4) & strings.MaxRunes(7)
-	additional: {
-		env: _
-		confs: {
-			if env {}
-		}
-	}
-}
-== Final
-{
-	x: {
-		y: int64
-	}
-	s: strings.MinRunes(4) & strings.MaxRunes(7)
-	additional: {
-		env:   _
-		confs: _|_ // incomplete bool: _
-	}
-}
-== All
-{
-	x: {
-		y: int64
-	}
-	s: strings.MinRunes(4) & strings.MaxRunes(7)
-	additional: {
-		env: _
-		confs: {
-			if env {}
-		}
-	}
-}
-== Eval
-{
-	x: {
-		y: int & >=-9223372036854775808 & <=9223372036854775807
-	}
 	s: strings.MinRunes(4) & strings.MaxRunes(7)
 	additional: {
 		env: _

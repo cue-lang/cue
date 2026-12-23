@@ -34,7 +34,7 @@ tryOutsideClause: {
 	a: b?: c: 1
 	check: exists(a.b?.c)
 }
--- out/evalalpha --
+-- out/eval --
 existsOptionalMarker.check: optional marker (?) requires the try experiment (language version v0.16.0 or later):
     ./in.cue:6:16
 existsNOptionalMarker: optional marker (?) requires the try experiment (language version v0.16.0 or later):

@@ -13,14 +13,14 @@ b: {
 	@foo(baz)
 }
 c: a | b
--- out/doc-v3 --
+-- out/doc --
 []
 [a]
 [a r]
 [b]
 [b r]
 [c]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	a: r: 1
@@ -79,17 +79,7 @@ c: a | b
 				r: 2
 			}
 }
--- out/definition-v3 --
-a: {
-	@foo(bar)
-	r: 1
-}
-b: {
-	@foo(baz)
-	r: 2
-}
-c: a | b
--- out/definition-v3-noshare --
+-- out/definition --
 a: {
 	@foo(bar)
 	r: 1

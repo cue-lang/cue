@@ -11,7 +11,7 @@ spread: {
 	i: __closeAll({e..., q: 4})
 	j: __reclose({close({r: 5})..., s: 6})
 }
--- out/doc-v3 --
+-- out/doc --
 []
 [spread]
 [spread a]
@@ -30,7 +30,7 @@ spread: {
 [spread j]
 [spread j r]
 [spread j s]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	spread: {
@@ -136,26 +136,7 @@ spread: {
 		}
 	}
 }
--- out/definition-v3 --
-spread: {
-	a: 1
-	b: a...
-	c: a...
-	d: close({})...
-	e: n: 2
-	f: e.n...
-	g: [e][0]...
-	h: (e | *close({m: 3}))...
-	i: __closeAll({
-		e...
-		q: 4
-	})
-	j: __reclose({
-		close({r: 5})...
-		s: 6
-	})
-}
--- out/definition-v3-noshare --
+-- out/definition --
 spread: {
 	a: 1
 	b: a...

@@ -7,19 +7,19 @@ remove: {
 a: {
 	dep: [for v in remove {v...}]
 }
--- out/dependencies-v3/field --
+-- out/dependencies/field --
 line  reference    path of resulting vertex
--- out/dependencies-v3/stats/field --
+-- out/dependencies/stats/field --
 // COUNT: 0
--- out/dependencies-v3/all --
+-- out/dependencies/all --
 line  reference    path of resulting vertex
 6:    remove    => remove
--- out/dependencies-v3/stats/all --
+-- out/dependencies/stats/all --
 // COUNT: 2
--- out/dependencies-v3/dynamic --
+-- out/dependencies/dynamic --
 line  reference    path of resulting vertex
 6:    remove    => remove
 6:    v         => remove.a
 6:    v         => remove.c
--- out/dependencies-v3/stats/dynamic --
+-- out/dependencies/stats/dynamic --
 // COUNT: 6

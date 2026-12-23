@@ -7,11 +7,7 @@ _base: y: string
 out: _base & {
 	p: out.y
 }
--- out/self-v3/default --
-{y: string} & {p: ROOT.y}
-
-let ROOT = self
--- out/self-v3-noshare/default --
+-- out/self/default --
 {y: string} & {p: ROOT.y}
 
 let ROOT = self

@@ -10,13 +10,13 @@ fail: {
 	data: errorField: "foo"
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
 	properties: errorField: oneOf: [{type: "integer"}, false]
 }
--- out/generate-v3/fail --
+-- out/generate/fail --
 fail.data.errorField: conflicting values "foo" and int (mismatched types string and int):
     ./datatest/tests.cue:5:20
     1:113
@@ -24,4 +24,3 @@ fail.data.errorField: disallowed
 fail.data.errorField: invalid value "foo" (does not satisfy matchN): 0 matched, expected 1:
     1:103
     ./datatest/tests.cue:5:20
--- out/generate-v3/ok --

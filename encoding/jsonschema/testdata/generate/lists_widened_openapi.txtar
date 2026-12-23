@@ -66,7 +66,7 @@ badConstrainedRest: {
 	data: constrainedRest: [true]
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	type: "object"
 	properties: {
@@ -101,11 +101,11 @@ badConstrainedRest: {
 		}
 	}
 }
--- out/generate-v3/badBounded --
+-- out/generate/badBounded --
 badBounded.data.bounded.0: conflicting values "s" and int (mismatched types string and int):
     ./datatest/tests.cue:24:18
     1:67
--- out/generate-v3/badClosed --
+-- out/generate/badClosed --
 badClosed.data.closed.0: conflicting values true and int (mismatched types bool and int):
     ./datatest/tests.cue:19:17
     1:143
@@ -114,7 +114,7 @@ badClosed.data.closed.0: conflicting values true and string (mismatched types bo
 badClosed.data.closed.0: invalid value true (does not satisfy matchN): 0 matched, expected >=1:
     1:133
     ./datatest/tests.cue:19:17
--- out/generate-v3/badConstrainedRest --
+-- out/generate/badConstrainedRest --
 badConstrainedRest.data.constrainedRest.0: conflicting values true and int (mismatched types bool and int):
     ./datatest/tests.cue:29:26
     1:279
@@ -123,6 +123,3 @@ badConstrainedRest.data.constrainedRest.0: conflicting values true and string (m
 badConstrainedRest.data.constrainedRest.0: invalid value true (does not satisfy matchN): 0 matched, expected >=1:
     1:251
     ./datatest/tests.cue:29:26
--- out/generate-v3/ok --
--- out/generate-v3/open --
--- out/generate-v3/openPattern --

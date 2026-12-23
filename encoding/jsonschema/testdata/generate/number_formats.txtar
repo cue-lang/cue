@@ -13,7 +13,7 @@ i32opt?: int32 | null
 i32min?: int32 & >=0
 f32int?: float32 & int
 f64int?: float64 & int
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	type: "object"
 	properties: {

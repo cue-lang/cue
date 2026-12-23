@@ -48,7 +48,7 @@ errScore: {
 	data: score: 0
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "http://json-schema.org/draft-07/schema#"
 	definitions: {
@@ -84,16 +84,16 @@ errScore: {
 		}]
 	}
 }
--- out/generate-v3/errAgeTooBig --
+-- out/generate/errAgeTooBig --
 errAgeTooBig.data.foo.age: invalid value 200 (out of bound <150):
     1:159
     ./datatest/tests.cue:14:18
--- out/generate-v3/errKind --
+-- out/generate/errKind --
 errKind.data.foo.kind: conflicting values "widget" and "other":
     ./datatest/tests.cue:10:19
     1:212
     1:419
--- out/generate-v3/errPairOrder --
+-- out/generate/errPairOrder --
 errPairOrder.data.foo.pair.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:18:20
     1:419
@@ -101,9 +101,7 @@ errPairOrder.data.foo.pair.1: conflicting values "a" and int (mismatched types s
     ./datatest/tests.cue:18:23
     1:306
     1:419
--- out/generate-v3/ok1 --
--- out/generate-v3/errScore --
+-- out/generate/errScore --
 errScore.data.score: invalid value 0 (out of bound >0):
     1:456
     ./datatest/tests.cue:23:15
--- out/generate-v3/okScore --

@@ -39,9 +39,9 @@ line  reference    path of resulting vertex
 3:    value     => **non-rooted**
 9:    key       => **non-rooted**
 10:   value     => **non-rooted**
--- out/dependencies-v3/stats/field --
+-- out/dependencies/stats/field --
 // COUNT: 0
--- out/dependencies-v3/stats/all --
+-- out/dependencies/stats/all --
 // COUNT: 8
--- out/dependencies-v3/stats/dynamic --
+-- out/dependencies/stats/dynamic --
 // COUNT: 16

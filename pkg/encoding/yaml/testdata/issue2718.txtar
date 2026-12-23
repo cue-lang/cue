@@ -8,7 +8,7 @@
 import "encoding/yaml"
 
 out: yaml.Marshal({a: 1 & 2, b: 3 & 4})
--- out/yaml-v3 --
+-- out/yaml --
 Errors:
 out: error in call to encoding/yaml.Marshal: conflicting values 2 and 1:
     ./in.cue:3:6

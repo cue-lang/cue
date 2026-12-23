@@ -92,7 +92,7 @@ errorPatternKey: {
 	data: keys: "a\nb": "x"
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -186,27 +186,26 @@ errorPatternKey: {
 		}
 	}
 }
--- out/generate-v3/errorDot --
+-- out/generate/errorDot --
 errorDot.data.dot: invalid value "a\nb" (out of bound =~"^[^\\n]+$"):
     1:432
     ./datatest/tests.cue:29:13
--- out/generate-v3/errorDotAll --
+-- out/generate/errorDotAll --
 errorDotAll.data.dotAll: invalid value "a\n\nb" (out of bound =~"^a[\\s\\S]b$"):
     1:481
     ./datatest/tests.cue:41:16
--- out/generate-v3/errorNotDot --
+-- out/generate/errorNotDot --
 errorNotDot.data.notDot: invalid value "a\rb" (does not satisfy matchN): 1 matched, expected 0:
     1:897
     ./datatest/tests.cue:33:16
--- out/generate-v3/errorPatternKey --
+-- out/generate/errorPatternKey --
 errorPatternKey.data.keys."a\nb": field not allowed:
     ./datatest/tests.cue:49:14
--- out/generate-v3/errorPerlSpace --
+-- out/generate/errorPerlSpace --
 errorPerlSpace.data.perlSpace: invalid value "\v" (out of bound =~"^[\\x09\\x0A\\x0C\\x0D ]+$"):
     1:986
     ./datatest/tests.cue:37:19
--- out/generate-v3/errorQuoted --
+-- out/generate/errorQuoted --
 errorQuoted.data.quoted: invalid value "axb" (out of bound =~"^a\\.b$"):
     1:1145
     ./datatest/tests.cue:45:16
--- out/generate-v3/ok --

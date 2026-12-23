@@ -43,7 +43,6 @@ indir7: [for i in list.Range(1,20,4) {
 	#padding: {in: <10, out: "0\(in)"} | {in: >=10, out: "\(in)"}
 	str: (#padding & {in: n}).out
 }
--- out/run/errors --
 -- out/run/t0 --
 graph TD
   t0("root.test [Ready]")
@@ -58,64 +57,7 @@ graph TD
 	stdout: "foo"
 	text:   "5"
 }
--- out/run-v3/t1/stats --
-Leaks:  2
-Freed:  821
-Reused: 774
-Allocs: 49
-Retain: 0
-
-Unifications: 521
-Conjuncts:    1607
-Disjuncts:    174
-ResolveDep:   123
-
-GenerationMismatch: 1
-
-NumCloseIDs: 301
--- diff/-out/run-v3/t1/stats<==>+out/run/t1/stats --
-diff old new
---- old
-+++ new
-@@ -1,11 +1,14 @@
--Leaks:  0
--Freed:  25577
--Reused: 25557
--Allocs: 20
--Retain: 337
--
--Unifications: 18345
--Conjuncts:    76395
--Disjuncts:    25826
--
--NumCloseIDs: 72
-+Leaks:  2
-+Freed:  821
-+Reused: 774
-+Allocs: 49
-+Retain: 0
-+
-+Unifications: 521
-+Conjuncts:    1607
-+Disjuncts:    174
-+ResolveDep:   123
-+
-+GenerationMismatch: 1
-+
-+NumCloseIDs: 301
 -- out/run/t1/stats --
-Leaks:  0
-Freed:  25577
-Reused: 25557
-Allocs: 20
-Retain: 337
-
-Unifications: 18345
-Conjuncts:    76395
-Disjuncts:    25826
-
-NumCloseIDs: 72
--- out/run-v3/stats/totals --
 Leaks:  2
 Freed:  821
 Reused: 774
@@ -130,45 +72,18 @@ ResolveDep:   123
 GenerationMismatch: 1
 
 NumCloseIDs: 301
--- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
-diff old new
---- old
-+++ new
-@@ -1,11 +1,14 @@
--Leaks:  0
--Freed:  25577
--Reused: 25557
--Allocs: 20
--Retain: 337
--
--Unifications: 18345
--Conjuncts:    76395
--Disjuncts:    25826
--
--NumCloseIDs: 72
-+Leaks:  2
-+Freed:  821
-+Reused: 774
-+Allocs: 49
-+Retain: 0
-+
-+Unifications: 521
-+Conjuncts:    1607
-+Disjuncts:    174
-+ResolveDep:   123
-+
-+GenerationMismatch: 1
-+
-+NumCloseIDs: 301
 -- out/run/stats/totals --
-Leaks:  0
-Freed:  25577
-Reused: 25557
-Allocs: 20
-Retain: 337
+Leaks:  2
+Freed:  821
+Reused: 774
+Allocs: 49
+Retain: 0
 
-Unifications: 18345
-Conjuncts:    76395
-Disjuncts:    25826
+Unifications: 521
+Conjuncts:    1607
+Disjuncts:    174
+ResolveDep:   123
 
-NumCloseIDs: 72
+GenerationMismatch: 1
+
+NumCloseIDs: 301

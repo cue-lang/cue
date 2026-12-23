@@ -29,9 +29,9 @@ line  reference    path of resulting vertex
 3:    name      => name
 4:    c         => c
 3:    c         => c
--- out/dependencies-v3/stats/field --
+-- out/dependencies/stats/field --
 // COUNT: 2
--- out/dependencies-v3/stats/all --
+-- out/dependencies/stats/all --
 // COUNT: 8
--- out/dependencies-v3/stats/dynamic --
+-- out/dependencies/stats/dynamic --
 // COUNT: 12

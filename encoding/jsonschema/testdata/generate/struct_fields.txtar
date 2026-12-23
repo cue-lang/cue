@@ -7,7 +7,7 @@ import "struct"
 
 bounded?: struct.MinFields(1) & struct.MaxFields(3)
 atLeast?: {[string]: string} & struct.MinFields(1)
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"

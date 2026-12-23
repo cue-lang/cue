@@ -42,7 +42,7 @@ ok2: data: {
 		z: "world"
 	}
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema:              "https://json-schema.org/draft/2020-12/schema"
 	type:                 "object"
@@ -62,5 +62,3 @@ ok2: data: {
 	}
 	required: ["external", "nested"]
 }
--- out/generate-v3/ok1 --
--- out/generate-v3/ok2 --

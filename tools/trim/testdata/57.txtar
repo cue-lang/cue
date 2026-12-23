@@ -36,13 +36,7 @@ if x == 5 {
 }
 x: 5
 y: "hi"
--- out/trim-v3 --
-== a.cue
-if x == 5 {
-	y: "hi"
-}
-x: 5
--- out/trim-v3-noshare --
+-- out/trim --
 == a.cue
 if x == 5 {
 	y: "hi"

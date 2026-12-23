@@ -10,14 +10,7 @@ d: port: 8080
 for k, v in s {
 	s: "\(k)": d
 }
--- out/trim-v3 --
-== in.cue
-s: x:    _
-d: port: 8080
-for k, v in s {
-	s: "\(k)": d
-}
--- out/trim-v3-noshare --
+-- out/trim --
 == in.cue
 s: x:    _
 d: port: 8080

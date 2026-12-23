@@ -42,7 +42,7 @@ indexEmbeddedDisjunction: embeddings[0]
 validators: [struct.MinFields(1)]
 #D: x: validators[0]
 indexValidator: #D
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: {

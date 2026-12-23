@@ -63,7 +63,7 @@ conjunctionOfDisjunctionsClosedExtra: {
 conjunctionOfDisjunctionsClosedExtra: {
 	data: {t04closed: {h: 1, v: 1}}
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: {
@@ -139,18 +139,12 @@ conjunctionOfDisjunctionsClosedExtra: {
 		}]
 	}
 }
--- out/generate-v3/hiddenValid --
--- out/generate-v3/hiddenExtra --
+-- out/generate/hiddenExtra --
 hiddenExtra.data.t01.extra: field not allowed:
     ./datatest/testdata.cue:6:22
--- out/generate-v3/sharedOpenExtra --
--- out/generate-v3/sharedClosedValid --
--- out/generate-v3/sharedClosedExtra --
+-- out/generate/sharedClosedExtra --
 sharedClosedExtra.data.t02closed.extra: field not allowed:
     ./datatest/testdata.cue:16:28
--- out/generate-v3/conjunctionClosedExtra --
+-- out/generate/conjunctionClosedExtra --
 conjunctionClosedExtra.data.t03closed.extra: field not allowed:
     ./datatest/testdata.cue:23:33
--- out/generate-v3/conjunctionOpenExtra --
--- out/generate-v3/conjunctionOfDisjunctionsClosedExtra --
--- out/generate-v3/conjunctionOfDisjunctionsOpenExtra --

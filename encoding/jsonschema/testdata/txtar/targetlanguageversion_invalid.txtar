@@ -2,9 +2,6 @@
 #targetLanguageVersion: 0.18.0
 -- schema.json --
 {"const": 1}
--- out/decode-v3/extract --
-ERROR:
-invalid Config.TargetLanguageVersion value "0.18.0": not a semantic version
--- out/decode-v3-noshare/extract --
+-- out/decode/extract --
 ERROR:
 invalid Config.TargetLanguageVersion value "0.18.0": not a semantic version

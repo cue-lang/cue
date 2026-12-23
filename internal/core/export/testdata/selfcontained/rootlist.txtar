@@ -3,11 +3,7 @@
 
 -- in.cue --
 out: [1, {a: out[0]}]
--- out/self-v3/default --
-[1, {a: ROOT[0]}]
-
-let ROOT = self
--- out/self-v3-noshare/default --
+-- out/self/default --
 [1, {a: ROOT[0]}]
 
 let ROOT = self

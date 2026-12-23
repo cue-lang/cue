@@ -10,7 +10,7 @@ c?: #D
 
 #r: string
 d?: =~#r
--- out/generate-v3/error --
+-- out/generate/error --
 a: error parsing regexp: missing closing ): `(`:
     ./test.cue:3:7
 #D.b: error parsing regexp: missing closing ]: `[`:

@@ -42,7 +42,7 @@ t10: reflect.Field(s, "broken")
 
 // A non-struct subject is an error.
 t11: reflect.Field("no", "a")
--- out/reflect-v3 --
+-- out/reflect --
 Errors:
 t8: error in call to reflect.Field: field not allowed:
     ./in.cue:33:5

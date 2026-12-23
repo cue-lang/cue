@@ -7,7 +7,7 @@ package test
 package test
 
 x?: #A
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: A: {

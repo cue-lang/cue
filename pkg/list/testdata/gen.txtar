@@ -82,7 +82,7 @@ t63: list.Avg([30000000000000000000000000000000010.5, 0.5])
 // which happens to be whole must come back as it went in.
 t64: list.Min([2.00, 3])
 t65: list.Max([2.00, 1])
--- out/list-v3 --
+-- out/list --
 Errors:
 t2: error in call to list.Avg: empty list:
     ./in.cue:4:6

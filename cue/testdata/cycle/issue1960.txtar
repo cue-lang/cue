@@ -73,6 +73,6 @@ t3: {
 		"hello": n: "blah"
 	}
 }
--- out/evalalpha --
+-- out/eval --
 t2.z.hello: unreferenced alias or let clause q:
     ./issue1960.cue:18:3

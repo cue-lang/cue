@@ -20,43 +20,7 @@ paths: {}
 	a: *100 | int64
 	b: int64
 }
--- out/TestGenerateOpenAPI-v3/out.json --
-{
-   "openapi": "3.0.0",
-   "info": {
-      "title": "t",
-      "version": "1"
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "a": {
-            "type": "string",
-            "maxLength": 1,
-            "minLength": 1
-         },
-         "def": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-               "a": {
-                  "type": "integer",
-                  "maximum": 9223372036854775807,
-                  "minimum": -9223372036854775808
-               },
-               "b": {
-                  "type": "integer",
-                  "format": "int64"
-               }
-            },
-            "required": [
-               "b"
-            ]
-         }
-      }
-   }
-}
--- out/TestGenerateOpenAPI-v3-noshare/out.json --
+-- out/TestGenerateOpenAPI/out.json --
 {
    "openapi": "3.0.0",
    "info": {

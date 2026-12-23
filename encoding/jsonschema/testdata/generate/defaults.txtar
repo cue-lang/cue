@@ -53,7 +53,7 @@ structDefaultBadKind: {
 	data: structDefault: port: "x"
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -80,15 +80,15 @@ structDefaultBadKind: {
 		}
 	}
 }
--- out/generate-v3/boundedNotInt --
+-- out/generate/boundedNotInt --
 boundedNotInt.data.bounded: conflicting values 50.5 and int (mismatched types float and int):
     ./datatest/tests.cue:20:17
     1:100
--- out/generate-v3/boundedTooLarge --
+-- out/generate/boundedTooLarge --
 boundedTooLarge.data.bounded: invalid value 500 (out of bound <=100):
     1:117
     ./datatest/tests.cue:15:17
--- out/generate-v3/disjointBadKind --
+-- out/generate/disjointBadKind --
 disjointBadKind.data.disjoint: conflicting values true and ==20 (mismatched types bool and number):
     ./datatest/tests.cue:30:18
     1:166
@@ -97,13 +97,11 @@ disjointBadKind.data.disjoint: conflicting values true and string (mismatched ty
 disjointBadKind.data.disjoint: invalid value true (does not satisfy matchN): 0 matched, expected >=1:
     1:156
     ./datatest/tests.cue:30:18
--- out/generate-v3/ok --
--- out/generate-v3/okDefault --
--- out/generate-v3/trailingDefaultTooSmall --
+-- out/generate/trailingDefaultTooSmall --
 trailingDefaultTooSmall.data.trailingDefault: invalid value 0 (out of bound >=1):
     1:386
     ./datatest/tests.cue:25:25
--- out/generate-v3/structDefaultBadKind --
+-- out/generate/structDefaultBadKind --
 structDefaultBadKind.data.structDefault.port: conflicting values "x" and int (mismatched types string and int):
     ./datatest/tests.cue:35:29
     1:310

@@ -31,7 +31,7 @@ out: [for x in r {
 	b: list.Drop(x: [1, 2, 3], n: 1)
 	c: strings.SplitN("a,b,c", sep: ",", n: 2)
 }]
--- out/evalalpha --
+-- out/eval --
 (struct){
   r: (#list){
     0: (int){ 0 }

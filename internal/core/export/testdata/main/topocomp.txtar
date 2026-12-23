@@ -10,7 +10,7 @@ view: {
         (k): k
     }
 }
--- out/doc-v3 --
+-- out/doc --
 []
 [out]
 [out top]
@@ -23,7 +23,7 @@ view: {
 [view A2]
 [view B1]
 [view B2]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	out: top: {
@@ -99,21 +99,7 @@ view: {
 		B2: "B2"
 	}
 }
--- out/definition-v3 --
-out: {
-	for x in ["A", "B"] {
-		top: {
-			{"\(x)1": true}
-			{"\(x)2": true}
-		}
-	}
-}
-view: {
-	for k, _ in out.top {
-		(k): k
-	}
-}
--- out/definition-v3-noshare --
+-- out/definition --
 out: {
 	for x in ["A", "B"] {
 		top: {

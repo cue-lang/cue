@@ -10,7 +10,7 @@
 // "__"-prefixed form to avoid binding to the field instead.
 // Issue #3563.
 matchN?: __matchN(1, [string, bool])
--- out/doc-v3 --
+-- out/doc --
 []
 [matchN]
 - When a field has the same name as a predeclared builtin, the
@@ -18,7 +18,7 @@ exported reference to the builtin must be rewritten to its
 "__"-prefixed form to avoid binding to the field instead.
 Issue #3563.
 
--- out/value-v3 --
+-- out/value --
 == Simplified
 {}
 == Raw

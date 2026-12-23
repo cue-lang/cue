@@ -39,7 +39,7 @@ openStructs: {
 		h: y: {x: 1, anything: 1}
 	}
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema:              "https://json-schema.org/draft/2020-12/schema"
 	type:                 "object"
@@ -84,10 +84,9 @@ openStructs: {
 		}
 	}
 }
--- out/generate-v3/errorClosedEmptyStruct --
+-- out/generate/errorClosedEmptyStruct --
 errorClosedEmptyStruct.data.f.x: field not allowed:
     ./datatest/tests.cue:4:11
--- out/generate-v3/openStructs --
--- out/generate-v3/errorSpreadInDefinition --
+-- out/generate/errorSpreadInDefinition --
 errorSpreadInDefinition.data.g.anything: field not allowed:
     ./datatest/tests.cue:8:18

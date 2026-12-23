@@ -18,7 +18,7 @@ issue2094: {
 	Y=(X): string
 	X=("foo"): "bar"
 }
--- out/evalalpha --
+-- out/eval --
 issue2527: cyclic reference in field alias:
     ./old.cue:4:5
 issue2094: unreferenced alias or let clause Y:

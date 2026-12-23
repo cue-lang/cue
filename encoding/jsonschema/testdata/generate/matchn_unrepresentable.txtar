@@ -142,7 +142,7 @@ badNotTop: {
 	data: notTop: 1
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: {
@@ -214,30 +214,15 @@ badNotTop: {
 		oneOfCall: anyOf: [true, {const: "b"}]
 	}
 }
--- out/generate-v3/badNotNotNull --
+-- out/generate/badNotNotNull --
 badNotNotNull.data.notNotNull: invalid value "a" (does not satisfy matchN): 1 matched, expected 0:
     1:1000
     ./datatest/tests.cue:84:20
--- out/generate-v3/badNotTop --
+-- out/generate/badNotTop --
 badNotTop.data.notTop: invalid value 1 (does not satisfy matchN): 1 matched, expected 0:
     1:1112
     ./datatest/tests.cue:89:16
--- out/generate-v3/ifCall --
--- out/generate-v3/maxContainsCall --
--- out/generate-v3/notCall --
--- out/generate-v3/notFloat --
--- out/generate-v3/notLayout --
--- out/generate-v3/notReference --
--- out/generate-v3/notStringBound --
--- out/generate-v3/notValidator --
--- out/generate-v3/oneOfCall --
--- out/generate-v3/notList --
--- out/generate-v3/badNotListTopDisjunction --
+-- out/generate/badNotListTopDisjunction --
 badNotListTopDisjunction.data.notListTopDisjunction: invalid value [1,"a"] (does not satisfy matchN): 1 matched, expected 0:
     1:845
     ./datatest/tests.cue:79:31
--- out/generate-v3/notBytes --
--- out/generate-v3/notCount --
--- out/generate-v3/notCycle --
--- out/generate-v3/notPattern --
--- out/generate-v3/notRecursive --

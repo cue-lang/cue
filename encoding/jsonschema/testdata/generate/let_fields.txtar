@@ -20,7 +20,7 @@ fail1: {
 	}
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -34,7 +34,6 @@ fail1: {
 	}
 	required: ["viaLet"]
 }
--- out/generate-v3/fail1 --
+-- out/generate/fail1 --
 fail1.data.viaLet.d: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:10:6
--- out/generate-v3/ok1 --

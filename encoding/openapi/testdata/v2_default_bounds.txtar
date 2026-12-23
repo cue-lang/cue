@@ -12,41 +12,7 @@ paths: {}
 #Bounded:         *20 | int & >=1 & <=100
 #TrailingDefault: int & >=1 | *5
 #Disjoint:        *20 | string
--- out/TestGenerateOpenAPI-v3/out.json --
-{
-   "openapi": "3.0.0",
-   "info": {
-      "title": "t",
-      "version": "1"
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "Bounded": {
-            "type": "integer",
-            "maximum": 100,
-            "minimum": 1
-         },
-         "Disjoint": {
-            "anyOf": [
-               {
-                  "enum": [
-                     20
-                  ]
-               },
-               {
-                  "type": "string"
-               }
-            ]
-         },
-         "TrailingDefault": {
-            "type": "integer",
-            "minimum": 1
-         }
-      }
-   }
-}
--- out/TestGenerateOpenAPI-v3-noshare/out.json --
+-- out/TestGenerateOpenAPI/out.json --
 {
    "openapi": "3.0.0",
    "info": {

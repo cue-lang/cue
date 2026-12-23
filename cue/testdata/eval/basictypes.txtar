@@ -24,7 +24,7 @@ comparison: {
 }
 -- out/todo.txt --
 It doesn't seem like this should be a compile error.
--- out/evalalpha --
+-- out/eval --
 comparison.typeComparison.err: invalid operand string ('==' requires concrete value):
     ./in.cue:16:23
 comparison.typeComparison.err: invalid operand number ('==' requires concrete value):

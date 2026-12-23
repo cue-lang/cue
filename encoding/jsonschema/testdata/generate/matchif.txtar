@@ -59,7 +59,7 @@ ok2: data: {
 // Empty objects should be valid
 ok3: data: {}
 
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema:     "https://json-schema.org/draft/2020-12/schema"
 	type:        "object"
@@ -112,6 +112,3 @@ ok3: data: {}
 		}
 	}
 }
--- out/generate-v3/ok1 --
--- out/generate-v3/ok2 --
--- out/generate-v3/ok3 --

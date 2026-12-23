@@ -73,7 +73,7 @@ badScore2: {
 	data: score: 5
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -131,40 +131,39 @@ badScore2: {
 		}
 	}
 }
--- out/generate-v3/badDate --
+-- out/generate/badDate --
 badDate.data.date: invalid value "2025-10-40" (does not satisfy time.Format("2006-01-02")): invalid time "2025-10-40":
     1:170
     ./datatest/tests.cue:30:14
--- out/generate-v3/badDateTime --
+-- out/generate/badDateTime --
 badDateTime.data.dateTime: invalid value "2025-10-02T13" (does not satisfy time.Time): invalid time "2025-10-02T13":
     ./datatest/tests.cue:26:18
     1:255
--- out/generate-v3/badScore2 --
+-- out/generate/badScore2 --
 badScore2.data.score: invalid value 5 (does not satisfy math.MultipleOf(10)):
     1:466
     ./datatest/tests.cue:42:15
     1:449
--- out/generate-v3/badTime --
+-- out/generate/badTime --
 badTime.data.date: invalid value "25:00:10" (does not satisfy time.Format("2006-01-02")): invalid time "25:00:10":
     1:170
     ./datatest/tests.cue:34:14
--- out/generate-v3/badUserName --
+-- out/generate/badUserName --
 badUserName.data.userName: invalid value "x" (does not satisfy strings.MinRunes(3)):
     1:770
     ./datatest/tests.cue:38:18
     1:755
     1:770
--- out/generate-v3/notMultiple --
+-- out/generate/notMultiple --
 notMultiple.data.multiple: invalid value 1 (does not satisfy math.MultipleOf(5)):
     1:424
     ./datatest/tests.cue:22:18
--- out/generate-v3/ok --
--- out/generate-v3/stringTooLong --
+-- out/generate/stringTooLong --
 stringTooLong.data.shortString: invalid value "01234567890" (does not satisfy strings.MaxRunes(10)):
     1:629
     ./datatest/tests.cue:14:21
     1:629
--- out/generate-v3/stringTooShort --
+-- out/generate/stringTooShort --
 stringTooShort.data.longString: invalid value "x" (does not satisfy strings.MinRunes(5)):
     1:348
     ./datatest/tests.cue:18:20

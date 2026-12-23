@@ -16,25 +16,6 @@ F2: {
 	L
 }
 D: {}
--- out/doc-v3 --
-[]
-[F1]
-[F1 sub1]
-[F1 sub1 sub2]
-[F2]
-[D]
-[L]
--- diff/-out/doc-v3<==>+out/doc --
-diff old new
---- old
-+++ new
-@@ -3,6 +3,5 @@
- [F1 sub1]
- [F1 sub1 sub2]
- [F2]
--[F2 _]
- [D]
- [L]
 -- diff/doc/explanation --
 An incomplete dynamic field does not manifest itself as an invalid field
 in the new evaluator. This is probably for the better.
@@ -44,10 +25,11 @@ in the new evaluator. This is probably for the better.
 [F1 sub1]
 [F1 sub1 sub2]
 [F2]
-[F2 _]
 [D]
 [L]
--- out/value-v3 --
+-- diff/value/todo/p2 --
+Seemingly benign change in error message.
+-- out/value --
 == Simplified
 {
 	let L = D
@@ -88,145 +70,6 @@ in the new evaluator. This is probably for the better.
 {
 	let L = D
 	F1: sub1: sub2: {}
-	F2: {
-		(string): _
-		L
-	}
-	D: {}
-}
--- diff/-out/value-v3<==>+out/value --
-diff old new
---- old
-+++ new
-@@ -1,11 +1,7 @@
- == Simplified
- {
- 	let L = D
--	F1: {
--		sub1: {
--			sub2: {}
--		}
--	}
-+	F1: sub1: sub2: {}
- 	F2: {
- 		(string): _
- 		L
-@@ -15,11 +11,7 @@
- == Raw
- {
- 	let L = D
--	F1: {
--		sub1: {
--			sub2: {}
--		}
--	}
-+	F1: sub1: sub2: {}
- 	F2: {
- 		(string): _
- 		L
-@@ -28,22 +20,14 @@
- }
- == Final
- {
--	F1: {
--		sub1: {
--			sub2: {}
--		}
--	}
--	F2: _|_ // F2: invalid non-ground value string (must be concrete string)
--	D: {}
-+	F1: sub1: sub2: {}
-+	F2: _|_ // F2: key value of dynamic field must be concrete, found string
-+	D:  {}
- }
- == All
- {
- 	let L = D
--	F1: {
--		sub1: {
--			sub2: {}
--		}
--	}
-+	F1: sub1: sub2: {}
- 	F2: {
- 		(string): _
- 		L
-@@ -53,11 +37,7 @@
- == Eval
- {
- 	let L = D
--	F1: {
--		sub1: {
--			sub2: {}
--		}
--	}
-+	F1: sub1: sub2: {}
- 	F2: {
- 		(string): _
- 		L
--- diff/value/todo/p2 --
-Seemingly benign change in error message.
--- out/value --
-== Simplified
-{
-	let L = D
-	F1: {
-		sub1: {
-			sub2: {}
-		}
-	}
-	F2: {
-		(string): _
-		L
-	}
-	D: {}
-}
-== Raw
-{
-	let L = D
-	F1: {
-		sub1: {
-			sub2: {}
-		}
-	}
-	F2: {
-		(string): _
-		L
-	}
-	D: {}
-}
-== Final
-{
-	F1: {
-		sub1: {
-			sub2: {}
-		}
-	}
-	F2: _|_ // F2: invalid non-ground value string (must be concrete string)
-	D: {}
-}
-== All
-{
-	let L = D
-	F1: {
-		sub1: {
-			sub2: {}
-		}
-	}
-	F2: {
-		(string): _
-		L
-	}
-	D: {}
-}
-== Eval
-{
-	let L = D
-	F1: {
-		sub1: {
-			sub2: {}
-		}
-	}
 	F2: {
 		(string): _
 		L

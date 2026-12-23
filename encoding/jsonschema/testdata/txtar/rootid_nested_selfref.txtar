@@ -21,21 +21,7 @@ refers to the root.
     "y": {"$ref": "#/$defs/foo"}
   }
 }
--- out/decode-v3/extract --
-@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-_schema
-_schema: {
-	x?: int
-	y?: #foo
-
-	#foo: {
-		@jsonschema(id="https://other.test")
-		c?: _schema
-		...
-	}
-	...
-}
--- out/decode-v3-noshare/extract --
+-- out/decode/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
 _schema
 _schema: {

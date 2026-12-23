@@ -36,30 +36,7 @@ components: schemas: {
 		required: ["city", "street"]
 	}
 }
--- out/TestExtractV2-v3/out.cue --
-openapi: "3.0.0"
-info: {
-	title:      "Users API"
-	version:    "1.0.0"
-	"x-vendor": "keep"
-}
-
-#Address: close({
-	city!:   string
-	street!: string
-})
-
-#User: close({
-	address?: #Address
-	id!:      int
-	name!:    string
-})
-
-paths: "/users/{id}": get: {
-	summary: "get a user"
-	responses: "200": content: "application/json": schema: #: #User
-}
--- out/TestExtractV2-v3-noshare/out.cue --
+-- out/TestExtractV2/out.cue --
 openapi: "3.0.0"
 info: {
 	title:      "Users API"

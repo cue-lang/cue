@@ -38,7 +38,7 @@ for _, e in [holder] {
 let Limits = {obj: struct.MaxFields(3)}
 #Config: labels: Limits.obj
 letValidator: #Config
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: {

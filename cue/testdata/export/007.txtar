@@ -17,7 +17,7 @@ Retain: 0
 Unifications: 8
 Conjuncts:    9
 Disjuncts:    0
--- out/evalalpha --
+-- out/eval --
 Errors:
 c: undefined field: c:
     ./in.cue:4:8

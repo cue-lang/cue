@@ -4,12 +4,12 @@
 // file
 
 a: 1
--- out/doc-v3 --
+-- out/doc --
 []
 - file
 
 [a]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {a: 1}
 == Raw
@@ -20,9 +20,6 @@ a: 1
 {a: 1}
 == Eval
 {a: 1}
--- out/definition-v3 --
-// file
-a: 1
--- out/definition-v3-noshare --
+-- out/definition --
 // file
 a: 1

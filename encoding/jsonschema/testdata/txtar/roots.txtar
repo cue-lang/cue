@@ -32,24 +32,13 @@
 		}
 	}
 }
--- out/decode-v3/extract --
-#Widget: {
-	name?: string
-	...
-}
-
-#schema: {
-	item?: #Widget
-	...
-}
--- out/decode-v3-noshare/extract --
-#Widget: {
-	name?: string
-	...
-}
-
-#schema: {
-	item?: #Widget
-	...
-}
 -- out/decode/extract --
+#Widget: {
+	name?: string
+	...
+}
+
+#schema: {
+	item?: #Widget
+	...
+}

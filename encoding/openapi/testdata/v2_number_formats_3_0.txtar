@@ -16,52 +16,7 @@ paths: {}
 #N32Null: int32 | null
 #N32Min:  int32 & >=0
 #N64Max:  int64 & <100
--- out/TestGenerateOpenAPI-v3/out.json --
-{
-   "openapi": "3.0.0",
-   "info": {
-      "title": "t",
-      "version": "1"
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "F32": {
-            "type": "number",
-            "format": "float"
-         },
-         "F64": {
-            "type": "number",
-            "format": "double"
-         },
-         "N32": {
-            "type": "integer",
-            "format": "int32"
-         },
-         "N32Min": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-         },
-         "N32Null": {
-            "nullable": true,
-            "type": "integer",
-            "format": "int32"
-         },
-         "N64": {
-            "type": "integer",
-            "format": "int64"
-         },
-         "N64Max": {
-            "type": "integer",
-            "exclusiveMaximum": true,
-            "format": "int64",
-            "maximum": 100
-         }
-      }
-   }
-}
--- out/TestGenerateOpenAPI-v3-noshare/out.json --
+-- out/TestGenerateOpenAPI/out.json --
 {
    "openapi": "3.0.0",
    "info": {

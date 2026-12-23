@@ -13,7 +13,7 @@ lets: {
 	}
 	d1: #D & {k: "1"}
 }
--- out/doc-v3 --
+-- out/doc --
 []
 [inp]
 [lets]
@@ -27,7 +27,7 @@ lets: {
 [lets d1 k]
 [lets d1 L]
 [lets d1 o]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	inp: string
@@ -95,19 +95,7 @@ lets: {
 		}
 	}
 }
--- out/definition-v3 --
-inp: string
-
-// A let clause is only declared where its struct literal is exported in full.
-lets: {
-	#D: {
-		let L = k + inp
-		k: string
-		o: L
-	}
-	d1: #D & {k: "1"}
-}
--- out/definition-v3-noshare --
+-- out/definition --
 inp: string
 
 // A let clause is only declared where its struct literal is exported in full.

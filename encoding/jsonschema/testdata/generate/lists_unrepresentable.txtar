@@ -69,7 +69,7 @@ badMixedPrefix: {
 	data: mixed: [1]
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -101,9 +101,6 @@ badMixedPrefix: {
 		}
 	}
 }
--- out/generate-v3/badMixedPrefix --
+-- out/generate/badMixedPrefix --
 badMixedPrefix.data.mixed.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:21:16
--- out/generate-v3/droppedConstraints --
--- out/generate-v3/mixedPrefixKept --
--- out/generate-v3/pastLargest --

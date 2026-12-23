@@ -21,7 +21,7 @@ ok: data: {
 	// t7 is bytes, which is a base64-encoded string on the wire.
 	t7: "c29tZXRoaW5n"
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -39,4 +39,3 @@ ok: data: {
 		t8: type: "null"
 	}
 }
--- out/generate-v3/ok --

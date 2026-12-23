@@ -8,7 +8,7 @@ y: "foo \"\"\" bar\nline2 \(a)"
 z: "\(a)\n\"\"\"\"\" and \"\"\"\"\"\" \(a)"
 b: bytes
 w: '\(b)\n\'\'\' c'
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	a: string
@@ -102,26 +102,7 @@ w: '\(b)\n\'\'\' c'
 		\''' c
 		'''
 }
--- out/definition-v3-noshare --
-a: string
-x: """
-	\(a)
-	\""" b
-	"""
-y: """
-	foo \""" bar
-	line2 \(a)
-	"""
-z: """
-	\(a)
-	""\""" and \"""\""" \(a)
-	"""
-b: bytes
-w: '''
-	\(b)
-	\''' c
-	'''
--- out/doc-v3 --
+-- out/doc --
 []
 [a]
 [x]
@@ -129,7 +110,7 @@ w: '''
 [z]
 [b]
 [w]
--- out/definition-v3 --
+-- out/definition --
 a: string
 x: """
 	\(a)

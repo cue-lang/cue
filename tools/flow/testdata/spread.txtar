@@ -20,26 +20,25 @@ root: {
 		x:   producer.x
 	})...
 }
--- out/run-v3/errors --
--- out/run-v3/t0 --
+-- out/run/t0 --
 graph TD
   t0("root.producer [Ready]")
   t1("root.consumer [Waiting]")
   t1-->t0
 
--- out/run-v3/t1 --
+-- out/run/t1 --
 graph TD
   t0("root.producer [Terminated]")
   t1("root.consumer [Ready]")
   t1-->t0
 
--- out/run-v3/t1/value --
+-- out/run/t1/value --
 {
 	$id: "sequenced"
 	seq: 1
 	x:   3
 }
--- out/run-v3/t1/stats --
+-- out/run/t1/stats --
 Leaks:  0
 Freed:  0
 Reused: 0
@@ -49,19 +48,19 @@ Retain: 0
 Unifications: 0
 Conjuncts:    0
 Disjuncts:    0
--- out/run-v3/t2 --
+-- out/run/t2 --
 graph TD
   t0("root.producer [Terminated]")
   t1("root.consumer [Terminated]")
   t1-->t0
 
--- out/run-v3/t2/value --
+-- out/run/t2/value --
 {
 	$id: "sequenced"
 	seq: 2
 	x:   3
 }
--- out/run-v3/t2/stats --
+-- out/run/t2/stats --
 Leaks:  0
 Freed:  0
 Reused: 0
@@ -72,7 +71,7 @@ Unifications: 0
 Conjuncts:    0
 Disjuncts:    0
 ResolveDep:   2
--- out/run-v3/stats/totals --
+-- out/run/stats/totals --
 Leaks:  0
 Freed:  0
 Reused: 0

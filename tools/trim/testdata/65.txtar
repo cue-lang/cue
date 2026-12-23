@@ -5,12 +5,7 @@ Trimming must keep the result the same.
 a: {x: 1, k: "a"} | {y: 2, k: "b"}
 a: k: "a"
 a: x: 1
--- out/trim-v3 --
-== a.cue
-a: {x: 1, k: "a"} | {y: 2, k: "b"}
-a: k: "a"
-a: x: 1
--- out/trim-v3-noshare --
+-- out/trim --
 == a.cue
 a: {x: 1, k: "a"} | {y: 2, k: "b"}
 a: k: "a"

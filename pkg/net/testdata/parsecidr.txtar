@@ -19,7 +19,7 @@ t9: net.ParseCIDR("255.255.255.255/32")
 // Error cases
 t10: net.ParseCIDR("invalid")
 t11: net.ParseCIDR("192.168.1.1")
--- out/net-v3 --
+-- out/net --
 Errors:
 t10: error in call to net.ParseCIDR: netip.ParsePrefix("invalid"): no '/':
     ./in.cue:19:6

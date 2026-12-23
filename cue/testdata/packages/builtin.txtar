@@ -6,6 +6,6 @@ import "x/y"
 foo: [
 	y,
 ]
--- out/evalalpha --
+-- out/eval --
 builtin package "x/y" undefined:
     ./x.cue:1:8

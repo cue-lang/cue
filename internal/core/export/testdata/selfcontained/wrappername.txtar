@@ -9,21 +9,7 @@ out: {
 	p: #D
 	q: #D
 }
--- out/self-v3/default --
-#x: a: string
-p: D.#x_1
-q: D.#x_1
-
-let ROOT = self
-
-//cue:path: #D
-let D = {
-	#x_1: {
-		v: ROOT.#x.a
-		w: 1
-	}
-}
--- out/self-v3-noshare/default --
+-- out/self/default --
 #x: a: string
 p: D.#x_1
 q: D.#x_1

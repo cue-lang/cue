@@ -13,7 +13,7 @@ v: isValid(a)
 c: isConcrete(a)
 k: countN(1, [true])
 u: __exists(a)
--- out/evalalpha --
+-- out/eval --
 e: reference "exists" not found:
     ./in.cue:3:4
 n: reference "existsN" not found:

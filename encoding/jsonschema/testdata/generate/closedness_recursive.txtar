@@ -137,7 +137,7 @@ wrapsGrowingNextValue: {
 	data: {t07: {next: {next: {next: {value: "x"}}}}}
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: {
@@ -252,22 +252,19 @@ wrapsGrowingNextValue: {
 		t07: $ref: "#/$defs/WrapsGrowing"
 	}
 }
--- out/generate-v3/treeValid --
--- out/generate-v3/treeExtra --
+-- out/generate/treeExtra --
 treeExtra.data.t01.extra: field not allowed:
     ./datatest/testdata.cue:6:25
--- out/generate-v3/treeNestedExtra --
+-- out/generate/treeNestedExtra --
 treeNestedExtra.data.t01.children.0.extra: field not allowed:
     ./datatest/testdata.cue:10:47
--- out/generate-v3/mutualValid --
--- out/generate-v3/mutualExtra --
+-- out/generate/mutualExtra --
 mutualExtra.data.t02.extra: field not allowed:
     ./datatest/testdata.cue:17:21
--- out/generate-v3/mutualDeepExtra --
+-- out/generate/mutualDeepExtra --
 mutualDeepExtra.data.t02.b.extra: field not allowed:
     ./datatest/testdata.cue:21:37
--- out/generate-v3/exprValid --
--- out/generate-v3/exprExtra --
+-- out/generate/exprExtra --
 exprExtra.data.t03: conflicting values {op:"+",left:1,right:2,extra:true} and int (mismatched types struct and int):
     ./datatest/testdata.cue:28:14
     1:548
@@ -279,36 +276,31 @@ exprExtra.data.t03: invalid value {op:"+",left:1,right:2,extra:true} (does not s
 exprExtra.data.t03.extra: field not allowed:
     1:538
     ./datatest/testdata.cue:28:50
--- out/generate-v3/nodeValid --
--- out/generate-v3/nodeExtra --
--- out/generate-v3/wrapsNodeValid --
--- out/generate-v3/wrapsNodeExtra --
+-- out/generate/wrapsNodeExtra --
 wrapsNodeExtra.data.t05.extra: field not allowed:
     ./datatest/testdata.cue:41:26
--- out/generate-v3/wrapsNodeNextExtra --
+-- out/generate/wrapsNodeNextExtra --
 wrapsNodeNextExtra.data.t05.next.extra: field not allowed:
     ./datatest/testdata.cue:45:42
--- out/generate-v3/closedLeftExtra --
+-- out/generate/closedLeftExtra --
 closedLeftExtra.data.t06.extra: field not allowed:
     ./datatest/testdata.cue:52:25
--- out/generate-v3/closedLeftRightExtra --
+-- out/generate/closedLeftRightExtra --
 closedLeftRightExtra.data.t06.right.extra: field not allowed:
     ./datatest/testdata.cue:56:49
--- out/generate-v3/closedLeftRightLeftExtra --
+-- out/generate/closedLeftRightLeftExtra --
 closedLeftRightLeftExtra.data.t06.right.left.extra: field not allowed:
     ./datatest/testdata.cue:60:66
--- out/generate-v3/closedLeftValid --
--- out/generate-v3/wrapsGrowingExtra --
+-- out/generate/wrapsGrowingExtra --
 wrapsGrowingExtra.data.t07.extra: field not allowed:
     ./datatest/testdata.cue:67:25
--- out/generate-v3/wrapsGrowingNextExtra --
+-- out/generate/wrapsGrowingNextExtra --
 wrapsGrowingNextExtra.data.t07.next.other: field not allowed:
     ./datatest/testdata.cue:71:32
--- out/generate-v3/wrapsGrowingNextValue --
+-- out/generate/wrapsGrowingNextValue --
 wrapsGrowingNextValue.data.t07.next.next.next.value: conflicting values "x" and int (mismatched types string and int):
     ./datatest/testdata.cue:75:43
     1:1107
     1:1437
     1:1473
     1:1820
--- out/generate-v3/wrapsGrowingValid --

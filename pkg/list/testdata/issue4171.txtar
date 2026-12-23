@@ -7,7 +7,7 @@ import "list"
 
 X: list.IsSorted(list.Descending)
 X: ["A", "B", "C"]
--- out/list-v3 --
+-- out/list --
 Errors:
 X: invalid value ["A","B","C"] (does not satisfy list.IsSorted({T:number | string,x:number | string,y:number | string,less:_|_(Descending.less: unresolved disjunction number | string (type (string|number)) (and 1 more errors))})):
     ./in.cue:3:4

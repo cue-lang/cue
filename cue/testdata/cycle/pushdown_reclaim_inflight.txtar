@@ -11,7 +11,7 @@ r: {
 }
 
 x: ({} & r).e
--- out/evalalpha --
+-- out/eval --
 (struct){
   r: (struct){
     h: (struct){

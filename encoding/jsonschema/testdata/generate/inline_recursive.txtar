@@ -26,7 +26,7 @@ fail1: {
 	}
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: Node: {
@@ -55,10 +55,9 @@ fail1: {
 		required: ["value"]
 	}
 }
--- out/generate-v3/fail1 --
+-- out/generate/fail1 --
 fail1.data.tree.children.0.children.0.children.0.value: conflicting values "x" and int (mismatched types string and int):
     ./datatest/tests.cue:10:66
     1:171
     1:204
     1:379
--- out/generate-v3/ok1 --

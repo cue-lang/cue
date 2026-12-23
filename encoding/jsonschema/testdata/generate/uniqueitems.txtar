@@ -32,7 +32,7 @@ badUniqueBools: {
 	data: uniqueBools: [true, true]
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -54,17 +54,16 @@ badUniqueBools: {
 		}
 	}
 }
--- out/generate-v3/ok --
--- out/generate-v3/badUnique --
+-- out/generate/badUnique --
 badUnique.data.uniqueList: invalid value [1,1,2] (does not satisfy list.UniqueItems): equal value (1) at position 0 and 1:
     1:248
     ./datatest/tests.cue:10:20
--- out/generate-v3/badUniqueBools --
+-- out/generate/badUniqueBools --
 badUniqueBools.data.uniqueBools: invalid value [true,true] (does not satisfy list.UniqueItems): equal value (true) at position 0 and 1:
     1:199
     ./datatest/tests.cue:20:21
     1:173
--- out/generate-v3/badUniqueNoCall --
+-- out/generate/badUniqueNoCall --
 badUniqueNoCall.data.uniqueListNoCall: invalid value [1,1,2] (does not satisfy list.UniqueItems): equal value (1) at position 0 and 1:
     1:303
     ./datatest/tests.cue:15:26

@@ -16,62 +16,7 @@ paths: {}
 		memory: number & >=requests.memory
 	}
 }
--- out/TestGenerateOpenAPI-v3/out.json --
-{
-   "openapi": "3.0.0",
-   "info": {
-      "title": "t",
-      "version": "1"
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "Resource": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-               "limits": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                     "cpu": {
-                        "type": "number"
-                     },
-                     "memory": {
-                        "type": "number"
-                     }
-                  },
-                  "required": [
-                     "cpu",
-                     "memory"
-                  ]
-               },
-               "requests": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                     "cpu": {
-                        "type": "number"
-                     },
-                     "memory": {
-                        "type": "number"
-                     }
-                  },
-                  "required": [
-                     "cpu",
-                     "memory"
-                  ]
-               }
-            },
-            "required": [
-               "limits",
-               "requests"
-            ]
-         }
-      }
-   }
-}
--- out/TestGenerateOpenAPI-v3-noshare/out.json --
+-- out/TestGenerateOpenAPI/out.json --
 {
    "openapi": "3.0.0",
    "info": {

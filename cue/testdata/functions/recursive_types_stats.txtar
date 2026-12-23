@@ -34,7 +34,7 @@ Conjuncts:    1015
 Disjuncts:    0
 
 NumCloseIDs: 292
--- out/evalalpha --
+-- out/eval --
 (struct){
   #F: (func){ func(a: 〈0;#F〉, b: 〈0;#F〉, c: 〈0;#F〉) -> 〈0;#F〉 }
   #G: (func){ func(a: 〈0;#G〉, b: 〈0;#G〉, c: 〈0;#G〉) -> 〈0;#G〉 }

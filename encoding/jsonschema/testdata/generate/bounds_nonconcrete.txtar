@@ -21,7 +21,7 @@ errorNotNumber: {
 	data: limits: cpu: "x"
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -36,7 +36,6 @@ errorNotNumber: {
 		}
 	}
 }
--- out/generate-v3/errorNotNumber --
+-- out/generate/errorNotNumber --
 errorNotNumber.data.limits.cpu: conflicting values "x" and number (mismatched types string and number):
     ./datatest/tests.cue:11:21
--- out/generate-v3/ok --

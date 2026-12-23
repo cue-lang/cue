@@ -12,24 +12,7 @@ paths:  "not a struct" @openapi(-)
 myinfo: {title: "T", "x-a": 1} @openapi(info)
 
 #A: int
--- out/TestGenerateOpenAPI-v3/out.json --
-{
-   "openapi": "3.0.0",
-   "info": {
-      "title": "T",
-      "x-a": 1,
-      "version": "no version"
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "A": {
-            "type": "integer"
-         }
-      }
-   }
-}
--- out/TestGenerateOpenAPI-v3-noshare/out.json --
+-- out/TestGenerateOpenAPI/out.json --
 {
    "openapi": "3.0.0",
    "info": {

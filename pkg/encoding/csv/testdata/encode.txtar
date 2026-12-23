@@ -11,7 +11,7 @@ mixed: csv.Encode([
 ])
 nonConcrete: csv.Encode([["a", string]])
 nonConcreteNum: csv.Encode([[int]])
--- out/csv-v3 --
+-- out/csv --
 import "encoding/csv"
 
 mixed: #"""

@@ -38,7 +38,7 @@ embedded: {
 	let b = 4
 	x: b
 }
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	list:      [4]
@@ -122,7 +122,7 @@ embedded: {
 		x: 4
 	}
 }
--- out/definition-v3 --
+-- out/definition --
 list: [{
 	let b = 4
 	b
@@ -156,41 +156,7 @@ embedded: {
 	x: b_6
 	y: c_1
 }
--- out/definition-v3-noshare --
-list: [{
-	let b = 4
-	b
-}]
-listField: [{
-	let b_1 = 4
-	x: b_1
-}]
-call: close({
-	let b_2 = 4
-	x: b_2
-})
-callString: len({
-	let b_3 = 4
-	x: b_3
-})
-disjunction: *{
-	let b_4 = 4
-	x: b_4
-} | 5
-merged: {
-	let b_5 = 4
-	let c = 5
-	x: b_5
-	y: c
-}
-// A let in an embedded struct literal is merged into the enclosing scope.
-embedded: {
-	let c_1 = 5
-	let b_6 = 4
-	x: b_6
-	y: c_1
-}
--- out/doc-v3 --
+-- out/doc --
 []
 [list]
 [list 0]

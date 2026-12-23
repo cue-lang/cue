@@ -11,7 +11,7 @@ Retain: 0
 Unifications: 3
 Conjuncts:    5
 Disjuncts:    0
--- out/evalalpha --
+-- out/eval --
 Errors:
 a.0: conflicting values 4 and 3:
     ./in.cue:1:7

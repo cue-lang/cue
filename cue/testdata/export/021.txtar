@@ -20,7 +20,7 @@ Retain: 0
 Unifications: 8
 Conjuncts:    10
 Disjuncts:    0
--- out/evalalpha --
+-- out/eval --
 (struct){
   b: (struct){
     idx: (_|_){

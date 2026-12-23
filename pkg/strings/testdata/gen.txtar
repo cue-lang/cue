@@ -20,7 +20,7 @@ t14: strings.MinRunes(3) & "hello"
 t15: strings.MaxRunes(10) & "hello"
 t16: strings.MaxRunes(3) & "hello"
 t17: strings.MinRunes(10) & "hello"
--- out/strings-v3 --
+-- out/strings --
 Errors:
 t2: error in call to strings.Join: invalid list element 0 in argument 0 to call: cannot use value 1 (int) as string:
     ./in.cue:4:6

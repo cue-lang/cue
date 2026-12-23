@@ -4,35 +4,24 @@ outputs: [string]~(Name,_): metadata: {
 	labels: string
 }
 outputs: "test": metadata: labels: "test-label"
--- out/definition-v3 --
-outputs: {
-	{
-		[string]~(Name,_): metadata: {
-			name:   "\(Name)"
-			labels: string
-		}
-	}
-	test: metadata: labels: "test-label"
-}
--- out/definition-v3-noshare --
-outputs: {
-	{
-		[string]~(Name,_): metadata: {
-			name:   "\(Name)"
-			labels: string
-		}
-	}
-	test: metadata: labels: "test-label"
-}
 -- out/definition --
--- out/doc-v3 --
+outputs: {
+	{
+		[string]~(Name,_): metadata: {
+			name:   "\(Name)"
+			labels: string
+		}
+	}
+	test: metadata: labels: "test-label"
+}
+-- out/doc --
 []
 [outputs]
 [outputs test]
 [outputs test metadata]
 [outputs test metadata labels]
 [outputs test metadata name]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 	outputs: test: metadata: {

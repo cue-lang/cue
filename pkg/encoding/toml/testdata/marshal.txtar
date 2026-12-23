@@ -68,7 +68,7 @@ unmarshal: {
 	}
 }
 
--- out/toml-v3 --
+-- out/toml --
 Errors:
 unmarshal.output.failBadSyntax: error in call to encoding/toml.Unmarshal: invalid character at start of key: U+003D '=':
     ./in.cue:66:19

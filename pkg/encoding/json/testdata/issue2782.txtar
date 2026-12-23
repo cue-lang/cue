@@ -11,7 +11,7 @@ x: #"{ "a": 1, "b": "2", "Foo": 3 }"#
 	a!: >0
 	b!: string
 }
--- out/json-v3 --
+-- out/json --
 Errors:
 y: error in call to encoding/json.Validate: field not allowed:
     ./in.cue:3:4

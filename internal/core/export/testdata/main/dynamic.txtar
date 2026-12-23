@@ -65,7 +65,10 @@ nested: {
 		viaLet:     L
 	}
 }
--- out/doc-v3 --
+-- diff/out/todo/p3 --
+One missing entry is the result of the new evaluator not generating a
+bogus field for a failed dynamic field.
+-- out/doc --
 []
 [x]
 [a]
@@ -94,56 +97,9 @@ clause is first used, and thus exported, within the nested struct.
 ["s-q1" r1]
 ["s-r"]
 ["s-q"]
--- diff/-out/doc-v3<==>+out/doc --
-diff old new
---- old
-+++ new
-@@ -8,9 +8,21 @@
- [q1]
- [r]
- [r1]
--[_]
-+[nested]
-+- The alias of a dynamic field may be reused in a nested struct. The let
-+clause is first used, and thus exported, within the nested struct.
-+
-+[nested k]
-+[nested k2]
-+[nested outer]
-+[nested L]
-+[nested inner]
-+[nested inner ref]
-+[nested inner viaLet]
-+[nested inner q]
-+[nested p]
- [y]
--["s-q"]
--["s-r"]
- ["s-q1"]
- ["s-q1" r1]
-+["s-r"]
-+["s-q"]
--- diff/out/todo/p3 --
-One missing entry is the result of the new evaluator not generating a
-bogus field for a failed dynamic field.
--- out/doc --
-[]
-[x]
-[a]
-[a labelX]
-[a labelY]
-[a labelZ]
-[q]
-[q1]
-[r]
-[r1]
-[_]
-[y]
-["s-q"]
-["s-r"]
-["s-q1"]
-["s-q1" r1]
--- out/value-v3 --
+-- diff/value/todo/p0 --
+Ignored errors?
+-- out/value --
 == Simplified
 {
 	x:       string
@@ -283,165 +239,3 @@ _|_ // key value of dynamic field must be concrete, found string (and 2 more err
 		}
 	}
 }
--- diff/-out/value-v3<==>+out/value --
-diff old new
---- old
-+++ new
-@@ -1,10 +1,139 @@
- == Simplified
--_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-+{
-+	x:       string
-+	(x)~(X): 4
-+	(x)~(Y): 6
-+	"y"~(Z): int
-+	a: {
-+		labelX: X
-+		labelY: Y
-+		labelZ: Z
-+	}
-+	["cue"]~(E): name: E | null
-+	q:           "q"
-+	q1:          "q1"
-+	r:           "r"
-+	r1:          "r1"
-+	("s-" + q)?: 1
-+	("s-" + r)!: 2
-+	("s-" + q1)?: (r1)!: 3
-+
-+	// The alias of a dynamic field may be reused in a nested struct. The let
-+	// clause is first used, and thus exported, within the nested struct.
-+	nested: {
-+		k:       "p"
-+		k2:      "q"
-+		(k)~(K): 1
-+		outer:   K
-+		let L = K
-+		inner: {
-+			(k2)~(K_1): 2
-+			ref:        K_1
-+			viaLet:     L
-+		}
-+	}
-+}
- == Raw
--_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-+{
-+	x:       string
-+	(x)~(X): 4
-+	(x)~(Y): 6
-+	"y"~(Z): int
-+	a: {
-+		labelX: X
-+		labelY: Y
-+		labelZ: Z
-+	}
-+	["cue"]~(E): name: E | null
-+	q:           "q"
-+	q1:          "q1"
-+	r:           "r"
-+	r1:          "r1"
-+	("s-" + q)?: 1
-+	("s-" + r)!: 2
-+	("s-" + q1)?: (r1)!: 3
-+
-+	// The alias of a dynamic field may be reused in a nested struct. The let
-+	// clause is first used, and thus exported, within the nested struct.
-+	nested: {
-+		k:       "p"
-+		k2:      "q"
-+		(k)~(K): 1
-+		outer:   K
-+		let L = K
-+		inner: {
-+			(k2)~(K_1): 2
-+			ref:        K_1
-+			viaLet:     L
-+		}
-+	}
-+}
- == Final
--_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-+_|_ // key value of dynamic field must be concrete, found string (and 2 more errors)
- == All
--_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-+{
-+	x:       string
-+	(x)~(X): 4
-+	(x)~(Y): 6
-+	"y"~(Z): int
-+	a: {
-+		labelX: X
-+		labelY: Y
-+		labelZ: Z
-+	}
-+	["cue"]~(E): name: E | null
-+	q:           "q"
-+	q1:          "q1"
-+	r:           "r"
-+	r1:          "r1"
-+	("s-" + q)?: 1
-+	("s-" + r)!: 2
-+	("s-" + q1)?: (r1)!: 3
-+
-+	// The alias of a dynamic field may be reused in a nested struct. The let
-+	// clause is first used, and thus exported, within the nested struct.
-+	nested: {
-+		k:       "p"
-+		k2:      "q"
-+		(k)~(K): 1
-+		outer:   K
-+		let L = K
-+		inner: {
-+			(k2)~(K_1): 2
-+			ref:        K_1
-+			viaLet:     L
-+		}
-+	}
-+}
- == Eval
--_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-+{
-+	x:       string
-+	(x)~(X): 4
-+	(x)~(Y): 6
-+	"y"~(Z): int
-+	a: {
-+		labelX: X
-+		labelY: Y
-+		labelZ: Z
-+	}
-+	["cue"]~(E): name: E | null
-+	q:           "q"
-+	q1:          "q1"
-+	r:           "r"
-+	r1:          "r1"
-+	("s-" + q)?: 1
-+	("s-" + r)!: 2
-+	("s-" + q1)?: (r1)!: 3
-+	nested: {
-+		k:       "p"
-+		k2:      "q"
-+		(k)~(K): 1
-+		outer:   K
-+		let L = K
-+		inner: {
-+			(k2)~(K_1): 2
-+			ref:        K_1
-+			viaLet:     L
-+		}
-+	}
-+}
--- diff/value/todo/p0 --
-Ignored errors?
--- out/value --
-== Simplified
-_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-== Raw
-_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-== Final
-_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-== All
-_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)
-== Eval
-_|_ // invalid non-ground value string (must be concrete string) (and 1 more errors)

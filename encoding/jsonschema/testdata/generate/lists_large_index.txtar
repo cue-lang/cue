@@ -20,7 +20,7 @@ notExact?: matchN(0, [{
 	[4611686018427387904]: int
 }])
 
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"

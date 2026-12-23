@@ -11,7 +11,7 @@ data?: [1, 2]
 // A list in a definition has a fixed length.
 #Pair: [string, int]
 pair?: #Pair
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	$defs: Pair: {

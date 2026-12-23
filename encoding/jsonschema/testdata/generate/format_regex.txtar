@@ -19,7 +19,7 @@ badRegexp: {
 	data: re: "^(abc]"
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -32,8 +32,7 @@ badRegexp: {
 		valid: description: "A call is a bool, not a regexp validator."
 	}
 }
--- out/generate-v3/badRegexp --
+-- out/generate/badRegexp --
 badRegexp.data.re: invalid value "^(abc]" (does not satisfy regexp.Valid): error parsing regexp: missing closing ): `^(abc]`:
     ./datatest/tests.cue:6:12
     1:111
--- out/generate-v3/ok --

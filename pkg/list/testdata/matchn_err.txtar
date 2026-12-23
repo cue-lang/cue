@@ -18,7 +18,7 @@ issue3519: {
 }
 
 #TOO: {too: int}
--- out/list-v3 --
+-- out/list --
 Errors:
 t1.l1: invalid value [1,2,3,"str",[1],{foo:1}] (does not satisfy list.MatchN): [string] matches 0 list items, want >0:
     ./in.cue:6:6

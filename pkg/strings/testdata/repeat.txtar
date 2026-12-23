@@ -6,7 +6,7 @@ import "strings"
 ok:      strings.Repeat("ab", 3)
 atLimit: len(strings.Repeat("a", 1000000))
 tooBig:  len(strings.Repeat("a", 200000000))
--- out/strings-v3 --
+-- out/strings --
 Errors:
 tooBig: error in call to strings.Repeat: count 200000000 exceeds limit of 1000000:
     ./in.cue:5:14

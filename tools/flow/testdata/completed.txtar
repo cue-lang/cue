@@ -16,7 +16,6 @@ root: {
 		$after: a
 	}
 }
--- out/run/errors --
 -- out/run/t0 --
 graph TD
   t0("root.a [Ready]")

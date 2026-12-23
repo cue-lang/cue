@@ -32,7 +32,7 @@ badAtLeastOne: {
 	data: atLeastOne: [1]
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "http://json-schema.org/draft-07/schema#"
 	type:    "object"
@@ -49,11 +49,8 @@ badAtLeastOne: {
 		negated: {}
 	}
 }
--- out/generate-v3/atLeastNone --
--- out/generate-v3/atMostOne --
--- out/generate-v3/badAtLeastOne --
+-- out/generate/badAtLeastOne --
 badAtLeastOne.data.atLeastOne: invalid value [1] (does not satisfy list.MatchN): >3 matches 0 list items, want >=1:
     1:144
     ./datatest/tests.cue:16:20
     1:172
--- out/generate-v3/ok --

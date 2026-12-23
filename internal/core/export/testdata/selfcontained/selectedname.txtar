@@ -18,26 +18,13 @@ package pkg
 
 a: b: c: d: int
 B: 1
--- out/self-v3/default --
+-- out/self/default --
 import "mod.test/a/pkg"
 
 x: pkg.a.b.c
 y: pkg.a.b
 z: pkg.B
--- out/self-v3/expand_imports --
-x: B.c
-y: B
-z: 1
-
-//cue:path: "mod.test/a/pkg".a.b
-let B = {c: d: int}
--- out/self-v3-noshare/default --
-import "mod.test/a/pkg"
-
-x: pkg.a.b.c
-y: pkg.a.b
-z: pkg.B
--- out/self-v3-noshare/expand_imports --
+-- out/self/expand_imports --
 x: B.c
 y: B
 z: 1

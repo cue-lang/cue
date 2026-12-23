@@ -13,16 +13,7 @@ in a schema extracted from a value which is not the root of its file.
     }
   }
 }
--- out/decode-v3/extract --
-@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-
-null | bool | number | string | [...] | {
-	a?: _#defs."/other"
-	...
-}
-
-_#defs: "/other": string
--- out/decode-v3-noshare/extract --
+-- out/decode/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
 
 null | bool | number | string | [...] | {

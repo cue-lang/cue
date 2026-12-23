@@ -64,40 +64,7 @@ b: {
 		}
 	}
 }
--- out/trim-v3 --
-== in.cue
-a: #Schema
-
-b: #Schema2
-
-#Schema: {
-	b: string | *"foo"
-	opts: x: {
-		args: [...string] | *[]
-		type: "table" | *"list"
-		show: bool | *true
-	}
-	opts: y: {
-		mode: *"single" | "multi"
-		foo?: int
-	}
-}
-
-#Schema2: {
-	b: string | *"foo"
-	opts: {
-		x: {
-			args: [...string] | *[]
-			type: "table" | *"list"
-			show: bool | *true
-		}
-		y: {
-			mode: *"single" | "multi"
-			foo?: int
-		}
-	}
-}
--- out/trim-v3-noshare --
+-- out/trim --
 == in.cue
 a: #Schema
 

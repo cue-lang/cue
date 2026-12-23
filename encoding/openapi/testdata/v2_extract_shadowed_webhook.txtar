@@ -22,26 +22,7 @@ webhooks: paths: post: requestBody: content: "application/json": schema: {
 	type: "object"
 	properties: item: "$ref": "#/paths/~1x/get/parameters/0/schema"
 }
--- out/TestExtractV2-v3/out.cue --
-openapi: "3.1.0"
-info: {
-	title:   "t"
-	version: "1"
-}
-
-paths~(paths_1): "/x": get: {
-	parameters: [{
-		name: "id"
-		in:   "query"
-		schema: #: string
-	}]
-	responses: "200": description: "ok"
-}
-webhooks: paths: post: requestBody: content: "application/json": schema: #: {
-	item?: paths_1."/x".get.parameters[0].schema.#
-	...
-}
--- out/TestExtractV2-v3-noshare/out.cue --
+-- out/TestExtractV2/out.cue --
 openapi: "3.1.0"
 info: {
 	title:   "t"

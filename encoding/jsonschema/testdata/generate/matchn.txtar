@@ -62,7 +62,7 @@ allOfNotMatch: {
 	error: true
 }
 
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema:     "https://json-schema.org/draft/2020-12/schema"
 	type:        "object"
@@ -126,19 +126,17 @@ allOfNotMatch: {
 		}
 	}
 }
--- out/generate-v3/ok1 --
--- out/generate-v3/ok2 --
--- out/generate-v3/oneOfMultipleMatch --
+-- out/generate/oneOfMultipleMatch --
 oneOfMultipleMatch.data.oneOfTest: conflicting values 7 and string (mismatched types int and string):
     ./datatest/tests.cue:19:19
 oneOfMultipleMatch.data.oneOfTest: invalid value 7 (does not satisfy matchN): 2 matched, expected 1:
     1:855
     ./datatest/tests.cue:19:19
--- out/generate-v3/notMatch --
+-- out/generate/notMatch --
 notMatch.data.notTest: invalid value 5 (does not satisfy matchN): 1 matched, expected 0:
     1:774
     ./datatest/tests.cue:24:17
--- out/generate-v3/allOfNotMatch --
+-- out/generate/allOfNotMatch --
 allOfNotMatch.data.allOfTest: invalid value 200 (out of bound <100):
     1:280
     ./datatest/tests.cue:29:19

@@ -14,17 +14,7 @@
 		"working-directory": ["run"]
 	}
 }
--- out/decode-v3/extract --
-@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-"working-directory"?:     string
-run?:                     string
-_t0="working-directory"?: _
-if _t0 != _|_ {
-	run!: _
-}
-{}
-...
--- out/decode-v3-noshare/extract --
+-- out/decode/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
 "working-directory"?:     string
 run?:                     string

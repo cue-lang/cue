@@ -8,7 +8,5 @@ extIf: {
 	}
 }
 msg: string
--- out/self-v3/default --
-string
--- out/self-v3-noshare/default --
+-- out/self/default --
 string

@@ -19,22 +19,7 @@ Resources: [string]~(Platform,_): {
 }
 
 Resources: myplatform: {}
--- out/trim-v3 --
-== a.cue
-#ClusterResource: X_Platform: string
-#NamespacedResource: {
-	#ClusterResource... // spread, as metadata is not one of its fields
-	X_Platform: string
-	metadata: namespace: X_Platform
-}
-
-Resources: [string]~(Platform,_): {
-	#NamespacedResource
-	X_Platform: Platform
-}
-
-Resources: myplatform: {}
--- out/trim-v3-noshare --
+-- out/trim --
 == a.cue
 #ClusterResource: X_Platform: string
 #NamespacedResource: {

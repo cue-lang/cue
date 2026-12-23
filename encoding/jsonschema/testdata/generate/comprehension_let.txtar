@@ -19,7 +19,7 @@ fail1: {
 	data: byLet: a: "x-b"
 	error: true
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -31,8 +31,7 @@ fail1: {
 		}
 	}
 }
--- out/generate-v3/fail1 --
+-- out/generate/fail1 --
 fail1.data.byLet.a: conflicting values "x-a" and "x-b":
     ./datatest/tests.cue:8:18
     1:133
--- out/generate-v3/ok1 --

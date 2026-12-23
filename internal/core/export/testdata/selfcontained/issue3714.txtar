@@ -25,38 +25,20 @@ package pkg
 #Module: {
 	out: (#Extract & {req: features: devMode: true}).out
 }
--- out/self-v3/default --
-_#def
-_#def: (EXTRACT.#x & {req: features: devMode: true}).out
-
-//cue:path: #Extract
-let EXTRACT = {
-	#x: {
-		req: {...}
-		out: [
-			if req.features != _|_ // explicit error (_|_ literal) in source
-			{
-				req.features
-			},
-			{devMode: false},
-		][0]
-	}
-}
--- out/self-v3-noshare/default --
-_#def
-_#def: (EXTRACT.#x & {req: features: devMode: true}).out
-
-//cue:path: #Extract
-let EXTRACT = {
-	#x: {
-		req: {...}
-		out: [
-			if req.features != _|_ // explicit error (_|_ literal) in source
-			{
-				req.features
-			},
-			{devMode: false},
-		][0]
-	}
-}
 -- out/self/default --
+_#def
+_#def: (EXTRACT.#x & {req: features: devMode: true}).out
+
+//cue:path: #Extract
+let EXTRACT = {
+	#x: {
+		req: {...}
+		out: [
+			if req.features != _|_ // explicit error (_|_ literal) in source
+			{
+				req.features
+			},
+			{devMode: false},
+		][0]
+	}
+}

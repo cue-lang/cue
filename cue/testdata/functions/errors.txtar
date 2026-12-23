@@ -30,7 +30,7 @@ markedAnon: func(int | *5) -> int: 1
 nested: func(a: {port: int | *80}) -> int: 1
 #Port:  int | *80
 viaRef: func(p: #Port) -> int: p
--- out/evalalpha --
+-- out/eval --
 aliased: parameter a redeclared in same scope:
     ./in.cue:3:25
 mixed: parameter a redeclared in same scope:

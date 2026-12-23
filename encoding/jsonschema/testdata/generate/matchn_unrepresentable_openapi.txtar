@@ -52,7 +52,7 @@ notIf: {
 	data: notIf: -1
 	error: false
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	components: schemas: {
 		F: type: "number"
@@ -73,7 +73,3 @@ notIf: {
 		oneOfUnionNull: anyOf: [{anyOf: [{type: "number"}, {type: "string"}]}, {enum: [null]}]
 	}
 }
--- out/generate-v3/notPatternProperties --
--- out/generate-v3/joined --
--- out/generate-v3/notContains --
--- out/generate-v3/notIf --

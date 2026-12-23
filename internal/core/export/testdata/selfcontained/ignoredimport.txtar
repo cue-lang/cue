@@ -26,19 +26,11 @@ items: {
 	used:   _ @count()
 	unused: _ @count()
 }
--- out/self-v3/default --
+-- out/self/default --
 import "mod.test/a/data"
 
 n: len(data.items)
 m: data.items.used
--- out/self-v3/evals --
-unused: 0
-used: 1
--- out/self-v3-noshare/default --
-import "mod.test/a/data"
-
-n: len(data.items)
-m: data.items.used
--- out/self-v3-noshare/evals --
+-- out/self/evals --
 unused: 0
 used: 1

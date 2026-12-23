@@ -24,7 +24,7 @@ nested: "_": _:    1
 nested: "_foo": _: 1
 nested: "#foo": _: 1
 
--- out/evalalpha --
+-- out/eval --
 disallowTopAsLet: cannot use _ as alias or let clause:
     ./in.cue:5:6
 disallowTopAsLabel: cannot use _ as label:
@@ -35,29 +35,3 @@ nested."_foo": cannot use _ as label:
     ./in.cue:22:17
 nested."#foo": cannot use _ as label:
     ./in.cue:23:17
--- diff/-out/evalalpha<==>+out/eval --
-diff old new
---- old
-+++ new
-@@ -1,6 +1,10 @@
--disallowTopAsAlias: cannot use _ as alias or let clause:
--    ./in.cue:2:2
- disallowTopAsLet: cannot use _ as alias or let clause:
--    ./in.cue:6:6
-+    ./in.cue:5:6
- disallowTopAsLabel: cannot use _ as label:
--    ./in.cue:10:2
-+    ./in.cue:9:2
-+nested."_": cannot use _ as label:
-+    ./in.cue:21:14
-+nested."_foo": cannot use _ as label:
-+    ./in.cue:22:17
-+nested."#foo": cannot use _ as label:
-+    ./in.cue:23:17
--- out/eval --
-disallowTopAsAlias: cannot use _ as alias or let clause:
-    ./in.cue:2:2
-disallowTopAsLet: cannot use _ as alias or let clause:
-    ./in.cue:6:6
-disallowTopAsLabel: cannot use _ as label:
-    ./in.cue:10:2

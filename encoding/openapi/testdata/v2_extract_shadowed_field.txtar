@@ -24,26 +24,7 @@ paths: "/x": get: {
 		}
 	}
 }
--- out/TestExtractV2-v3/out.cue --
-openapi: "3.0.0"
-info: {
-	title:   "t"
-	version: "1"
-}
-
-paths: "/x": get: {
-	parameters: [{
-		name: "id"
-		in:   "query"
-		schema: #: string
-	}]
-	responses: "200": content: "application/json": schema: #: {
-		"paths"?: string
-		link?:    paths."/x".get.parameters[0].schema.#
-		...
-	}
-}
--- out/TestExtractV2-v3-noshare/out.cue --
+-- out/TestExtractV2/out.cue --
 openapi: "3.0.0"
 info: {
 	title:   "t"

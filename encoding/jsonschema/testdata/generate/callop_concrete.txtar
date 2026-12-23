@@ -15,7 +15,7 @@ a: '\x18\xb3\x1b\x66\x0a\x87\x44\x3d\x8d\xa2\xeb\x89\x3e\x04\xdc\x4b'
 b: hex.Encode(a)
 c: uuid.Parse(b)
 n: strconv.Atoi("42")
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"

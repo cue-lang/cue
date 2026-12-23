@@ -1,13 +1,11 @@
 -- in.cue --
 p: [_]~(name,_): "name": name
--- out/definition-v3 --
+-- out/definition --
 p: [_]~(name_1,_): name: name_1
--- out/definition-v3-noshare --
-p: [_]~(name_1,_): name: name_1
--- out/doc-v3 --
+-- out/doc --
 []
 [p]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {p: {}}
 == Raw

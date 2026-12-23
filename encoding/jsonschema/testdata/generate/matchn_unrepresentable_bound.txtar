@@ -19,7 +19,7 @@ negated: {
 }
 
 ok: data: negatedEmbedded: "a"
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"
@@ -28,5 +28,3 @@ ok: data: negatedEmbedded: "a"
 		negatedEmbedded: {}
 	}
 }
--- out/generate-v3/negated --
--- out/generate-v3/ok --

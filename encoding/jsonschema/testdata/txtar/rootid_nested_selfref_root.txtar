@@ -25,22 +25,7 @@ root of the result.
     }
   }
 }
--- out/decode-v3/extract --
-_schema
-_schema: {
-
-	#bar: {
-		d?: _schema
-		...
-	}
-
-	#foo: {
-		@jsonschema(id="https://other.test")
-		c?: _schema
-		...
-	}
-}
--- out/decode-v3-noshare/extract --
+-- out/decode/extract --
 _schema
 _schema: {
 

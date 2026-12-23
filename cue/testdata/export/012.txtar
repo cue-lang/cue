@@ -12,7 +12,7 @@ Retain: 0
 Unifications: 3
 Conjuncts:    8
 Disjuncts:    4
--- out/evalalpha --
+-- out/eval --
 (struct){
   a: ((int|string)){ |(*(string){ "foo" }, *(string){ "bar" }, *(string){ string }, (int){ int }) }
   b: (_|_){

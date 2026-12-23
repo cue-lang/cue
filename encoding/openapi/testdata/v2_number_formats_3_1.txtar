@@ -9,25 +9,7 @@ openapi: "3.1.0"
 info: {title: "t", version: "1"}
 paths: {}
 #N32: int32
--- out/TestGenerateOpenAPI-v3/out.json --
-{
-   "openapi": "3.1.0",
-   "info": {
-      "title": "t",
-      "version": "1"
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "N32": {
-            "type": "integer",
-            "maximum": 2147483647,
-            "minimum": -2147483648
-         }
-      }
-   }
-}
--- out/TestGenerateOpenAPI-v3-noshare/out.json --
+-- out/TestGenerateOpenAPI/out.json --
 {
    "openapi": "3.1.0",
    "info": {

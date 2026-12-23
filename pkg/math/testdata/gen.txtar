@@ -95,7 +95,7 @@ t81: math.Pow(1, 9223372036854775807)
 t82: math.Pow(-1, 9223372036854775807)
 t83: math.Pow(-1, -9223372036854775808)
 t84: math.Pow(2, -9223372036854775808)
--- out/math-v3 --
+-- out/math --
 Errors:
 t3: cannot call non-function math.Pi (type float):
     ./in.cue:4:6

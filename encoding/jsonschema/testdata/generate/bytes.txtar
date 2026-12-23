@@ -5,7 +5,7 @@
 package test
 
 data?: bytes
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"

@@ -35,292 +35,11 @@ tryElseEmbed: {
 forFallbackShadow: {
 	for embedded in [] { embedded } otherwise { embedded }
 }
--- out/definition-v3-noshare --
-@experiment(try)
-
-// Test export of fallback clause in comprehensions
-
-// if-else
-ifElse: {
-	if false {
-		a: 1
-	} else {
-		b: 2
-	}
-}
-
-// for-fallback with empty list
-forFallback: {
-	for x in [] {
-		"\(x)": x
-	} otherwise {
-		empty: true
-	}
-}
-
-// for-fallback with outer scope reference
-forFallbackOuter: {
-	let val = 10
-	for x in [] {
-		x
-	} otherwise {
-		fallbackField: val
-	}
-}
-
-// Fallback clauses which only embed a reference.
-embedded: z: 1
-ifElseEmbed: {
-	if false {
-		a: 1
-	} else {
-		embedded
-	}
-}
-forFallbackEmbed: {
-	for x in [] {
-		"\(x)": x
-	} otherwise {
-		embedded
-	}
-}
-tryElseEmbed: {
-	try {
-		a: embedded.missing?
-	} else {
-		embedded
-	}
-}
-
-// The fallback refers to the outer field, not the shadowing for variable.
-forFallbackShadow: {
-	for embedded in [] {
-		embedded
-	} otherwise {
-		embedded
-	}
-}
--- diff/-out/definition-v3-noshare<==>+out/definition --
-diff old new
---- old
-+++ new
-@@ -1,4 +1,7 @@
--// Test export of else clause in comprehensions
-+@experiment(try)
-+
-+// Test export of fallback clause in comprehensions
-+
- // if-else
- ifElse: {
- 	if false {
-@@ -8,21 +11,54 @@
- 	}
- }
- 
--// for-else with empty list
--forElse: {
--	for x in [] {
--		"\(x)": x
--	} else {
-+// for-fallback with empty list
-+forFallback: {
-+	for x in [] {
-+		"\(x)": x
-+	} otherwise {
- 		empty: true
- 	}
- }
- 
--// for-else with outer scope reference
--forElseOuter: {
-+// for-fallback with outer scope reference
-+forFallbackOuter: {
- 	let val = 10
- 	for x in [] {
- 		x
--	} else {
--		fallback: val
-+	} otherwise {
-+		fallbackField: val
-+	}
-+}
-+
-+// Fallback clauses which only embed a reference.
-+embedded: z: 1
-+ifElseEmbed: {
-+	if false {
-+		a: 1
-+	} else {
-+		embedded
-+	}
-+}
-+forFallbackEmbed: {
-+	for x in [] {
-+		"\(x)": x
-+	} otherwise {
-+		embedded
-+	}
-+}
-+tryElseEmbed: {
-+	try {
-+		a: embedded.missing?
-+	} else {
-+		embedded
-+	}
-+}
-+
-+// The fallback refers to the outer field, not the shadowing for variable.
-+forFallbackShadow: {
-+	for embedded in [] {
-+		embedded
-+	} otherwise {
-+		embedded
- 	}
- }
--- out/definition-v3 --
-@experiment(try)
-
-// Test export of fallback clause in comprehensions
-
-// if-else
-ifElse: {
-	if false {
-		a: 1
-	} else {
-		b: 2
-	}
-}
-
-// for-fallback with empty list
-forFallback: {
-	for x in [] {
-		"\(x)": x
-	} otherwise {
-		empty: true
-	}
-}
-
-// for-fallback with outer scope reference
-forFallbackOuter: {
-	let val = 10
-	for x in [] {
-		x
-	} otherwise {
-		fallbackField: val
-	}
-}
-
-// Fallback clauses which only embed a reference.
-embedded: z: 1
-ifElseEmbed: {
-	if false {
-		a: 1
-	} else {
-		embedded
-	}
-}
-forFallbackEmbed: {
-	for x in [] {
-		"\(x)": x
-	} otherwise {
-		embedded
-	}
-}
-tryElseEmbed: {
-	try {
-		a: embedded.missing?
-	} else {
-		embedded
-	}
-}
-
-// The fallback refers to the outer field, not the shadowing for variable.
-forFallbackShadow: {
-	for embedded in [] {
-		embedded
-	} otherwise {
-		embedded
-	}
-}
--- diff/-out/definition-v3<==>+out/definition --
-diff old new
---- old
-+++ new
-@@ -1,4 +1,7 @@
--// Test export of else clause in comprehensions
-+@experiment(try)
-+
-+// Test export of fallback clause in comprehensions
-+
- // if-else
- ifElse: {
- 	if false {
-@@ -8,21 +11,54 @@
- 	}
- }
- 
--// for-else with empty list
--forElse: {
--	for x in [] {
--		"\(x)": x
--	} else {
-+// for-fallback with empty list
-+forFallback: {
-+	for x in [] {
-+		"\(x)": x
-+	} otherwise {
- 		empty: true
- 	}
- }
- 
--// for-else with outer scope reference
--forElseOuter: {
-+// for-fallback with outer scope reference
-+forFallbackOuter: {
- 	let val = 10
- 	for x in [] {
- 		x
--	} else {
--		fallback: val
-+	} otherwise {
-+		fallbackField: val
-+	}
-+}
-+
-+// Fallback clauses which only embed a reference.
-+embedded: z: 1
-+ifElseEmbed: {
-+	if false {
-+		a: 1
-+	} else {
-+		embedded
-+	}
-+}
-+forFallbackEmbed: {
-+	for x in [] {
-+		"\(x)": x
-+	} otherwise {
-+		embedded
-+	}
-+}
-+tryElseEmbed: {
-+	try {
-+		a: embedded.missing?
-+	} else {
-+		embedded
-+	}
-+}
-+
-+// The fallback refers to the outer field, not the shadowing for variable.
-+forFallbackShadow: {
-+	for embedded in [] {
-+		embedded
-+	} otherwise {
-+		embedded
- 	}
- }
 -- out/definition --
-// Test export of else clause in comprehensions
+@experiment(try)
+
+// Test export of fallback clause in comprehensions
+
 // if-else
 ifElse: {
 	if false {
@@ -330,25 +49,58 @@ ifElse: {
 	}
 }
 
-// for-else with empty list
-forElse: {
+// for-fallback with empty list
+forFallback: {
 	for x in [] {
 		"\(x)": x
-	} else {
+	} otherwise {
 		empty: true
 	}
 }
 
-// for-else with outer scope reference
-forElseOuter: {
+// for-fallback with outer scope reference
+forFallbackOuter: {
 	let val = 10
 	for x in [] {
 		x
-	} else {
-		fallback: val
+	} otherwise {
+		fallbackField: val
 	}
 }
--- out/doc-v3 --
+
+// Fallback clauses which only embed a reference.
+embedded: z: 1
+ifElseEmbed: {
+	if false {
+		a: 1
+	} else {
+		embedded
+	}
+}
+forFallbackEmbed: {
+	for x in [] {
+		"\(x)": x
+	} otherwise {
+		embedded
+	}
+}
+tryElseEmbed: {
+	try {
+		a: embedded.missing?
+	} else {
+		embedded
+	}
+}
+
+// The fallback refers to the outer field, not the shadowing for variable.
+forFallbackShadow: {
+	for embedded in [] {
+		embedded
+	} otherwise {
+		embedded
+	}
+}
+-- out/doc --
 []
 [ifElse]
 - if-else
@@ -377,68 +129,7 @@ forElseOuter: {
 - The fallback refers to the outer field, not the shadowing for variable.
 
 [forFallbackShadow z]
--- diff/-out/doc-v3<==>+out/doc --
-diff old new
---- old
-+++ new
-@@ -1,16 +1,28 @@
- []
--- Test export of else clause in comprehensions
--
- [ifElse]
- - if-else
- 
- [ifElse b]
--[forElse]
--- for-else with empty list
--
--[forElse empty]
--[forElseOuter]
--- for-else with outer scope reference
--
--[forElseOuter val]
--[forElseOuter fallback]
-+[forFallback]
-+- for-fallback with empty list
-+
-+[forFallback empty]
-+[forFallbackOuter]
-+- for-fallback with outer scope reference
-+
-+[forFallbackOuter val]
-+[forFallbackOuter fallbackField]
-+[embedded]
-+- Fallback clauses which only embed a reference.
-+
-+[embedded z]
-+[ifElseEmbed]
-+[ifElseEmbed z]
-+[forFallbackEmbed]
-+[forFallbackEmbed z]
-+[tryElseEmbed]
-+[tryElseEmbed z]
-+[forFallbackShadow]
-+- The fallback refers to the outer field, not the shadowing for variable.
-+
-+[forFallbackShadow z]
--- out/doc --
-[]
-- Test export of else clause in comprehensions
-
-[ifElse]
-- if-else
-
-[ifElse b]
-[forElse]
-- for-else with empty list
-
-[forElse empty]
-[forElseOuter]
-- for-else with outer scope reference
-
-[forElseOuter val]
-[forElseOuter fallback]
--- out/value-v3 --
+-- out/value --
 == Simplified
 {
 

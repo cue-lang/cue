@@ -30,30 +30,7 @@ is resolved from the root, unless that $id is the root ID itself.
     "z": {"$ref": "#/$defs/bar"}
   }
 }
--- out/decode-v3/extract --
-@jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
-x?: _#defs."/properties/x"
-y?: #foo
-z?: #bar
-
-#bar: {
-	@jsonschema(id="https://this.test")
-	a?: _#defs."/$defs/bar/properties/a"
-	b?: _#defs."/$defs/bar/properties/a"
-	...
-}
-
-#foo: {
-	@jsonschema(id="https://other.test")
-	c?: _#defs."/properties/x"
-	...
-}
-
-_#defs: "/$defs/bar/properties/a": string
-
-_#defs: "/properties/x": int
-...
--- out/decode-v3-noshare/extract --
+-- out/decode/extract --
 @jsonschema(schema="https://json-schema.org/draft/2020-12/schema")
 x?: _#defs."/properties/x"
 y?: #foo

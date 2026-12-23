@@ -6,7 +6,7 @@ t3: int		// noncrete regular field -> required
 t4: true		// concrete regular field atom -> optional
 t5: {x!: int}	// struct not fully concrete (containing required field) -> required
 t6: {x?: 4, y: 1}	// fully concrete struct -> optional
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	$schema: "https://json-schema.org/draft/2020-12/schema"
 	type:    "object"

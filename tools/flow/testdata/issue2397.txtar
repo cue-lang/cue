@@ -18,7 +18,6 @@ root: print: cli.Print & {
 }
 
 
--- out/run/errors --
 -- out/run/t0 --
 graph TD
   t0("root.print [Ready]")
@@ -33,53 +32,20 @@ graph TD
 	stdout: "foo"
 	text:   "10 10"
 }
--- out/run-v3/t1/stats --
-Leaks:  0
-Freed:  10
-Reused: 2
-Allocs: 8
-Retain: 0
-
-Unifications: 10
-Conjuncts:    23
-Disjuncts:    0
-ResolveDep:   5
-
-NumCloseIDs: 2
--- diff/-out/run-v3/t1/stats<==>+out/run/t1/stats --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  14
--Reused: 7
--Allocs: 7
--Retain: 1
-+Freed:  10
-+Reused: 2
-+Allocs: 8
-+Retain: 0
- 
- Unifications: 10
--Conjuncts:    29
--Disjuncts:    15
-+Conjuncts:    23
-+Disjuncts:    0
-+ResolveDep:   5
-+
-+NumCloseIDs: 2
 -- out/run/t1/stats --
 Leaks:  0
-Freed:  14
-Reused: 7
-Allocs: 7
-Retain: 1
+Freed:  10
+Reused: 2
+Allocs: 8
+Retain: 0
 
 Unifications: 10
-Conjuncts:    29
-Disjuncts:    15
--- out/run-v3/stats/totals --
+Conjuncts:    23
+Disjuncts:    0
+ResolveDep:   5
+
+NumCloseIDs: 2
+-- out/run/stats/totals --
 Leaks:  0
 Freed:  10
 Reused: 2
@@ -92,36 +58,3 @@ Disjuncts:    0
 ResolveDep:   5
 
 NumCloseIDs: 2
--- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  14
--Reused: 7
--Allocs: 7
--Retain: 1
-+Freed:  10
-+Reused: 2
-+Allocs: 8
-+Retain: 0
- 
- Unifications: 10
--Conjuncts:    29
--Disjuncts:    15
-+Conjuncts:    23
-+Disjuncts:    0
-+ResolveDep:   5
-+
-+NumCloseIDs: 2
--- out/run/stats/totals --
-Leaks:  0
-Freed:  14
-Reused: 7
-Allocs: 7
-Retain: 1
-
-Unifications: 10
-Conjuncts:    29
-Disjuncts:    15

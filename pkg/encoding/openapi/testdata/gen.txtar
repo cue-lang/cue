@@ -215,7 +215,7 @@ nested: {
 	}
 	result: json.Indent(openapi.MarshalSchema(config, schema), "", "  ")
 }
--- out/openapi-v3 --
+-- out/openapi --
 Errors:
 invalidVersion.config.version: conflicting values "3.0.0" and "invalid.version":
     ./in.cue:158:10

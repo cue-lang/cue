@@ -24,22 +24,12 @@ package pkg
 #Module: {
 	out: (#A & {}).out
 }
--- out/self-v3/default --
-_#def
-_#def: (A.#x & {}).out
-
-//cue:path: #A
-let A = {#x: out: (B.#x & {}).out}
-
-//cue:path: #B
-let B = {#x: out: x: 1}
--- out/self-v3-noshare/default --
-_#def
-_#def: (A.#x & {}).out
-
-//cue:path: #A
-let A = {#x: out: (B.#x & {}).out}
-
-//cue:path: #B
-let B = {#x: out: x: 1}
 -- out/self/default --
+_#def
+_#def: (A.#x & {}).out
+
+//cue:path: #A
+let A = {#x: out: (B.#x & {}).out}
+
+//cue:path: #B
+let B = {#x: out: x: 1}

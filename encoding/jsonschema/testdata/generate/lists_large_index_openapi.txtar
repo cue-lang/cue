@@ -19,7 +19,7 @@ beyondPrefix: {
 	data: list: [1, "a"]
 	error: false
 }
--- out/generate-v3/schema --
+-- out/generate/schema --
 {
 	type: "object"
 	properties: list: {
@@ -27,4 +27,3 @@ beyondPrefix: {
 		items: {}
 	}
 }
--- out/generate-v3/beyondPrefix --

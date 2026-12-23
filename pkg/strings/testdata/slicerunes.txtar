@@ -17,7 +17,7 @@ startBeyond: strings.SliceRunes("añ✓", 4, 4)
 negative:    strings.SliceRunes("añ✓", -1, 2)
 reversed:    strings.SliceRunes("añ✓", 2, 1)
 emptyBeyond: strings.SliceRunes("", 0, 1)
--- out/strings-v3 --
+-- out/strings --
 Errors:
 endBeyond: error in call to strings.SliceRunes: index out of range:
     ./in.cue:12:14

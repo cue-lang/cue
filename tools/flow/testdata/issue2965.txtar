@@ -19,7 +19,6 @@ root: {
 		env: env2
 	}
 }
--- out/run/errors --
 -- out/run/t0 --
 graph TD
   t0("root.prepare [Ready]")
@@ -37,7 +36,7 @@ graph TD
 	$id:    "prepare"
 	stdout: "foo"
 }
--- out/run-v3/t1/stats --
+-- out/run/t1/stats --
 Leaks:  0
 Freed:  10
 Reused: 3
@@ -50,39 +49,6 @@ Disjuncts:    0
 ResolveDep:   2
 
 NumCloseIDs: 1
--- diff/-out/run-v3/t1/stats<==>+out/run/t1/stats --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  11
--Reused: 6
--Allocs: 5
-+Freed:  10
-+Reused: 3
-+Allocs: 7
- Retain: 0
- 
--Unifications: 11
--Conjuncts:    17
--Disjuncts:    11
-+Unifications: 10
-+Conjuncts:    15
-+Disjuncts:    0
-+ResolveDep:   2
-+
-+NumCloseIDs: 1
--- out/run/t1/stats --
-Leaks:  0
-Freed:  11
-Reused: 6
-Allocs: 5
-Retain: 0
-
-Unifications: 11
-Conjuncts:    17
-Disjuncts:    11
 -- out/run/t2 --
 graph TD
   t0("root.prepare [Terminated]")
@@ -95,7 +61,7 @@ graph TD
 	env: input: "foo"
 	stdout: "foo"
 }
--- out/run-v3/t2/stats --
+-- out/run/t2/stats --
 Leaks:  0
 Freed:  11
 Reused: 10
@@ -108,40 +74,7 @@ Disjuncts:    0
 ResolveDep:   2
 
 NumCloseIDs: 1
--- diff/-out/run-v3/t2/stats<==>+out/run/t2/stats --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  12
--Reused: 12
--Allocs: 0
-+Freed:  11
-+Reused: 10
-+Allocs: 1
- Retain: 0
- 
--Unifications: 12
--Conjuncts:    22
--Disjuncts:    12
-+Unifications: 11
-+Conjuncts:    19
-+Disjuncts:    0
-+ResolveDep:   2
-+
-+NumCloseIDs: 1
--- out/run/t2/stats --
-Leaks:  0
-Freed:  12
-Reused: 12
-Allocs: 0
-Retain: 0
-
-Unifications: 12
-Conjuncts:    22
-Disjuncts:    12
--- out/run-v3/stats/totals --
+-- out/run/stats/totals --
 Leaks:  0
 Freed:  21
 Reused: 13
@@ -154,36 +87,3 @@ Disjuncts:    0
 ResolveDep:   4
 
 NumCloseIDs: 2
--- diff/-out/run-v3/stats/totals<==>+out/run/stats/totals --
-diff old new
---- old
-+++ new
-@@ -1,9 +1,12 @@
- Leaks:  0
--Freed:  23
--Reused: 18
--Allocs: 5
-+Freed:  21
-+Reused: 13
-+Allocs: 8
- Retain: 0
- 
--Unifications: 23
--Conjuncts:    39
--Disjuncts:    23
-+Unifications: 21
-+Conjuncts:    34
-+Disjuncts:    0
-+ResolveDep:   4
-+
-+NumCloseIDs: 2
--- out/run/stats/totals --
-Leaks:  0
-Freed:  23
-Reused: 18
-Allocs: 5
-Retain: 0
-
-Unifications: 23
-Conjuncts:    39
-Disjuncts:    23

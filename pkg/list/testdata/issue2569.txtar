@@ -27,7 +27,7 @@ closed: {
 	xs: []
 	max: list.Max(xs)
 }
--- out/list-v3 --
+-- out/list --
 Errors:
 open.max: error in call to list.Max: empty list:
     ./in.cue:5:11

@@ -26,7 +26,7 @@ issue680: (>10 * 2) & 0
 // applying <= to a bound (>=100) is not valid arithmetic.
 // https://cuelang.org/issue/405
 issue405: >=100 <= 200
--- out/evalalpha --
+-- out/eval --
 permanentlyIncompleteOperands.a: invalid operand string ('+' requires concrete value):
     ./in.cue:3:5
 permanentlyIncompleteOperands.a: invalid operand string ('+' requires concrete value):

@@ -63,7 +63,7 @@ t44: net.AddIPCIDR("2001:db8:1111:2222::/64", 1)
 t45: net.AddIPCIDR("192.168.0.0", 1)
 t46: net.AddIPCIDR("10.0.0.0/8", -11)
 t47: net.AddIPCIDR("255.0.0.0/8", 1)
--- out/net-v3 --
+-- out/net --
 Errors:
 t20b: invalid value 123 (does not satisfy net.IPCIDR): invalid type int for IP CIDR:
     ./in.cue:32:7

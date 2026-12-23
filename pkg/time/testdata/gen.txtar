@@ -59,7 +59,7 @@ toUnixNanoWide: {
 	early:  time.ToUnixNano("0001-01-01T00:00:00Z")
 	late:   time.ToUnixNano("9999-12-31T23:59:59.999999999Z")
 }
--- out/time-v3 --
+-- out/time --
 Errors:
 t2: invalid value "no time" (does not satisfy time.Time): invalid time "no time":
     ./in.cue:4:5

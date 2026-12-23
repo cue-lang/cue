@@ -765,14 +765,16 @@ func isClosedLiteral(s *StructLit) bool {
 
 // closeLiteral closes the node at one level for a closed struct literal,
 // #{...}, as close does: each field of the node must be declared in the
-// literal. Unlike the group of a close call, that of the literal applies at
-// every level within a definition, which id carries.
+// literal.
+//
+// The group of the literal applies at that one level within a definition as
+// well. The levels below are closed by the requirement of the reference to
+// the definition, which id carries on to the fields of the literal, and
+// which a field declared anywhere in the definition satisfies. A group of
+// the literal that applied below its own level would reject a field which
+// the definition declares there beside the literal.
 func (n *nodeContext) closeLiteral(s *StructLit, id CloseInfo) CloseInfo {
-	closes := ClosesOnce
-	if id.FromDef {
-		closes = ClosesRecursively
-	}
-	return n.closedScope(s, id, closes, false)
+	return n.closedScope(s, id, ClosesOnce, false)
 }
 
 // closedScope adds the requirement group of the struct literal s, which is

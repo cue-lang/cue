@@ -171,14 +171,14 @@ closedLiteralInDefDeclares: {
 	#N: {m: #{p: #{a: {}}}, m: p: b: 1} @test(err, at=m.p.b, contains="field not allowed")
 
 	ref:             #D                @test(eq, {c: m: p: z: 1})
-	noShare:         #D & __no_sharing @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
-	unified:         #D & {}           @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
-	embedded:        {#D}              @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
-	into:            #D.c.m & {}       @test(err, at=p.z, contains="field not allowed", incorrect) @test(eq:todo, {p: z: 1})
-	reversed:        #R & {}           @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
-	reversedNoShare: #R & __no_sharing @test(err, at=c.m.p.z, contains="field not allowed", incorrect) @test(eq:todo, {c: m: p: z: 1})
-	top:             #T & {}           @test(err, at=a.z, contains="field not allowed", incorrect) @test(eq:todo, {a: z: 1})
-	deeper:          #U & {}           @test(err, at=m.p.u.z, contains="field not allowed", incorrect) @test(eq:todo, {m: p: u: z: 1})
+	noShare:         #D & __no_sharing @test(eq, {c: m: p: z: 1})
+	unified:         #D & {}           @test(eq, {c: m: p: z: 1})
+	embedded:        {#D}              @test(eq, {c: m: p: z: 1})
+	into:            #D.c.m & {}       @test(eq, {p: z: 1})
+	reversed:        #R & {}           @test(eq, {c: m: p: z: 1})
+	reversedNoShare: #R & __no_sharing @test(eq, {c: m: p: z: 1})
+	top:             #T & {}           @test(eq, {a: z: 1})
+	deeper:          #U & {}           @test(eq, {m: p: u: z: 1})
 
 	errLiteral:  #D & {c: m: q: 1}    @test(err, at=c.m.q, contains="field not allowed")
 	errDef:      #D & {c: m: p: q: 1} @test(err, at=c.m.p.q, contains="field not allowed")
@@ -331,38 +331,14 @@ closeSlice: {
     ./in.cue:164:24
 [eval] closedLiteralInDefDeclares.#N.m.p.b: field not allowed:
     ./in.cue:165:32
-[eval] closedLiteralInDefDeclares.noShare.c.m.p.z: field not allowed:
-    ./in.cue:155:32
-[eval] closedLiteralInDefDeclares.unified.c.m.p.z: field not allowed:
-    ./in.cue:155:32
-[eval] closedLiteralInDefDeclares.embedded.c.m.p.z: field not allowed:
-    ./in.cue:155:32
-[eval] closedLiteralInDefDeclares.into.p.z: field not allowed:
-    ./in.cue:155:32
-[eval] closedLiteralInDefDeclares.reversed.c.m.p.z: field not allowed:
-    ./in.cue:157:19
-[eval] closedLiteralInDefDeclares.reversedNoShare.c.m.p.z: field not allowed:
-    ./in.cue:157:19
-[eval] closedLiteralInDefDeclares.top.a.z: field not allowed:
-    ./in.cue:160:11
-[eval] closedLiteralInDefDeclares.deeper.m.p.u.z: field not allowed:
-    ./in.cue:161:34
 [eval] closedLiteralInDefDeclares.errLiteral.c.m.q: field not allowed:
     ./in.cue:177:27
-[eval] closedLiteralInDefDeclares.errLiteral.c.m.p.z: field not allowed:
-    ./in.cue:155:32
 [eval] closedLiteralInDefDeclares.errDef.c.m.p.q: field not allowed:
     ./in.cue:178:30
-[eval] closedLiteralInDefDeclares.errDef.c.m.p.z: field not allowed:
-    ./in.cue:155:32
 [eval] closedLiteralInDefDeclares.errInto.p.q: field not allowed:
     ./in.cue:179:28
-[eval] closedLiteralInDefDeclares.errInto.p.z: field not allowed:
-    ./in.cue:155:32
 [eval] closedLiteralInDefDeclares.errEmbedded.c.m.p.q: field not allowed:
     ./in.cue:180:29
-[eval] closedLiteralInDefDeclares.errEmbedded.c.m.p.z: field not allowed:
-    ./in.cue:155:32
 [eval] closedLiteralInDefDeclares.errOwnLevel.m.q: field not allowed:
     ./in.cue:164:24
 [eval] closedLiteralInDefDeclares.errInner.m.p.b: field not allowed:

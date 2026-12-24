@@ -5,6 +5,16 @@ cmp stdout expect-openapi
 exec cue import -o - -f ./import1.yaml
 cmp stdout expect-stdout1
 
+# A file which is not OpenAPI should be named in the error.
+# TODO: it is not.
+! exec cue import -o - openapi+yaml: import1.yaml
+cmp stderr expect-not-openapi
+env CUE_EXPERIMENT=openapiv2
+! exec cue import -o - openapi+yaml: import1.yaml
+cmp stderr expect-not-openapi
+
+-- expect-not-openapi --
+openapi field is required but not found
 -- import1.yaml --
 a: # inline comment for a
   b: "value" # inline comment for b

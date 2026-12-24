@@ -396,6 +396,17 @@ language: version: "v0.9.0"
 	wantError: `invalid module file syntax: definitions not allowed in data mode:
     module.cue:3:1`,
 }, {
+	// The fields which mark a schema are not special in module files.
+	// TODO: they cause the file to be converted from a schema.
+	testName: "SchemaFieldsNotAllowed",
+	parse:    Parse,
+	data: `
+$schema: "http://json-schema.org/draft-07/schema#"
+module: "foo.com/bar@v0"
+language: version: "v0.8.0-alpha.0"
+`,
+	wantError: `invalid module file value: incomplete value _`,
+}, {
 	testName: "CustomData",
 	parse:    Parse,
 	data: `
@@ -445,6 +456,22 @@ module: "foo.com/bar"
 	parse:    FixLegacy,
 	data: `
 module: ""
+`,
+	want: &File{
+		Module:   "test.example",
+		Language: &Language{Version: "v0.9.0"},
+	},
+	wantDefaults: map[string]string{
+		"test.example": "v0",
+	},
+}, {
+	// TODO: the fields should not be lost.
+	testName: "FixLegacyWithSchemaFields",
+	parse:    FixLegacy,
+	data: `
+$schema: "http://json-schema.org/draft-07/schema#"
+type: "object"
+module: "foo.com/bar"
 `,
 	want: &File{
 		Module:   "test.example",

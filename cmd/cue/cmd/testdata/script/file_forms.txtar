@@ -7,6 +7,20 @@ cmp stderr expect-data-bar
 exec cue eval graph: bar.cue
 cmp stdout expect-graph-bar
 
+# JSON Schema and OpenAPI documents are detected without a qualifier,
+# but asking for data means that they must be read as such.
+# TODO: they are still detected as schemas, which vet does not check.
+exec cue vet -c check.cue openapi.yaml
+exec cue vet -c check.cue data: openapi.yaml
+cmp stderr expect-data-openapi
+exec cue export jsonschema.json
+cmp stdout expect-schema-jsonschema
+exec cue export data: jsonschema.json
+cmp stdout expect-data-jsonschema
+# The other forms do not ask for data.
+exec cue export graph: jsonschema.json
+cmp stdout expect-schema-jsonschema
+
 -- foo.cue --
 a: 4
 b: {
@@ -35,3 +49,24 @@ references not allowed in data mode:
 -- expect-graph-bar --
 a: 4
 b: c: 4
+-- check.cue --
+paths?: [string]: get!: _
+-- openapi.yaml --
+openapi: 3.0.0
+info:
+  title: Test
+  version: v1
+paths:
+  /foo: {}
+components:
+  schemas: {}
+-- jsonschema.json --
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object"
+}
+-- expect-data-openapi --
+-- expect-schema-jsonschema --
+{}
+-- expect-data-jsonschema --
+{}

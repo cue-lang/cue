@@ -22,7 +22,7 @@ import (
 
 // These benchmarks cover four representative operations. Warm benchmarks
 // measure the memoized steady state. Cold benchmarks pre-materialize the
-// built-in data and clear the relevant cache before each operation outside
+// tag types and clear the relevant cache before each operation outside
 // the timed region, so they measure a cache miss, the generic driver, and the
 // cache fill without charging either one-time setup or the test-only
 // invalidation mechanism. The subsidiary-string benchmark covers the
@@ -48,8 +48,6 @@ func BenchmarkParseFile(b *testing.B) {
 }
 
 func BenchmarkParseFileCold(b *testing.B) {
-	_ = builtinRegistry()
-	b.ResetTimer()
 	for b.Loop() {
 		b.StopTimer()
 		clearToFileCache()
@@ -76,7 +74,6 @@ func BenchmarkParseFileAndType(b *testing.B) {
 
 func BenchmarkParseFileAndTypeCold(b *testing.B) {
 	_ = tagTypes()
-	_ = builtinRegistry()
 	b.ResetTimer()
 	for b.Loop() {
 		b.StopTimer()
@@ -91,7 +88,6 @@ func BenchmarkParseFileAndTypeCold(b *testing.B) {
 
 func BenchmarkParseFileAndTypeSubsidiaryString(b *testing.B) {
 	_ = tagTypes()
-	_ = builtinRegistry()
 	b.ResetTimer()
 	for b.Loop() {
 		if _, err := ParseFileAndType("foo.x", "code+lang=go", Input); err != nil {
@@ -122,7 +118,6 @@ func BenchmarkFromFileCold(b *testing.B) {
 		Filename: "x.yaml",
 		Encoding: build.YAML,
 	}
-	_ = builtinRegistry()
 	b.ResetTimer()
 	for b.Loop() {
 		b.StopTimer()
@@ -152,7 +147,6 @@ func BenchmarkParseArgs(b *testing.B) {
 func BenchmarkParseArgsCold(b *testing.B) {
 	args := []string{"a.cue", "json:", "b.data", "c.data"}
 	_ = tagTypes()
-	_ = builtinRegistry()
 	b.ResetTimer()
 	for b.Loop() {
 		b.StopTimer()
@@ -165,32 +159,14 @@ func BenchmarkParseArgsCold(b *testing.B) {
 	}
 }
 
-var (
-	benchmarkTagTypes        map[string]TagType
-	benchmarkBuiltinRegistry *registryData
-)
+var benchmarkTagTypes map[string]TagType
 
 // BenchmarkBuiltinDataMaterialization measures the fresh construction
-// performed once by the sync.OnceValue accessors. Calling the generated
-// factories directly keeps the cost repeatable within one benchmark process.
+// performed once by the [sync.OnceValue] accessor. Calling the generated
+// factory directly keeps the cost repeatable within one benchmark process.
 func BenchmarkBuiltinDataMaterialization(b *testing.B) {
-	b.Run("TagTypes", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			benchmarkTagTypes = newTagTypes()
-		}
-	})
-	b.Run("Registry", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			benchmarkBuiltinRegistry = newBuiltinRegistry()
-		}
-	})
-	b.Run("Both", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			benchmarkTagTypes = newTagTypes()
-			benchmarkBuiltinRegistry = newBuiltinRegistry()
-		}
-	})
+	b.ReportAllocs()
+	for b.Loop() {
+		benchmarkTagTypes = newTagTypes()
+	}
 }

@@ -18,4 +18,14 @@ package filetypes
 
 func newTagTypes() map[string]TagType { panic("never called") }
 
-func newBuiltinRegistry() *registryData { panic("never called") }
+func builtinBase(Mode) *entry { panic("never called") }
+
+func builtinExtension(Mode, string) *entry { panic("never called") }
+
+func builtinEncoding(Mode, string) *entry { panic("never called") }
+
+func builtinTagInfo(string) *entry { panic("never called") }
+
+func builtinForm(string) *entry { panic("never called") }
+
+func builtinInterpretation(string) *entry { panic("never called") }

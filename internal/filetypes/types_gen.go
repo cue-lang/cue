@@ -59,846 +59,1033 @@ var (
 	aspectSet14 = [numAspects]bval{aConstraints: cfalse, aCycles: dtrue, aData: ctrue, aDefinitions: cfalse, aIncomplete: cfalse, aImports: cfalse, aKeepDefaults: cfalse, aOptional: cfalse, aReferences: dtrue}
 )
 
-func newBuiltinRegistry() *registryData {
-	return &registryData{
-		base: [NumModes]*entry{
-			Input: {
-				aspects: aspectSet0,
-			},
-			Export: {
-				aspects: aspectSet1,
-			},
-			Def: {
-				aspects: aspectSet0,
-			},
-			Eval: {
-				aspects: aspectSet1,
-			},
-		},
-		extensions: [NumModes]map[string]*entry{
-			Input: {
-				"-": {
-					encoding: sval{kind: dflt, value: "cue", excluded: []string{""}},
-					aspects:  aspectSet2,
-				},
-				".cue": {
-					encoding: sval{kind: concrete, value: "cue"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".go": {
-					encoding:       sval{kind: concrete, value: "code"},
-					interpretation: sval{kind: concrete, value: ""},
-					aspects:        aspectSet2,
-					tags: map[string]sval{
-						"lang": {kind: concrete, value: "go"},
-					},
-				},
-				".ini": {
-					encoding: sval{kind: concrete, value: "ini"},
-					aspects:  aspectSet2,
-					tags: map[string]sval{
-						"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
-					},
-				},
-				".json": {
-					encoding:       sval{kind: concrete, value: "json"},
-					interpretation: sval{kind: dflt, value: "auto"},
-					aspects:        aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".jsonl": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ldjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ndjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					aspects:  aspectSet2,
-				},
-				".textpb": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".toml": {
-					encoding:       sval{kind: concrete, value: "toml"},
-					interpretation: sval{kind: dflt, value: "auto"},
-					aspects:        aspectSet2,
-				},
-				".txt": {
-					encoding: sval{kind: concrete, value: "text"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".wasm": {
-					encoding: sval{kind: concrete, value: "binary"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".xml": {
-					encoding:       sval{kind: concrete, value: "xml"},
-					interpretation: sval{kind: dflt, value: "auto"},
-					aspects:        aspectSet2,
-					boolTags: map[string]bval{
-						"koala": dfalse,
-					},
-				},
-				".yaml": {
-					encoding:       sval{kind: concrete, value: "yaml"},
-					interpretation: sval{kind: dflt, value: "auto"},
-					aspects:        aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-				".yml": {
-					encoding:       sval{kind: concrete, value: "yaml"},
-					interpretation: sval{kind: dflt, value: "auto"},
-					aspects:        aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-			},
-			Export: {
-				"-": {
-					encoding: sval{kind: dflt, value: "json", excluded: []string{""}},
-					aspects:  aspectSet2,
-				},
-				".cue": {
-					encoding: sval{kind: concrete, value: "cue"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".go": {
-					encoding:       sval{kind: concrete, value: "code"},
-					interpretation: sval{kind: concrete, value: ""},
-					aspects:        aspectSet2,
-					tags: map[string]sval{
-						"lang": {kind: concrete, value: "go"},
-					},
-				},
-				".ini": {
-					encoding: sval{kind: concrete, value: "ini"},
-					aspects:  aspectSet2,
-					tags: map[string]sval{
-						"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
-					},
-				},
-				".json": {
-					encoding: sval{kind: concrete, value: "json"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".jsonl": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ldjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ndjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					aspects:  aspectSet2,
-				},
-				".textpb": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".toml": {
-					encoding: sval{kind: concrete, value: "toml"},
-					aspects:  aspectSet2,
-				},
-				".txt": {
-					encoding: sval{kind: concrete, value: "text"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".wasm": {
-					encoding: sval{kind: concrete, value: "binary"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".xml": {
-					encoding: sval{kind: concrete, value: "xml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"koala": dfalse,
-					},
-				},
-				".yaml": {
-					encoding: sval{kind: concrete, value: "yaml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-				".yml": {
-					encoding: sval{kind: concrete, value: "yaml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-			},
-			Def: {
-				"-": {
-					encoding: sval{kind: dflt, value: "cue", excluded: []string{""}},
-					aspects:  aspectSet2,
-				},
-				".cue": {
-					encoding: sval{kind: concrete, value: "cue"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".go": {
-					encoding:       sval{kind: concrete, value: "code"},
-					interpretation: sval{kind: concrete, value: ""},
-					aspects:        aspectSet2,
-					tags: map[string]sval{
-						"lang": {kind: concrete, value: "go"},
-					},
-				},
-				".ini": {
-					encoding: sval{kind: concrete, value: "ini"},
-					aspects:  aspectSet2,
-					tags: map[string]sval{
-						"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
-					},
-				},
-				".json": {
-					encoding: sval{kind: concrete, value: "json"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".jsonl": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ldjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ndjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					aspects:  aspectSet2,
-				},
-				".textpb": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".toml": {
-					encoding: sval{kind: concrete, value: "toml"},
-					aspects:  aspectSet2,
-				},
-				".txt": {
-					encoding: sval{kind: concrete, value: "text"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".wasm": {
-					encoding: sval{kind: concrete, value: "binary"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".xml": {
-					encoding: sval{kind: concrete, value: "xml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"koala": dfalse,
-					},
-				},
-				".yaml": {
-					encoding: sval{kind: concrete, value: "yaml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-				".yml": {
-					encoding: sval{kind: concrete, value: "yaml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-			},
-			Eval: {
-				"-": {
-					encoding: sval{kind: dflt, value: "cue", excluded: []string{""}},
-					aspects:  aspectSet2,
-				},
-				".cue": {
-					encoding: sval{kind: concrete, value: "cue"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".go": {
-					encoding:       sval{kind: concrete, value: "code"},
-					interpretation: sval{kind: concrete, value: ""},
-					aspects:        aspectSet2,
-					tags: map[string]sval{
-						"lang": {kind: concrete, value: "go"},
-					},
-				},
-				".ini": {
-					encoding: sval{kind: concrete, value: "ini"},
-					aspects:  aspectSet2,
-					tags: map[string]sval{
-						"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
-					},
-				},
-				".json": {
-					encoding: sval{kind: concrete, value: "json"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"compact": dfalse,
-					},
-				},
-				".jsonl": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ldjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".ndjson": {
-					encoding: sval{kind: concrete, value: "jsonl"},
-					aspects:  aspectSet2,
-				},
-				".proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					aspects:  aspectSet2,
-				},
-				".textpb": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					aspects:  aspectSet2,
-				},
-				".toml": {
-					encoding: sval{kind: concrete, value: "toml"},
-					aspects:  aspectSet2,
-				},
-				".txt": {
-					encoding: sval{kind: concrete, value: "text"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".wasm": {
-					encoding: sval{kind: concrete, value: "binary"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet2,
-				},
-				".xml": {
-					encoding: sval{kind: concrete, value: "xml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"koala": dfalse,
-					},
-				},
-				".yaml": {
-					encoding: sval{kind: concrete, value: "yaml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-				".yml": {
-					encoding: sval{kind: concrete, value: "yaml"},
-					aspects:  aspectSet2,
-					boolTags: map[string]bval{
-						"indentSequences": dtrue,
-					},
-				},
-			},
-		},
-		encodings: [NumModes]map[string]*entry{
-			Input: {
-				"binary": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"binarypb": {
-					encoding: sval{kind: concrete, value: "binarypb"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"code": {
-					form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects: aspectSet4,
-				},
-				"cue": {
-					alts: []*entry{
-						{
-							form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-							aspects: aspectSet4,
-						},
-						{
-							form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-							aspects: aspectSet4,
-						},
-						{
-							aspects: aspectSet5,
-						},
-					},
-				},
-				"ini": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"json": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet6,
-				},
-				"jsonl": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet7,
-				},
-				"proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects:  aspectSet8,
-				},
-				"text": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"toml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"xml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"yaml": {
-					form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
-					aspects: aspectSet9,
-				},
-			},
-			Export: {
-				"binary": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"binarypb": {
-					encoding: sval{kind: concrete, value: "binarypb"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"code": {
-					form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects: aspectSet4,
-				},
-				"cue": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"ini": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"json": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet6,
-				},
-				"jsonl": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet7,
-				},
-				"proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects:  aspectSet8,
-				},
-				"text": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"toml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"xml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"yaml": {
-					form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
-					aspects: aspectSet9,
-				},
-			},
-			Def: {
-				"binary": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"binarypb": {
-					encoding: sval{kind: concrete, value: "binarypb"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"code": {
-					form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects: aspectSet4,
-				},
-				"cue": {
-					form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects: aspectSet4,
-				},
-				"ini": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"json": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet6,
-				},
-				"jsonl": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet7,
-				},
-				"proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects:  aspectSet8,
-				},
-				"text": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"toml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"xml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"yaml": {
-					form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
-					aspects: aspectSet9,
-				},
-			},
-			Eval: {
-				"binary": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"binarypb": {
-					encoding: sval{kind: concrete, value: "binarypb"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"code": {
-					form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects: aspectSet4,
-				},
-				"cue": {
-					form:    sval{kind: concrete, value: "final"},
-					aspects: aspectSet10,
-				},
-				"ini": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"json": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet6,
-				},
-				"jsonl": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet7,
-				},
-				"proto": {
-					encoding: sval{kind: concrete, value: "proto"},
-					form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-					aspects:  aspectSet8,
-				},
-				"text": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"textproto": {
-					encoding: sval{kind: concrete, value: "textproto"},
-					form:     sval{kind: concrete, value: "data"},
-					aspects:  aspectSet3,
-				},
-				"toml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"xml": {
-					form:    sval{kind: concrete, value: "data"},
-					aspects: aspectSet3,
-				},
-				"yaml": {
-					form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
-					aspects: aspectSet9,
-				},
-			},
-		},
-		tagInfo: map[string]*entry{
-			"auto": {
-				encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
-				interpretation: sval{kind: concrete, value: "auto"},
-				form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects:        aspectSet8,
-			},
-			"binary": {
-				encoding: sval{kind: concrete, value: "binary"},
-				form:     sval{kind: concrete, value: "data"},
+// builtinBase returns modes[mode].FileInfo.
+func builtinBase(mode Mode) *entry {
+	switch mode {
+	case Input:
+		return &entry{
+			aspects: aspectSet0,
+		}
+	case Export:
+		return &entry{
+			aspects: aspectSet1,
+		}
+	case Def:
+		return &entry{
+			aspects: aspectSet0,
+		}
+	case Eval:
+		return &entry{
+			aspects: aspectSet1,
+		}
+	}
+	return nil
+}
+
+// builtinExtension returns modes[mode].extensions[name], or nil if there is none.
+func builtinExtension(mode Mode, name string) *entry {
+	switch mode {
+	case Input:
+		switch name {
+		case "-":
+			return &entry{
+				encoding: sval{kind: dflt, value: "cue", excluded: []string{""}},
 				aspects:  aspectSet2,
-			},
-			"code": {
-				encoding:       sval{kind: concrete, value: "code"},
-				interpretation: sval{kind: concrete, value: ""},
-				aspects:        aspectSet2,
-				tags: map[string]sval{
-					"lang": {kind: dflt, value: ""},
-				},
-			},
-			"cue": {
+			}
+		case ".cue":
+			return &entry{
 				encoding: sval{kind: concrete, value: "cue"},
 				aspects:  aspectSet2,
 				boolTags: map[string]bval{
 					"compact": dfalse,
 				},
-			},
-			"dag": {
-				form:    sval{kind: concrete, value: "dag"},
-				aspects: aspectSet2,
-			},
-			"data": {
-				interpretation: sval{kind: dflt, value: ""},
-				form:           sval{kind: concrete, value: "data"},
-				aspects:        aspectSet2,
-			},
-			"go": {
+			}
+		case ".go":
+			return &entry{
 				encoding:       sval{kind: concrete, value: "code"},
 				interpretation: sval{kind: concrete, value: ""},
 				aspects:        aspectSet2,
 				tags: map[string]sval{
 					"lang": {kind: concrete, value: "go"},
 				},
-			},
-			"graph": {
-				form:    sval{kind: concrete, value: "graph"},
-				aspects: aspectSet2,
-			},
-			"ini": {
+			}
+		case ".ini":
+			return &entry{
 				encoding: sval{kind: concrete, value: "ini"},
 				aspects:  aspectSet2,
 				tags: map[string]sval{
 					"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
 				},
-			},
-			"json": {
+			}
+		case ".json":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "json"},
+				interpretation: sval{kind: dflt, value: "auto"},
+				aspects:        aspectSet2,
+				boolTags: map[string]bval{
+					"compact": dfalse,
+				},
+			}
+		case ".jsonl":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ldjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ndjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				aspects:  aspectSet2,
+			}
+		case ".textpb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".toml":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "toml"},
+				interpretation: sval{kind: dflt, value: "auto"},
+				aspects:        aspectSet2,
+			}
+		case ".txt":
+			return &entry{
+				encoding: sval{kind: concrete, value: "text"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet2,
+			}
+		case ".wasm":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binary"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet2,
+			}
+		case ".xml":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "xml"},
+				interpretation: sval{kind: dflt, value: "auto"},
+				aspects:        aspectSet2,
+				boolTags: map[string]bval{
+					"koala": dfalse,
+				},
+			}
+		case ".yaml":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "yaml"},
+				interpretation: sval{kind: dflt, value: "auto"},
+				aspects:        aspectSet2,
+				boolTags: map[string]bval{
+					"indentSequences": dtrue,
+				},
+			}
+		case ".yml":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "yaml"},
+				interpretation: sval{kind: dflt, value: "auto"},
+				aspects:        aspectSet2,
+				boolTags: map[string]bval{
+					"indentSequences": dtrue,
+				},
+			}
+		}
+	case Export:
+		switch name {
+		case "-":
+			return &entry{
+				encoding: sval{kind: dflt, value: "json", excluded: []string{""}},
+				aspects:  aspectSet2,
+			}
+		case ".cue":
+			return &entry{
+				encoding: sval{kind: concrete, value: "cue"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"compact": dfalse,
+				},
+			}
+		case ".go":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "code"},
+				interpretation: sval{kind: concrete, value: ""},
+				aspects:        aspectSet2,
+				tags: map[string]sval{
+					"lang": {kind: concrete, value: "go"},
+				},
+			}
+		case ".ini":
+			return &entry{
+				encoding: sval{kind: concrete, value: "ini"},
+				aspects:  aspectSet2,
+				tags: map[string]sval{
+					"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
+				},
+			}
+		case ".json":
+			return &entry{
 				encoding: sval{kind: concrete, value: "json"},
 				aspects:  aspectSet2,
 				boolTags: map[string]bval{
 					"compact": dfalse,
 				},
-			},
-			"jsonl": {
+			}
+		case ".jsonl":
+			return &entry{
 				encoding: sval{kind: concrete, value: "jsonl"},
 				aspects:  aspectSet2,
-			},
-			"jsonschema": {
-				encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
-				interpretation: sval{kind: concrete, value: "jsonschema"},
-				form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects:        aspectSet8,
-				boolTags: map[string]bval{
-					"openOnlyWhenExplicit": dfalse,
-					"strict":               dfalse,
-					"strictFeatures":       {kind: ref, reference: "strict"},
-					"strictKeywords":       {kind: ref, reference: "strict"},
-				},
-			},
-			"openapi": {
-				encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
-				interpretation: sval{kind: concrete, value: "openapi"},
-				form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects:        aspectSet8,
-				boolTags: map[string]bval{
-					"allSchemas":     dfalse,
-					"strict":         dfalse,
-					"strictFeatures": {kind: ref, reference: "strict"},
-					"strictKeywords": {kind: ref, reference: "strict"},
-				},
-			},
-			"pb": {
-				alts: []*entry{
-					{
-						encoding:       sval{kind: concrete, value: "binarypb"},
-						interpretation: sval{kind: concrete, value: ""},
-						aspects:        aspectSet2,
-					},
-					{
-						encoding:       sval{kind: concrete, value: "binarypb"},
-						interpretation: sval{kind: concrete, value: ""},
-					},
-					{
-						encoding:       sval{kind: constraint, excluded: []string{"binarypb"}},
-						interpretation: sval{kind: concrete, value: "pb"},
-					},
-				},
-			},
-			"proto": {
+			}
+		case ".ldjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ndjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".proto":
+			return &entry{
 				encoding: sval{kind: concrete, value: "proto"},
 				aspects:  aspectSet2,
-			},
-			"schema": {
-				form:    sval{kind: concrete, value: "schema"},
-				aspects: aspectSet2,
-			},
-			"text": {
+			}
+		case ".textpb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".toml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "toml"},
+				aspects:  aspectSet2,
+			}
+		case ".txt":
+			return &entry{
 				encoding: sval{kind: concrete, value: "text"},
 				form:     sval{kind: concrete, value: "data"},
 				aspects:  aspectSet2,
-			},
-			"textproto": {
-				encoding: sval{kind: concrete, value: "textproto"},
+			}
+		case ".wasm":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binary"},
+				form:     sval{kind: concrete, value: "data"},
 				aspects:  aspectSet2,
-			},
-			"toml": {
-				encoding: sval{kind: concrete, value: "toml"},
-				aspects:  aspectSet2,
-			},
-			"xml": {
+			}
+		case ".xml":
+			return &entry{
 				encoding: sval{kind: concrete, value: "xml"},
 				aspects:  aspectSet2,
 				boolTags: map[string]bval{
 					"koala": dfalse,
 				},
-			},
-			"yaml": {
+			}
+		case ".yaml":
+			return &entry{
 				encoding: sval{kind: concrete, value: "yaml"},
 				aspects:  aspectSet2,
 				boolTags: map[string]bval{
 					"indentSequences": dtrue,
 				},
-			},
-		},
-		forms: map[string]*entry{
-			"dag": {
-				form:    sval{kind: constraint, domain: []string{"dag", "data"}},
-				aspects: aspectSet11,
-			},
-			"data": {
-				form:    sval{kind: concrete, value: "data"},
-				aspects: aspectSet12,
-			},
-			"final": {
-				form:    sval{kind: concrete, value: "final"},
-				aspects: aspectSet13,
-			},
-			"graph": {
-				form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
-				aspects: aspectSet14,
-			},
-			"schema": {
-				form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects: aspectSet8,
-			},
-		},
-		interps: map[string]*entry{
-			"auto": {
-				interpretation: sval{kind: concrete, value: "auto"},
-				form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects:        aspectSet8,
-			},
-			"jsonschema": {
-				encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
-				interpretation: sval{kind: concrete, value: "jsonschema"},
-				form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects:        aspectSet8,
+			}
+		case ".yml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "yaml"},
+				aspects:  aspectSet2,
 				boolTags: map[string]bval{
-					"openOnlyWhenExplicit": dfalse,
-					"strict":               dfalse,
-					"strictFeatures":       {kind: ref, reference: "strict"},
-					"strictKeywords":       {kind: ref, reference: "strict"},
+					"indentSequences": dtrue,
 				},
-			},
-			"openapi": {
-				encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
-				interpretation: sval{kind: concrete, value: "openapi"},
-				form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
-				aspects:        aspectSet8,
+			}
+		}
+	case Def:
+		switch name {
+		case "-":
+			return &entry{
+				encoding: sval{kind: dflt, value: "cue", excluded: []string{""}},
+				aspects:  aspectSet2,
+			}
+		case ".cue":
+			return &entry{
+				encoding: sval{kind: concrete, value: "cue"},
+				aspects:  aspectSet2,
 				boolTags: map[string]bval{
-					"allSchemas":     dfalse,
-					"strict":         dfalse,
-					"strictFeatures": {kind: ref, reference: "strict"},
-					"strictKeywords": {kind: ref, reference: "strict"},
+					"compact": dfalse,
 				},
-			},
-			"pb": {
-				interpretation: sval{kind: concrete, value: "pb"},
-				form:           sval{kind: concrete, value: "data"},
-				aspects:        aspectSet7,
-			},
-		},
+			}
+		case ".go":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "code"},
+				interpretation: sval{kind: concrete, value: ""},
+				aspects:        aspectSet2,
+				tags: map[string]sval{
+					"lang": {kind: concrete, value: "go"},
+				},
+			}
+		case ".ini":
+			return &entry{
+				encoding: sval{kind: concrete, value: "ini"},
+				aspects:  aspectSet2,
+				tags: map[string]sval{
+					"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
+				},
+			}
+		case ".json":
+			return &entry{
+				encoding: sval{kind: concrete, value: "json"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"compact": dfalse,
+				},
+			}
+		case ".jsonl":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ldjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ndjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				aspects:  aspectSet2,
+			}
+		case ".textpb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".toml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "toml"},
+				aspects:  aspectSet2,
+			}
+		case ".txt":
+			return &entry{
+				encoding: sval{kind: concrete, value: "text"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet2,
+			}
+		case ".wasm":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binary"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet2,
+			}
+		case ".xml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "xml"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"koala": dfalse,
+				},
+			}
+		case ".yaml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "yaml"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"indentSequences": dtrue,
+				},
+			}
+		case ".yml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "yaml"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"indentSequences": dtrue,
+				},
+			}
+		}
+	case Eval:
+		switch name {
+		case "-":
+			return &entry{
+				encoding: sval{kind: dflt, value: "cue", excluded: []string{""}},
+				aspects:  aspectSet2,
+			}
+		case ".cue":
+			return &entry{
+				encoding: sval{kind: concrete, value: "cue"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"compact": dfalse,
+				},
+			}
+		case ".go":
+			return &entry{
+				encoding:       sval{kind: concrete, value: "code"},
+				interpretation: sval{kind: concrete, value: ""},
+				aspects:        aspectSet2,
+				tags: map[string]sval{
+					"lang": {kind: concrete, value: "go"},
+				},
+			}
+		case ".ini":
+			return &entry{
+				encoding: sval{kind: concrete, value: "ini"},
+				aspects:  aspectSet2,
+				tags: map[string]sval{
+					"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
+				},
+			}
+		case ".json":
+			return &entry{
+				encoding: sval{kind: concrete, value: "json"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"compact": dfalse,
+				},
+			}
+		case ".jsonl":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ldjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".ndjson":
+			return &entry{
+				encoding: sval{kind: concrete, value: "jsonl"},
+				aspects:  aspectSet2,
+			}
+		case ".proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				aspects:  aspectSet2,
+			}
+		case ".textpb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				aspects:  aspectSet2,
+			}
+		case ".toml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "toml"},
+				aspects:  aspectSet2,
+			}
+		case ".txt":
+			return &entry{
+				encoding: sval{kind: concrete, value: "text"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet2,
+			}
+		case ".wasm":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binary"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet2,
+			}
+		case ".xml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "xml"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"koala": dfalse,
+				},
+			}
+		case ".yaml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "yaml"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"indentSequences": dtrue,
+				},
+			}
+		case ".yml":
+			return &entry{
+				encoding: sval{kind: concrete, value: "yaml"},
+				aspects:  aspectSet2,
+				boolTags: map[string]bval{
+					"indentSequences": dtrue,
+				},
+			}
+		}
 	}
+	return nil
+}
+
+// builtinEncoding returns modes[mode].encodings[name], or nil if there is none.
+func builtinEncoding(mode Mode, name string) *entry {
+	switch mode {
+	case Input:
+		switch name {
+		case "binary":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "binarypb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binarypb"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "code":
+			return &entry{
+				form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects: aspectSet4,
+			}
+		case "cue":
+			return &entry{
+				alts: []*entry{
+					{
+						form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+						aspects: aspectSet4,
+					},
+					{
+						form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+						aspects: aspectSet4,
+					},
+					{
+						aspects: aspectSet5,
+					},
+				},
+			}
+		case "ini":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "json":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet6,
+			}
+		case "jsonl":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet7,
+			}
+		case "proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects:  aspectSet8,
+			}
+		case "text":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "toml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "xml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "yaml":
+			return &entry{
+				form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
+				aspects: aspectSet9,
+			}
+		}
+	case Export:
+		switch name {
+		case "binary":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "binarypb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binarypb"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "code":
+			return &entry{
+				form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects: aspectSet4,
+			}
+		case "cue":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "ini":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "json":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet6,
+			}
+		case "jsonl":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet7,
+			}
+		case "proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects:  aspectSet8,
+			}
+		case "text":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "toml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "xml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "yaml":
+			return &entry{
+				form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
+				aspects: aspectSet9,
+			}
+		}
+	case Def:
+		switch name {
+		case "binary":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "binarypb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binarypb"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "code":
+			return &entry{
+				form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects: aspectSet4,
+			}
+		case "cue":
+			return &entry{
+				form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects: aspectSet4,
+			}
+		case "ini":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "json":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet6,
+			}
+		case "jsonl":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet7,
+			}
+		case "proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects:  aspectSet8,
+			}
+		case "text":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "toml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "xml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "yaml":
+			return &entry{
+				form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
+				aspects: aspectSet9,
+			}
+		}
+	case Eval:
+		switch name {
+		case "binary":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "binarypb":
+			return &entry{
+				encoding: sval{kind: concrete, value: "binarypb"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "code":
+			return &entry{
+				form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects: aspectSet4,
+			}
+		case "cue":
+			return &entry{
+				form:    sval{kind: concrete, value: "final"},
+				aspects: aspectSet10,
+			}
+		case "ini":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "json":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet6,
+			}
+		case "jsonl":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet7,
+			}
+		case "proto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "proto"},
+				form:     sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+				aspects:  aspectSet8,
+			}
+		case "text":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "textproto":
+			return &entry{
+				encoding: sval{kind: concrete, value: "textproto"},
+				form:     sval{kind: concrete, value: "data"},
+				aspects:  aspectSet3,
+			}
+		case "toml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "xml":
+			return &entry{
+				form:    sval{kind: concrete, value: "data"},
+				aspects: aspectSet3,
+			}
+		case "yaml":
+			return &entry{
+				form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
+				aspects: aspectSet9,
+			}
+		}
+	}
+	return nil
+}
+
+// builtinTagInfo returns tagInfo[name], or nil if there is none.
+func builtinTagInfo(name string) *entry {
+	switch name {
+	case "auto":
+		return &entry{
+			encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
+			interpretation: sval{kind: concrete, value: "auto"},
+			form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects:        aspectSet8,
+		}
+	case "binary":
+		return &entry{
+			encoding: sval{kind: concrete, value: "binary"},
+			form:     sval{kind: concrete, value: "data"},
+			aspects:  aspectSet2,
+		}
+	case "code":
+		return &entry{
+			encoding:       sval{kind: concrete, value: "code"},
+			interpretation: sval{kind: concrete, value: ""},
+			aspects:        aspectSet2,
+			tags: map[string]sval{
+				"lang": {kind: dflt, value: ""},
+			},
+		}
+	case "cue":
+		return &entry{
+			encoding: sval{kind: concrete, value: "cue"},
+			aspects:  aspectSet2,
+			boolTags: map[string]bval{
+				"compact": dfalse,
+			},
+		}
+	case "dag":
+		return &entry{
+			form:    sval{kind: concrete, value: "dag"},
+			aspects: aspectSet2,
+		}
+	case "data":
+		return &entry{
+			interpretation: sval{kind: dflt, value: ""},
+			form:           sval{kind: concrete, value: "data"},
+			aspects:        aspectSet2,
+		}
+	case "go":
+		return &entry{
+			encoding:       sval{kind: concrete, value: "code"},
+			interpretation: sval{kind: concrete, value: ""},
+			aspects:        aspectSet2,
+			tags: map[string]sval{
+				"lang": {kind: concrete, value: "go"},
+			},
+		}
+	case "graph":
+		return &entry{
+			form:    sval{kind: concrete, value: "graph"},
+			aspects: aspectSet2,
+		}
+	case "ini":
+		return &entry{
+			encoding: sval{kind: concrete, value: "ini"},
+			aspects:  aspectSet2,
+			tags: map[string]sval{
+				"flavor": {kind: dflt, value: "", domain: []string{"", "git", "python", "systemd", "windows"}},
+			},
+		}
+	case "json":
+		return &entry{
+			encoding: sval{kind: concrete, value: "json"},
+			aspects:  aspectSet2,
+			boolTags: map[string]bval{
+				"compact": dfalse,
+			},
+		}
+	case "jsonl":
+		return &entry{
+			encoding: sval{kind: concrete, value: "jsonl"},
+			aspects:  aspectSet2,
+		}
+	case "jsonschema":
+		return &entry{
+			encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
+			interpretation: sval{kind: concrete, value: "jsonschema"},
+			form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects:        aspectSet8,
+			boolTags: map[string]bval{
+				"openOnlyWhenExplicit": dfalse,
+				"strict":               dfalse,
+				"strictFeatures":       {kind: ref, reference: "strict"},
+				"strictKeywords":       {kind: ref, reference: "strict"},
+			},
+		}
+	case "openapi":
+		return &entry{
+			encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
+			interpretation: sval{kind: concrete, value: "openapi"},
+			form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects:        aspectSet8,
+			boolTags: map[string]bval{
+				"allSchemas":     dfalse,
+				"strict":         dfalse,
+				"strictFeatures": {kind: ref, reference: "strict"},
+				"strictKeywords": {kind: ref, reference: "strict"},
+			},
+		}
+	case "pb":
+		return &entry{
+			alts: []*entry{
+				{
+					encoding:       sval{kind: concrete, value: "binarypb"},
+					interpretation: sval{kind: concrete, value: ""},
+					aspects:        aspectSet2,
+				},
+				{
+					encoding:       sval{kind: concrete, value: "binarypb"},
+					interpretation: sval{kind: concrete, value: ""},
+				},
+				{
+					encoding:       sval{kind: constraint, excluded: []string{"binarypb"}},
+					interpretation: sval{kind: concrete, value: "pb"},
+				},
+			},
+		}
+	case "proto":
+		return &entry{
+			encoding: sval{kind: concrete, value: "proto"},
+			aspects:  aspectSet2,
+		}
+	case "schema":
+		return &entry{
+			form:    sval{kind: concrete, value: "schema"},
+			aspects: aspectSet2,
+		}
+	case "text":
+		return &entry{
+			encoding: sval{kind: concrete, value: "text"},
+			form:     sval{kind: concrete, value: "data"},
+			aspects:  aspectSet2,
+		}
+	case "textproto":
+		return &entry{
+			encoding: sval{kind: concrete, value: "textproto"},
+			aspects:  aspectSet2,
+		}
+	case "toml":
+		return &entry{
+			encoding: sval{kind: concrete, value: "toml"},
+			aspects:  aspectSet2,
+		}
+	case "xml":
+		return &entry{
+			encoding: sval{kind: concrete, value: "xml"},
+			aspects:  aspectSet2,
+			boolTags: map[string]bval{
+				"koala": dfalse,
+			},
+		}
+	case "yaml":
+		return &entry{
+			encoding: sval{kind: concrete, value: "yaml"},
+			aspects:  aspectSet2,
+			boolTags: map[string]bval{
+				"indentSequences": dtrue,
+			},
+		}
+	}
+	return nil
+}
+
+// builtinForm returns forms[name], or nil if there is none.
+func builtinForm(name string) *entry {
+	switch name {
+	case "dag":
+		return &entry{
+			form:    sval{kind: constraint, domain: []string{"dag", "data"}},
+			aspects: aspectSet11,
+		}
+	case "data":
+		return &entry{
+			form:    sval{kind: concrete, value: "data"},
+			aspects: aspectSet12,
+		}
+	case "final":
+		return &entry{
+			form:    sval{kind: concrete, value: "final"},
+			aspects: aspectSet13,
+		}
+	case "graph":
+		return &entry{
+			form:    sval{kind: dflt, value: "graph", domain: []string{"dag", "data", "graph"}},
+			aspects: aspectSet14,
+		}
+	case "schema":
+		return &entry{
+			form:    sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects: aspectSet8,
+		}
+	}
+	return nil
+}
+
+// builtinInterpretation returns interpretations[name], or nil if there is none.
+func builtinInterpretation(name string) *entry {
+	switch name {
+	case "auto":
+		return &entry{
+			interpretation: sval{kind: concrete, value: "auto"},
+			form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects:        aspectSet8,
+		}
+	case "jsonschema":
+		return &entry{
+			encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
+			interpretation: sval{kind: concrete, value: "jsonschema"},
+			form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects:        aspectSet8,
+			boolTags: map[string]bval{
+				"openOnlyWhenExplicit": dfalse,
+				"strict":               dfalse,
+				"strictFeatures":       {kind: ref, reference: "strict"},
+				"strictKeywords":       {kind: ref, reference: "strict"},
+			},
+		}
+	case "openapi":
+		return &entry{
+			encoding:       sval{kind: dflt, value: "json", excluded: []string{""}},
+			interpretation: sval{kind: concrete, value: "openapi"},
+			form:           sval{kind: dflt, value: "schema", domain: []string{"final", "graph", "schema"}},
+			aspects:        aspectSet8,
+			boolTags: map[string]bval{
+				"allSchemas":     dfalse,
+				"strict":         dfalse,
+				"strictFeatures": {kind: ref, reference: "strict"},
+				"strictKeywords": {kind: ref, reference: "strict"},
+			},
+		}
+	case "pb":
+		return &entry{
+			interpretation: sval{kind: concrete, value: "pb"},
+			form:           sval{kind: concrete, value: "data"},
+			aspects:        aspectSet7,
+		}
+	}
+	return nil
 }

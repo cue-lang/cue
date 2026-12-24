@@ -295,11 +295,10 @@ func (e DynamicEncoding) checkCodec() error {
 // (its declared file-info shadowed by the built-in's) while its codec
 // went live.
 func (e DynamicEncoding) checkBuiltinConflicts() error {
-	builtins := builtinRegistry()
 	builtinTags := tagTypes()
 	_, isTag := builtinTags[e.Name]
 	switch {
-	case isBuiltinEncoding(builtins, e.Name):
+	case isBuiltinEncoding(e.Name):
 		return &ConflictError{
 			Encoding: e.Name, Kind: "name", Key: e.Name,
 			Owner: e.Name, BuiltIn: true,
@@ -312,7 +311,7 @@ func (e DynamicEncoding) checkBuiltinConflicts() error {
 	}
 	for _, ext := range e.Extensions {
 		for m := Input; m < NumModes; m++ {
-			if ee, ok := builtins.extensions[m][ext]; ok {
+			if ee := builtinExtension(m, ext); ee != nil {
 				return &ConflictError{
 					Encoding: e.Name, Kind: "extension", Key: ext,
 					Owner: ee.encoding.resolve(), BuiltIn: true,
@@ -376,8 +375,7 @@ func (e DynamicEncoding) modeEntries() (tagEntries, encEntries [NumModes]*entry,
 // Keep this evaluator-free: RegisterWithoutFullValidation relies on ValidateEncoding
 // using only the generated, pure-Go entry model.
 func (e DynamicEncoding) validateModeEntry(m Mode, info DynamicFileInfo, tagEntry, encEntry *entry) error {
-	builtins := builtinRegistry()
-	resolved := builtins.base[m].clone()
+	resolved := builtinBase(m)
 	if !resolved.unifyOne(tagEntry) {
 		return fmt.Errorf("cannot register encoding %q: declared properties conflict in %s mode", e.Name, m)
 	}
@@ -389,12 +387,12 @@ func (e DynamicEncoding) validateModeEntry(m Mode, info DynamicFileInfo, tagEntr
 	interpretation := resolved.interpretation.resolve()
 	form := resolved.form.resolve()
 	if form != "" {
-		fe := builtins.forms[form]
+		fe := builtinForm(form)
 		if fe == nil || !resolved.unifyOne(fe) {
 			return fmt.Errorf("cannot register encoding %q: form %q conflicts in %s mode", e.Name, form, m)
 		}
 	} else if interpretation != "" {
-		ie := builtins.interps[interpretation]
+		ie := builtinInterpretation(interpretation)
 		if ie == nil || !resolved.unifyOne(ie) {
 			return fmt.Errorf("cannot register encoding %q: interpretation %q conflicts in %s mode", e.Name, interpretation, m)
 		}
@@ -411,9 +409,9 @@ func (e DynamicEncoding) validateModeEntry(m Mode, info DynamicFileInfo, tagEntr
 // isBuiltinEncoding reports whether name is a built-in encoding in any
 // mode. Built-in encoding names are reserved even when they are not
 // top-level tags, so a registration cannot shadow them.
-func isBuiltinEncoding(builtins *registryData, name string) bool {
+func isBuiltinEncoding(name string) bool {
 	for m := Input; m < NumModes; m++ {
-		if _, ok := builtins.encodings[m][name]; ok {
+		if builtinEncoding(m, name) != nil {
 			return true
 		}
 	}
@@ -582,11 +580,10 @@ func (e DynamicEncoding) newTagEntry(info DynamicFileInfo) (*entry, error) {
 func (e DynamicEncoding) newEncodingEntry(info DynamicFileInfo) (*entry, error) {
 	ent := &entry{}
 	if info.Form != "" {
-		fe := builtinRegistry().forms[info.Form]
-		if fe == nil {
+		ent = builtinForm(info.Form)
+		if ent == nil {
 			return nil, fmt.Errorf("cannot register encoding %q: unknown form %q", e.Name, info.Form)
 		}
-		ent = fe.clone()
 		ent.boolTags, ent.tags = nil, nil
 		// Preserve the built-in form's refinement domain. For example,
 		// schema defaults to schema but callers may explicitly request
@@ -613,11 +610,10 @@ func (e DynamicEncoding) newEncodingEntry(info DynamicFileInfo) (*entry, error) 
 }
 
 func (e DynamicEncoding) checkInfo(info DynamicFileInfo) error {
-	builtins := builtinRegistry()
-	if info.Interpretation != "" && builtins.interps[info.Interpretation] == nil {
+	if info.Interpretation != "" && builtinInterpretation(info.Interpretation) == nil {
 		return fmt.Errorf("cannot register encoding %q: unknown interpretation %q", e.Name, info.Interpretation)
 	}
-	if info.Form != "" && builtins.forms[info.Form] == nil {
+	if info.Form != "" && builtinForm(info.Form) == nil {
 		return fmt.Errorf("cannot register encoding %q: unknown form %q", e.Name, info.Form)
 	}
 	return nil

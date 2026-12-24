@@ -25,7 +25,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
@@ -296,8 +295,9 @@ var aspectNames = [numAspects]string{
 // mode base, a top-level tag, an extension, an encoding, a form, or an
 // interpretation. Dynamic registrations insert values of this same
 // type, so registered encodings resolve through exactly the same logic
-// as built-ins. Entries are immutable once published; resolution works
-// on a cloned accumulator.
+// as built-ins. The built-in ones are built anew on each use by the
+// functions generated in types_gen.go, so that a process only pays for
+// those it resolves; dynamic ones are immutable once published.
 type entry struct {
 	encoding       sval
 	interpretation sval
@@ -414,22 +414,6 @@ func (e *entry) unifyAll(bs []*entry) bool {
 	return false
 }
 
-// registryData holds one complete set of file-type data in open form.
-// The built-in instance is generated from types.cue into types_gen.go.
-type registryData struct {
-	base       [NumModes]*entry            // modes[m].FileInfo
-	extensions [NumModes]map[string]*entry // modes[m].extensions
-	encodings  [NumModes]map[string]*entry // modes[m].encodings
-	tagInfo    map[string]*entry           // top-level qualifier tags
-	forms      map[string]*entry
-	interps    map[string]*entry
-}
-
-// builtinRegistry lazily materializes the immutable built-in file-type data
-// generated in types_gen.go. Keeping it out of package initialization avoids
-// paying for the large maps in processes that never resolve file types.
-var builtinRegistry = sync.OnceValue(newBuiltinRegistry)
-
 // Resolution results are pure functions of their keys over the frozen
 // registry — the registry freezes at its first use (dynSnapshot), and
 // both caches only fill from resolution calls, i.e. after the freeze —
@@ -531,12 +515,11 @@ func toFileUncached(mode Mode, sc *scope, filename string) (*build.File, error) 
 		return nil, err
 	}
 	dyn := dynSnapshot()
-	builtins := builtinRegistry()
 
 	var bs []*entry
 	if len(sc.topLevel) > 0 {
 		for _, tag := range slices.Sorted(maps.Keys(sc.topLevel)) {
-			ti := builtins.tagInfo[tag]
+			ti := builtinTagInfo(tag)
 			if ti == nil {
 				ti = dyn.tagInfo[mode][tag]
 			}
@@ -546,7 +529,7 @@ func toFileUncached(mode Mode, sc *scope, filename string) (*build.File, error) 
 			bs = append(bs, ti)
 		}
 	}
-	e := builtins.base[mode].clone()
+	e := builtinBase(mode)
 	if !e.unifyAll(bs) {
 		return nil, errors.Newf(token.NoPos, "invalid tag combination")
 	}
@@ -556,7 +539,7 @@ func toFileUncached(mode Mode, sc *scope, filename string) (*build.File, error) 
 		if ext == "" {
 			return nil, errors.Newf(token.NoPos, "no encoding specified for file %q", filename)
 		}
-		ee := builtins.extensions[mode][ext]
+		ee := builtinExtension(mode, ext)
 		if ee == nil {
 			ee = dyn.extensions[mode][ext]
 		}
@@ -570,7 +553,7 @@ func toFileUncached(mode Mode, sc *scope, filename string) (*build.File, error) 
 		// alternative, exactly as unifying the CUE values would.
 		// Unifying ee into the already-resolved e instead would commit
 		// pb to its binarypb default before the extension is seen.
-		e = builtins.base[mode].clone()
+		e = builtinBase(mode)
 		if !e.unifyAll(append(bs, ee)) {
 			return nil, errors.Newf(token.NoPos, "could not determine file type for file %q", filename)
 		}
@@ -730,7 +713,6 @@ func fromFileUncached(b *build.File, mode Mode) (*FileInfo, error) {
 		return nil, err
 	}
 	dyn := dynSnapshot()
-	builtins := builtinRegistry()
 
 	if b.Encoding == "" {
 		return nil, errors.Newf(token.NoPos, "no encoding specified")
@@ -739,17 +721,19 @@ func fromFileUncached(b *build.File, mode Mode) (*FileInfo, error) {
 	// even when the field it would refine is not consulted below (a
 	// given form suppresses the interpretation entry, an interpretation
 	// suppresses the built-in encoding entry).
-	ee := builtins.encodings[mode][string(b.Encoding)]
+	ee := builtinEncoding(mode, string(b.Encoding))
 	if ee == nil {
 		ee = dyn.encodings[mode][string(b.Encoding)]
 	}
 	if ee == nil {
 		return nil, errors.Newf(token.NoPos, "unknown encoding %q", b.Encoding)
 	}
-	if b.Interpretation != "" && builtins.interps[string(b.Interpretation)] == nil {
+	interp := builtinInterpretation(string(b.Interpretation))
+	if b.Interpretation != "" && interp == nil {
 		return nil, errors.Newf(token.NoPos, "unknown interpretation %q", b.Interpretation)
 	}
-	if b.Form != "" && builtins.forms[string(b.Form)] == nil {
+	form := builtinForm(string(b.Form))
+	if b.Form != "" && form == nil {
 		return nil, errors.Newf(token.NoPos, "unknown form %q", b.Form)
 	}
 
@@ -761,7 +745,7 @@ func fromFileUncached(b *build.File, mode Mode) (*FileInfo, error) {
 		return nil, errors.Newf(token.NoPos,
 			"interpretation %q is not supported for encoding %q in %s mode", b.Interpretation, b.Encoding, mode)
 	}
-	e := builtins.base[mode].clone()
+	e := builtinBase(mode)
 	var ok bool
 	if e.encoding, ok = e.encoding.unify(cstr(string(b.Encoding))); !ok {
 		return nil, errors.Newf(token.NoPos, "unknown encoding %q", b.Encoding)
@@ -775,11 +759,11 @@ func fromFileUncached(b *build.File, mode Mode) (*FileInfo, error) {
 		if e.form, ok = e.form.unify(cstr(string(b.Form))); !ok {
 			return failForm()
 		}
-		if !e.unifyAll([]*entry{builtins.forms[string(b.Form)]}) {
+		if !e.unifyAll([]*entry{form}) {
 			return failForm()
 		}
 	} else if b.Interpretation != "" {
-		if !e.unifyAll([]*entry{builtins.interps[string(b.Interpretation)]}) {
+		if !e.unifyAll([]*entry{interp}) {
 			return failInterpretation()
 		}
 	}

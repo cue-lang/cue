@@ -217,52 +217,53 @@ func emitTagTypes(buf *bytes.Buffer, rootVal cue.Value) error {
 	return nil
 }
 
-// emitRegistry extracts and emits the complete built-in registry data.
+// emitRegistry extracts and emits the complete built-in registry data, as
+// functions which build only the entry asked for.
 func emitRegistry(buf *bytes.Buffer, rootVal cue.Value) error {
-	fmt.Fprintf(buf, "func newBuiltinRegistry() *registryData {\n")
-	fmt.Fprintf(buf, "\treturn &registryData{\n")
-
 	// Per-mode base FileInfo.
-	fmt.Fprintf(buf, "\t\tbase: [NumModes]*entry{\n")
+	fmt.Fprintf(buf, "// builtinBase returns modes[mode].FileInfo.\n")
+	fmt.Fprintf(buf, "func builtinBase(mode Mode) *entry {\n")
+	fmt.Fprintf(buf, "\tswitch mode {\n")
 	for _, mode := range modeNames {
 		e, err := extractEntry(lookup(rootVal, "modes", mode, "FileInfo"))
 		if err != nil {
 			return fmt.Errorf("modes.%s.FileInfo: %v", mode, err)
 		}
-		fmt.Fprintf(buf, "\t\t\t%s: ", modeConst(mode))
-		emitEntry(buf, e, 3)
-		fmt.Fprintf(buf, ",\n")
+		fmt.Fprintf(buf, "\tcase %s:\n", modeConst(mode))
+		emitReturnEntry(buf, e)
 	}
-	fmt.Fprintf(buf, "\t\t},\n")
+	fmt.Fprintf(buf, "\t}\n\treturn nil\n}\n\n")
 
-	// Per-mode extension and encoding maps.
-	for _, field := range []string{"extensions", "encodings"} {
-		fmt.Fprintf(buf, "\t\t%s: [NumModes]map[string]*entry{\n", field)
-		for _, mode := range modeNames {
-			fmt.Fprintf(buf, "\t\t\t%s: {\n", modeConst(mode))
-			if err := emitEntryMap(buf, lookup(rootVal, "modes", mode, field), 4); err != nil {
-				return fmt.Errorf("modes.%s.%s: %v", mode, field, err)
-			}
-			fmt.Fprintf(buf, "\t\t\t},\n")
-		}
-		fmt.Fprintf(buf, "\t\t},\n")
-	}
-
-	// Global maps.
-	for _, m := range []struct{ goField, cueField string }{
-		{"tagInfo", "tagInfo"},
-		{"forms", "forms"},
-		{"interps", "interpretations"},
+	// Per-mode extensions and encodings.
+	for _, f := range []struct{ goFunc, cueField string }{
+		{"builtinExtension", "extensions"},
+		{"builtinEncoding", "encodings"},
 	} {
-		fmt.Fprintf(buf, "\t\t%s: map[string]*entry{\n", m.goField)
-		if err := emitEntryMap(buf, lookup(rootVal, m.cueField), 3); err != nil {
-			return fmt.Errorf("%s: %v", m.cueField, err)
+		fmt.Fprintf(buf, "// %s returns modes[mode].%s[name], or nil if there is none.\n", f.goFunc, f.cueField)
+		fmt.Fprintf(buf, "func %s(mode Mode, name string) *entry {\n", f.goFunc)
+		fmt.Fprintf(buf, "\tswitch mode {\n")
+		for _, mode := range modeNames {
+			fmt.Fprintf(buf, "\tcase %s:\n", modeConst(mode))
+			if err := emitEntrySwitch(buf, lookup(rootVal, "modes", mode, f.cueField)); err != nil {
+				return fmt.Errorf("modes.%s.%s: %v", mode, f.cueField, err)
+			}
 		}
-		fmt.Fprintf(buf, "\t\t},\n")
+		fmt.Fprintf(buf, "\t}\n\treturn nil\n}\n\n")
 	}
 
-	fmt.Fprintf(buf, "\t}\n")
-	fmt.Fprintf(buf, "}\n")
+	// Entries shared by all modes.
+	for _, f := range []struct{ goFunc, cueField string }{
+		{"builtinTagInfo", "tagInfo"},
+		{"builtinForm", "forms"},
+		{"builtinInterpretation", "interpretations"},
+	} {
+		fmt.Fprintf(buf, "// %s returns %s[name], or nil if there is none.\n", f.goFunc, f.cueField)
+		fmt.Fprintf(buf, "func %s(name string) *entry {\n", f.goFunc)
+		if err := emitEntrySwitch(buf, lookup(rootVal, f.cueField)); err != nil {
+			return fmt.Errorf("%s: %v", f.cueField, err)
+		}
+		fmt.Fprintf(buf, "\treturn nil\n}\n\n")
+	}
 	return nil
 }
 
@@ -280,69 +281,72 @@ func modeConst(mode string) string {
 	panic("unknown mode " + mode)
 }
 
-func emitEntryMap(buf *bytes.Buffer, v cue.Value, depth int) error {
+// emitEntrySwitch writes a switch on name returning each of v's entries.
+func emitEntrySwitch(buf *bytes.Buffer, v cue.Value) error {
 	fields, err := structFieldsRequired(v, v.Path().String())
 	if err != nil {
 		return err
 	}
-	indent := strings.Repeat("\t", depth)
+	fmt.Fprintf(buf, "switch name {\n")
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
 		e, err := extractEntry(fields[name])
 		if err != nil {
 			return fmt.Errorf("%s: %v", name, err)
 		}
-		fmt.Fprintf(buf, "%s%q: ", indent, name)
-		emitEntry(buf, e, depth)
-		fmt.Fprintf(buf, ",\n")
+		fmt.Fprintf(buf, "case %q:\n", name)
+		emitReturnEntry(buf, e)
 	}
+	fmt.Fprintf(buf, "}\n")
 	return nil
 }
 
-// emitEntry writes an entry composite literal. Inside a []*entry or
-// map[string]*entry composite the &entry{...} form elides to {...},
-// but alts elements need the explicit form only when standalone; we
-// always emit plain {...} literals valid in pointer composites.
-func emitEntry(buf *bytes.Buffer, e *entry, depth int) {
-	indent := strings.Repeat("\t", depth)
+func emitReturnEntry(buf *bytes.Buffer, e *entry) {
+	fmt.Fprintf(buf, "return &entry")
+	emitEntry(buf, e)
+	fmt.Fprintf(buf, "\n")
+}
+
+// emitEntry writes an entry composite literal without its type, which a
+// []*entry composite elides; anywhere else, the caller writes it first.
+func emitEntry(buf *bytes.Buffer, e *entry) {
 	fmt.Fprintf(buf, "{\n")
 	if len(e.alts) > 0 {
-		fmt.Fprintf(buf, "%s\talts: []*entry{\n", indent)
+		fmt.Fprintf(buf, "alts: []*entry{\n")
 		for _, alt := range e.alts {
-			fmt.Fprintf(buf, "%s\t\t", indent)
-			emitEntry(buf, alt, depth+2)
+			emitEntry(buf, alt)
 			fmt.Fprintf(buf, ",\n")
 		}
-		fmt.Fprintf(buf, "%s\t},\n", indent)
-		fmt.Fprintf(buf, "%s}", indent)
+		fmt.Fprintf(buf, "},\n")
+		fmt.Fprintf(buf, "}")
 		return
 	}
 	if s := svalExpr(e.encoding); s != "" {
-		fmt.Fprintf(buf, "%s\tencoding: %s,\n", indent, s)
+		fmt.Fprintf(buf, "encoding: %s,\n", s)
 	}
 	if s := svalExpr(e.interpretation); s != "" {
-		fmt.Fprintf(buf, "%s\tinterpretation: %s,\n", indent, s)
+		fmt.Fprintf(buf, "interpretation: %s,\n", s)
 	}
 	if s := svalExpr(e.form); s != "" {
-		fmt.Fprintf(buf, "%s\tform: %s,\n", indent, s)
+		fmt.Fprintf(buf, "form: %s,\n", s)
 	}
 	if s := aspectSets.intern(e.aspects); s != "" {
-		fmt.Fprintf(buf, "%s\taspects: %s,\n", indent, s)
+		fmt.Fprintf(buf, "aspects: %s,\n", s)
 	}
 	if len(e.boolTags) > 0 {
-		fmt.Fprintf(buf, "%s\tboolTags: map[string]bval{\n", indent)
+		fmt.Fprintf(buf, "boolTags: map[string]bval{\n")
 		for _, name := range slices.Sorted(maps.Keys(e.boolTags)) {
-			fmt.Fprintf(buf, "%s\t\t%q: %s,\n", indent, name, elideType(bvalExpr(e.boolTags[name])))
+			fmt.Fprintf(buf, "%q: %s,\n", name, elideType(bvalExpr(e.boolTags[name])))
 		}
-		fmt.Fprintf(buf, "%s\t},\n", indent)
+		fmt.Fprintf(buf, "},\n")
 	}
 	if len(e.tags) > 0 {
-		fmt.Fprintf(buf, "%s\ttags: map[string]sval{\n", indent)
+		fmt.Fprintf(buf, "tags: map[string]sval{\n")
 		for _, name := range slices.Sorted(maps.Keys(e.tags)) {
-			fmt.Fprintf(buf, "%s\t\t%q: %s,\n", indent, name, elideType(svalExpr(e.tags[name])))
+			fmt.Fprintf(buf, "%q: %s,\n", name, elideType(svalExpr(e.tags[name])))
 		}
-		fmt.Fprintf(buf, "%s\t},\n", indent)
+		fmt.Fprintf(buf, "},\n")
 	}
-	fmt.Fprintf(buf, "%s}", indent)
+	fmt.Fprintf(buf, "}")
 }
 
 func aspectConst(name string) string {

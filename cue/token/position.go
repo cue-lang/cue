@@ -658,7 +658,12 @@ func (f *File) unpack(offset index, adjusted bool) (filename string, line, colum
 	f.mutex.RLock()
 	defer f.mutex.RUnlock()
 	filename = f.name
-	if i := searchInts(f.lines, offset); i >= 0 {
+	i := len(f.lines) - 1
+	// The parser mostly asks for the last line scanned so far.
+	if i >= 0 && offset < f.lines[i] {
+		i = searchInts(f.lines, offset)
+	}
+	if i >= 0 {
 		line, column = i+1, int(offset-f.lines[i]+1)
 	}
 	if adjusted && len(f.infos) > 0 {

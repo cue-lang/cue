@@ -283,11 +283,9 @@ x: #empty & {n: 3} @test(err, code=eval,
     suberr=(contains="not allowed"))
 ```
 
-Matching is two-pass:
-1. Specs with non-empty `pos=` are matched first (position is a stronger
-   discriminator than `contains=`).
-2. Remaining specs are matched by `contains=` against unmatched actual
-   sub-errors.
+A spec must match a sub-error by all of its options. Those with a non-empty
+`pos=` are matched first, as positions tell apart sub-errors which are
+otherwise the same.
 
 `pos=[]` placeholders inside `suberr=(...)` trigger write-back on
 `CUE_UPDATE=1`. All position updates for the same `@test` attribute are

@@ -1,0 +1,16 @@
+# Tests that sub-errors which only differ in args= are matched by them, so that
+# CUE_UPDATE=1 fills the positions of the right one.
+-- in/test.cue --
+x: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[3, 4], pos=[]),
+	suberr=(contains="conflicting values", args=[1, 2], pos=[]))
+-- out/run/errors.txt --
+path x: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path x: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+-- out/update/test.cue --
+x: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[3, 4], pos=[0:15, 0:19]),
+	suberr=(contains="conflicting values", args=[1, 2], pos=[0:5, 0:9]))
+-- out/status.txt --
+update: output passes run
+force:  identical to update

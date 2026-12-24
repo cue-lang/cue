@@ -175,6 +175,9 @@ func (ea *errArgs) describe() string {
 	if ea.path != "" {
 		opts = append(opts, "path="+ea.path)
 	}
+	if len(ea.msgArgs) > 0 {
+		opts = append(opts, fmt.Sprintf("args=%q", ea.msgArgs))
+	}
 	return strings.Join(opts, " ")
 }
 
@@ -409,6 +412,9 @@ func (r *InlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine
 			return false
 		}
 	}
+	if !msgArgsMatch(act, ea.msgArgs) {
+		return false
+	}
 	// Only use pos for discrimination when it is non-empty. An empty pos=[]
 	// is a placeholder; positions are validated separately by checkSubErrors.
 	if ea.posSet && len(ea.pos) > 0 {
@@ -535,7 +541,7 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 	}
 	// Validate error positions.
 	if ea.posSet {
-		r.checkErrPositions(t, path, val, pa)
+		r.checkPositions(t, path, "@test(err, pos=...)", cueerrors.Positions(valErr(val)), ea, pa)
 	}
 	// Validate sub-errors.
 	if len(ea.suberrs) > 0 {
@@ -546,12 +552,10 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 // checkSubErrors verifies that the sub-errors of a multi-error value at val
 // match the suberr=(...) specs in ea.
 //
-// Matching is two-pass and order-independent:
-//   - Pass 1 (exact): specs with non-empty pos= are matched first — they
-//     uniquely identify a sub-error even when multiple errors share a contains
-//     substring.
-//   - Pass 2 (contains): remaining specs (pos=[] or no pos=) are matched by
-//     contains= against the still-unmatched actual errors.
+// Matching is order-independent, by all of the options of each spec. Those with a
+// non-empty pos= go first, as positions tell apart sub-errors which are otherwise
+// the same. Any of those left at the end are matched by their other options, so
+// that only their positions are reported as wrong.
 //
 // After matching, positions are validated for each pair. pos=[] is a
 // placeholder that triggers writeback when CUE_UPDATE=1.
@@ -580,117 +584,43 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 		return
 	}
 
-	type matchedPair struct {
-		act cueerrors.Error
-		exp *errArgs
-	}
-
-	usedAct := make([]bool, len(actual))
-	expMatched := make([]bool, len(expected))
-	var pairs []matchedPair
-
-	// Pass 1 — exact: specs with non-empty pos= matched first.
-	// These specs uniquely identify an error even when contains substrings overlap.
-	for i, exp := range expected {
-		if !exp.posSet || len(exp.pos) == 0 {
-			continue
-		}
-		for j, act := range actual {
-			if !usedAct[j] && r.matchesErrSpec(act, exp, pa.baseLine, fieldPath) {
-				usedAct[j] = true
-				expMatched[i] = true
-				pairs = append(pairs, matchedPair{act, exp})
-				break
-			}
+	unused := slices.Clone(actual)
+	matched := make([]cueerrors.Error, len(expected))
+	// match pairs expected[i] with the first unused sub-error which spec matches.
+	match := func(i int, spec *errArgs) {
+		j := slices.IndexFunc(unused, func(act cueerrors.Error) bool {
+			return r.matchesErrSpec(act, spec, pa.baseLine, fieldPath)
+		})
+		if j >= 0 {
+			matched[i] = unused[j]
+			unused = slices.Delete(unused, j, j+1)
 		}
 	}
-
-	// Pass 2 — contains: specs not yet matched (pos=[] or no pos=) matched
-	// against remaining actual errors by contains= only.
-	// Specs with non-empty pos= are handled by pass 1 and the reporting
-	// section below; skip them here to avoid duplicate error messages.
 	for i, exp := range expected {
-		if expMatched[i] {
-			continue
+		if len(exp.pos) > 0 {
+			match(i, exp)
 		}
-		if exp.posSet && len(exp.pos) > 0 {
-			continue
+	}
+	for i, exp := range expected {
+		if len(exp.pos) == 0 {
+			match(i, exp)
 		}
-		matched := false
-		for j, act := range actual {
-			if !usedAct[j] && r.matchesErrSpec(act, exp, pa.baseLine, fieldPath) {
-				usedAct[j] = true
-				expMatched[i] = true
-				matched = true
-				pairs = append(pairs, matchedPair{act, exp})
-				break
-			}
+	}
+	for i, exp := range expected {
+		if matched[i] == nil && len(exp.pos) > 0 {
+			anyPos := *exp
+			anyPos.pos = nil
+			match(i, &anyPos)
 		}
-		if !matched {
+		if matched[i] == nil {
 			t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
 			logHint(t, pa.hint)
+		} else if exp.posSet {
+			r.checkPositions(t, path, "@test(err, suberr=...)", positionsFromSingleError(matched[i]), exp, pa)
 		}
 	}
-	// Report pass-1 specs that also failed to match.
-	// When contains= is set, scan all actual errors for a contains-only match
-	// whose positions differ and report a position diff; this is more
-	// informative than "no match". A match on both leaves another option,
-	// such as path=, as the mismatch.
-	for i, exp := range expected {
-		if !expMatched[i] && exp.posSet && len(exp.pos) > 0 {
-			if exp.contains == "" {
-				t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
-				logHint(t, pa.hint)
-				continue
-			}
-			found := false
-			for _, act := range actual {
-				positions := positionsFromSingleError(act)
-				if !exp.containsMatch(act.Error(), act) ||
-					posSpecsMatch(positions, exp.pos, pa.baseLine, r.relFilename) {
-					continue
-				}
-				found = true
-				r.reportPosMismatch(t, path, "@test(err, suberr=...)", positions, exp.pos, pa.baseLine, pa.hint)
-				break
-			}
-			if !found {
-				t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
-				logHint(t, pa.hint)
-			}
-		}
-	}
-
-	// Validate / writeback positions for matched pairs.
-	for _, p := range pairs {
-		if !p.exp.posSet {
-			continue
-		}
-		positions := positionsFromSingleError(p.act)
-		isPlaceholder := len(p.exp.pos) == 0
-		if posSpecsMatch(positions, p.exp.pos, pa.baseLine, r.relFilename) {
-			continue
-		}
-		if (isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
-			r.enqueuePosWrite(pa, p.exp.posStart, p.exp.posEnd, positions)
-			continue
-		}
-		// Report mismatch.
-		r.reportPosMismatch(t, path, "@test(err, suberr=...)", positions, p.exp.pos, pa.baseLine, pa.hint)
-	}
-	// Validate Msg() args and path for matched pairs (order-independent).
-	for _, p := range pairs {
-		if p.exp.path != "" {
-			gotPath := strings.Join(p.act.Path(), ".")
-			gotRel := relativePathTo(gotPath, fieldPath)
-			if gotRel != p.exp.path && gotPath != p.exp.path {
-				t.Errorf("path %s: @test(err, suberr=...): expected error path %q, got %q", path, p.exp.path, gotRel)
-				logHint(t, pa.hint)
-			}
-		}
-		if len(p.exp.msgArgs) > 0 {
-			checkMsgArgs(t, path, p.act, p.exp.msgArgs, "@test(err, suberr=...)", pa.hint)
-		}
+	for _, act := range unused {
+		t.Logf("  unmatched sub-error: %s", act.Error())
 	}
 }
 
@@ -847,33 +777,20 @@ func (r *InlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive 
 	}
 }
 
-// checkErrPositions verifies that the error positions on val match the pos=
-// spec in pa.  When positions don't match:
+// checkPositions verifies that positions match the pos= spec in ea, which is that
+// of pa or of one of its sub-errors. When they don't:
 //   - pos=[] (placeholder): update on CUE_UPDATE=1.
 //   - pos=[non-empty]: update on CUE_UPDATE=force only.
-func (r *InlineRunner) checkErrPositions(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) checkPositions(t testing.TB, path cue.Path, directive string, positions []token.Pos, ea *errArgs, pa parsedTestAttr) {
 	t.Helper()
-	err := valErr(val)
-	if err == nil {
-		t.Errorf("path %s: @test(err, pos=...): value has no error", path)
+	if posSpecsMatch(positions, ea.pos, pa.baseLine, r.relFilename) {
 		return
 	}
-	positions := cueerrors.Positions(err)
-	expected := pa.errArgs.pos
-
-	if posSpecsMatch(positions, expected, pa.baseLine, r.relFilename) {
+	if (len(ea.pos) == 0 && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
+		r.enqueuePosWrite(pa, ea.posStart, ea.posEnd, positions)
 		return
 	}
-
-	// pos=[] is a fill-in placeholder: update with CUE_UPDATE=1.
-	// pos=[non-empty] that is wrong: update only with CUE_UPDATE=force.
-	isPlaceholder := len(expected) == 0
-	if (isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
-		r.enqueuePosWrite(pa, pa.errArgs.posStart, pa.errArgs.posEnd, positions)
-		return
-	}
-
-	r.reportPosMismatch(t, path, "@test(err, pos=...)", positions, expected, pa.baseLine, pa.hint)
+	r.reportPosMismatch(t, path, directive, positions, ea.pos, pa.baseLine, pa.hint)
 }
 
 // enqueuePosWrite enqueues a rewrite of the pos=[...] specs between the given

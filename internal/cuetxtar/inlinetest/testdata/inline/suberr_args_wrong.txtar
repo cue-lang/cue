@@ -1,0 +1,31 @@
+# Tests that a suberr=(...) whose args= no sub-error has is reported as such, and
+# that only wrong positions are reported as wrong and corrected by CUE_UPDATE=force.
+-- in/test.cue --
+x: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[3, 4]),
+	suberr=(contains="conflicting values", args=[1, 3]))
+argsWithPos: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[1, 5], pos=[0:15, 0:19]),
+	suberr=(contains="conflicting values", args=[3, 4], pos=[0:25, 0:29]))
+onlyPos: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[1, 2], pos=[0:11, 0:15]),
+	suberr=(contains="conflicting values", args=[3, 4], pos=[0:21, 0:99]))
+-- out/run/errors.txt --
+path x: @test(err, suberr=...): no sub-error matched contains="conflicting values" args=["1" "3"]
+path argsWithPos: @test(err, suberr=...): no sub-error matched pos=[0:15 0:19] contains="conflicting values" args=["1" "5"]
+path onlyPos: @test(err, suberr=...): unmatched position 7:99 (spec 0:99); actual positions:
+-- out/force/test.cue --
+x: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[3, 4]),
+	suberr=(contains="conflicting values", args=[1, 3]))
+argsWithPos: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[1, 5], pos=[0:15, 0:19]),
+	suberr=(contains="conflicting values", args=[3, 4], pos=[0:25, 0:29]))
+onlyPos: (1 & 2) | (3 & 4) @test(err,
+	suberr=(contains="conflicting values", args=[1, 2], pos=[0:11, 0:15]),
+	suberr=(contains="conflicting values", args=[3, 4], pos=[0:21, 0:25]))
+-- out/force/errors.txt --
+path x: @test(err, suberr=...): no sub-error matched contains="conflicting values" args=["1" "3"]
+path argsWithPos: @test(err, suberr=...): no sub-error matched pos=[0:15 0:19] contains="conflicting values" args=["1" "5"]
+-- out/status.txt --
+update: identical to input

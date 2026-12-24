@@ -16,19 +16,5 @@ y: {
 	another: "anything"
 })
 -- out/status.txt --
-update: output passes run
+update: identical to input
 force:  identical to update
--- out/update/out/errors.txt --
-[eval] y.b: conflicting values 2 and 1:
-    ./test.cue:3:5
-    ./test.cue:3:9
--- out/update/test.cue --
-y: {
-	a: 1
-	b: 1 & 2
-} @test(eq, {
-	_|_
-	@test(err, code=eval, contains="conflicting values 2 and 1")
-	informationalField: 999
-	another: "anything"
-})

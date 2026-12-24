@@ -133,11 +133,3 @@ eqIncorrectPassing: 42 @test(eq, 42, incorrect)
 
 // @test(eq, X, incorrect) and @test(err:todo) coexist
 eqIncorrectAndErrTodo: 42 @test(eq, 42, incorrect) @test(err:todo, p=1, code=eval)
--- out/update/out/errors.txt --
-[eval] errTodoPassing: conflicting values 2 and 1:
-    ./test.cue:26:17
-    ./test.cue:26:21
--- out/force/out/errors.txt --
-[eval] errTodoPassing: conflicting values 2 and 1:
-    ./test.cue:26:17
-    ./test.cue:26:21

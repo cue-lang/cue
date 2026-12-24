@@ -38,16 +38,6 @@ p: g      @test(shareID=A) @test(shareID:v3=B)
 q: g      @test(shareID:v3=B)
 r: {x: 1} @test(shareID=A)
 body: {a: {x: 1}, b: {x: 2}} @test(eq, {a: {x: 1} @test(shareID=X), b: {x: 2} @test(shareID=X)}) @test(eq:v3, {a: {x: 1}, b: {x: 2}})
--- out/update/out/errors.txt --
-[eval] fillEqErr: conflicting values int and string (mismatched types int and string):
-    ./test.cue:8:12
-    ./test.cue:8:18
-[eval] fillErr: conflicting values int and string (mismatched types int and string):
-    ./test.cue:9:10
-    ./test.cue:9:16
-[eval] fillErrAt.b: conflicting values int and string (mismatched types int and string):
-    ./test.cue:10:16
-    ./test.cue:10:22
 -- out/status.txt --
 update: output passes run
 force:  identical to update

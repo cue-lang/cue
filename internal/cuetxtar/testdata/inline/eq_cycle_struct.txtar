@@ -21,29 +21,8 @@ cyclic: {
 	}
 	@test(eq, {a: {}, b: {}})
 }
--- out/update/test.cue --
-// Cyclic comprehension: a.port and b.port depend on each other.
-// writeStruct / makeSafeVal must not recurse infinitely on the cycle errors.
-cyclic: {
-	a: {
-		if b.port == _|_ {
-			port: ""
-		}
-	}
-	b: {
-		if a.port == _|_ {
-			port: ""
-		}
-	}
-	@test(eq, {a: {}, b: {}})
-}
--- out/update/out/errors.txt --
-[cycle] cyclic.a: cyclic reference to field port:
-    ./test.cue:5:8
-[cycle] cyclic.a: cyclic reference to field port:
-    ./test.cue:5:8
 -- out/status.txt --
-update: output passes run
+update: identical to input
 -- out/run/errors.txt --
 path cyclic: a: value is an error (cyclic.a: cyclic reference to field port) but expected struct has no embedded _|_; use {_|_, ...} to assert error
 -- out/force/test.cue --
@@ -65,8 +44,3 @@ cyclic: {
 		b: _|_ @test(err, code=cycle, contains="cyclic.a: cyclic reference to field port", pos=[2:8])
 	})
 }
--- out/force/out/errors.txt --
-[cycle] cyclic.a: cyclic reference to field port:
-    ./test.cue:5:8
-[cycle] cyclic.a: cyclic reference to field port:
-    ./test.cue:5:8

@@ -20,21 +20,5 @@ top: {
 	y: _|_ @test(err, any, code=eval, contains="conflicting values")
 })
 -- out/status.txt --
-update: output passes run
+update: identical to input
 force:  identical to update
--- out/update/out/errors.txt --
-[eval] top.y.e: conflicting values 2 and 1:
-    ./test.cue:7:6
-    ./test.cue:7:10
--- out/update/test.cue --
-// top.y has two children with distinct error codes: `c` is a cycle,
-// `e` is an eval-time conflict. The any= form must succeed at locating
-// `e` as a descendant matching code=eval.
-top: {
-	y: {
-		c: top.y.c
-		e: 1 & 2
-	}
-} @test(eq, {
-	y: _|_ @test(err, any, code=eval, contains="conflicting values")
-})

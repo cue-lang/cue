@@ -415,15 +415,7 @@ func (r *InlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine
 	if !msgArgsMatch(act, ea.msgArgs) {
 		return false
 	}
-	// Only use pos for discrimination when it is non-empty. An empty pos=[]
-	// is a placeholder; positions are validated separately by checkSubErrors.
-	if ea.posSet && len(ea.pos) > 0 {
-		positions := positionsFromSingleError(act)
-		if !posSpecsMatch(positions, ea.pos, baseLine, r.relFilename) {
-			return false
-		}
-	}
-	return true
+	return len(ea.pos) == 0 || posSpecsMatch(cueerrors.Positions(act), ea.pos, baseLine, r.relFilename)
 }
 
 // runErrAssertion checks that an error is present at val, applying sub-options.
@@ -537,7 +529,7 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 	}
 	// Validate Msg() args (order-independent).
 	if len(ea.msgArgs) > 0 && isCUEErr {
-		checkMsgArgs(t, path, e, ea.msgArgs, "@test(err, args=...)", pa.hint)
+		checkMsgArgs(t, path, e, ea.msgArgs, pa.hint)
 	}
 	// Validate error positions.
 	if ea.posSet {
@@ -616,7 +608,7 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 			t.Errorf("path %s: @test(err, suberr=...): no sub-error matched %s", path, exp.describe())
 			logHint(t, pa.hint)
 		} else if exp.posSet {
-			r.checkPositions(t, path, "@test(err, suberr=...)", positionsFromSingleError(matched[i]), exp, pa)
+			r.checkPositions(t, path, "@test(err, suberr=...)", cueerrors.Positions(matched[i]), exp, pa)
 		}
 	}
 	for _, act := range unused {
@@ -655,27 +647,6 @@ func isDisjunctionHeader(e cueerrors.Error) bool {
 	return strings.Contains(msg, "errors in empty disjunction:")
 }
 
-// positionsFromSingleError extracts the token positions from a single
-// cueerrors.Error (primary position first, then input positions sorted).
-// Unlike cueerrors.Positions, this works on an individual error rather than
-// potentially a list (where cueerrors.Positions only sees the first element).
-//
-// TODO: is this a bug in cueerrors.Positions()?
-func positionsFromSingleError(e cueerrors.Error) []token.Pos {
-	var a []token.Pos
-	if p := e.Position(); p.File() != nil {
-		a = append(a, p)
-	}
-	sortOffset := len(a)
-	for _, p := range e.InputPositions() {
-		if p.File() != nil && p != e.Position() {
-			a = append(a, p)
-		}
-	}
-	slices.SortFunc(a[sortOffset:], token.Pos.Compare)
-	return slices.Compact(a)
-}
-
 // TODO: position matching by decomposing token.Pos into filename/line/column is
 // a workaround; this should be fixed at the cueerrors API level so callers need
 // not manually inspect token.Pos values.
@@ -684,27 +655,20 @@ func positionsFromSingleError(e cueerrors.Error) []token.Pos {
 // baseLine resolves relative specs; see [parsedTestAttr.basePos].
 // The runner's relFilename method is needed for absolute specs — pass it as a func.
 func posSpecsMatch(positions []token.Pos, specs []posSpec, baseLine int, relFilename func(string) string) bool {
-	if len(positions) != len(specs) {
-		return false
-	}
-	used := make([]bool, len(positions))
-	for _, exp := range specs {
-		matched := false
-		for i, got := range positions {
-			if used[i] {
-				continue
-			}
-			if posMatchesSpec(got, exp, baseLine, relFilename) {
-				used[i] = true
-				matched = true
-				break
-			}
+	return len(positions) == len(specs) && len(unmatchedSpecs(positions, specs, baseLine, relFilename)) == 0
+}
+
+// unmatchedSpecs returns the specs which match none of positions, each of which
+// can match only one spec.
+func unmatchedSpecs(positions []token.Pos, specs []posSpec, baseLine int, relFilename func(string) string) []posSpec {
+	positions = slices.Clone(positions)
+	return slices.DeleteFunc(slices.Clone(specs), func(spec posSpec) bool {
+		i := slices.IndexFunc(positions, func(p token.Pos) bool { return posMatchesSpec(p, spec, baseLine, relFilename) })
+		if i >= 0 {
+			positions = slices.Delete(positions, i, i+1)
 		}
-		if !matched {
-			return false
-		}
-	}
-	return true
+		return i >= 0
+	})
 }
 
 // posMatchesSpec reports whether a single token.Pos satisfies a posSpec.
@@ -734,61 +698,40 @@ func formatPosCountMismatch(directive string, got, want int) string {
 	return fmt.Sprintf("%s: got %d position(s), want %d", directive, got, want)
 }
 
-// reportPosMismatch reports a position mismatch between actual positions and
-// expected specs. directive is included verbatim in each error message.
-// If counts differ, only the count error is reported. Otherwise each
-// unmatched expected spec is reported individually (order-independent).
-func (r *InlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive string, positions []token.Pos, specs []posSpec, baseLine int, hint string) {
-	t.Helper()
-	if len(positions) != len(specs) {
-		t.Errorf("path %s: %s", path, formatPosCountMismatch(directive, len(positions), len(specs)))
-		for _, p := range positions {
-			t.Logf("  actual: %s", fmtPos(p))
-		}
-		logHint(t, hint)
-		return
-	}
-	used := make([]bool, len(positions))
-	for _, exp := range specs {
-		matched := false
-		for i, got := range positions {
-			if used[i] {
-				continue
-			}
-			if posMatchesSpec(got, exp, baseLine, r.relFilename) {
-				used[i] = true
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			if exp.fileName != "" {
-				t.Errorf("path %s: %s: unmatched position %v; actual positions:", path, directive, exp)
-			} else {
-				t.Errorf("path %s: %s: unmatched position %d:%d (spec %v); actual positions:", path, directive, baseLine+exp.deltaLine, exp.col, exp)
-			}
-			for _, p := range positions {
-				t.Logf("  actual: %s", fmtPos(p))
-			}
-			logHint(t, hint)
-		}
-	}
-}
-
 // checkPositions verifies that positions match the pos= spec in ea, which is that
-// of pa or of one of its sub-errors. When they don't:
+// of pa or of one of its sub-errors. directive is included in each error message.
+// When they don't:
 //   - pos=[] (placeholder): update on CUE_UPDATE=1.
 //   - pos=[non-empty]: update on CUE_UPDATE=force only.
 func (r *InlineRunner) checkPositions(t testing.TB, path cue.Path, directive string, positions []token.Pos, ea *errArgs, pa parsedTestAttr) {
 	t.Helper()
-	if posSpecsMatch(positions, ea.pos, pa.basePos.Line(), r.relFilename) {
+	baseLine := pa.basePos.Line()
+	if posSpecsMatch(positions, ea.pos, baseLine, r.relFilename) {
 		return
 	}
 	if (len(ea.pos) == 0 && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
 		r.enqueuePosWrite(pa, ea.posStart, ea.posEnd, positions)
 		return
 	}
-	r.reportPosMismatch(t, path, directive, positions, ea.pos, pa.basePos.Line(), pa.hint)
+	logActual := func() {
+		for _, p := range positions {
+			t.Logf("  actual: %s", fmtPos(p))
+		}
+		logHint(t, pa.hint)
+	}
+	if len(positions) != len(ea.pos) {
+		t.Errorf("path %s: %s", path, formatPosCountMismatch(directive, len(positions), len(ea.pos)))
+		logActual()
+		return
+	}
+	for _, exp := range unmatchedSpecs(positions, ea.pos, baseLine, r.relFilename) {
+		if exp.fileName != "" {
+			t.Errorf("path %s: %s: unmatched position %v; actual positions:", path, directive, exp)
+		} else {
+			t.Errorf("path %s: %s: unmatched position %d:%d (spec %v); actual positions:", path, directive, baseLine+exp.deltaLine, exp.col, exp)
+		}
+		logActual()
+	}
 }
 
 // enqueuePosWrite enqueues a rewrite of the pos=[...] specs between the given
@@ -845,8 +788,8 @@ func msgArgsMatch(err error, expected []string) bool {
 }
 
 // checkMsgArgs checks that the Msg() args of e include all strings in expected
-// (matched via fmt.Sprint, order-independent). directive is used in error messages.
-func checkMsgArgs(t testing.TB, path cue.Path, e cueerrors.Error, expected []string, directive string, hint string) {
+// (matched via fmt.Sprint, order-independent).
+func checkMsgArgs(t testing.TB, path cue.Path, e cueerrors.Error, expected []string, hint string) {
 	t.Helper()
 	_, actualArgs := e.Msg()
 	for _, exp := range expected {
@@ -855,7 +798,7 @@ func checkMsgArgs(t testing.TB, path cue.Path, e cueerrors.Error, expected []str
 			for _, a := range actualArgs {
 				actual = append(actual, fmt.Sprint(a))
 			}
-			t.Errorf("path %s: %s: args: expected %q in Msg() args, got %v", path, directive, exp, actual)
+			t.Errorf("path %s: @test(err, args=...): args: expected %q in Msg() args, got %v", path, exp, actual)
 			logHint(t, hint)
 		}
 	}
@@ -927,18 +870,8 @@ func relativePathTo(epath, fieldPath string) string {
 	return epath
 }
 
-// errFillIndent returns the indentation to use for suberr=(...) continuation
-// lines in a multi-error fill: the @test attribute's own source-line
-// indentation (tabs only) plus one additional tab.
-func (r *InlineRunner) errFillIndent(pa parsedTestAttr) string {
-	if pa.srcAttr == nil {
-		return "\t"
-	}
-	return r.attrLineIndent(pa) + "\t"
-}
-
 // formatErrFillAttr formats a filled @test(err, ...) attribute string for val.
-// Used by CUE_UPDATE=1 to replace bare @test(err) placeholders.
+// It replaces a bare @test(err), or an @test() or @test(eq, ...) on an error.
 //
 // fieldPath is the CUE path string (dot-joined) of the field being annotated.
 // The other arguments of pa, such as at= and hint=, are kept after the directive.
@@ -987,7 +920,7 @@ func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 			}
 		}
 		formatErrMsg(b, e)
-		r.formatErrPos(b, positionsFromSingleError(e), pa)
+		b.WriteString(", pos=[" + r.formatPosSpecs(cueerrors.Positions(e), pa.basePos) + "]")
 	}
 	if len(actual) <= 1 {
 		if e, ok := errors.AsType[cueerrors.Error](err); ok {
@@ -997,7 +930,7 @@ func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 		// Multiple sub-errors: one suberr=(...) per error, each on its own
 		// line, indented one tab beyond the @test attribute's own
 		// indentation level.
-		indent := r.errFillIndent(pa)
+		indent := r.attrLineIndent(pa) + "\t"
 		for _, e := range actual {
 			b.WriteString(",\n")
 			b.WriteString(indent)
@@ -1048,16 +981,4 @@ func isValidArg(s string) bool {
 	}
 	args, err := parseArgsList("[" + s + "]")
 	return err == nil && slices.Equal(args, []string{s})
-}
-
-// formatErrPos appends a pos=[...] spec for positions to b.
-func (r *InlineRunner) formatErrPos(b *strings.Builder, positions []token.Pos, pa parsedTestAttr) {
-	b.WriteString(", pos=[")
-	for i, p := range positions {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString(r.formatPosSpec(p, pa.basePos))
-	}
-	b.WriteByte(']')
 }

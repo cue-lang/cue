@@ -93,7 +93,7 @@ func TestCheckMsgArgs(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := &FailCapture{TB: t}
-			checkMsgArgs(rec, path, stubError{args: tc.args}, tc.expected, "@test(err, args=...)", "")
+			checkMsgArgs(rec, path, stubError{args: tc.args}, tc.expected, "")
 			if rec.Failed() != tc.wantFail {
 				if tc.wantFail {
 					t.Errorf("expected failure but checkMsgArgs passed")

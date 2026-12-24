@@ -38,9 +38,7 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// eqWriter bundles the runner and base position for writing @test(eq, ...)
-// bodies. Methods on eqWriter access r.formatPosSpec and the opCtx directly,
-// eliminating the need to thread a formatPos closure through every call.
+// eqWriter holds the state for writing @test(eq, ...) bodies.
 type eqWriter struct {
 	r       *InlineRunner
 	basePos token.Pos // see [parsedTestAttr.basePos]
@@ -49,10 +47,6 @@ type eqWriter struct {
 	// When writeStruct encounters a vertex already in seen, it emits "~" to
 	// indicate a shared/cyclic reference and avoids infinite recursion.
 	seen map[*adt.Vertex]bool
-}
-
-func (w *eqWriter) formatPos(p token.Pos) string {
-	return w.r.formatPosSpec(p, w.basePos)
 }
 
 // makeSafeVal wraps v in a cue.Value via value.Make, guarding against infinite
@@ -88,17 +82,15 @@ func (r *InlineRunner) eqFillAttr(path cue.Path, v cue.Value, pa parsedTestAttr)
 // same offset trick as formatDebugAttr, but without an extra tab because
 // format.Node already carries one tab of relative indentation).
 func (r *InlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
-	if strings.Contains(exprStr, "\n") {
-		indent := r.attrLineIndent(pa)
-		lines := strings.Split(exprStr, "\n")
-		for i, line := range lines {
-			// An empty line of a multiline string needs no indentation.
-			if i > 0 && line != "" {
-				lines[i] = indent + line
-			}
+	indent := r.attrLineIndent(pa)
+	lines := strings.Split(exprStr, "\n")
+	for i, line := range lines {
+		// An empty line of a multiline string needs no indentation.
+		if i > 0 && line != "" {
+			lines[i] = indent + line
 		}
-		exprStr = strings.Join(lines, "\n")
 	}
+	exprStr = strings.Join(lines, "\n")
 	return fmt.Sprintf("@test(%s, %s%s)", pa.versioned("eq"), exprStr, pa.otherArgs())
 }
 
@@ -328,46 +320,15 @@ func isLeafError(v cue.Value) bool {
 }
 
 // writeErrAnnotation appends a @test(err, code=..., contains="...", pos=[...])
-// annotation for a leaf error arc value. code=, contains=, and pos= are all
-// filled immediately from the actual error so the annotation is stable after a
-// single CUE_UPDATE=1 pass.
+// annotation for a leaf error arc value.
 func (w *eqWriter) writeErrAnnotation(b *strings.Builder, v cue.Value) {
-	if v.Core().V == nil || v.Core().V.Bottom() == nil {
+	code := errCodeStr(v)
+	if code == "" {
 		return
 	}
-	b.WriteString(" @test(")
-	w.writeErrAnnotationBody(b, v)
-	b.WriteByte(')')
-}
-
-// writeErrAnnotationBody writes the contents of an err annotation body —
-// "err, code=..., contains=..., pos=[...]" — without surrounding "@test(...)".
-// Caller is responsible for the @test( ... ) framing. v must be a Bottom.
-func (w *eqWriter) writeErrAnnotationBody(b *strings.Builder, v cue.Value) {
-	tv := v.Core()
-	if tv.V == nil {
-		return
-	}
-	bot := tv.V.Bottom()
-	if bot == nil {
-		return
-	}
-	b.WriteString("err, code=")
-	b.WriteString(bot.Code.String())
-	// Use the error which the annotation will be compared with.
-	if err := valErr(v); err != nil {
-		b.WriteString(", contains=" + literal.String.Quote(err.Error()))
-	}
-	// Fill positions immediately so the annotation is stable in one pass.
-	positions := cueerrors.Positions(v.Err())
-	b.WriteString(", pos=[")
-	for i, p := range positions {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		b.WriteString(w.formatPos(p))
-	}
-	b.WriteString("]")
+	err := v.Err() // not nil, as v is a leaf error
+	fmt.Fprintf(b, " @test(err, code=%s, contains=%s, pos=[%s])", code,
+		literal.String.Quote(err.Error()), w.r.formatPosSpecs(cueerrors.Positions(err), w.basePos))
 }
 
 // writeStruct emits a struct using _foo$pkg notation for hidden-field labels.
@@ -546,13 +507,12 @@ func stripComments(node ast.Node) {
 // overwrites a mismatched expectation.
 func (r *InlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-	name := pa.versioned(pa.directive)
 	if pa.arg == nil {
 		// Empty @test(debugCheck) — fill placeholder. A :todo directive states
 		// an output the evaluator does not produce yet, so never fill it in.
 		if cuetest.UpdateOrDiffGoldenFiles() && !pa.isTodo {
 			actual := r.debugPrinterOutput(val)
-			r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
+			r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(actual, pa) })
 		}
 		return
 	}
@@ -575,7 +535,7 @@ func (r *InlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 		return
 	}
 	if cuetest.ForceUpdateGoldenFiles() {
-		r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
+		r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(actual, pa) })
 		return
 	}
 	t.Errorf("path %s: @test(debugCheck) mismatch:\ngot:  %q\nwant: %q", path, actual, expected)
@@ -588,12 +548,11 @@ func (r *InlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 // CUE_UPDATE is active.
 func (r *InlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-	name := pa.versioned(pa.directive)
 	actual := r.debugPrinterOutput(val)
 	if pa.arg == nil {
 		// Empty @test(debug) — fill placeholder.
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
+			r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(actual, pa) })
 		}
 		return
 	}
@@ -604,18 +563,18 @@ func (r *InlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue
 	}
 	// Always auto-update on mismatch (informational, not an assertion).
 	if cuetest.UpdateOrDiffGoldenFiles() {
-		r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
+		r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(actual, pa) })
 		return
 	}
 	t.Logf("path %s: @test(debug) changed:\ngot:  %q\nwant: %q", path, actual, expected)
 }
 
-// formatDebugAttr returns the @test(name, ...) attribute text for a debug value.
-func (r *InlineRunner) formatDebugAttr(name, actual string, pa parsedTestAttr) string {
+// formatDebugAttr returns the @test(debug, ...) or @test(debugCheck, ...) attribute text for a debug value.
+func (r *InlineRunner) formatDebugAttr(actual string, pa parsedTestAttr) string {
 	actual = strings.TrimRight(actual, "\n")
 	n := strings.Count(r.attrLineIndent(pa), "\t")
 	actual = literal.String.WithOptionalTabIndent(n + 1).Quote(actual)
-	return fmt.Sprintf("@test(%s, %s%s)", name, actual, pa.otherArgs())
+	return fmt.Sprintf("@test(%s, %s%s)", pa.versioned(pa.directive), actual, pa.otherArgs())
 }
 
 // attrLineIndent returns the leading tabs on the source line that

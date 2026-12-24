@@ -825,45 +825,26 @@ func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 		positions := cueerrors.Positions(err)
 		isPlaceholder := len(ea.pos) == 0
 		// pos=[] is a fill-in placeholder: update with CUE_UPDATE=1, same as
-		// the top-level @test(err, pos=[]) path in checkErrPositions.
+		// the top-level @test(err, pos=[]) path in checkPositions.
 		if ((isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles()) && c.posWriteback != nil {
 			c.posWriteback(ea.posStart, ea.posEnd, positions)
 			return nil
 		}
+		var got []string
+		for _, p := range positions {
+			got = append(got, fmtPos(p))
+		}
 		if len(positions) != len(ea.pos) {
-			var got []string
-			for _, p := range positions {
-				got = append(got, fmtPos(p))
-			}
 			msg := formatPosCountMismatch("@test(err, pos=...)", len(positions), len(ea.pos))
 			return pathErr(path, "%s %v", msg, got)
 		}
-		// Order-independent matching: each expected position must match
-		// exactly one actual position.
-		matched := make([]bool, len(positions))
-		for _, exp := range ea.pos {
-			found := false
-			for j, got := range positions {
-				if matched[j] {
-					continue
-				}
-				if posMatchesSpec(got, exp, c.baseLine, c.relFilename) {
-					matched[j] = true
-					found = true
-					break
-				}
+		if unmatched := unmatchedSpecs(positions, ea.pos, c.baseLine, c.relFilename); len(unmatched) > 0 {
+			exp := unmatched[0]
+			if exp.fileName != "" {
+				return pathErr(path, "@test(err, pos=...): no match for expected position %v in %v", exp, got)
 			}
-			if !found {
-				var got []string
-				for _, p := range positions {
-					got = append(got, fmtPos(p))
-				}
-				if exp.fileName != "" {
-					return pathErr(path, "@test(err, pos=...): no match for expected position %v in %v", exp, got)
-				}
-				return pathErr(path, "@test(err, pos=...): no match for expected position %d:%d in %v",
-					c.baseLine+exp.deltaLine, exp.col, got)
-			}
+			return pathErr(path, "@test(err, pos=...): no match for expected position %d:%d in %v",
+				c.baseLine+exp.deltaLine, exp.col, got)
 		}
 	}
 	return nil

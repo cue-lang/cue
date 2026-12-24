@@ -17,8 +17,7 @@ package inlinetest
 // This file implements CUE_UPDATE write-backs for the inline test runner.
 //
 // The inline fill write-back rewrites @test attributes in-place using byte
-// offsets, handling fill, force-overwrite, todo-promotion, and stale-skip
-// cleanup operations.
+// offsets, handling fill, force-overwrite, and todo-promotion.
 
 import (
 	"slices"
@@ -34,7 +33,6 @@ import (
 //   - fill: @test() → @test(eq, <value>) or @test(err, ...)
 //   - force: @test(eq, old) → @test(eq, <actual>)  [CUE_UPDATE=force only]
 //   - promote: @test(eq:todo, ...) → @test(eq, ...)
-//   - stale-skip: @test(eq, old, skip[:v3]) → @test(eq, old)  [CUE_UPDATE=1]
 //   - positions: @test(err, pos=[]) → @test(err, pos=[...])
 type inlineFillWrite struct {
 	fileName    string // archive .cue file name, e.g. "in.cue"

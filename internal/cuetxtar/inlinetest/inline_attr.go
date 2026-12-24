@@ -64,10 +64,6 @@ type parsedTestAttr struct {
 	// count is the count= option of permute. Nil if there is none.
 	count *internal.KeyValue
 
-	// hasSkip marks an eq directive carrying a skip or skip:v3
-	// positional argument, recording a known discrepancy.
-	hasSkip bool
-
 	// For "err" directives, parsed sub-options are stored here.
 	errArgs *errArgs
 
@@ -200,10 +196,6 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 				result.isIncorrect = true
 			case v == "":
 				// An empty argument after a trailing comma.
-			case spec.skip && (v == "skip" || v == "skip:"+evalVersion):
-				result.hasSkip = true
-			case spec.skip && strings.HasPrefix(v, "skip:"):
-				return result, fmt.Errorf("@test(%s, %s): unknown version suffix; want :%s", result.directive, v, evalVersion)
 			case spec.arg && result.arg == nil:
 				result.arg = kv
 			case spec.ownArgs:
@@ -237,7 +229,6 @@ type directiveSpec struct {
 	at       bool    // at=
 	why      bool    // why=
 	count    bool    // count=
-	skip     bool    // skip or skip:v3 positional
 	ownArgs  bool    // other arguments are validated by parseErrArgs
 	eqField  bool    // allowed on a field within an @test(eq, ...) body
 	eqDecl   bool    // allowed as a declaration within an @test(eq, ...) body
@@ -254,8 +245,8 @@ const (
 )
 
 var directiveSpecs = map[string]directiveSpec{
-	"":           {topLevel: true},                                                // @test() placeholder, run as eq
-	"eq":         {topLevel: true, eqDecl: true, arg: true, at: true, skip: true}, // an update writes a struct's own @test(eq) back with it
+	"":           {topLevel: true},                                    // @test() placeholder, run as eq
+	"eq":         {topLevel: true, eqDecl: true, arg: true, at: true}, // an update writes a struct's own @test(eq) back with it
 	"err":        {topLevel: true, eqField: true, eqDecl: true, at: true, ownArgs: true},
 	"kind":       {topLevel: true, key: keyValue},
 	"closed":     {topLevel: true, key: keyBool},

@@ -667,6 +667,7 @@ func TestHintFlag(t *testing.T) {
 			`x: 1 @test(eq, incorrect, 1, 2)`,
 			`x: 1 @test(permute, count=2, x)`,
 			`x: 1 @test(shareID=A, x)`,
+			`x: 1 @test(eq, 1, skip)`,
 		} {
 			_, err := parseAttr(src)
 			if err == nil || !strings.Contains(err.Error(), "unexpected argument") {
@@ -691,7 +692,6 @@ func TestHintFlag(t *testing.T) {
 	t.Run("value is the argument parseTestAttr classified", func(t *testing.T) {
 		for _, tc := range []struct{ src, want string }{
 			{`x: 1 @test(eq, incorrect, 1)`, "1"},
-			{`x: 1 @test(eq, skip:v3, 1)`, "1"},
 			{`x: 1 @test(eq, at=a, {})`, "{}"},
 			{`x: 1 @test(debugCheck, hint="h")`, ""},
 		} {
@@ -794,7 +794,6 @@ func TestHintFlag(t *testing.T) {
 			`x: 1 @test(shareID:v4=A)`,
 			`x: 1 @test(eq:, 1)`,
 			`x: 1 @test(shareID:=A)`,
-			`x: 1 @test(eq, 1, skip:V3)`,
 			`x: 1 @test(:v3)`,
 		} {
 			_, err := parseAttr(src)

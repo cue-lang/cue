@@ -119,7 +119,7 @@ type InlineRunner struct {
 	nestedPosFills map[*ast.Attribute]*inlineFillWrite
 
 	// pendingInlineFillWrites accumulates inline @test attribute rewrites
-	// (fill, force overwrite, todo promotion, stale-skip cleanup, positions)
+	// (fill, force overwrite, todo promotion, positions)
 	// to apply after all subtests have run (CUE_UPDATE mode only).
 	pendingInlineFillWrites []inlineFillWrite
 
@@ -616,7 +616,6 @@ func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 // When CUE_UPDATE modes are active it enqueues the appropriate write-back
 // instead of (or in addition to) running the comparison:
 //   - empty placeholder @test(eq): fill with actual value (UpdateOrDiffGoldenFiles)
-//   - passing assertion with stale skip: remove the skip (UpdateOrDiffGoldenFiles)
 //   - failing assertion: overwrite with actual value (ForceUpdateGoldenFiles)
 func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
@@ -689,13 +688,7 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	}
 	cmpErr := ctx.astCmp(cue.Path{}, pa.eqExpr, val)
 	if cmpErr == nil {
-		// Assertion passes via AST comparison.
-		if pa.hasSkip && cuetest.UpdateOrDiffGoldenFiles() {
-			// Stale-skip cleanup: the assertion now passes; strip the skip,
-			// restoring @test(eq, <expr>[, at=<sel>]).
-			r.enqueueInlineFill(pa, r.eqFillAttrStr(pa.arg.Text(), pa))
-		}
-		return
+		return // the assertion passes
 	}
 
 	// Comparison failed — genuine mismatch.
@@ -704,11 +697,8 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 		r.enqueueInlineFill(pa, r.eqFillAttr(val, pa))
 		return
 	}
-	// Report the failure (unless already annotated with a skip).
-	if !pa.hasSkip {
-		t.Errorf("path %s: %v", path, cmpErr)
-		logHint(t, pa.hint)
-	}
+	t.Errorf("path %s: %v", path, cmpErr)
+	logHint(t, pa.hint)
 }
 
 // runKindAssertion checks val.IncompleteKind() against the expected kind list.

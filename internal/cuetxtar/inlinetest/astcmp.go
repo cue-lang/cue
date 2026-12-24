@@ -40,6 +40,8 @@ type cmpCtx struct {
 	// writebacks stay relative to the surrounding assertion instead of baking
 	// in absolute source lines.
 	baseLine int
+	// relFilename returns the name of a source file as pos=[...] refers to it.
+	relFilename func(string) string
 	// posWriteback, when non-nil, is called by cmpErr to rewrite the pos=[...]
 	// of an @test(err, ...) inside an @test(eq, {...}) body, such as a pos=[]
 	// placeholder. start and end are offsets within that body.
@@ -72,7 +74,8 @@ type cmpCtx struct {
 //   - A trailing list ellipsis (...T) checks the list's element constraint.
 //   - Definitions (#D) and hidden definitions (_#D) are compared.
 func CompareExpr(expr ast.Expr, val cue.Value) error {
-	return (&cmpCtx{}).astCmp(cue.Path{}, expr, val)
+	ctx := &cmpCtx{relFilename: func(name string) string { return name }}
+	return ctx.astCmp(cue.Path{}, expr, val)
 }
 
 // astCmp is the recursive comparison workhorse. path accumulates the
@@ -844,19 +847,10 @@ func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 				if matched[j] {
 					continue
 				}
-				if exp.fileName != "" {
-					if got.Filename() == exp.fileName && got.Line() == exp.absLine && got.Column() == exp.col {
-						matched[j] = true
-						found = true
-						break
-					}
-				} else {
-					wantLine := c.baseLine + exp.deltaLine
-					if got.Line() == wantLine && got.Column() == exp.col {
-						matched[j] = true
-						found = true
-						break
-					}
+				if posMatchesSpec(got, exp, c.baseLine, c.relFilename) {
+					matched[j] = true
+					found = true
+					break
 				}
 			}
 			if !found {
@@ -864,9 +858,11 @@ func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 				for _, p := range positions {
 					got = append(got, fmtPos(p))
 				}
-				wantLine := c.baseLine + exp.deltaLine
+				if exp.fileName != "" {
+					return pathErr(path, "@test(err, pos=...): no match for expected position %v in %v", exp, got)
+				}
 				return pathErr(path, "@test(err, pos=...): no match for expected position %d:%d in %v",
-					wantLine, exp.col, got)
+					c.baseLine+exp.deltaLine, exp.col, got)
 			}
 		}
 	}

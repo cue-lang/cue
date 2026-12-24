@@ -1,0 +1,39 @@
+# Tests that a nested @test(err) finds positions in another file, as CUE_UPDATE=1
+# writes them.
+-- in/a.cue --
+package p
+
+x: {
+	a: 1
+	b: 1
+	@test(eq, {
+		a: _|_ @test(err, code=eval, pos=[])
+		b: _|_ @test(err, code=eval, pos=[2:5, b.cue:4:7])
+	})
+}
+-- in/b.cue --
+package p
+
+x: a: 2
+x: b: 2
+-- out/run/errors.txt --
+path x: a: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [a.cue:4:5 b.cue:3:7]
+-- out/update/a.cue --
+package p
+
+x: {
+	a: 1
+	b: 1
+	@test(eq, {
+		a: _|_ @test(err, code=eval, pos=[1:5, b.cue:3:7])
+		b: _|_ @test(err, code=eval, pos=[2:5, b.cue:4:7])
+	})
+}
+-- out/update/b.cue --
+package p
+
+x: a: 2
+x: b: 2
+-- out/status.txt --
+update: output passes run
+force:  identical to update

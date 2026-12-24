@@ -642,6 +642,7 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 		}
 		ctx := &cmpCtx{
 			baseLine:    pa.baseLine,
+			relFilename: r.relFilename,
 			experiments: pa.experimentPrefix(),
 		}
 		cmpErr := ctx.astCmp(cue.Path{}, pa.eqExpr, val)
@@ -673,7 +674,8 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	}
 
 	ctx := &cmpCtx{
-		baseLine: pa.baseLine,
+		baseLine:    pa.baseLine,
+		relFilename: r.relFilename,
 		posWriteback: func(start, end int, positions []token.Pos) {
 			r.enqueuePosWrite(pa, pa.argOffset+start, pa.argOffset+end, positions)
 		},

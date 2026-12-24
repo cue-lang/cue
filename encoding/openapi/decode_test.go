@@ -15,15 +15,10 @@
 package openapi_test
 
 import (
-	"bytes"
-	"io/fs"
 	"path"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/go-quicktest/qt"
-	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -39,120 +34,66 @@ import (
 )
 
 // TestDecode reads the testdata/script/*.txtar files, converts the
-// contained JSON (or YAML) schema to CUE and compares it against the
-// output.
+// contained JSON or YAML schema to CUE via [openapi.Extract], and compares
+// the result to the golden section.
 //
-// The first .json or .yaml file in the txtar archive (with no / in
-// the name) is used as the input. The first .cue file in the archive
-// (with no / in the name) is used as the expected output.
-//
-// A "#targetLanguageVersion: <version>" line in the archive comment selects
-// the CUE language version to extract for and to verify the output at.
+// The first file in the archive is the input. A "#targetLanguageVersion:
+// <version>" line in the archive comment selects the CUE language version to
+// extract for and to verify the output at. The "#extract" tag keeps the
+// generator tests, which share the archives, from reading them.
 //
 // Set CUE_UPDATE=1 to update test files with the corresponding output.
 func TestDecode(t *testing.T) {
 	t.Parallel()
-	err := filepath.WalkDir("testdata/script", func(fullpath string, entry fs.DirEntry, err error) error {
+	test := cuetest.TxtarTest{
+		Root: "./testdata/script",
+		Name: t.Name(),
+	}
+	test.Run(t, func(t *cuetest.Txtar) {
+		t.Parallel()
+		cfg := &openapi.Config{PkgName: "foo"}
+		cfg.TargetLanguageVersion, _ = t.Value("targetLanguageVersion")
+
+		in := t.Archive.Files[0]
+		var inFile *ast.File
+		var err error
+		switch path.Ext(in.Name) {
+		case ".json":
+			var inExpr ast.Expr
+			inExpr, err = json.Extract(in.Name, in.Data)
+			inFile = internal.ToFile(inExpr, false)
+		case ".yaml":
+			inFile, err = yaml.Extract(in.Name, in.Data)
+		default:
+			t.Fatalf("unexpected input file %s", in.Name)
+		}
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		if !strings.HasSuffix(fullpath, ".txtar") {
-			return nil
+		ctx := cuecontext.New()
+		v := ctx.BuildFile(inFile)
+		if err := v.Err(); err != nil {
+			t.Fatal(err)
 		}
 
-		t.Run(fullpath, func(t *testing.T) {
-			t.Parallel()
-			a, err := txtar.ParseFile(fullpath)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			cfg := &openapi.Config{PkgName: "foo"}
-			for line := range strings.Lines(string(a.Comment)) {
-				if v, ok := strings.CutPrefix(line, "#targetLanguageVersion:"); ok {
-					cfg.TargetLanguageVersion = strings.TrimSpace(v)
-				}
-			}
-
-			var inFile *ast.File
-			var out, errout []byte
-			outIndex := -1
-
-			for i, f := range a.Files {
-				if strings.Contains(f.Name, "/") {
-					continue
-				}
-				switch path.Ext(f.Name) {
-				case ".json":
-					if inFile == nil {
-						var inExpr ast.Expr
-						inExpr, err = json.Extract(f.Name, f.Data)
-						inFile = internal.ToFile(inExpr, false)
-					}
-				case ".yaml":
-					if inFile == nil {
-						inFile, err = yaml.Extract(f.Name, f.Data)
-					}
-				case ".cue":
-					if out == nil {
-						out = f.Data
-						outIndex = i
-					}
-				case ".err":
-					if errout == nil {
-						errout = f.Data
-					}
-				}
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			ctx := cuecontext.New()
-			in := ctx.BuildFile(inFile)
-			if err := in.Err(); err != nil {
-				t.Fatal(err)
-			}
-
-			gotFile, err := openapi.Extract(in, cfg)
-			if err != nil && errout == nil {
-				t.Fatal(errors.Details(err, nil))
-			}
-			got := []byte(nil)
-			if err != nil {
-				got = []byte(err.Error())
-			}
-			qt.Assert(t, qt.DeepEquals(got, errout))
-
-			if gotFile != nil {
-				// verify the generated CUE.
-				v := ctx.BuildFile(gotFile, cue.Filename(fullpath))
-				if err := v.Err(); err != nil {
-					t.Fatal(errors.Details(err, nil))
-				}
-
-				b, err := format.Node(gotFile)
-				if err != nil {
-					t.Fatal(err)
-				}
-				// The syntax must parse at the language version it targets.
-				_, err = parser.ParseFile(fullpath, b,
-					parser.Version(cfg.TargetLanguageVersion))
-				if err != nil {
-					t.Fatal(errors.Details(err, nil))
-				}
-
-				b = bytes.TrimSpace(b)
-				out = bytes.TrimSpace(out)
-
-				if cuetest.UpdateGolden(t, a.Files[outIndex].Name, out, b) {
-					a.Files[outIndex].Data = b
-					cuetest.WriteGoldenFile(t, fullpath, txtar.Format(a))
-				}
-			}
-		})
-		return nil
+		f, err := openapi.Extract(v, cfg)
+		if err != nil {
+			t.Fatal(errors.Details(err, nil))
+		}
+		if err := ctx.BuildFile(f, cue.Filename("out.cue")).Err(); err != nil {
+			t.Fatal(errors.Details(err, nil))
+		}
+		b, err := format.Node(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The syntax must parse at the language version it targets.
+		_, err = parser.ParseFile("out.cue", b, parser.Version(cfg.TargetLanguageVersion))
+		if err != nil {
+			t.Fatal(errors.Details(err, nil))
+		}
+		t.Writer("out.cue").Write(b)
 	})
-	qt.Assert(t, qt.IsNil(err))
 }
 
 // TestExtractNilConfig checks that [openapi.Extract] accepts a nil config,

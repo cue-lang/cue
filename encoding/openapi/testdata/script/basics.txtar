@@ -1,3 +1,5 @@
+#extract
+
 -- type.yaml --
 openapi: 3.0.0
 info:
@@ -23,7 +25,7 @@ components:
       description: "The number to dial."
       type: string
 
--- out.cue --
+-- out/TestDecode/out.cue --
 // Users schema
 package foo
 
@@ -45,40 +47,4 @@ info: {
 	name?:    string
 	address?: #PhoneNumber
 	...
-}
--- out/TestGenerateOpenAPI/out.json --
-{
-   "openapi": "3.0.0",
-   "info": {
-      "title": "Users schema",
-      "version": "v1beta1",
-      "contact": {
-         "name": "The CUE Authors",
-         "url": "https://cuelang.org"
-      }
-   },
-   "paths": {},
-   "components": {
-      "schemas": {
-         "PhoneNumber": {
-            "description": "The number to dial.",
-            "type": "string"
-         },
-         "User": {
-            "description": "A User uses something.",
-            "type": "object",
-            "properties": {
-               "id": {
-                  "type": "integer"
-               },
-               "name": {
-                  "type": "string"
-               },
-               "address": {
-                  "$ref": "#/components/schemas/PhoneNumber"
-               }
-            }
-         }
-      }
-   }
 }

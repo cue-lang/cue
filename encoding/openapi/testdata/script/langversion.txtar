@@ -1,10 +1,8 @@
+#extract
 # The schemas are written at the target language version: below v0.18.0, the
 # alias for a key which is not an identifier takes the prefix form.
 #targetLanguageVersion: v0.17.0
 
-# The generator tests read out.cue at the current version, where the prefix
-# alias does not parse.
-#skip
 -- type.yaml --
 openapi: 3.1.0
 info:
@@ -22,7 +20,7 @@ components:
           type: string
       dependentRequired:
         working-directory: [run]
--- out.cue --
+-- out/TestDecode/out.cue --
 // Jobs schema
 package foo
 

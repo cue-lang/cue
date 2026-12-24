@@ -72,8 +72,8 @@ func TestGenerateOpenAPI(t *testing.T) {
 
 	test.Run(t, func(t *cuetxtar.Test) {
 		t.Parallel()
-		if t.HasTag("extractv2") {
-			// Handled by TestExtractV2.
+		if t.HasTag("extract") || t.HasTag("extractv2") {
+			// Handled by TestDecode and TestExtractV2.
 			return
 		}
 		if t.HasTag("v2") {

@@ -42,7 +42,7 @@ import (
 // bodies. Methods on eqWriter access r.formatPosSpec and the opCtx directly,
 // eliminating the need to thread a formatPos closure through every call.
 type eqWriter struct {
-	r           *inlineRunner
+	r           *InlineRunner
 	srcFileName string
 	baseLine    int
 	opCtx       *adt.OpContext
@@ -70,7 +70,7 @@ func (w *eqWriter) makeSafeVal(v adt.Value) cue.Value {
 }
 
 // eqFillAttr builds an @test(eq, <value>[, at=<pa.at>]) attribute for fill/force-update.
-func (r *inlineRunner) eqFillAttr(v cue.Value, pa parsedTestAttr) string {
+func (r *InlineRunner) eqFillAttr(v cue.Value, pa parsedTestAttr) string {
 	if r.isError(v) {
 		if pa.version != "" {
 			// Keep the directive, as an err:v3 would not replace an
@@ -88,7 +88,7 @@ func (r *inlineRunner) eqFillAttr(v cue.Value, pa parsedTestAttr) string {
 // leading whitespace of the source line containing the @test attribute (the
 // same offset trick as formatDebugAttr, but without an extra tab because
 // format.Node already carries one tab of relative indentation).
-func (r *inlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
+func (r *InlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
 	if strings.Contains(exprStr, "\n") {
 		if compact := compactCUEExpr(exprStr); len(compact) < 20 {
 			exprStr = compact
@@ -149,7 +149,7 @@ const eqCompactThreshold = 40
 // form exceeds eqCompactThreshold are returned in multi-line form with
 // recursive indentation; eqFillAttrStr handles re-indentation relative to the
 // source attribute line.
-func (r *inlineRunner) formatValue(v cue.Value, srcFileName string, baseLine int) string {
+func (r *InlineRunner) formatValue(v cue.Value, srcFileName string, baseLine int) string {
 	var b strings.Builder
 	w := &eqWriter{r: r, srcFileName: srcFileName, baseLine: baseLine, opCtx: value.OpContext(v)}
 	w.writeValue(&b, v, "\t")
@@ -581,7 +581,7 @@ func stripComments(node ast.Node) {
 // expected string in the @test(debugCheck, "...") attribute.
 // CUE_UPDATE fills an empty placeholder; only CUE_UPDATE=force
 // overwrites a mismatched expectation.
-func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	name := pa.versioned(pa.directive)
 	if pa.arg == nil {
@@ -623,7 +623,7 @@ func (r *inlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 // informational annotation (@test(debug, ...)).  Unlike debugCheck, a
 // mismatch does not fail the test — it only logs and auto-updates when
 // CUE_UPDATE is active.
-func (r *inlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	name := pa.versioned(pa.directive)
 	actual := r.debugPrinterOutput(val)
@@ -648,7 +648,7 @@ func (r *inlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue
 }
 
 // formatDebugAttr returns the @test(name, ...) attribute text for a debug value.
-func (r *inlineRunner) formatDebugAttr(name, actual string, pa parsedTestAttr) string {
+func (r *InlineRunner) formatDebugAttr(name, actual string, pa parsedTestAttr) string {
 	actual = strings.TrimRight(actual, "\n")
 	n := strings.Count(r.attrLineIndent(pa), "\t")
 	actual = literal.String.WithOptionalTabIndent(n + 1).Quote(actual)
@@ -658,7 +658,7 @@ func (r *inlineRunner) formatDebugAttr(name, actual string, pa parsedTestAttr) s
 // attrLineIndent returns the leading tabs on the source line that
 // contains pa's @test attribute. Used to compute the indentation level
 // for multi-line debug attribute values.
-func (r *inlineRunner) attrLineIndent(pa parsedTestAttr) string {
+func (r *InlineRunner) attrLineIndent(pa parsedTestAttr) string {
 	offset := pa.srcAttr.Pos().Offset()
 	for _, f := range r.archive.Files {
 		if f.Name != pa.srcFileName {
@@ -681,7 +681,7 @@ func (r *inlineRunner) attrLineIndent(pa parsedTestAttr) string {
 // debugPrinterOutput returns the standard debug-printer representation of val,
 // equivalent to what appears in out/eval golden sections.
 // Absolute file paths from module-aware loading are normalized to relative.
-func (r *inlineRunner) debugPrinterOutput(val cue.Value) string {
+func (r *InlineRunner) debugPrinterOutput(val cue.Value) string {
 	c := val.Core()
 	if c.V == nil {
 		return ""

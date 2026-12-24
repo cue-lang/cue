@@ -63,7 +63,7 @@ func TestFormatStructLevelError(t *testing.T) {
 		t.Fatal("expected #T to have child arcs (the partially-evaluated body)")
 	}
 
-	r := &inlineRunner{}
+	r := &InlineRunner{}
 	got := r.formatValue(tv, "", 0)
 
 	// Output must be a bare error, not a struct literal containing the
@@ -113,7 +113,7 @@ container: {
 		t.Fatal("expected container.Err() != nil from #T's structural cycle propagating up")
 	}
 
-	r := &inlineRunner{}
+	r := &InlineRunner{}
 	got := r.formatValue(c, "", 0)
 
 	if strings.Contains(got, "{") {

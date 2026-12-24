@@ -200,19 +200,6 @@ type posUpdate struct {
 	positions []token.Pos // actual positions to write
 }
 
-// posWrite is an alias for inlineFillWrite, used for pos= attribute updates.
-type posWrite = inlineFillWrite
-
-// nestedPosEntry accumulates pos=[] fill-ins for nested @test(err) attributes
-// inside a single outer @test(eq, {...}) attribute. Multiple fills for the same
-// outer attribute are merged sequentially so only one write is produced.
-type nestedPosEntry struct {
-	fileName    string
-	attrOffset  int
-	attrLen     int    // byte length of the original outer attribute
-	currentText string // attr text with fills applied so far
-}
-
 // parseErrArgs extracts err sub-options from an already-parsed Attr.
 // The attribute body is expected to start with "err" as the first positional arg.
 func parseErrArgs(a *internal.Attr) (errArgs, error) {
@@ -412,8 +399,8 @@ func parseArgsList(s string) ([]string, error) {
 //
 // A sub-error has no code= of its own, as [cueerrors.Error] does not expose
 // [cuelang.org/go/internal/core/adt.ErrorCode]; the code is checked at the
-// [cue.Value] level in [inlineRunner.runErrAssertion].
-func (r *inlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine int, fieldPath string) bool {
+// [cue.Value] level in [InlineRunner.runErrAssertion].
+func (r *InlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine int, fieldPath string) bool {
 	if ea.contains != "" && !ea.containsMatch(act.Error(), act) {
 		return false
 	}
@@ -435,7 +422,7 @@ func (r *inlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine
 }
 
 // runErrAssertion checks that an error is present at val, applying sub-options.
-func (r *inlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	// @test(err:todo, ...) — expected-to-fail form.
 	// Failures are logged but not reported as test errors; a pass emits a warning.
@@ -444,12 +431,12 @@ func (r *inlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 		if pa.todoPriority != "" {
 			suffix = fmt.Sprintf(" p=%s", pa.todoPriority)
 		}
-		cap := &failCapture{TB: t}
+		cap := &FailCapture{TB: t}
 		pa2 := pa
 		pa2.isTodo = false
 		r.runErrAssertion(cap, path, val, pa2)
-		if cap.failed {
-			t.Logf("TODO err:todo (still failing)%s: %s\n%s", suffix, path, cap.msgs.String())
+		if cap.Failed() {
+			t.Logf("TODO err:todo (still failing)%s: %s\n%s", suffix, path, cap.Messages())
 		} else {
 			t.Logf("WARNING: TODO err:todo now passes for %s — consider upgrading to @test(err, ...)", path)
 		}
@@ -571,7 +558,7 @@ func (r *inlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 // When the error is a failed disjunction, CUE prepends a summary entry of
 // the form "N errors in empty disjunction:" to the list; checkSubErrors
 // detects and skips this header.
-func (r *inlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value, ea *errArgs, pa parsedTestAttr) {
+func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value, ea *errArgs, pa parsedTestAttr) {
 	fieldPath := path.String()
 	t.Helper()
 	all := cueerrors.Errors(val.Err())
@@ -680,7 +667,7 @@ func (r *inlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 
 	// Validate / writeback positions for matched pairs.
 	// Collect all placeholder updates and apply them atomically to avoid
-	// multiple posWrite entries clobbering each other on the same attribute.
+	// multiple writes clobbering each other on the same attribute.
 	var posUpdates []posUpdate
 	needWriteback := false
 	for _, p := range pairs {
@@ -730,7 +717,7 @@ func (r *inlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 // Pass the directive's baseLine and srcFileName to keep same-file positions
 // relative to the enclosing assertion. Use baseLine=0 only when absolute line
 // numbers are explicitly required.
-func (r *inlineRunner) formatPosSpec(p token.Pos, baseLine int, srcFileName string) string {
+func (r *InlineRunner) formatPosSpec(p token.Pos, baseLine int, srcFileName string) string {
 	if p.Filename() == "" || r.relFilename(p.Filename()) == srcFileName {
 		return fmt.Sprintf("%d:%d", p.Line()-baseLine, p.Column())
 	}
@@ -759,33 +746,31 @@ func replacePosSpec(text string, offset int, newContent string) (string, bool) {
 // replaced with the formatted positions.
 //
 // Multiple calls for the same outer attribute accumulate into nestedPosFills
-// (keyed by outer attr byte offset) so that all fills are applied sequentially
-// to the same evolving text, rather than each independently overwriting the
-// original. applyInlineFillWritebacks drains nestedPosFills into pendingPosWrites.
-func (r *inlineRunner) enqueueNestedPosWrite(outerPa parsedTestAttr, innerAttrText string, positions []token.Pos) {
+// so that all fills are applied sequentially to the same evolving text, rather
+// than each independently overwriting the original. applyInlineFillWritebacks
+// drains nestedPosFills into pendingInlineFillWrites.
+func (r *InlineRunner) enqueueNestedPosWrite(outerPa parsedTestAttr, innerAttrText string, positions []token.Pos) {
 	if r.suppressWritebacks {
 		return
 	}
-	outerOffset := outerPa.srcAttr.Pos().Offset()
-
 	// Look up or create the accumulator entry for this outer attribute.
 	if r.nestedPosFills == nil {
-		r.nestedPosFills = make(map[int]*nestedPosEntry)
+		r.nestedPosFills = make(map[*ast.Attribute]*inlineFillWrite)
 	}
-	entry, ok := r.nestedPosFills[outerOffset]
+	entry, ok := r.nestedPosFills[outerPa.srcAttr]
 	if !ok {
-		entry = &nestedPosEntry{
+		entry = &inlineFillWrite{
 			fileName:    outerPa.srcFileName,
-			attrOffset:  outerOffset,
+			attrOffset:  outerPa.srcAttr.Pos().Offset(),
 			attrLen:     len(outerPa.srcAttr.Text),
-			currentText: outerPa.srcAttr.Text,
+			newAttrText: outerPa.srcAttr.Text,
 		}
-		r.nestedPosFills[outerOffset] = entry
+		r.nestedPosFills[outerPa.srcAttr] = entry
 	}
 
 	// Search for the inner attr text within the current accumulated text so
 	// that previously-filled placeholders do not confuse the index.
-	innerIdx := strings.Index(entry.currentText, innerAttrText)
+	innerIdx := strings.Index(entry.newAttrText, innerAttrText)
 	if innerIdx < 0 {
 		return // inner attr not found — skip
 	}
@@ -794,14 +779,14 @@ func (r *inlineRunner) enqueueNestedPosWrite(outerPa parsedTestAttr, innerAttrTe
 	for i, p := range positions {
 		parts[i] = r.formatPosSpec(p, outerPa.baseLine, outerPa.srcFileName)
 	}
-	newText, replaced := replacePosSpec(entry.currentText, innerIdx, strings.Join(parts, ", "))
+	newText, replaced := replacePosSpec(entry.newAttrText, innerIdx, strings.Join(parts, ", "))
 	if !replaced {
 		return
 	}
-	entry.currentText = newText
+	entry.newAttrText = newText
 }
 
-func (r *inlineRunner) enqueueSubErrPosWrites(pa parsedTestAttr, updates []posUpdate) {
+func (r *InlineRunner) enqueueSubErrPosWrites(pa parsedTestAttr, updates []posUpdate) {
 	if r.suppressWritebacks {
 		return
 	}
@@ -818,7 +803,7 @@ func (r *inlineRunner) enqueueSubErrPosWrites(pa parsedTestAttr, updates []posUp
 		newPosStr := strings.Join(parts, ", ")
 		newAttrText = replaceSuberrPos(newAttrText, u.expIdx, newPosStr)
 	}
-	r.pendingPosWrites = append(r.pendingPosWrites, posWrite{
+	r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, inlineFillWrite{
 		fileName:    pa.srcFileName,
 		attrOffset:  pa.srcAttr.Pos().Offset(),
 		attrLen:     len(pa.srcAttr.Text),
@@ -960,7 +945,7 @@ func formatPosCountMismatch(directive string, got, want int) string {
 // expected specs. directive is included verbatim in each error message.
 // If counts differ, only the count error is reported. Otherwise each
 // unmatched expected spec is reported individually (order-independent).
-func (r *inlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive string, positions []token.Pos, specs []posSpec, baseLine int, hint string) {
+func (r *InlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive string, positions []token.Pos, specs []posSpec, baseLine int, hint string) {
 	t.Helper()
 	if len(positions) != len(specs) {
 		t.Errorf("path %s: %s", path, formatPosCountMismatch(directive, len(positions), len(specs)))
@@ -1001,7 +986,7 @@ func (r *inlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive 
 // spec in pa.  When positions don't match:
 //   - pos=[] (placeholder): update on CUE_UPDATE=1.
 //   - pos=[non-empty]: update on CUE_UPDATE=force only.
-func (r *inlineRunner) checkErrPositions(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) checkErrPositions(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	err := valErr(val)
 	if err == nil {
@@ -1032,7 +1017,7 @@ func (r *inlineRunner) checkErrPositions(t testing.TB, path cue.Path, val cue.Va
 // Positions in the same file as the @test attribute are written as deltaLine:col
 // (relative to pa.baseLine).  Positions in a different file are written as
 // filename:absLine:col (absolute).
-func (r *inlineRunner) enqueuePosWrite(pa parsedTestAttr, positions []token.Pos) {
+func (r *InlineRunner) enqueuePosWrite(pa parsedTestAttr, positions []token.Pos) {
 	if r.suppressWritebacks {
 		return
 	}
@@ -1044,7 +1029,7 @@ func (r *inlineRunner) enqueuePosWrite(pa parsedTestAttr, positions []token.Pos)
 	if !ok {
 		return
 	}
-	r.pendingPosWrites = append(r.pendingPosWrites, posWrite{
+	r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, inlineFillWrite{
 		fileName:    pa.srcFileName,
 		attrOffset:  pa.srcAttr.Pos().Offset(),
 		attrLen:     len(pa.srcAttr.Text),
@@ -1053,7 +1038,7 @@ func (r *inlineRunner) enqueuePosWrite(pa parsedTestAttr, positions []token.Pos)
 }
 
 // isError reports whether val is an error value (bottom).
-func (r *inlineRunner) isError(val cue.Value) bool {
+func (r *InlineRunner) isError(val cue.Value) bool {
 	return checkIsErr(val) == nil
 }
 
@@ -1115,7 +1100,7 @@ func checkMsgArgs(t testing.TB, path cue.Path, e cueerrors.Error, expected []str
 
 // findDescendantError walks val looking for any descendant with an error
 // matching ea (code=, contains=, args=). Returns true if found. The check
-// is independent of any inlineRunner state, so it is exposed as a free
+// is independent of any InlineRunner state, so it is exposed as a free
 // function shared by runErrAssertion (top-level @test(err, any, …)) and
 // cmpErr (nested @test(err, any, …) inside @test(eq, {...}) bodies).
 func findDescendantError(val cue.Value, ea *errArgs) bool {
@@ -1182,7 +1167,7 @@ func relativePathTo(epath, fieldPath string) string {
 // errFillIndent returns the indentation to use for suberr=(...) continuation
 // lines in a multi-error fill: the @test attribute's own source-line
 // indentation (tabs only) plus one additional tab.
-func (r *inlineRunner) errFillIndent(pa parsedTestAttr) string {
+func (r *InlineRunner) errFillIndent(pa parsedTestAttr) string {
 	if pa.srcAttr == nil {
 		return "\t"
 	}
@@ -1207,7 +1192,7 @@ func (r *inlineRunner) errFillIndent(pa parsedTestAttr) string {
 //	@test(err,
 //		suberr=(contains="...", pos=[0:5]),
 //		suberr=(contains="...", pos=[]))
-func (r *inlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath, atPath string) string {
+func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath, atPath string) string {
 	var b strings.Builder
 	b.WriteString("@test(" + pa.versioned("err"))
 	if atPath != "" {
@@ -1286,7 +1271,7 @@ func formatErrMsg(b *strings.Builder, e cueerrors.Error) {
 }
 
 // formatErrPos appends a pos=[...] spec for positions to b.
-func (r *inlineRunner) formatErrPos(b *strings.Builder, positions []token.Pos, pa parsedTestAttr) {
+func (r *InlineRunner) formatErrPos(b *strings.Builder, positions []token.Pos, pa parsedTestAttr) {
 	b.WriteString(", pos=[")
 	for i, p := range positions {
 		if i > 0 {

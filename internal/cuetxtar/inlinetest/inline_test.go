@@ -92,13 +92,13 @@ func TestCheckMsgArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := &failCapture{TB: t}
+			rec := &FailCapture{TB: t}
 			checkMsgArgs(rec, path, stubError{args: tc.args}, tc.expected, "@test(err, args=...)", "")
-			if rec.failed != tc.wantFail {
+			if rec.Failed() != tc.wantFail {
 				if tc.wantFail {
 					t.Errorf("expected failure but checkMsgArgs passed")
 				} else {
-					t.Errorf("unexpected failure:\n%s", rec.msgs.String())
+					t.Errorf("unexpected failure:\n%s", rec.Messages())
 				}
 			}
 		})
@@ -344,57 +344,57 @@ func TestSelectActiveDirectives(t *testing.T) {
 // reports an error when two paths do NOT share the same vertex.
 // This cannot be expressed as a txtar inline test (we can't annotate "should
 // fail"), so it is tested here by calling runShareIDChecks directly with a
-// failCapture that captures errors without propagating to the parent test.
+// FailCapture that captures errors without propagating to the parent test.
 func TestRunShareIDChecks_Negative(t *testing.T) {
 	ctx := cuecontext.New()
-	r := &inlineRunner{}
+	r := &InlineRunner{}
 	t.Run("shared vertices pass", func(t *testing.T) {
 		// b: a creates vertex sharing; both paths should deref to the same node.
 		v := ctx.CompileString("a: {x: 1}\nb: a")
-		rec := &failCapture{TB: t}
+		rec := &FailCapture{TB: t}
 		r.runShareIDChecks(rec, v, map[string][]cue.Path{
 			"AB": {cue.MakePath(cue.Str("a")), cue.MakePath(cue.Str("b"))},
 		})
-		if rec.failed {
-			t.Errorf("expected shared vertices to pass, got errors:\n%s", rec.msgs.String())
+		if rec.Failed() {
+			t.Errorf("expected shared vertices to pass, got errors:\n%s", rec.Messages())
 		}
 	})
 	t.Run("independent structs fail", func(t *testing.T) {
 		// a and b are independently defined; they must not share a vertex.
 		v := ctx.CompileString("a: {x: 1}\nb: {x: 1}")
-		rec := &failCapture{TB: t}
+		rec := &FailCapture{TB: t}
 		r.runShareIDChecks(rec, v, map[string][]cue.Path{
 			"AB": {cue.MakePath(cue.Str("a")), cue.MakePath(cue.Str("b"))},
 		})
-		if !rec.failed {
+		if !rec.Failed() {
 			t.Errorf("expected independent structs to fail shareID check, but it passed")
 		}
 	})
 	t.Run("list element via at=0 shared passes", func(t *testing.T) {
 		// l: [a] makes l[0] the same vertex as a.
 		v := ctx.CompileString("a: {x: 1}\nl: [a]")
-		rec := &failCapture{TB: t}
+		rec := &FailCapture{TB: t}
 		r.runShareIDChecks(rec, v, map[string][]cue.Path{
 			"EL": {
 				cue.MakePath(cue.Str("l"), cue.Index(0)),
 				cue.MakePath(cue.Str("a")),
 			},
 		})
-		if rec.failed {
-			t.Errorf("expected l[0] and a to be shared, got errors:\n%s", rec.msgs.String())
+		if rec.Failed() {
+			t.Errorf("expected l[0] and a to be shared, got errors:\n%s", rec.Messages())
 		}
 	})
 	t.Run("list element literal not shared fails", func(t *testing.T) {
 		// l: [{x: 1}] is a literal; no sharing with a.
 		v := ctx.CompileString("a: {x: 1}\nl: [{x: 1}]")
-		rec := &failCapture{TB: t}
+		rec := &FailCapture{TB: t}
 		r.runShareIDChecks(rec, v, map[string][]cue.Path{
 			"EL": {
 				cue.MakePath(cue.Str("l"), cue.Index(0)),
 				cue.MakePath(cue.Str("a")),
 			},
 		})
-		if !rec.failed {
+		if !rec.Failed() {
 			t.Errorf("expected list literal element to fail shareID check, but it passed")
 		}
 	})
@@ -418,7 +418,7 @@ func TestShareIDPathAliasing(t *testing.T) {
 	}
 	records := extractTestAttrs(f, "test.cue", "_")
 
-	r := &inlineRunner{byPath: indexRecords(records)}
+	r := &InlineRunner{byPath: indexRecords(records)}
 	rootPath := cue.MakePath(cue.Str("p"), cue.Str("q"), cue.Str("r"))
 	groups := r.collectShareIDsForRoot(records, rootPath)
 
@@ -445,33 +445,33 @@ func TestAtDirective(t *testing.T) {
 		if parent.LookupPath(cue.MakePath(cue.Str("a"), cue.Str("b"))).Err() == nil {
 			t.Fatal("expected a.b to be an error")
 		}
-		r := &inlineRunner{}
-		rec := &failCapture{TB: t}
+		r := &InlineRunner{}
+		rec := &FailCapture{TB: t}
 		pa := parsedTestAttr{directive: "err", errArgs: &errArgs{at: "a.b"}}
 		r.runErrAssertion(rec, cue.MakePath(cue.Str("x")), parent, pa)
-		if rec.failed {
-			t.Errorf("unexpected failure: %s", rec.msgs.String())
+		if rec.Failed() {
+			t.Errorf("unexpected failure: %s", rec.Messages())
 		}
 	})
 	t.Run("at= missing sub-path fails", func(t *testing.T) {
 		ctx := cuecontext.New()
 		val := ctx.CompileString("a: 1")
-		r := &inlineRunner{}
-		rec := &failCapture{TB: t}
+		r := &InlineRunner{}
+		rec := &FailCapture{TB: t}
 		pa := parsedTestAttr{directive: "err", errArgs: &errArgs{at: "a.nonexistent"}}
 		r.runErrAssertion(rec, cue.MakePath(cue.Str("x")), val, pa)
-		if !rec.failed {
+		if !rec.Failed() {
 			t.Errorf("expected failure for missing sub-path")
 		}
 	})
 	t.Run("at= sub-path not an error fails", func(t *testing.T) {
 		ctx := cuecontext.New()
 		val := ctx.CompileString("a: {b: 42}")
-		r := &inlineRunner{}
-		rec := &failCapture{TB: t}
+		r := &InlineRunner{}
+		rec := &FailCapture{TB: t}
 		pa := parsedTestAttr{directive: "err", errArgs: &errArgs{at: "a.b"}}
 		r.runErrAssertion(rec, cue.MakePath(cue.Str("x")), val, pa)
-		if !rec.failed {
+		if !rec.Failed() {
 			t.Errorf("expected failure when sub-path is not an error")
 		}
 	})
@@ -1016,7 +1016,7 @@ func TestParseErrArgs(t *testing.T) {
 // is logged rather than reported as a failure.
 func TestTodoQualifierOnClosedAndAllows(t *testing.T) {
 	val := cuecontext.New().CompileString(`close({a: 1})`)
-	r := &inlineRunner{t: t}
+	r := &InlineRunner{t: t}
 	for _, tc := range []struct {
 		src   string
 		fails bool
@@ -1037,10 +1037,10 @@ func TestTodoQualifierOnClosedAndAllows(t *testing.T) {
 			t.Fatalf("%s: %v", tc.src, err)
 		}
 		pa.isTodo = pa.version == "todo"
-		cap := &failCapture{TB: t}
+		cap := &FailCapture{TB: t}
 		r.runDirective(cap, cue.ParsePath("x"), val, pa)
-		if cap.failed != tc.fails {
-			t.Errorf("%s: failed=%v, want %v\n%s", tc.src, cap.failed, tc.fails, cap.msgs.String())
+		if cap.Failed() != tc.fails {
+			t.Errorf("%s: failed=%v, want %v\n%s", tc.src, cap.Failed(), tc.fails, cap.Messages())
 		}
 	}
 }

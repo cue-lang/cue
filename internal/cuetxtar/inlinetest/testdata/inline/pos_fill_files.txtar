@@ -1,0 +1,28 @@
+# Tests that positions are filled in for each of two files whose attributes are at
+# the same offset.
+-- in/a.cue --
+a: {
+	x: 1 & 2
+	@test(eq, {x: _|_ @test(err, code=eval, pos=[])})
+}
+-- in/b.cue --
+b: {
+	x: 1 & 2
+	@test(eq, {x: _|_ @test(err, code=eval, pos=[])})
+}
+-- out/run/errors.txt --
+path a: x: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [a.cue:2:5 a.cue:2:9]
+path b: x: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [b.cue:2:5 b.cue:2:9]
+-- out/update/a.cue --
+a: {
+	x: 1 & 2
+	@test(eq, {x: _|_ @test(err, code=eval, pos=[1:5, 1:9])})
+}
+-- out/update/b.cue --
+b: {
+	x: 1 & 2
+	@test(eq, {x: _|_ @test(err, code=eval, pos=[1:5, 1:9])})
+}
+-- out/status.txt --
+update: output passes run
+force:  identical to update

@@ -56,39 +56,33 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// InlineRunner is the exported handle for running inline-assertion tests
-// against a single txtar archive. Primarily for use in tests.
-type InlineRunner struct {
-	r *inlineRunner
-}
-
-// NewInlineRunner creates an InlineRunner for the given archive.
-// m may be nil for unmatrix'd tests. dir is the base directory for loading.
+// NewInlineRunner returns a runner for the given archive, whose files are loaded
+// as if they were in dir. m may be nil to use the default configuration.
 func NewInlineRunner(t *testing.T, m *cuetdtest.M, archive *txtar.Archive, dir string) *InlineRunner {
-	return &InlineRunner{r: &inlineRunner{t: t, m: m, archive: archive, dir: dir}}
+	return &InlineRunner{t: t, m: m, archive: archive, dir: dir}
 }
 
-// NewInlineRunnerCapture creates an InlineRunner that captures assertion
+// NewInlineRunnerCapture is like [NewInlineRunner], but captures assertion
 // failures into cap without propagating them to t. Compile errors and invalid
 // @test attributes are still reported to t.
-func NewInlineRunnerCapture(t *testing.T, m *cuetdtest.M, archive *txtar.Archive, dir string, cap *FailCapture) *InlineRunner {
-	return &InlineRunner{r: &inlineRunner{t: t, m: m, archive: archive, dir: dir, errSink: cap}}
+func NewInlineRunnerCapture(t *testing.T, archive *txtar.Archive, dir string, cap *FailCapture) *InlineRunner {
+	return &InlineRunner{t: t, archive: archive, dir: dir, errSink: cap}
 }
 
 // SuppressWritebacks runs the assertions without completing them in the
 // archive, so that CUE_UPDATE=1 rewrites none of them and CUE_UPDATE=diff
 // reports none as stale. It is for a runner over an archive that the test
 // derives rather than owns, and whose assertions are therefore not the
-// archive's to complete. It returns ir.
-func (ir *InlineRunner) SuppressWritebacks() *InlineRunner {
-	ir.r.suppressWritebacks = true
-	return ir
+// archive's to complete. It returns r.
+func (r *InlineRunner) SuppressWritebacks() *InlineRunner {
+	r.suppressWritebacks = true
+	return r
 }
 
 // Run executes all inline test cases in the archive, and returns the value of
 // its CUE files.
-func (ir *InlineRunner) Run() cue.Value {
-	v, _ := ir.r.runArchive()
+func (r *InlineRunner) Run() cue.Value {
+	v, _ := r.runArchive()
 	return v
 }
 
@@ -96,7 +90,7 @@ func (ir *InlineRunner) Run() cue.Value {
 // errors which [WriteErrors] records as CUE_UPDATE asks. It fails if the archive
 // has no assertions, and returns the stats of evaluating it.
 func RunArchive(t *cuetest.Txtar) stats.Counts {
-	r := &inlineRunner{t: t.T, archive: t.Archive, dir: t.Dir}
+	r := NewInlineRunner(t.T, nil, t.Archive, t.Dir)
 	v, counts := r.runArchive()
 	WriteErrors(t, v)
 	return counts
@@ -105,8 +99,8 @@ func RunArchive(t *cuetest.Txtar) stats.Counts {
 // Section 4: Core Test Runner (inline mode)
 // ─────────────────────────────────────────────────────────────────────────────
 
-// inlineRunner handles execution of a single txtar archive in inline mode.
-type inlineRunner struct {
+// An InlineRunner runs the inline assertions of a single txtar archive.
+type InlineRunner struct {
 	t        *testing.T
 	errSink  testing.TB // if non-nil, assertion errors go here instead of the sub-test t
 	m        *cuetdtest.M
@@ -117,20 +111,16 @@ type inlineRunner struct {
 	ctx      *cue.Context   // set by runArchive; the context cueFiles were built with
 	compiled []adt.Conjunct // set by runArchive; the unevaluated root conjuncts of cueFiles
 
-	// pendingPosWrites accumulates pos= attribute updates to write back to the
-	// archive after all subtests have run (CUE_UPDATE mode only).
-	pendingPosWrites []posWrite
-
 	// nestedPosFills accumulates pos=[] fill-ins for nested @test(err) attrs
-	// inside @test(eq, {...}) bodies. Keyed by outer attribute byte offset.
+	// inside @test(eq, {...}) bodies, keyed by the outer attribute.
 	// Multiple fills for the same outer attribute are merged here so that only
 	// one write is produced per outer attribute, avoiding duplicate-bracket
 	// artifacts when two pos=[] placeholders share the same outer @test(eq).
-	nestedPosFills map[int]*nestedPosEntry
+	nestedPosFills map[*ast.Attribute]*inlineFillWrite
 
 	// pendingInlineFillWrites accumulates inline @test attribute rewrites
-	// (fill, force overwrite, todo promotion, stale-skip cleanup) to apply
-	// after all subtests have run (CUE_UPDATE mode only).
+	// (fill, force overwrite, todo promotion, stale-skip cleanup, positions)
+	// to apply after all subtests have run (CUE_UPDATE mode only).
 	pendingInlineFillWrites []inlineFillWrite
 
 	// suppressWritebacks disables enqueueing source rewrites during checks that
@@ -152,7 +142,7 @@ type inlineRunner struct {
 }
 
 // markEffective records that pa took effect.
-func (r *inlineRunner) markEffective(pa parsedTestAttr) {
+func (r *InlineRunner) markEffective(pa parsedTestAttr) {
 	if r.effective == nil {
 		r.effective = make(map[*ast.Attribute]bool)
 	}
@@ -161,7 +151,7 @@ func (r *inlineRunner) markEffective(pa parsedTestAttr) {
 
 // sinkOrSub returns the errSink if set, otherwise the given sub-test t.
 // Used in runArchive to route assertion errors in capture mode.
-func (r *inlineRunner) sinkOrSub(sub *testing.T) testing.TB {
+func (r *InlineRunner) sinkOrSub(sub *testing.T) testing.TB {
 	if r.errSink != nil {
 		return r.errSink
 	}
@@ -170,39 +160,16 @@ func (r *inlineRunner) sinkOrSub(sub *testing.T) testing.TB {
 
 // sinkOrT returns the errSink if set, otherwise r.t.
 // Used for assertions that run outside a per-root sub-test.
-func (r *inlineRunner) sinkOrT() testing.TB {
+func (r *InlineRunner) sinkOrT() testing.TB {
 	if r.errSink != nil {
 		return r.errSink
 	}
 	return r.t
 }
 
-// failCapture wraps a [testing.TB] and captures failures without propagating them.
-// It is used for @test(todo) XFAIL mode: all directives run, but failures are
-// logged rather than reported as test errors.
-//
-// failCapture embeds testing.TB to satisfy that interface (via the promoted
-// unexported private() method). Only Errorf and Error are overridden; all
-// other methods delegate to the embedded TB.
-type failCapture struct {
-	testing.TB
-	failed bool
-	msgs   strings.Builder
-}
-
-func (c *failCapture) Error(args ...any) {
-	c.failed = true
-	fmt.Fprintln(&c.msgs, args...)
-}
-
-func (c *failCapture) Errorf(format string, args ...any) {
-	c.failed = true
-	fmt.Fprintf(&c.msgs, format+"\n", args...)
-}
-
-// FailCapture wraps a testing.TB and captures Error/Errorf calls without
-// propagating failures to the testing framework. All other testing.TB methods
-// delegate to the embedded TB. Use with NewInlineRunnerCapture.
+// FailCapture wraps a [testing.TB] and captures Error and Errorf calls without
+// propagating failures to the testing framework, such as to log those below a
+// @test(todo). All other methods delegate to the embedded TB.
 type FailCapture struct {
 	testing.TB
 	msgs strings.Builder
@@ -224,12 +191,12 @@ func (c *FailCapture) Failed() bool { return c.msgs.Len() > 0 }
 func (c *FailCapture) Messages() string { return c.msgs.String() }
 
 // runDirectivesForPath runs all directives for a single path; @test(todo)
-// wraps all other directives in a failCapture to suppress failures.
+// wraps all other directives in a FailCapture to suppress failures.
 // Paths under a @test(skip) never reach here, as runArchive drops them.
 //
 // path is used both as the argument to runDirective and in log messages;
 // an empty path is displayed as "(file level)".
-func (r *inlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue.Value, directives []parsedTestAttr) {
+func (r *InlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue.Value, directives []parsedTestAttr) {
 	i := slices.IndexFunc(directives, func(pa parsedTestAttr) bool { return pa.directive == "todo" })
 	if i < 0 {
 		for _, pa := range directives {
@@ -243,14 +210,14 @@ func (r *inlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue
 	if label == "" {
 		label = "(file level)"
 	}
-	cap := &failCapture{TB: t}
+	cap := &FailCapture{TB: t}
 	for _, pa := range directives {
 		if pa.directive == "todo" {
 			continue
 		}
 		r.runDirective(cap, path, val, pa)
 	}
-	if !cap.failed {
+	if !cap.Failed() {
 		t.Logf("WARNING: TODO now passes for %s — consider removing @test(todo)", label)
 		return
 	}
@@ -261,11 +228,11 @@ func (r *inlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue
 	if todo.why != "" {
 		suffix += fmt.Sprintf(" why=%q", todo.why)
 	}
-	t.Logf("TODO (still failing): %s%s\n%s", label, suffix, cap.msgs.String())
+	t.Logf("TODO (still failing): %s%s\n%s", label, suffix, cap.Messages())
 }
 
 // runArchive runs all test cases in the archive.
-func (r *inlineRunner) runArchive() (cue.Value, stats.Counts) {
+func (r *InlineRunner) runArchive() (cue.Value, stats.Counts) {
 	r.t.Helper()
 
 	// Check for #subpath restriction.
@@ -341,7 +308,7 @@ func (r *inlineRunner) runArchive() (cue.Value, stats.Counts) {
 	// Fields with no @test attributes are silently skipped (fixture fields).
 	// The records are in declaration order, and so are the roots.
 	rootNames := make(map[cue.Selector]bool)
-	var roots []testCaseRoot
+	var roots []cue.Selector
 	for _, rec := range allRecords {
 		if rec.fileLevel || rec.parseErr != nil {
 			continue // file-level and error records are handled separately
@@ -352,7 +319,7 @@ func (r *inlineRunner) runArchive() (cue.Value, stats.Counts) {
 		}
 		rootNames[sels[0]] = true
 		if subpath == "" || sels[0].String() == subpath {
-			roots = append(roots, testCaseRoot{sel: sels[0]})
+			roots = append(roots, sels[0])
 		}
 	}
 
@@ -366,29 +333,20 @@ func (r *inlineRunner) runArchive() (cue.Value, stats.Counts) {
 
 	// Run file-level @test assertions against the entire file value.
 	if len(fileLevelRecords) > 0 {
-		seenFilePaths := make(map[string]bool)
-		for _, rec := range fileLevelRecords {
-			if seenFilePaths[rec.path.String()] {
-				continue
-			}
-			seenFilePaths[rec.path.String()] = true
-			directives := selectActiveDirectives(r.byPath, rec.path)
-			r.runDirectivesForPath(r.sinkOrT(), cue.Path{}, val, directives)
-		}
+		directives := selectActiveDirectives(r.byPath, cue.Path{})
+		r.runDirectivesForPath(r.sinkOrT(), cue.Path{}, val, directives)
 	}
 
 	// filteredRoots holds the roots whose sub-test -run filtered out.
 	filteredRoots := make(map[cue.Selector]bool)
 	for _, root := range roots {
-		root := root
-		name := r.subTestName(root, allRecords)
-		filteredRoots[root.sel] = true
-		r.t.Run(name, func(t *testing.T) {
-			delete(filteredRoots, root.sel)
+		filteredRoots[root] = true
+		r.t.Run(root.String(), func(t *testing.T) {
+			delete(filteredRoots, root)
 			// Skip the sub-test itself rather than the error sink: a
 			// skip is not a failure, and in capture mode the sink is
 			// the parent test, which a sub-test must not skip.
-			rootPath := cue.MakePath(root.sel)
+			rootPath := cue.MakePath(root)
 			if len(skips) > 0 && !slices.ContainsFunc(runRecords, func(rec attrRecord) bool { return pathHasPrefix(rec.path, rootPath) }) {
 				reason := "all assertions skipped"
 				if i := slices.IndexFunc(skips, func(s skipEntry) bool { return s.path.String() == rootPath.String() }); i >= 0 {
@@ -419,22 +377,9 @@ func (r *inlineRunner) runArchive() (cue.Value, stats.Counts) {
 	return val, evalStats
 }
 
-// subTestName returns the sub-test name for a root.
-// Always uses the field name. @test(desc="...") is purely a human-readable
-// description annotation and does not affect the sub-test name.
-// TODO: use a name directive to allow an explicit name separate from desc.
-func (r *inlineRunner) subTestName(root testCaseRoot, _ []attrRecord) string {
-	return root.sel.String()
-}
-
-// testCaseRoot represents a top-level test case.
-type testCaseRoot struct {
-	sel cue.Selector
-}
-
 // relFilename converts an absolute filename to a relative one by stripping the
 // runner's directory prefix. Falls back to the basename if stripping fails.
-func (r *inlineRunner) relFilename(absPath string) string {
+func (r *InlineRunner) relFilename(absPath string) string {
 	if rel, err := filepath.Rel(r.dir, absPath); err == nil {
 		return filepath.ToSlash(rel)
 	}
@@ -449,7 +394,7 @@ func (r *inlineRunner) relFilename(absPath string) string {
 // editor — rather than a reformatted stripped copy.
 //
 // It also returns the stats of evaluating the value.
-func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Counts, []attrRecord, error) {
+func (r *InlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Counts, []attrRecord, error) {
 	insts := cuetxtar.Load(r.archive, r.dir)
 	if len(insts) == 0 {
 		return cue.Value{}, stats.Counts{}, nil, fmt.Errorf("no instances found")
@@ -480,7 +425,7 @@ func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Coun
 }
 
 // cueContext returns the appropriate cue.Context for the current matrix entry.
-func (r *inlineRunner) cueContext() *cue.Context {
+func (r *InlineRunner) cueContext() *cue.Context {
 	if r.m != nil {
 		return r.m.CueContext()
 	}
@@ -547,7 +492,7 @@ func selectActiveDirectives(records recordsByPath, path cue.Path) []parsedTestAt
 
 // isActive reports whether the attribute of rec is among the
 // [selectActiveDirectives] at its path.
-func (r *inlineRunner) isActive(rec attrRecord) bool {
+func (r *InlineRunner) isActive(rec attrRecord) bool {
 	return slices.ContainsFunc(selectActiveDirectives(r.byPath, rec.path), func(pa parsedTestAttr) bool {
 		return pa.srcAttr == rec.parsed.srcAttr
 	})
@@ -558,13 +503,13 @@ func (r *inlineRunner) isActive(rec attrRecord) bool {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // runInline runs assertions for an inline-form test-case root.
-func (r *inlineRunner) runInline(t testing.TB, root testCaseRoot, fileVal cue.Value, records []attrRecord) {
+func (r *InlineRunner) runInline(t testing.TB, root cue.Selector, fileVal cue.Value, records []attrRecord) {
 	t.Helper()
 
 	// Gather all records for this root and its descendants.
 	// A field may have multiple attrRecords (one per @test attribute), so
 	// deduplicate by path to avoid running all directives once per attribute.
-	rootPath := cue.MakePath(root.sel)
+	rootPath := cue.MakePath(root)
 	seenPaths := make(map[string]bool)
 	for _, rec := range records {
 		if !pathHasPrefix(rec.path, rootPath) {
@@ -610,7 +555,7 @@ func pathHasPrefix(path, prefix cue.Path) bool {
 }
 
 // runDirective dispatches a single parsed directive against a cue.Value.
-func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	switch pa.directive {
 	case "skip", "todo", "permute", "shareID":
@@ -625,16 +570,16 @@ func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 	// documenting known-incorrect behavior and that a change here might be
 	// intentional (a fix) rather than a regression.
 	if pa.isIncorrect {
-		cap := &failCapture{TB: t}
+		cap := &FailCapture{TB: t}
 		pa2 := pa
 		pa2.isIncorrect = false
 		r.runDirective(cap, path, val, pa2)
-		if !cap.failed {
+		if !cap.Failed() {
 			t.Logf("NOTE: path %s: %s: matches (documented as known incorrect behavior)", path, pa.directive)
 		} else {
 			// Propagate as a real test failure — the incorrect behavior changed
 			// and needs attention (may be a fix or a new regression).
-			t.Errorf("%s", strings.TrimRight(cap.msgs.String(), "\n"))
+			t.Errorf("%s", strings.TrimRight(cap.Messages(), "\n"))
 		}
 		return
 	}
@@ -670,7 +615,7 @@ func (r *inlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 //   - empty placeholder @test(eq): fill with actual value (UpdateOrDiffGoldenFiles)
 //   - passing assertion with stale skip: remove the skip (UpdateOrDiffGoldenFiles)
 //   - failing assertion: overwrite with actual value (ForceUpdateGoldenFiles)
-func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 
 	// Navigate val to the at= sub-path if specified.
@@ -765,7 +710,7 @@ func (r *inlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 
 // runKindAssertion checks val.IncompleteKind() against the expected kind list.
 // Syntax: @test(kind=int) or @test(kind=int|string).
-func (r *inlineRunner) runKindAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runKindAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	expectedStr := pa.value
 	gotKind := val.IncompleteKind()
@@ -823,7 +768,7 @@ func parseKindStr(s string) cue.Kind {
 
 // runClosedAssertion checks val.IsClosed() matches expected.
 // Syntax: @test(closed) for closed=true, @test(closed=false) for closed=false.
-func (r *inlineRunner) runClosedAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runClosedAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	expected := pa.value != "false"
 	got := val.IsClosed()
@@ -841,7 +786,7 @@ func (r *inlineRunner) runClosedAssertion(t testing.TB, path cue.Path, val cue.V
 // mismatch is logged as still failing, and a match emits a warning and,
 // under CUE_UPDATE=1, promotes the directive to its plain form, as for
 // eq:todo.
-func (r *inlineRunner) logTodo(t testing.TB, path cue.Path, pa parsedTestAttr, passes bool, mismatch string) {
+func (r *InlineRunner) logTodo(t testing.TB, path cue.Path, pa parsedTestAttr, passes bool, mismatch string) {
 	if passes {
 		t.Logf("WARNING: path %s: TODO %s:todo now passes — consider upgrading to %s", path, pa.directive, promoteTodoAttr(pa))
 		if cuetest.UpdateOrDiffGoldenFiles() {
@@ -858,7 +803,7 @@ func (r *inlineRunner) logTodo(t testing.TB, path cue.Path, pa parsedTestAttr, p
 //   - Unquoted string or int: the CUE pattern constraints cue.AnyString or cue.AnyIndex.
 //   - Anything else (e.g. foo, "foo", #Def): passed to cue.ParsePath as a single-selector
 //     path. Quoted values like "foo" or "string" select the literal string field.
-func (r *inlineRunner) runAllowsAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
+func (r *InlineRunner) runAllowsAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 	expected := pa.value != "false"
 	rawSel := allowsSelector(pa)
@@ -912,7 +857,7 @@ func promoteTodoAttr(pa parsedTestAttr) string {
 // newAttrText is the full replacement text including the leading @.
 // It is a no-op when pa.srcAttr is nil (e.g. in unit tests that construct
 // parsedTestAttr directly without a source attribute).
-func (r *inlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) {
+func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) {
 	if r.suppressWritebacks {
 		return
 	}
@@ -932,7 +877,7 @@ func (r *inlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) 
 // some @test(permute) ordering, dropGatedTodoPromotes discards it so the :todo
 // survives. Without this, a value that matches in source order but is still
 // order-dependent would be promoted, producing a test that fails when re-run.
-func (r *inlineRunner) enqueueTodoPromote(pa parsedTestAttr, path cue.Path) {
+func (r *InlineRunner) enqueueTodoPromote(pa parsedTestAttr, path cue.Path) {
 	if r.suppressWritebacks || pa.srcAttr == nil {
 		return
 	}
@@ -985,7 +930,7 @@ func (pa parsedTestAttr) experimentPrefix() string {
 // The records are those not under a @test(skip), and filteredRoots holds the
 // roots whose sub-test did not run. It is a safety net: no archive should be
 // able to trigger it.
-func (r *inlineRunner) reportIneffective(t testing.TB, records []attrRecord, filteredRoots map[cue.Selector]bool) {
+func (r *InlineRunner) reportIneffective(t testing.TB, records []attrRecord, filteredRoots map[cue.Selector]bool) {
 	t.Helper()
 	for _, rec := range records {
 		pa := rec.parsed

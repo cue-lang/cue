@@ -46,7 +46,7 @@ const maxPermuteFields = 5
 //     means "permute all fields within this struct." The optional count=N asserts
 //     the number of permutations (N!); count= (empty) is a fill-in placeholder
 //     that CUE_UPDATE=1 fills automatically.
-func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, records []attrRecord) {
+func (r *InlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, records []attrRecord) {
 	type permuteGroup struct {
 		lit     *ast.StructLit // the struct whose fields are permuted
 		path    cue.Path       // the path of lit
@@ -105,7 +105,7 @@ func (r *inlineRunner) runInlinePermutes(t testing.TB, rootPath cue.Path, record
 // @test(permute, count=N) directive after all permutations for a group have
 // run. CUE_UPDATE fills a missing or empty count; only CUE_UPDATE=force
 // replaces a wrong one.
-func (r *inlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedTestAttr, actualCount int) {
+func (r *InlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedTestAttr, actualCount int) {
 	t.Helper()
 	if pa.count == nil || pa.count.Value() == "" {
 		// No count= option yet, or an empty placeholder: fill it in when updating.
@@ -157,7 +157,7 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 //
 // Returns the number of permutations evaluated (N!), or 0 after reporting why
 // there are none.
-func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord) int {
+func (r *InlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord) int {
 	t.Helper()
 	lit := r.compiledStruct(targetLit)
 	if lit == nil {
@@ -216,13 +216,13 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 		// Reuse the archive's context, so that the builtin packages are only
 		// loaded once.
 		val := finalizeAt(r.ctx, &adt.Vertex{Conjuncts: slices.Clone(r.compiled)}, structPath)
-		cap := &failCapture{TB: t}
+		cap := &FailCapture{TB: t}
 		for _, c := range checks {
 			r.runDirectivesForPath(cap, c.path, val.LookupPath(c.rel), c.directives)
 		}
 		// Report only the first failing ordering, but check them all, as any
 		// may fail an @test(eq:todo) which must then not be promoted.
-		if failed || !cap.failed {
+		if failed || !cap.Failed() {
 			return
 		}
 		failed = true
@@ -231,7 +231,7 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 			order = append(order, labelKey(decls[i].Source().(*ast.Field).Label))
 		}
 		t.Errorf("path %s: @test(permute): ordering [%s] fails directive checks:\n%s\ngot:  %s",
-			structPath, strings.Join(order, ", "), strings.TrimSpace(cap.msgs.String()), r.formatValue(val, "", 0))
+			structPath, strings.Join(order, ", "), strings.TrimSpace(cap.Messages()), r.formatValue(val, "", 0))
 	}
 
 	// Heap's algorithm: generates all N! permutations via in-place swaps,
@@ -257,7 +257,7 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 }
 
 // compiledStruct returns the struct compiled from lit, or nil if there is none.
-func (r *inlineRunner) compiledStruct(lit *ast.StructLit) (found *adt.StructLit) {
+func (r *InlineRunner) compiledStruct(lit *ast.StructLit) (found *adt.StructLit) {
 	v := walk.Visitor{Before: func(n adt.Node) bool {
 		if s, ok := n.(*adt.StructLit); ok && s.Src == lit {
 			found = s

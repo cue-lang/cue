@@ -30,11 +30,12 @@ import (
 // ── inline fill write-back ─────────────────────────────────────────────────────
 
 // inlineFillWrite records a byte-level replacement of a @test attribute in a
-// .cue archive file.  Used for four operations:
+// .cue archive file.  Used for these operations:
 //   - fill: @test() → @test(eq, <value>) or @test(err, ...)
 //   - force: @test(eq, old) → @test(eq, <actual>)  [CUE_UPDATE=force only]
 //   - promote: @test(eq:todo, ...) → @test(eq, ...)
 //   - stale-skip: @test(eq, old, skip[:v3]) → @test(eq, old)  [CUE_UPDATE=1]
+//   - positions: @test(err, pos=[]) → @test(err, pos=[...])
 type inlineFillWrite struct {
 	fileName    string // archive .cue file name, e.g. "in.cue"
 	attrOffset  int    // byte offset of the @ in the original file data
@@ -52,7 +53,7 @@ type inlineFillWrite struct {
 // matches in source order but not in others — so promoting it would turn the
 // silent per-ordering todo failures into hard @test(eq) failures, breaking the
 // permute on re-run.
-func (r *inlineRunner) dropGatedTodoPromotes() {
+func (r *InlineRunner) dropGatedTodoPromotes() {
 	if len(r.todoFailedUnderPermute) == 0 {
 		return
 	}
@@ -64,40 +65,29 @@ func (r *inlineRunner) dropGatedTodoPromotes() {
 }
 
 // applyInlineFillWritebacks applies all pending byte-level @test attribute
-// rewrites to the archive, including both inline-fill writes (eq/cover/debug)
-// and pos= writes.  All writes are combined and applied in a single
-// descending-offset pass per file so that no write shifts the byte positions
-// used by another write in the same pass.
+// rewrites to the archive, in a single descending-offset pass per file so that
+// no write shifts the byte positions used by another write in the same pass.
 //
 // Under CUE_UPDATE=diff the archive is left alone and each file that would
 // be rewritten is reported as a failure instead.
-func (r *inlineRunner) applyInlineFillWritebacks() {
+func (r *InlineRunner) applyInlineFillWritebacks() {
 	// Drop eq:todo promotions for structs whose @test(permute) failed.
 	r.dropGatedTodoPromotes()
 
-	// Flush nestedPosFills into pendingPosWrites: each accumulated entry
-	// represents an outer @test(eq, {...}) attribute whose text was updated
-	// in-place to fill nested pos=[] placeholders.
+	// Each entry is an outer @test(eq, {...}) attribute whose text was updated
+	// to fill nested pos=[] placeholders.
 	for _, entry := range r.nestedPosFills {
-		r.pendingPosWrites = append(r.pendingPosWrites, posWrite{
-			fileName:    entry.fileName,
-			attrOffset:  entry.attrOffset,
-			attrLen:     entry.attrLen,
-			newAttrText: entry.currentText,
-		})
+		r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, *entry)
 	}
 	r.nestedPosFills = nil
 
-	if len(r.pendingInlineFillWrites) == 0 && len(r.pendingPosWrites) == 0 {
+	if len(r.pendingInlineFillWrites) == 0 {
 		return
 	}
-	// Group writes by file name, combining both sets.
+	// Group writes by file name.
 	byFile := make(map[string][]inlineFillWrite, 2)
 	for _, ifw := range r.pendingInlineFillWrites {
 		byFile[ifw.fileName] = append(byFile[ifw.fileName], ifw)
-	}
-	for _, pw := range r.pendingPosWrites {
-		byFile[pw.fileName] = append(byFile[pw.fileName], pw)
 	}
 
 	for i, f := range r.archive.Files {

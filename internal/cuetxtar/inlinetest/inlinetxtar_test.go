@@ -309,7 +309,7 @@ func (ctx *sectionCtx) apply(s section) {
 // newCaptureRunner returns an inline runner over archive which captures
 // assertion failures into cap.
 func newCaptureRunner(t *testing.T, archive *txtar.Archive, cap *inlinetest.FailCapture) *inlinetest.InlineRunner {
-	return inlinetest.NewInlineRunnerCapture(t, nil, archive, t.TempDir(), cap)
+	return inlinetest.NewInlineRunnerCapture(t, archive, t.TempDir(), cap)
 }
 
 // withCUEUpdate sets CUE_UPDATE to v for the duration of fn, then restores it.

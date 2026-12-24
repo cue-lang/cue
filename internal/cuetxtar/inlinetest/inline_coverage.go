@@ -80,7 +80,7 @@ type fieldEntry struct {
 //
 // allRecords is the complete set of @test records for the archive, used to
 // drive the recursive coverage checks into nested struct literals.
-func (r *inlineRunner) checkFieldCoverage(t testing.TB, fileLevelRecords []attrRecord, rootNames map[cue.Selector]bool, allRecords []attrRecord) {
+func (r *InlineRunner) checkFieldCoverage(t testing.TB, fileLevelRecords []attrRecord, rootNames map[cue.Selector]bool, allRecords []attrRecord) {
 	// Check for opt-out tag in the archive comment.
 	if cuetest.HasTag(r.archive, "no-coverage") {
 		return

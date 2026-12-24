@@ -107,7 +107,7 @@ func extractShareIDsFromEqExpr(expr ast.Expr, basePath cue.Path) map[string][]cu
 //     to their absolute paths (basePath + fieldLabel).
 //
 // An empty rootPath scans all records, for sharing across roots.
-func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue.Path) map[string][]cue.Path {
+func (r *InlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue.Path) map[string][]cue.Path {
 	var shareGroups map[string][]cue.Path
 	add := func(id string, p cue.Path) {
 		if shareGroups == nil {
@@ -153,7 +153,7 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 // runShareIDChecks verifies that all paths in each shareID group dereference to
 // the same canonical *adt.Vertex, confirming that the CUE evaluator shares the
 // vertex rather than copying it.
-func (r *inlineRunner) runShareIDChecks(t testing.TB, fileVal cue.Value, shareGroups map[string][]cue.Path) {
+func (r *InlineRunner) runShareIDChecks(t testing.TB, fileVal cue.Value, shareGroups map[string][]cue.Path) {
 	t.Helper()
 	for _, id := range slices.Sorted(maps.Keys(shareGroups)) {
 		r.checkShareIDGroup(t, fileVal, id, shareGroups[id])
@@ -162,7 +162,7 @@ func (r *inlineRunner) runShareIDChecks(t testing.TB, fileVal cue.Value, shareGr
 
 // checkShareIDGroup reports the paths of one shareID group that do not
 // dereference to the vertex of its first path.
-func (r *inlineRunner) checkShareIDGroup(t testing.TB, fileVal cue.Value, id string, paths []cue.Path) {
+func (r *InlineRunner) checkShareIDGroup(t testing.TB, fileVal cue.Value, id string, paths []cue.Path) {
 	t.Helper()
 	if len(paths) < 2 {
 		return // need at least two to assert sharing
@@ -198,7 +198,7 @@ type todoShareID struct {
 
 // collectTodoShareIDs collects the direct @test(shareID:todo=name)
 // attributes by group name.
-func (r *inlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]todoShareID {
+func (r *InlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]todoShareID {
 	var todos map[string][]todoShareID
 	for _, rec := range records {
 		pa := rec.parsed
@@ -218,7 +218,7 @@ func (r *inlineRunner) collectTodoShareIDs(records []attrRecord) map[string][]to
 // the same name in groups, as expected to fail: a group that is not shared
 // is logged, and one that is shared warns and, under CUE_UPDATE, has the
 // :todo qualifier dropped from its attributes.
-func (r *inlineRunner) runTodoShareIDChecks(t testing.TB, fileVal cue.Value, groups map[string][]cue.Path, todos map[string][]todoShareID) {
+func (r *InlineRunner) runTodoShareIDChecks(t testing.TB, fileVal cue.Value, groups map[string][]cue.Path, todos map[string][]todoShareID) {
 	t.Helper()
 	for id, members := range todos {
 		paths := slices.Clone(groups[id])
@@ -228,10 +228,10 @@ func (r *inlineRunner) runTodoShareIDChecks(t testing.TB, fileVal cue.Value, gro
 		if len(paths) < 2 {
 			continue // asserts nothing, so it can neither fail nor pass
 		}
-		cap := &failCapture{TB: t}
+		cap := &FailCapture{TB: t}
 		r.checkShareIDGroup(cap, fileVal, id, paths)
-		if cap.failed {
-			t.Logf("TODO shareID:todo (still failing): %s\n%s", id, cap.msgs.String())
+		if cap.Failed() {
+			t.Logf("TODO shareID:todo (still failing): %s\n%s", id, cap.Messages())
 			continue
 		}
 		t.Logf("WARNING: TODO shareID:todo now passes for %s — consider upgrading to @test(shareID=%s)", id, id)

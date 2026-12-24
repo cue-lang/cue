@@ -95,12 +95,7 @@ func runInlineTests(t *testing.T, archive *txtar.Archive, dir string, fixedFiles
 
 	// Run @test assertions on the original (pre-fix) archive.
 	t.Run("pre-fix", func(t *testing.T) {
-		cap := &inlinetest.FailCapture{TB: t}
-		runner := inlinetest.NewInlineRunnerCapture(t, nil, archive, dir, cap).SuppressWritebacks()
-		preFix = runner.Run()
-		if cap.Failed() {
-			t.Errorf("@test assertions failed on original (pre-fix) input:\n%s", cap.Messages())
-		}
+		preFix = inlinetest.NewInlineRunner(t, nil, archive, dir).SuppressWritebacks().Run()
 	})
 
 	// Build a post-fix archive with the fixed CUE files.
@@ -108,12 +103,7 @@ func runInlineTests(t *testing.T, archive *txtar.Archive, dir string, fixedFiles
 
 	// Run @test assertions on the fixed output.
 	t.Run("post-fix", func(t *testing.T) {
-		cap := &inlinetest.FailCapture{TB: t}
-		runner := inlinetest.NewInlineRunnerCapture(t, nil, postFixArchive, dir, cap).SuppressWritebacks()
-		runner.Run()
-		if cap.Failed() {
-			t.Errorf("@test assertions failed on fixed output:\n%s", cap.Messages())
-		}
+		inlinetest.NewInlineRunner(t, nil, postFixArchive, dir).SuppressWritebacks().Run()
 	})
 	return preFix
 }
@@ -197,7 +187,7 @@ tests: {
 		t.Run("post-fix", func(t *testing.T) {
 			postFixArchive := buildPostFixArchive(archive, brokenFixed)
 			cap := &inlinetest.FailCapture{TB: t}
-			runner := inlinetest.NewInlineRunnerCapture(t, nil, postFixArchive, dir, cap).SuppressWritebacks()
+			runner := inlinetest.NewInlineRunnerCapture(t, postFixArchive, dir, cap).SuppressWritebacks()
 			runner.Run()
 			if cap.Failed() {
 				postFixFailed = true

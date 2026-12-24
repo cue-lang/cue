@@ -51,7 +51,7 @@ func Extract(data cue.InstanceOrValue, c *Config) (*ast.File, error) {
 	v := data.Value()
 	versionValue := v.LookupPath(cue.MakePath(cue.Str("openapi")))
 	if versionValue.Err() != nil {
-		return nil, fmt.Errorf("openapi field is required but not found")
+		return nil, errors.Newf(v.Pos(), "openapi field is required but not found")
 	}
 	version, err := versionValue.String()
 	if err != nil {

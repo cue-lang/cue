@@ -21,6 +21,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/encoding/json"
 	"cuelang.org/go/encoding/jsonschema"
@@ -79,7 +80,7 @@ func ExtractV2(data cue.Value, cfg *ExtractConfig) (*ast.File, error) {
 	if version == VersionUnknown {
 		openapi := data.LookupPath(openapiPath)
 		if !openapi.Exists() {
-			return nil, fmt.Errorf("openapi field is required but not found")
+			return nil, errors.Newf(data.Pos(), "openapi field is required but not found")
 		}
 		var err error
 		version, err = detectVersion(openapi)

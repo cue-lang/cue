@@ -372,10 +372,10 @@ type config struct {
 
 	fileFilter     string
 	reFile         *regexp.Regexp
-	encoding       build.Encoding
+	encoding       build.Encoding // set if the import mode names a format
 	interpretation build.Interpretation
 
-	overrideDefault bool
+	overrideDefault bool // cue import was given both a mode and --ext
 
 	noMerge bool // do not merge individual data files.
 
@@ -470,6 +470,31 @@ func (p *buildPlan) decoderConfig(f *build.File) *encoding.Config {
 	return &c
 }
 
+// hasQualifier reports whether the type of f is not what its extension implies.
+func hasQualifier(f *build.File) bool {
+	implied, err := filetypes.ParseFileAndType(f.Filename, "", filetypes.Input)
+	if err != nil {
+		implied = &build.File{} // an unknown extension
+	}
+	return f.Encoding != implied.Encoding ||
+		f.Interpretation != implied.Interpretation ||
+		f.Form != implied.Form
+}
+
+// applyMode applies the mode of cue import to f, a file without a qualifier.
+func (c *config) applyMode(f *build.File) {
+	if c.overrideDefault {
+		if c.encoding != "" {
+			f.Encoding = c.encoding
+		} else if f.Encoding == "" || f.Encoding == build.Text {
+			f.Encoding = build.YAML
+		}
+		f.Interpretation = c.interpretation
+	} else if c.encoding == "" && c.interpretation == "" && f.Interpretation == build.Auto {
+		f.Interpretation = "" // the data mode; any others only select files
+	}
+}
+
 // getDecoders takes the orphaned files of the given instance and splits them in
 // schemas and values, saving the build.File and encoding.Decoder in the
 // returned slices. It is up to the caller to Close any of the decoders that are
@@ -483,9 +508,8 @@ func (p *buildPlan) getDecoders(b *build.Instance) (schemas, values []*decoderIn
 		if !b.User && !p.matchFile(f.Filename) {
 			continue
 		}
-		if p.cfg.overrideDefault {
-			f.Encoding = p.cfg.encoding
-			f.Interpretation = p.cfg.interpretation
+		if p.importing && !hasQualifier(f) {
+			p.cfg.applyMode(f)
 		}
 		switch f.Encoding {
 		case build.Protobuf, build.YAML, build.TOML, build.XML, build.JSON, build.JSONL,

@@ -13,9 +13,8 @@ exec cue import toml -o - marked.toml
 cmp stdout expect-schema
 
 # The data mode never interprets files as a schema.
-# TODO: without --ext, the mode only selects files, which are still detected.
 exec cue import data -o - marked.json
-cmp stdout expect-schema
+cmp stdout expect-data
 
 # Imported data must be valid, no matter how it is selected.
 ! exec cue import json -o - conflict.json
@@ -44,7 +43,7 @@ cmp stdout expect-unmarked-schema
 
 # The data mode applies to files found in directories as well.
 exec cue import data -o - ./other
-cmp stdout expect-schema
+cmp stdout expect-data
 
 # A qualifier takes precedence over the mode.
 exec cue import json -o - jsonschema: marked.json
@@ -56,24 +55,24 @@ cmp stdout expect-schema
 
 # The modes apply to files matched by --ext as well. Those which do not name
 # an encoding use the one implied by the extension, or YAML otherwise.
-! exec cue import data --ext toml -o - marked.toml
-stderr 'unsupported encoding ""'
-! exec cue import auto --ext toml -o - marked.toml
-stderr 'expected <document start>'
-! exec cue import data --ext json -o - jsonschema: marked.json
-stderr 'unsupported encoding ""'
+exec cue import data --ext toml -o - marked.toml
+cmp stdout expect-data
+exec cue import auto --ext toml -o - marked.toml
+cmp stdout expect-schema
+exec cue import data --ext json -o - jsonschema: marked.json
+cmp stdout expect-schema
 exec cue import jsonschema --ext json -o - json: marked.json
-cmp stdout expect-schema
-! exec cue import json --ext toml -o - toml: marked.toml
-stderr 'invalid JSON'
+cmp stdout expect-data
+exec cue import json --ext toml -o - toml: marked.toml
+cmp stdout expect-data
 exec cue import jsonschema --ext other -o - yaml: other/marked.other
-cmp stdout expect-schema
+cmp stdout expect-data
 # With --ext, the modes for a data format read files as data.
 exec cue import json --ext json -o - marked.json
 cmp stdout expect-data
 cd other
-! exec cue import data --ext other -o - .
-stderr 'unsupported encoding ""'
+exec cue import data --ext other -o - .
+cmp stdout $WORK/expect-data
 exec cue import auto --ext other -o - .
 cmp stdout $WORK/expect-schema
 exec cue import auto --ext txt -o - .

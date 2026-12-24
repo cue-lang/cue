@@ -69,9 +69,14 @@ the following modes:
    proto      Convert Protocol buffer definition files and
               transitive dependencies.
 
-Using the --ext flag in combination with a mode causes matched files to be
-interpreted as the format indicated by the mode, overriding any other meaning
-attributed to that extension.
+Without the --ext flag, modes only select files, which are interpreted as in
+auto mode, the default; only the data mode never detects schemas. To read a
+schema without marker fields, use a qualifier such as "jsonschema:".
+
+When a mode is combined with --ext, matched files are interpreted as the mode
+says, and modes which name a format read them as data in that format. Others
+use the format implied by the extension, or YAML for text files and unknown
+extensions. Qualifiers take precedence over the mode.
 
 The --name flag selects which files to import from directories by matching
 a regular expression against their paths, taking precedence over the
@@ -306,9 +311,8 @@ func runImport(cmd *Command, args []string) (err error) {
 			}
 		case "auto", "openapi", "jsonschema":
 			c.interpretation = build.Interpretation(mode)
-			c.encoding = "yaml"
+			c.encoding = ""
 		case "data":
-			// default mode for encoding/ no interpretation.
 			c.encoding = ""
 		default:
 			return errors.Newf(token.NoPos, "unknown mode %q", mode)

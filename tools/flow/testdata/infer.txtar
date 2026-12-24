@@ -1,4 +1,4 @@
-#InferTasks: true
+#InferTasks
 -- in.cue --
 top0: {
 	$id: "valToOut"

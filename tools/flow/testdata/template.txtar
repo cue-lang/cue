@@ -1,4 +1,4 @@
-#InferTasks: true
+#InferTasks
 -- in.cue --
 import "tool/exec"
 

@@ -1,3 +1,5 @@
+# TODO: reference not properly substituted
+#skip
 #path: a.b.#def
 
 The trick here is that we hoist values that are both cyclic as well as a

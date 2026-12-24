@@ -1,4 +1,6 @@
-#inlineImports: true
+# TODO: wa: reference "_hidden_5C58A63B" not found
+#skip-v3
+#inlineImports
 
 -- cue.mod/module.cue --
 module: "mod.test/a"

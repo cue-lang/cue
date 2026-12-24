@@ -27,24 +27,20 @@ import (
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/export"
 	"cuelang.org/go/internal/core/toposort"
-	"cuelang.org/go/internal/cuetdtest"
+	"cuelang.org/go/internal/cuedebug"
 	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/internal/value"
 )
 
 func TestTopologicalSort(t *testing.T) {
-	test := cuetxtar.TxTarTest{
-		Root:   "testdata",
-		Name:   "toposort",
-		Matrix: cuetdtest.SmallMatrix,
-	}
+	test := cuetxtar.TxTarTest{Root: "testdata"}
 
 	for _, lexico := range []bool{false, true} {
 		t.Run(fmt.Sprintf("lexicographical=%v", lexico), func(t *testing.T) {
 			test.Name = t.Name()
 			test.Run(t, func(t *cuetxtar.Test) {
-				t.Flags.SortFields = lexico
 				run := t.Runtime()
+				run.SetDebugOptions(&cuedebug.Config{Sharing: true, SortFields: lexico})
 
 				inst := t.Instance()
 
@@ -80,7 +76,7 @@ func TestTopologicalSort(t *testing.T) {
 				if !lexico {
 					// Record the stats once, for the mode whose graph
 					// keeps the edges it requests.
-					fmt.Fprintln(t.WriterFallback("stats"), ctx.Stats())
+					fmt.Fprintln(t.Writer("stats"), ctx.Stats())
 				}
 				_, _ = t.Write(b)
 

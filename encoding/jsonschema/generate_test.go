@@ -29,7 +29,6 @@ import (
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/encoding/jsonschema"
-	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetxtar"
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
@@ -38,9 +37,8 @@ import (
 func TestGenerate(t *testing.T) {
 	t.Parallel()
 	test := cuetxtar.TxTarTest{
-		Root:   "./testdata/generate",
-		Name:   "generate",
-		Matrix: cuetdtest.SmallMatrix,
+		Root: "./testdata/generate",
+		Name: "generate",
 	}
 	test.Run(t, func(t *cuetxtar.Test) {
 		t.Logf("test name %q", t.T.Name())

@@ -1,6 +1,5 @@
 #ExpandReferences
-#skip-v3
-#skip-v3-noshare
+#skip
 -- in.cue --
 // OpenAPI title.
 

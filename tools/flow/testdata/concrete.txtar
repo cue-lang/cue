@@ -1,4 +1,4 @@
-#IgnoreConcrete: true
+#IgnoreConcrete
 -- in.cue --
 root: {
 	t1: {

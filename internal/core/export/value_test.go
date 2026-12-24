@@ -26,29 +26,15 @@ import (
 	"cuelang.org/go/internal/core/export"
 	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/cuedebug"
-	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetxtar"
 	"golang.org/x/tools/txtar"
 )
 
 func TestValue(t *testing.T) {
 	t.Parallel()
-	const debugValue = `
--- in.cue --
-if false {
-	c4: { @step(4a) } @step(4b)
-	@step(4c)
-}
-`
-	var _ = debugValue // avoid "unused const" warnings
-
 	test := cuetxtar.TxTarTest{
-		Root:   "./testdata/main",
-		Name:   "value",
-		Matrix: cuetdtest.SmallMatrix,
-
-		// Uncomment to debug an isolated test case.
-		// DebugArchive: debugValue,
+		Root: "./testdata/main",
+		Name: "value",
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {

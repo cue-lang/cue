@@ -1,4 +1,4 @@
-#FindHiddenTasks: true
+#FindHiddenTasks
 -- in.cue --
 root: {
 	a: {

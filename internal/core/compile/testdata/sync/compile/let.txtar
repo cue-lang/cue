@@ -1,4 +1,4 @@
-#expandLetExpr: true
+#expandLetExpr
 #inlinetest:exclude skip: compile errors.
 -- in.cue --
 a: {

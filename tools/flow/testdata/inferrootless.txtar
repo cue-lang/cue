@@ -1,4 +1,4 @@
-#InferTasks: true
+#InferTasks
 # A reference into a rootless value, as in `({t: {...}, r: t.out}).r`, infers
 # no task at `t`, which has no path to fill a result in, so the flow does not
 # wait for one which never runs.

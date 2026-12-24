@@ -16,7 +16,6 @@ package compile_test
 
 import (
 	"bytes"
-	"flag"
 	"fmt"
 	"maps"
 	"os"
@@ -36,10 +35,6 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-var (
-	todo = flag.Bool("todo", false, "run tests marked with #todo-compile")
-)
-
 func TestCompile(t *testing.T) {
 	if cuetest.UpdateOrDiffGoldenFiles() {
 		syncTestdataInputsCUE(t)
@@ -48,10 +43,6 @@ func TestCompile(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root: "testdata",
 		Name: "compile",
-	}
-
-	if *todo {
-		test.ToDo = nil
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {
@@ -78,7 +69,7 @@ func TestCompile(t *testing.T) {
 			t.Write(debug.AppendNode(nil, r, v.ConjunctAt(i).Elem(), &debug.Config{
 				Cwd: t.Dir,
 
-				ExpandLetExpr: t.Bool("expandLetExpr"),
+				ExpandLetExpr: t.HasTag("expandLetExpr"),
 			}))
 		}
 	})

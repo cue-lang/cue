@@ -1,4 +1,4 @@
-#FindHiddenTasks: true
+#FindHiddenTasks
 -- in.cue --
 
 // TODO test when root has the list embedded and

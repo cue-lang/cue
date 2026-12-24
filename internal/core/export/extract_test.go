@@ -21,7 +21,6 @@ import (
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/compile"
 	"cuelang.org/go/internal/core/export"
-	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetxtar"
 )
 
@@ -29,9 +28,6 @@ func TestExtract(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root: "./testdata/main",
 		Name: "doc",
-
-		// TODO: use FullMatrix when enough tests pass.
-		Matrix: cuetdtest.SmallMatrix,
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {

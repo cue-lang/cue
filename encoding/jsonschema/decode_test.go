@@ -263,11 +263,7 @@ func TestDecode(t *testing.T) {
 				if err == nil {
 					t.Fatalf("test %v unexpectedly passes", file)
 				}
-				if t.M.IsDefault() {
-					// The error results of the different evaluators can vary,
-					// so only test the exact results for the default evaluator.
-					t.Writer(path.Join("testerr", base)).Write([]byte(errors.Details(err, nil)))
-				}
+				t.Writer(path.Join("testerr", base)).Write([]byte(errors.Details(err, nil)))
 			} else {
 				if err := rv.Err(); err != nil {
 					t.Fatalf("test %v unexpectedly fails: %v", file, errors.Details(err, nil))

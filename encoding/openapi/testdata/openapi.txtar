@@ -1,5 +1,4 @@
-#skip-v3
-#skip-v3-noshare
+#skip
 -- in.cue --
 // An OpenAPI testing package.
 package openapi

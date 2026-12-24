@@ -41,7 +41,7 @@ func (t *T) Update(bool) {
 func Run[TC any](t *testing.T, table []TC, fn func(t *T, tc *TC)) {
 	FullMatrix.Do(t, func(t *testing.T, m *M) {
 		tdtest.Run(t, table, func(t *tdtest.T, tc *TC) {
-			if !m.IsDefault() {
+			if !m.isDefault {
 				// Do not update table-driven tests if this is not the default
 				// test.
 				t.Update(false)

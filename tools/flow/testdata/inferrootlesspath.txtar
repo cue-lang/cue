@@ -1,4 +1,4 @@
-#InferTasks: true
+#InferTasks
 # A value within a rootless value has the path `t` relative to that value.
 # It is not mistaken for the task at `t` outside the root, which nothing
 # refers to and so does not run.

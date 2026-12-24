@@ -33,7 +33,6 @@ import (
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/load"
 	"cuelang.org/go/cue/stats"
-	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/tools/flow"
 	"github.com/go-quicktest/qt"
@@ -43,9 +42,8 @@ import (
 // their dependencies.
 func TestFlow(t *testing.T) {
 	test := cuetxtar.TxTarTest{
-		Root:   "./testdata",
-		Name:   "run",
-		Matrix: cuetdtest.SmallMatrix,
+		Root: "./testdata",
+		Name: "run",
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {
@@ -73,10 +71,8 @@ func TestFlow(t *testing.T) {
 				}
 				fmt.Fprintln(t.Writer(path.Join(step, "value")), string(b))
 
-				if t.M.IsDefault() {
-					stats := task.Stats()
-					fmt.Fprintln(t.Writer(path.Join(step, "stats")), &stats)
-				}
+				stats := task.Stats()
+				fmt.Fprintln(t.Writer(path.Join(step, "stats")), &stats)
 			}
 
 			incSeqNum()
@@ -86,9 +82,9 @@ func TestFlow(t *testing.T) {
 
 		cfg := &flow.Config{
 			Root:            cue.ParsePath("root"),
-			InferTasks:      t.Bool("InferTasks"),
-			IgnoreConcrete:  t.Bool("IgnoreConcrete"),
-			FindHiddenTasks: t.Bool("FindHiddenTasks"),
+			InferTasks:      t.HasTag("InferTasks"),
+			IgnoreConcrete:  t.HasTag("IgnoreConcrete"),
+			FindHiddenTasks: t.HasTag("FindHiddenTasks"),
 			UpdateFunc:      updateFunc,
 		}
 
@@ -102,10 +98,6 @@ func TestFlow(t *testing.T) {
 				Cwd:     cwd,
 				ToSlash: true,
 			})
-		}
-
-		if !t.M.IsDefault() {
-			return
 		}
 
 		evals.Write("evals")

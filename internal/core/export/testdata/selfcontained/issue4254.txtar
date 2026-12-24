@@ -1,4 +1,4 @@
-#inlineImports: true
+#inlineImports
 
 -- cue.mod/module.cue --
 module: "mod.test/a"

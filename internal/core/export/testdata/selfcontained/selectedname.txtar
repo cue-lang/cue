@@ -1,6 +1,6 @@
 // A name which the exported value only selects cannot be captured, so a
 // generated let need not avoid it.
-#inlineImports: true
+#inlineImports
 
 -- cue.mod/module.cue --
 module: "mod.test/a"

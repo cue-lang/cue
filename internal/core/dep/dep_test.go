@@ -29,16 +29,14 @@ import (
 	"cuelang.org/go/internal/core/dep"
 	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/cuedebug"
-	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/internal/value"
 )
 
 func TestVisit(t *testing.T) {
 	test := cuetxtar.TxTarTest{
-		Root:   "./testdata",
-		Name:   "dependencies",
-		Matrix: cuetdtest.SmallMatrix,
+		Root: "./testdata",
+		Name: "dependencies",
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {

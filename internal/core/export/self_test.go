@@ -42,18 +42,6 @@ func TestSelfContained(t *testing.T) {
 		Root: "./testdata/selfcontained",
 
 		Matrix: cuetdtest.FullMatrix,
-
-		ToDo: map[string]string{
-			"self-v3/selfcontained/import": `wa: reference "_hidden_5C58A63B" not found:`,
-
-			"self-v3/selfcontained/cyclic":         `reference not properly substituted`,
-			"self-v3-noshare/selfcontained/cyclic": `reference not properly substituted`,
-
-			// The hoisted let bindings leave self references dangling and
-			// replace the comprehension body with an unrelated reference.
-			"self-v3/selfcontained/issue2944":         `result.tests.0: field not allowed`,
-			"self-v3-noshare/selfcontained/issue2944": `result.tests.0: field not allowed`,
-		},
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {
@@ -94,7 +82,7 @@ func TestSelfContained(t *testing.T) {
 		test()
 		evals.Write("evals")
 
-		if _, ok := t.Value("inlineImports"); ok {
+		if t.HasTag("inlineImports") {
 			w = t.Writer("expand_imports")
 			self.InlineImports = true
 			test()

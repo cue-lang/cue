@@ -1,6 +1,6 @@
 #inlinetest:exclude mutually recursive let bindings produce compile-time cycle errors
 # which prevent the inline runner from compiling the source. Issue #1042.
-#expandLetExpr: true
+#expandLetExpr
 -- in.cue --
 import "list"
 

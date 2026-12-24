@@ -39,10 +39,6 @@ type M struct {
 func (t *M) Name() string     { return t.name }
 func (t *M) Fallback() string { return t.fallback }
 
-// IsDefault reports whether this matrix entry should
-// be considered "default" for this matrix.
-func (t *M) IsDefault() bool { return t.isDefault }
-
 func (t *M) CueContext() *cue.Context {
 	ctx := cuecontext.New()
 	r := (*runtime.Runtime)(ctx)
@@ -57,9 +53,8 @@ func (t *M) Runtime() *runtime.Runtime {
 }
 
 // Matrix represents a set of possible parameters to run tests over. The
-// first entry in the slice is considered the "default" and can be used
-// to choose a specific entry to record values for (for example test
-// statistics or error message output).
+// first entry in the slice is the default, the only one to update the tables
+// of [Run].
 type Matrix []M
 
 var (

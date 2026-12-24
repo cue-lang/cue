@@ -1,0 +1,132 @@
+# Without a mode, or in auto mode, JSON Schema is detected.
+exec cue import -o - marked.json
+cmp stdout expect-schema
+exec cue import auto -o - marked.json
+cmp stdout expect-schema
+
+# The modes for a data format only select files, which are still detected.
+exec cue import json -o - marked.json
+cmp stdout expect-schema
+exec cue import yaml -o - marked.yaml
+cmp stdout expect-schema
+exec cue import toml -o - marked.toml
+cmp stdout expect-schema
+
+# The data mode never interprets files as a schema.
+# TODO: without --ext, the mode only selects files, which are still detected.
+exec cue import data -o - marked.json
+cmp stdout expect-schema
+
+# Imported data must be valid, no matter how it is selected.
+! exec cue import json -o - conflict.json
+stderr 'a: conflicting values 2 and 1'
+! exec cue import -o - data: conflict.json
+stderr 'a: conflicting values 2 and 1'
+exec cue import -o - json: conflict.json
+stdout 'a: 1\na: 2'
+exec cue import -o - schema.cue json+pb: conflict.json
+stdout 'a: 1\na: 2'
+exec cue import --list -o - json: conflict.json
+stdout 'a: 1, a: 2'
+exec cue import --files -o - json: conflict.json
+stdout 'a: 1\na: 2'
+exec cue import -o - conflict.jsonl
+stdout 'a: 1\na: 2'
+
+# The schema modes only select files as well, so that they can be used where
+# there are other files too. A qualifier reads a schema without marker fields.
+exec cue import jsonschema -o - unmarked.json
+cmp stdout expect-unmarked-data
+exec cue import openapi -o - unmarked.json
+cmp stdout expect-unmarked-data
+exec cue import -o - jsonschema: unmarked.json
+cmp stdout expect-unmarked-schema
+
+# The data mode applies to files found in directories as well.
+exec cue import data -o - ./other
+cmp stdout expect-schema
+
+# A qualifier takes precedence over the mode.
+exec cue import json -o - jsonschema: marked.json
+cmp stdout expect-schema
+exec cue import jsonschema -o - data: marked.json
+cmp stdout expect-schema
+exec cue import data -o - auto: marked.json
+cmp stdout expect-schema
+
+# The modes apply to files matched by --ext as well. Those which do not name
+# an encoding use the one implied by the extension, or YAML otherwise.
+! exec cue import data --ext toml -o - marked.toml
+stderr 'unsupported encoding ""'
+! exec cue import auto --ext toml -o - marked.toml
+stderr 'expected <document start>'
+! exec cue import data --ext json -o - jsonschema: marked.json
+stderr 'unsupported encoding ""'
+exec cue import jsonschema --ext json -o - json: marked.json
+cmp stdout expect-schema
+! exec cue import json --ext toml -o - toml: marked.toml
+stderr 'invalid JSON'
+exec cue import jsonschema --ext other -o - yaml: other/marked.other
+cmp stdout expect-schema
+# With --ext, the modes for a data format read files as data.
+exec cue import json --ext json -o - marked.json
+cmp stdout expect-data
+cd other
+! exec cue import data --ext other -o - .
+stderr 'unsupported encoding ""'
+exec cue import auto --ext other -o - .
+cmp stdout $WORK/expect-schema
+exec cue import auto --ext txt -o - .
+cmp stdout $WORK/expect-schema
+# Files interpreted as a schema and as data can be mixed.
+exec cue import auto --ext txt -o - marked.txt ../unmarked.txt
+cmp stdout $WORK/expect-both
+
+-- cue.mod/module.cue --
+module: "mod.test/x"
+language: version: "v0.18.0"
+-- other/x.cue --
+package x
+-- marked.json --
+{"$schema": "http://json-schema.org/draft-07/schema#", "type": "string"}
+-- marked.yaml --
+$schema: http://json-schema.org/draft-07/schema#
+type: string
+-- marked.toml --
+"$schema" = "http://json-schema.org/draft-07/schema#"
+type = "string"
+-- unmarked.json --
+{"type": "string"}
+-- unmarked.txt --
+{"type": "string"}
+-- other/marked.yaml --
+$schema: http://json-schema.org/draft-07/schema#
+type: string
+-- other/marked.other --
+$schema: http://json-schema.org/draft-07/schema#
+type: string
+-- other/marked.txt --
+$schema: http://json-schema.org/draft-07/schema#
+type: string
+-- schema.cue --
+a?: int
+-- conflict.json --
+{"a": 1, "a": 2}
+-- conflict.jsonl --
+{"a": 1, "a": 2}
+-- expect-schema --
+@jsonschema(schema="http://json-schema.org/draft-07/schema#")
+
+string
+-- expect-data --
+$schema: "http://json-schema.org/draft-07/schema#"
+type:    "string"
+-- expect-both --
+type: "string"
+@jsonschema(schema="http://json-schema.org/draft-07/schema#")
+
+string
+-- expect-unmarked-data --
+type: "string"
+-- expect-unmarked-schema --
+string

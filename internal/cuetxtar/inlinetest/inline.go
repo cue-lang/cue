@@ -595,6 +595,37 @@ func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 		}
 		return
 	}
+	// @test(err:todo, ...) — expected-to-fail form.
+	// Failures are logged but not reported as test errors; a pass emits a warning.
+	// Such a failure can be a missing at= path.
+	if pa.isTodo && pa.directive == "err" {
+		suffix := ""
+		if pa.todoPriority != "" {
+			suffix = fmt.Sprintf(" p=%s", pa.todoPriority)
+		}
+		cap := &FailCapture{TB: t}
+		pa2 := pa
+		pa2.isTodo = false
+		r.runDirective(cap, path, val, pa2)
+		if cap.Failed() {
+			t.Logf("TODO err:todo (still failing)%s: %s\n%s", suffix, path, cap.Messages())
+		} else {
+			t.Logf("WARNING: TODO err:todo now passes for %s — consider upgrading to @test(err, ...)", path)
+		}
+		return
+	}
+	if pa.at != "" {
+		atPath, err := parseAtPath(pa.at)
+		if err != nil {
+			t.Errorf("path %s: @test(%s, at=%s): invalid path: %v", path, pa.directive, pa.at, err)
+			return
+		}
+		if val = val.LookupPath(atPath); !val.Exists() {
+			t.Errorf("path %s: @test(%s, at=%s): sub-path not found", path, pa.directive, pa.at)
+			return
+		}
+		path = path.Append(atPath.Selectors()...)
+	}
 	switch pa.directive {
 	case "eq":
 		r.runEqInline(t, path, val, pa)
@@ -628,22 +659,6 @@ func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 //   - failing assertion: overwrite with actual value (ForceUpdateGoldenFiles)
 func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-
-	// Navigate val to the at= sub-path if specified.
-	if pa.at != "" {
-		atPath, err := parseAtPath(pa.at)
-		if err != nil {
-			t.Errorf("path %s: @test(eq, at=%s): invalid path: %v", path, pa.at, err)
-			return
-		}
-		sub := val.LookupPath(atPath)
-		if !sub.Exists() {
-			t.Errorf("path %s: @test(eq, at=%s): sub-path not found", path, pa.at)
-			return
-		}
-		path = path.Append(atPath.Selectors()...)
-		val = sub
-	}
 
 	// @test(eq:todo, X) — expected-to-fail form.
 	// Failures are logged but not reported as test errors. A match emits a
@@ -851,19 +866,14 @@ func (r *InlineRunner) runAllowsAssertion(t testing.TB, path cue.Path, val cue.V
 // the FIRST literal "dir:todo" is safe because parseTestAttr already
 // verified the attribute starts with that directive.
 func promoteTodoAttr(pa parsedTestAttr) string {
-	if pa.srcAttr == nil {
-		return ""
-	}
 	return strings.Replace(pa.srcAttr.Text, pa.directive+":todo", pa.directive, 1)
 }
 
 // enqueueInlineFill enqueues a replacement for the whole of pa's @test
 // attribute. newAttrText returns the full replacement text including the leading @.
 func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText func() string) {
-	if pa.srcAttr != nil {
-		start := pa.srcAttr.Pos().Offset()
-		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), newAttrText, cue.Path{})
-	}
+	start := pa.srcAttr.Pos().Offset()
+	r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), newAttrText, cue.Path{})
 }
 
 // enqueueWrite enqueues a replacement of the bytes from start to end in a file,
@@ -892,10 +902,8 @@ func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText fun
 // survives. Without this, a value that matches in source order but is still
 // order-dependent would be promoted, producing a test that fails when re-run.
 func (r *InlineRunner) enqueueTodoPromote(pa parsedTestAttr, path cue.Path) {
-	if pa.srcAttr != nil {
-		start := pa.srcAttr.Pos().Offset()
-		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), func() string { return promoteTodoAttr(pa) }, path)
-	}
+	start := pa.srcAttr.Pos().Offset()
+	r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), func() string { return promoteTodoAttr(pa) }, path)
 }
 
 // fileExperimentPrefix returns a source prefix that gives a synthetic file the
@@ -924,12 +932,8 @@ func fileExperimentPrefix(pos token.Pos) string {
 	return b.String()
 }
 
-// experimentPrefix returns the [fileExperimentPrefix] of the file containing
-// pa, or "" if pa has no source attribute.
+// experimentPrefix returns the [fileExperimentPrefix] of the file containing pa.
 func (pa parsedTestAttr) experimentPrefix() string {
-	if pa.srcAttr == nil {
-		return ""
-	}
 	return fileExperimentPrefix(pa.srcAttr.Pos())
 }
 

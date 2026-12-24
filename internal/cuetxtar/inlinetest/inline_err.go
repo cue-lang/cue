@@ -78,10 +78,6 @@ type errArgs struct {
 	contains string
 	// any requires any descendant of the annotated field to have the error.
 	any bool
-	// at is a relative CUE path string (e.g. "a.b") to navigate to from the
-	// annotated field before checking the error. Allows asserting errors in
-	// sub-fields that cannot be directly annotated.
-	at string
 	// path is the expected dotted CUE path reported by the error itself
 	// (cueerrors.Error.Path() joined with "."). This may differ from at=: at=
 	// navigates where we check, while path= asserts what the error reports as
@@ -215,7 +211,7 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 		case kv.Key() == "" && kv.Value() == "any":
 			ea.any = true
 		case kv.Key() == "at":
-			ea.at = kv.Value()
+			// at= is handled at the parsedTestAttr level; skip here.
 		case kv.Key() == "path":
 			ea.path = kv.Value()
 		case kv.Key() == "pos":
@@ -421,78 +417,7 @@ func (r *InlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine
 // runErrAssertion checks that an error is present at val, applying sub-options.
 func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
-	// @test(err:todo, ...) — expected-to-fail form.
-	// Failures are logged but not reported as test errors; a pass emits a warning.
-	if pa.isTodo {
-		suffix := ""
-		if pa.todoPriority != "" {
-			suffix = fmt.Sprintf(" p=%s", pa.todoPriority)
-		}
-		cap := &FailCapture{TB: t}
-		pa2 := pa
-		pa2.isTodo = false
-		r.runErrAssertion(cap, path, val, pa2)
-		if cap.Failed() {
-			t.Logf("TODO err:todo (still failing)%s: %s\n%s", suffix, path, cap.Messages())
-		} else {
-			t.Logf("WARNING: TODO err:todo now passes for %s — consider upgrading to @test(err, ...)", path)
-		}
-		return
-	}
 	ea := pa.errArgs
-	// Bare @test(err): no arguments beyond the "err" directive keyword itself.
-	// parseErrArgs always returns a non-nil errArgs, so check the field count.
-	if ea == nil || (pa.raw != nil && len(pa.raw.Fields) == 1) {
-		// Bare @test(err) — check that the value is an error.
-		if err := checkIsErr(val); err != nil {
-			t.Errorf("path %s: %v", path, err)
-			logHint(t, pa.hint)
-			return
-		}
-		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(val, pa, path.String()) })
-		}
-		return
-	}
-
-	if ea.at != "" {
-		// @test(err, at=<path>, ...) — navigate to sub-path then check error.
-		subPath, err := parseAtPath(ea.at)
-		if err != nil {
-			t.Errorf("path %s: @test(err, at=%s): invalid path: %v", path, ea.at, err)
-			return
-		}
-		subVal := val.LookupPath(subPath)
-		if !subVal.Exists() {
-			t.Errorf("path %s: @test(err, at=%s): sub-path not found", path, ea.at)
-			return
-		}
-		subFullPath := path.Append(subPath.Selectors()...)
-		subPA := pa
-		subPA.errArgs = &errArgs{
-			codes:    ea.codes,
-			contains: ea.contains,
-			any:      false, // don't cascade any= to the sub-check
-			path:     ea.path,
-			posSet:   ea.posSet,
-			pos:      ea.pos,
-			posStart: ea.posStart,
-			posEnd:   ea.posEnd,
-			suberrs:  ea.suberrs,
-			msgArgs:  ea.msgArgs,
-			// at is intentionally omitted: we already navigated to the sub-path.
-		}
-		// Bare @test(err, at=<path>): only at= present, no other constraints.
-		// Fill from the sub-path error when CUE_UPDATE=1.
-		if ea.isBareAt() && cuetest.UpdateOrDiffGoldenFiles() && pa.srcAttr != nil {
-			if checkIsErr(subVal) == nil {
-				r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(subVal, pa, subFullPath.String()) })
-			}
-		}
-		r.runErrAssertion(t, subFullPath, subVal, subPA)
-		return
-	}
-
 	if ea.any {
 		// @test(err, any, ...) — check that any descendant has the error.
 		if ea.posSet {
@@ -510,6 +435,10 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 	if err := checkIsErr(val); err != nil {
 		t.Errorf("path %s: %v", path, err)
 		logHint(t, pa.hint)
+		return
+	}
+	if ea.isBare() && cuetest.UpdateOrDiffGoldenFiles() {
+		r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(val, pa, path.String()) })
 		return
 	}
 	// Validate error properties (code, contains, …).
@@ -828,10 +757,8 @@ func findDescendantError(val cue.Value, ea *errArgs) bool {
 	return false
 }
 
-// isBareAt reports whether ea has only at= set and no other constraints.
-// Used to detect @test(err, at=<path>) that should be auto-filled from the
-// sub-path error on CUE_UPDATE=1.
-func (ea *errArgs) isBareAt() bool {
+// isBare reports whether ea has no constraints, which CUE_UPDATE=1 then fills in.
+func (ea *errArgs) isBare() bool {
 	return ea.codes == nil && ea.contains == "" && !ea.any && ea.path == "" &&
 		!ea.posSet && ea.suberrs == nil && ea.msgArgs == nil
 }

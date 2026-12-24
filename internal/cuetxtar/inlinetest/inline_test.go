@@ -447,8 +447,8 @@ func TestAtDirective(t *testing.T) {
 		}
 		r := &InlineRunner{}
 		rec := &FailCapture{TB: t}
-		pa := parsedTestAttr{directive: "err", errArgs: &errArgs{at: "a.b"}}
-		r.runErrAssertion(rec, cue.MakePath(cue.Str("x")), parent, pa)
+		pa := makeRec("x", "err, at=a.b").parsed
+		r.runDirective(rec, cue.MakePath(cue.Str("x")), parent, pa)
 		if rec.Failed() {
 			t.Errorf("unexpected failure: %s", rec.Messages())
 		}
@@ -458,8 +458,8 @@ func TestAtDirective(t *testing.T) {
 		val := ctx.CompileString("a: 1")
 		r := &InlineRunner{}
 		rec := &FailCapture{TB: t}
-		pa := parsedTestAttr{directive: "err", errArgs: &errArgs{at: "a.nonexistent"}}
-		r.runErrAssertion(rec, cue.MakePath(cue.Str("x")), val, pa)
+		pa := makeRec("x", "err, at=a.nonexistent").parsed
+		r.runDirective(rec, cue.MakePath(cue.Str("x")), val, pa)
 		if !rec.Failed() {
 			t.Errorf("expected failure for missing sub-path")
 		}
@@ -469,43 +469,43 @@ func TestAtDirective(t *testing.T) {
 		val := ctx.CompileString("a: {b: 42}")
 		r := &InlineRunner{}
 		rec := &FailCapture{TB: t}
-		pa := parsedTestAttr{directive: "err", errArgs: &errArgs{at: "a.b"}}
-		r.runErrAssertion(rec, cue.MakePath(cue.Str("x")), val, pa)
+		pa := makeRec("x", "err, at=a.b").parsed
+		r.runDirective(rec, cue.MakePath(cue.Str("x")), val, pa)
 		if !rec.Failed() {
 			t.Errorf("expected failure when sub-path is not an error")
 		}
 	})
 
-	t.Run("isBareAt true for only-at= errArgs", func(t *testing.T) {
+	t.Run("isBare true for only-at= errArgs", func(t *testing.T) {
 		a := internal.ParseAttr(&ast.Attribute{Text: "@test(err, at=b)"})
 		ea, err := parseErrArgs(a)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !ea.isBareAt() {
-			t.Error("expected isBareAt() true for @test(err, at=b)")
+		if !ea.isBare() {
+			t.Error("expected isBare() true for @test(err, at=b)")
 		}
 	})
 
-	t.Run("isBareAt false when other flags present", func(t *testing.T) {
+	t.Run("isBare false when other flags present", func(t *testing.T) {
 		a := internal.ParseAttr(&ast.Attribute{Text: `@test(err, at=b, contains="foo")`})
 		ea, err := parseErrArgs(a)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ea.isBareAt() {
-			t.Error("expected isBareAt() false when contains= is also set")
+		if ea.isBare() {
+			t.Error("expected isBare() false when contains= is also set")
 		}
 	})
 
-	t.Run("isBareAt false when path= set", func(t *testing.T) {
+	t.Run("isBare false when path= set", func(t *testing.T) {
 		a := internal.ParseAttr(&ast.Attribute{Text: `@test(err, at=b, path=b)`})
 		ea, err := parseErrArgs(a)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ea.isBareAt() {
-			t.Error("expected isBareAt() false when path= is also set")
+		if ea.isBare() {
+			t.Error("expected isBare() false when path= is also set")
 		}
 	})
 
@@ -970,16 +970,6 @@ func TestParseErrArgs(t *testing.T) {
 		_, err := parse(`err, args=foo`)
 		if err == nil {
 			t.Error("expected error for malformed args, got nil")
-		}
-	})
-
-	t.Run("at= single path", func(t *testing.T) {
-		ea, err := parse(`err, at=a.b`)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if ea.at != "a.b" {
-			t.Errorf("got at=%q, want %q", ea.at, "a.b")
 		}
 	})
 

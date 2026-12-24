@@ -1,0 +1,52 @@
+#exp:predicates
+
+-- cue.mod/module.cue --
+module: "test.example"
+
+language: version: "v0.19.0"
+
+-- in.cue --
+package foo
+
+// A field named isValid shadows the builtin for every file of the package.
+// Sanitize rewrites the emitted identifier to the __isValid form so the call
+// still reaches the builtin rather than this declaration.
+isValid: {ok: true} @test(eq, {ok: true})
+
+f: {x: 1}
+r1: f.x != _|_ @test(eq, true)
+
+-- plain/plain.cue --
+// A package which does not declare isValid keeps the plain form.
+package plain
+
+f: {x: 1}
+r1: f.x != _|_
+
+-- out/fixmod --
+--- cue.mod/module.cue
+module: "test.example"
+language: version: "v0.19.0"
+--- in.cue
+@experiment(predicates)
+
+package foo
+
+// A field named isValid shadows the builtin for every file of the package.
+// Sanitize rewrites the emitted identifier to the __isValid form so the call
+// still reaches the builtin rather than this declaration.
+isValid: {ok: true} @test(eq, {ok: true})
+
+f:  {x: 1}
+r1: __isValid(f.x) @test(eq, true)
+--- cue.mod/module.cue
+module: "test.example"
+language: version: "v0.19.0"
+--- plain/plain.cue
+@experiment(predicates)
+
+// A package which does not declare isValid keeps the plain form.
+package plain
+
+f:  {x: 1}
+r1: isValid(f.x)

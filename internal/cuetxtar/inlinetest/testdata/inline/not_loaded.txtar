@@ -1,0 +1,17 @@
+# Tests that a file whose assertions do not run fails, even if those of another
+# file do: only the root package is loaded, and a comment is not an attribute.
+-- in/test.cue --
+x: 1 @test(eq, 1)
+-- in/comment.cue --
+y: 1 // @test(eq, 2)
+-- in/sub/sub.cue --
+package sub
+
+x: 1 @test(eq, 2)
+-- out/run/errors.txt --
+comment.cue mentions @test but has no such attribute in a file which is loaded
+sub/sub.cue mentions @test but has no such attribute in a file which is loaded
+comment.cue:1: field y is not covered: add a @test directive or reference it from a tested field
+-- out/status.txt --
+update: identical to input
+force:  identical to update

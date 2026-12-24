@@ -87,8 +87,8 @@ func (r *InlineRunner) Run() cue.Value {
 }
 
 // RunArchive runs the inline assertions of t's archive, updating them and the
-// errors which [WriteErrors] records as CUE_UPDATE asks. It fails if the archive
-// has no assertions, and returns the stats of evaluating it.
+// errors which [WriteErrors] records as CUE_UPDATE asks. It returns the stats of
+// evaluating the archive.
 func RunArchive(t *cuetest.Txtar) stats.Counts {
 	r := NewInlineRunner(t.T, nil, t.Archive, t.Dir)
 	v, counts := r.runArchive()
@@ -247,8 +247,11 @@ func (r *InlineRunner) runArchive() (cue.Value, stats.Counts) {
 		r.t.Fatalf("inline: CUE compile error:\n%s", cueerrors.Details(compileErr, nil))
 	}
 	r.byPath = indexRecords(allRecords)
-	if len(allRecords) == 0 {
-		r.sinkOrT().Errorf("archive has no @test attributes in the files which are loaded")
+	for _, f := range r.archive.Files {
+		if cuetxtar.HasTestAttrs(&txtar.Archive{Files: []txtar.File{f}}) &&
+			!slices.ContainsFunc(allRecords, func(rec attrRecord) bool { return rec.parsed.srcFileName == f.Name }) {
+			r.sinkOrT().Errorf("%s mentions @test but has no such attribute in a file which is loaded", f.Name)
+		}
 	}
 
 	// Report any parse errors collected during attribute extraction.

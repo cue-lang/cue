@@ -497,6 +497,12 @@ func compareRefs(a, b structMeta) int {
 // [cuelang.org/go/internal/cuedebug.Config.SortFields] asks.
 // The edges requested between fields are counted in s, unless it is nil.
 func VertexArcs(index adt.StringIndexer, sortFields bool, s *stats.Counts, v *adt.Vertex) []*adt.Vertex {
+	if !sortFields && inDeclOrder(v) {
+		if s != nil && len(v.Arcs) > 0 {
+			s.OrderEdges += int64(len(v.Arcs) - 1) // as addEdges would
+		}
+		return slices.Clone(v.Arcs)
+	}
 	builder := NewGraphBuilder(!sortFields)
 	dynFieldsMap := dynamicFieldsFeatures(v)
 	roots := analyseStructs(v, builder, dynFieldsMap)
@@ -592,6 +598,21 @@ func VertexArcs(index adt.StringIndexer, sortFields bool, s *stats.Counts, v *ad
 		}
 	}
 	return arcs
+}
+
+// inDeclOrder reports whether v comes from a single struct which declares each
+// of v's arcs once, in the same order, so that there is nothing to sort.
+// This is the case for most plain data.
+func inDeclOrder(v *adt.Vertex) bool {
+	if len(v.Structs) != 1 || len(v.Structs[0].Decls) != len(v.Arcs) {
+		return false
+	}
+	for i, decl := range v.Structs[0].Decls {
+		if f, ok := decl.(*adt.Field); !ok || f.Label != v.Arcs[i].Label {
+			return false
+		}
+	}
+	return true
 }
 
 // addEdges adds an edge from every member of previous to the first

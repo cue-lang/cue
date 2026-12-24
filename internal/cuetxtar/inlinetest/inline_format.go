@@ -355,8 +355,9 @@ func (w *eqWriter) writeErrAnnotationBody(b *strings.Builder, v cue.Value) {
 	}
 	b.WriteString("err, code=")
 	b.WriteString(bot.Code.String())
-	if bot.Err != nil {
-		fmt.Fprintf(b, ", contains=%q", bot.Err.Error())
+	// Use the error which the annotation will be compared with.
+	if err := valErr(v); err != nil {
+		b.WriteString(", contains=" + literal.String.Quote(err.Error()))
 	}
 	// Fill positions immediately so the annotation is stable in one pass.
 	positions := cueerrors.Positions(v.Err())

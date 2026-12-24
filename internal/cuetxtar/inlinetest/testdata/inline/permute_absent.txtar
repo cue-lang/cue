@@ -12,13 +12,13 @@ absent: {
 path absent.b: value is an error (field not found: b) but expected struct has no embedded _|_; use {_|_, ...} to assert error
 path absent.b: @test(permute): ordering [x, y] fails directive checks:
 path absent.b: value is an error (field not found: b) but expected struct has no embedded _|_; use {_|_, ...} to assert error
-got:  _|_ @test(err, code=incomplete, contains="field not found: b", pos=[])
+got:  _|_ @test(err, code=incomplete, contains="absent: field not found: b", pos=[])
 -- out/force/test.cue --
 absent: {
 	b?: {
 		x: 1 @test(permute, count=2)
 		y: 2 @test(permute)
-		@test(err, code=incomplete, path=absent, contains="field not found: %v%s", args=[b, ], pos=[])
+		@test(err, code=incomplete, path=absent, contains="field not found: b", pos=[])
 	}
 }
 -- out/status.txt --

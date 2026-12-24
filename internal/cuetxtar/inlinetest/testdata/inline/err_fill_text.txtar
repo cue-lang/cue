@@ -1,0 +1,40 @@
+# Tests that filling an @test(err) writes any text in the error such that the
+# attribute parses and matches, without args= if any of them cannot be written.
+-- in/test.cue --
+import "strings"
+
+comma: error("a, b") @test(err)
+paren: error("a) b") @test(err)
+quote: error("a \"b") @test(err)
+comment: error("see https://cuelang.org") @test(err)
+lines: error("a\nb") @test(err)
+control: {a: error("a\u007f"), b: 1} @test(err)
+plain: error("a") @test(err)
+strs: "a, (b" & "//c" @test(err)
+validator: strings.MinRunes(10) & "a, (b" @test(err)
+label: {"a-b": 1 & 2} @test(err)
+labels: {"a-b": "c)": 1 & 2} @test(err)
+index: [{err: 1 & 2}] @test(err)
+nested: {a: "\(b)", b: string} @test()
+-- out/update/test.cue --
+import "strings"
+
+comma: error("a, b") @test(err, code=user, contains="a, b", pos=[0:8])
+paren: error("a) b") @test(err, code=user, contains="a) b", pos=[0:8])
+quote: error("a \"b") @test(err, code=user, contains="a \"b", pos=[0:8])
+comment: error("see https://cuelang.org") @test(err, code=user, contains="see https://cuelang.org", pos=[0:10])
+lines: error("a\nb") @test(err, code=user, contains="a\nb", pos=[0:8])
+control: {a: error("a\u007f"), b: 1} @test(err, code=user, path=a, contains="a\u007f", pos=[0:14])
+plain: error("a") @test(err, code=user, contains="%s", args=[a], pos=[0:8])
+strs: "a, (b" & "//c" @test(err, code=eval, contains="conflicting values %s and %s", args=["//c", "a, (b"], pos=[0:7, 0:17])
+validator: strings.MinRunes(10) & "a, (b" @test(err, code=eval, contains="invalid value %s (does not satisfy %s)", args=["a, (b", strings.MinRunes(10)], pos=[0:12, 0:29, 0:35])
+label: {"a-b": 1 & 2} @test(err, code=eval, path="\"a-b\"", contains="conflicting values %s and %s", args=[2, 1], pos=[0:16, 0:20])
+labels: {"a-b": "c)": 1 & 2} @test(err, code=eval, path="a-b"."c)", contains="conflicting values %s and %s", args=[2, 1], pos=[0:23, 0:27])
+index: [{err: 1 & 2}] @test(err, code=eval, path="0.err", contains="conflicting values %s and %s", args=[2, 1], pos=[0:15, 0:19])
+nested: {a: "\(b)", b: string} @test(eq, {
+	a: _|_ @test(err, code=incomplete, contains="nested.a: invalid interpolation: non-concrete value string (type string)", pos=[0:13, 0:24])
+	b: string
+})
+-- out/status.txt --
+update: output passes run
+force:  identical to update

@@ -30,6 +30,8 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	cueerrors "cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/literal"
+	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cuetest"
@@ -1059,6 +1061,11 @@ func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 	writeErr := func(b *strings.Builder, e cueerrors.Error) {
 		if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(pa.at, epath) {
 			if rel := relativePathTo(epath, fieldPath); rel != "" {
+				if internal.MaybeUnquote(rel) != rel || !isValidArg(rel) {
+					// A single quoted label, which path= would unquote,
+					// or a path such as 0.err, which is not a valid number.
+					rel = literal.String.Quote(rel)
+				}
 				b.WriteString(", path=" + rel)
 			}
 		}
@@ -1094,21 +1101,36 @@ func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 
 // formatErrMsg appends contains= and (if present) args= for e to b.
 // The format string from Msg() is used verbatim as contains=; args holds the
-// raw fmt.Sprint representations of any Msg() arguments.
+// raw fmt.Sprint representations of any Msg() arguments. If any of those cannot
+// be written in args=, contains= is the formatted message instead.
 func formatErrMsg(b *strings.Builder, e cueerrors.Error) {
 	format, args := e.Msg()
-	b.WriteString(", contains=")
-	b.WriteString(strconv.Quote(format))
-	if len(args) > 0 {
-		b.WriteString(", args=[")
-		for i, a := range args {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			fmt.Fprint(b, a)
+	strs := make([]string, len(args))
+	for i, a := range args {
+		strs[i] = fmt.Sprint(a)
+		if !isValidArg(strs[i]) {
+			format, strs = fmt.Sprintf(format, args...), nil
+			break
 		}
-		b.WriteByte(']')
 	}
+	b.WriteString(", contains=" + literal.String.Quote(format))
+	if len(strs) > 0 {
+		b.WriteString(", args=[" + strings.Join(strs, ", ") + "]")
+	}
+}
+
+// isValidArg reports whether s can be written as is as one element of args=[...]
+// on a single line. Arbitrary text, such as a user's error message, may hold
+// commas, comments, or unbalanced brackets and quotes.
+func isValidArg(s string) bool {
+	if strings.Contains(s, "\n") {
+		return false
+	}
+	if _, err := parser.ParseFile("", "@test(args=["+s+"])"); err != nil {
+		return false
+	}
+	args, err := parseArgsList("[" + s + "]")
+	return err == nil && slices.Equal(args, []string{s})
 }
 
 // formatErrPos appends a pos=[...] spec for positions to b.

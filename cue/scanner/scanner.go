@@ -183,6 +183,12 @@ func (s *Scanner) scanComment() string {
 			if s.ch == '\r' {
 				hasCR = true
 			}
+			// Skip over printable ASCII, which needs no checks nor decoding.
+			i := s.rdOffset
+			for i < len(s.src) && s.src[i]-' ' < utf8.RuneSelf-' ' {
+				i++
+			}
+			s.rdOffset = i
 			s.next()
 		}
 		goto exit

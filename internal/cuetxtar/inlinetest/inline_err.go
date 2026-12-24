@@ -669,7 +669,7 @@ func (r *InlineRunner) checkPositions(t testing.TB, path cue.Path, directive str
 func (r *InlineRunner) enqueuePosWrite(pa parsedTestAttr, start, end int, positions []token.Pos) {
 	r.enqueueWrite(pa.srcFileName, start, end, func() string {
 		return r.formatPosSpecs(positions, pa.basePos)
-	}, cue.Path{})
+	})
 }
 
 // isError reports whether val is an error value (bottom).

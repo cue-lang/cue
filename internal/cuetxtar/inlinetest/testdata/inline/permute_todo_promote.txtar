@@ -1,6 +1,7 @@
-# Tests that CUE_UPDATE keeps an @test(eq:todo) that matches in source order
-# but fails under a non-source @test(permute) ordering. The expectation
-# checks field order, so it holds for a-then-b but not for b-then-a.
+# Tests that CUE_UPDATE keeps an @test(eq:todo) or @test(err:todo) that matches
+# in source order but fails under a non-source @test(permute) ordering. The
+# eq expectations check field order, so they hold for a-then-b but not for
+# b-then-a, and T is only an error if it comes before p.
 #
 # Without the gate, the update would promote the todo to @test(eq, ...) on
 # the strength of the source ordering alone, and the re-run would fail
@@ -18,6 +19,17 @@ failing: {
 	a: 1 @test(eq, 7)
 	b: 2
 } @test(eq:todo, {@test(checkOrder), a: 1, b: 2})
+
+// A bare err:todo is not filled either, as that promotes it too.
+err: {
+	T: {
+		if trig.r > 0 {src: late: 1}
+		src: {y: z: 3, w: z: 4}
+	} @test(permute, count=2)
+	p: T.src & {e: 1} @test(permute)
+	trig: r: len([for k, _ in p {k}])
+	@test(err:todo, at=T, hint="h")
+}
 -- out/run/errors.txt --
 path failing.a: expected 7, got 1
 path failing: @test(permute): ordering [a, b] fails directive checks:
@@ -36,5 +48,16 @@ failing: {
 	a: 1 @test(eq, 1)
 	b: 2
 } @test(eq:todo, {@test(checkOrder), a: 1, b: 2})
+
+// A bare err:todo is not filled either, as that promotes it too.
+err: {
+	T: {
+		if trig.r > 0 {src: late: 1}
+		src: {y: z: 3, w: z: 4}
+	} @test(permute, count=2)
+	p: T.src & {e: 1} @test(permute)
+	trig: r: len([for k, _ in p {k}])
+	@test(err:todo, at=T, hint="h")
+}
 -- out/status.txt --
 update: identical to input

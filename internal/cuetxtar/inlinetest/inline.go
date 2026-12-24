@@ -137,13 +137,10 @@ type InlineRunner struct {
 	// validation runs.
 	suppressWritebacks bool
 
-	// todoFailedUnderPermute records, by path string, @test(eq:todo) directives
-	// that failed when re-evaluated under a non-source ordering by @test(permute).
-	// Such a todo is order-dependent — it matches in source order but not in
-	// others — so it must not be promoted (see dropGatedTodoPromotes). Promoting
-	// it would turn the silent per-ordering todo failures into hard @test(eq)
-	// failures, breaking the permute on re-run.
-	todoFailedUnderPermute map[string]bool
+	// todoFailedUnderPermute holds the :todo attributes which failed under an
+	// ordering other than that of the source, in a @test(permute). Promoting one
+	// which only matches in source order would make the test fail.
+	todoFailedUnderPermute map[*ast.Attribute]bool
 
 	// effective holds the @test attributes which took effect: their
 	// directive ran or configured the runner. See reportIneffective.
@@ -608,6 +605,7 @@ func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 		pa2.isTodo = false
 		r.runDirective(cap, path, val, pa2)
 		if cap.Failed() {
+			r.markTodoFailed(pa)
 			t.Logf("TODO err:todo (still failing)%s: %s\n%s", suffix, path, cap.Messages())
 		} else {
 			t.Logf("WARNING: TODO err:todo now passes for %s — consider upgrading to @test(err, ...)", path)
@@ -660,45 +658,9 @@ func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, pa parsedTestAttr) {
 	t.Helper()
 
-	// @test(eq:todo, X) — expected-to-fail form.
-	// Failures are logged but not reported as test errors. A match emits a
-	// warning and, under CUE_UPDATE=1 / CUE_UPDATE=force, auto-promotes the
-	// directive by stripping the :todo qualifier so the source diff shows
-	// the promotion. The signal lives in the diff (which CI / AI tooling
-	// already inspects) rather than in test output that would risk being
-	// mistaken for a failure.
-	if pa.isTodo {
-		if pa.eqExpr == nil {
-			return
-		}
-		ctx := &cmpCtx{
-			baseLine:    pa.basePos.Line(),
-			relFilename: r.relFilename,
-			experiments: pa.experimentPrefix(),
-		}
-		cmpErr := ctx.astCmp(cue.Path{}, pa.eqExpr, val)
-		if cmpErr == nil {
-			t.Logf("WARNING: path %s: TODO eq:todo now passes — consider upgrading to @test(eq, %s)", path, pa.arg.Text())
-			if cuetest.UpdateOrDiffGoldenFiles() {
-				r.enqueueTodoPromote(pa, path)
-			}
-		} else {
-			t.Logf("path %s: TODO eq:todo still failing: %v", path, cmpErr)
-			if r.suppressWritebacks {
-				// Failing under a non-source ordering (we're inside a
-				// @test(permute) run): the todo is order-dependent, so block its
-				// promotion below.
-				if r.todoFailedUnderPermute == nil {
-					r.todoFailedUnderPermute = map[string]bool{}
-				}
-				r.todoFailedUnderPermute[path.String()] = true
-			}
-		}
-		return
-	}
 	if pa.eqExpr == nil {
-		// Empty @test(eq) or @test(eq, at=N) — fill placeholder.
-		if cuetest.UpdateOrDiffGoldenFiles() {
+		// Empty @test(eq) or @test(eq, at=N) — fill placeholder, unless it is a todo.
+		if !pa.isTodo && cuetest.UpdateOrDiffGoldenFiles() {
 			r.enqueueInlineFill(pa, func() string { return r.eqFillAttr(path, val, pa) })
 		}
 		return
@@ -707,12 +669,18 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	ctx := &cmpCtx{
 		baseLine:    pa.basePos.Line(),
 		relFilename: r.relFilename,
-		posWriteback: func(start, end int, positions []token.Pos) {
-			r.enqueuePosWrite(pa, pa.argOffset+start, pa.argOffset+end, positions)
-		},
 		experiments: pa.experimentPrefix(),
 	}
+	if !pa.isTodo {
+		ctx.posWriteback = func(start, end int, positions []token.Pos) {
+			r.enqueuePosWrite(pa, pa.argOffset+start, pa.argOffset+end, positions)
+		}
+	}
 	cmpErr := ctx.astCmp(cue.Path{}, pa.eqExpr, val)
+	if pa.isTodo {
+		r.logTodo(t, path, pa, cmpErr == nil, fmt.Sprint(cmpErr))
+		return
+	}
 	if cmpErr == nil {
 		return // the assertion passes
 	}
@@ -803,8 +771,7 @@ func (r *InlineRunner) runClosedAssertion(t testing.TB, path cue.Path, val cue.V
 
 // logTodo reports the outcome of a @test(dir:todo, ...) directive: a
 // mismatch is logged as still failing, and a match emits a warning and,
-// under CUE_UPDATE=1, promotes the directive to its plain form, as for
-// eq:todo.
+// under CUE_UPDATE=1, promotes the directive to its plain form.
 func (r *InlineRunner) logTodo(t testing.TB, path cue.Path, pa parsedTestAttr, passes bool, mismatch string) {
 	if passes {
 		t.Logf("WARNING: path %s: TODO %s:todo now passes — consider upgrading to %s", path, pa.directive, promoteTodoAttr(pa))
@@ -813,7 +780,20 @@ func (r *InlineRunner) logTodo(t testing.TB, path cue.Path, pa parsedTestAttr, p
 		}
 		return
 	}
+	r.markTodoFailed(pa)
 	t.Logf("path %s: TODO %s:todo still failing: %s", path, pa.directive, mismatch)
+}
+
+// markTodoFailed records that a :todo directive failed, which prevents its
+// promotion if this is one ordering of a @test(permute).
+func (r *InlineRunner) markTodoFailed(pa parsedTestAttr) {
+	if !r.suppressWritebacks {
+		return
+	}
+	if r.todoFailedUnderPermute == nil {
+		r.todoFailedUnderPermute = make(map[*ast.Attribute]bool)
+	}
+	r.todoFailedUnderPermute[pa.srcAttr] = true
 }
 
 // runAllowsAssertion checks val.Allows(sel) against the expected result.
@@ -871,39 +851,27 @@ func promoteTodoAttr(pa parsedTestAttr) string {
 
 // enqueueInlineFill enqueues a replacement for the whole of pa's @test
 // attribute. newAttrText returns the full replacement text including the leading @.
+// An attribute in todoFailedUnderPermute is left as is, to keep its :todo.
 func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText func() string) {
 	start := pa.srcAttr.Pos().Offset()
-	r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), newAttrText, cue.Path{})
+	r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), func() string {
+		if r.todoFailedUnderPermute[pa.srcAttr] {
+			return pa.srcAttr.Text
+		}
+		return newAttrText()
+	})
 }
 
 // enqueueWrite enqueues a replacement of the bytes from start to end in a file,
 // dropping any earlier ones within that range.
-// See [inlineFillWrite] for gatePath.
-func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText func() string, gatePath cue.Path) {
+func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText func() string) {
 	if r.suppressWritebacks {
 		return
 	}
-	w := inlineFillWrite{
-		fileName: fileName,
-		start:    start,
-		end:      end,
-		newText:  newText,
-		gatePath: gatePath,
-	}
 	r.pendingWrites = slices.DeleteFunc(r.pendingWrites, func(old inlineFillWrite) bool {
-		return old.fileName == w.fileName && w.start <= old.start && old.end <= w.end
+		return old.fileName == fileName && start <= old.start && old.end <= end
 	})
-	r.pendingWrites = append(r.pendingWrites, w)
-}
-
-// enqueueTodoPromote enqueues the promotion of an @test(eq:todo, ...) at path to
-// @test(eq, ...). The rewrite carries path as its gate: if the todo failed under
-// some @test(permute) ordering, dropGatedTodoPromotes discards it so the :todo
-// survives. Without this, a value that matches in source order but is still
-// order-dependent would be promoted, producing a test that fails when re-run.
-func (r *InlineRunner) enqueueTodoPromote(pa parsedTestAttr, path cue.Path) {
-	start := pa.srcAttr.Pos().Offset()
-	r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), func() string { return promoteTodoAttr(pa) }, path)
+	r.pendingWrites = append(r.pendingWrites, inlineFillWrite{fileName: fileName, start: start, end: end, newText: newText})
 }
 
 // fileExperimentPrefix returns a source prefix that gives a synthetic file the

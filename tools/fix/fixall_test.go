@@ -29,6 +29,7 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/cueexperiment"
 	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetxtar/inlinetest"
 	"cuelang.org/go/mod/modfile"
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
@@ -77,7 +78,7 @@ func TestInstances(t *testing.T) {
 		// If any input CUE file has @test annotations, verify that the
 		// assertions pass on both the original and the fixed output.
 		// This ensures the fix is semantics-preserving.
-		cuetxtar.WriteErrors(t.Txtar, runInlineTests(t.T, t.Archive, t.Dir, fixedFiles))
+		inlinetest.WriteErrors(t.Txtar, runInlineTests(t.T, t.Archive, t.Dir, fixedFiles))
 	})
 }
 
@@ -94,8 +95,8 @@ func runInlineTests(t *testing.T, archive *txtar.Archive, dir string, fixedFiles
 
 	// Run @test assertions on the original (pre-fix) archive.
 	t.Run("pre-fix", func(t *testing.T) {
-		cap := &cuetxtar.FailCapture{TB: t}
-		runner := cuetxtar.NewInlineRunnerCapture(t, nil, archive, dir, cap).SuppressWritebacks()
+		cap := &inlinetest.FailCapture{TB: t}
+		runner := inlinetest.NewInlineRunnerCapture(t, nil, archive, dir, cap).SuppressWritebacks()
 		preFix = runner.Run()
 		if cap.Failed() {
 			t.Errorf("@test assertions failed on original (pre-fix) input:\n%s", cap.Messages())
@@ -107,8 +108,8 @@ func runInlineTests(t *testing.T, archive *txtar.Archive, dir string, fixedFiles
 
 	// Run @test assertions on the fixed output.
 	t.Run("post-fix", func(t *testing.T) {
-		cap := &cuetxtar.FailCapture{TB: t}
-		runner := cuetxtar.NewInlineRunnerCapture(t, nil, postFixArchive, dir, cap).SuppressWritebacks()
+		cap := &inlinetest.FailCapture{TB: t}
+		runner := inlinetest.NewInlineRunnerCapture(t, nil, postFixArchive, dir, cap).SuppressWritebacks()
 		runner.Run()
 		if cap.Failed() {
 			t.Errorf("@test assertions failed on fixed output:\n%s", cap.Messages())
@@ -195,8 +196,8 @@ tests: {
 		var postFixFailed bool
 		t.Run("post-fix", func(t *testing.T) {
 			postFixArchive := buildPostFixArchive(archive, brokenFixed)
-			cap := &cuetxtar.FailCapture{TB: t}
-			runner := cuetxtar.NewInlineRunnerCapture(t, nil, postFixArchive, dir, cap).SuppressWritebacks()
+			cap := &inlinetest.FailCapture{TB: t}
+			runner := inlinetest.NewInlineRunnerCapture(t, nil, postFixArchive, dir, cap).SuppressWritebacks()
 			runner.Run()
 			if cap.Failed() {
 				postFixFailed = true

@@ -13,7 +13,8 @@
 // limitations under the License.
 
 // This file implements @test(permute) assertions for the inline test runner.
-package cuetxtar
+
+package inlinetest
 
 import (
 	"fmt"

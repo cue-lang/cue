@@ -14,7 +14,7 @@
 
 // This file implements helpers for the out/errors.txt documentary section.
 
-package cuetxtar
+package inlinetest
 
 import (
 	"fmt"

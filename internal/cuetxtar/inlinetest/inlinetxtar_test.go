@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuetxtar_test
+package inlinetest_test
 
 // This file tests the CUE_UPDATE=1 / CUE_UPDATE=force write-back behavior of
 // the inline runner. Each testdata/inline/*.txtar file describes an update
@@ -39,7 +39,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/internal/cuetest"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetxtar/inlinetest"
 )
 
 // TestInlineUpdate runs txtar-driven update tests from testdata/inline/.
@@ -103,7 +103,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 	}
 	// --- Plain run (no update mode) ---
 
-	capR := &cuetxtar.FailCapture{TB: t}
+	capR := &inlinetest.FailCapture{TB: t}
 	withCUEUpdate("", func() {
 		runner := newCaptureRunner(t, cloneTxtarArchive(inputArchive), capR)
 		runner.Run()
@@ -120,7 +120,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 
 	// Pass 1: run with update mode enabled; capture assertion errors.
 	update1 := cloneTxtarArchive(inputArchive)
-	cap1 := &cuetxtar.FailCapture{TB: t}
+	cap1 := &inlinetest.FailCapture{TB: t}
 	withCUEUpdate("1", func() {
 		runner := newCaptureRunner(t, update1, cap1)
 		runner.Run()
@@ -128,7 +128,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 
 	// Pass 2: run again from the pass-1 result to verify idempotency.
 	update2 := cloneTxtarArchive(update1)
-	cap2 := &cuetxtar.FailCapture{TB: t}
+	cap2 := &inlinetest.FailCapture{TB: t}
 	withCUEUpdate("1", func() {
 		runner := newCaptureRunner(t, update2, cap2)
 		runner.Run()
@@ -152,7 +152,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// Its messages may differ from the plain run's: a placeholder is reported
 	// as the rewrite it needs rather than as a mismatch.
 	diffArchive := cloneTxtarArchive(inputArchive)
-	capD := &cuetxtar.FailCapture{TB: t}
+	capD := &inlinetest.FailCapture{TB: t}
 	withCUEUpdate("diff", func() {
 		runner := newCaptureRunner(t, diffArchive, capD)
 		runner.Run()
@@ -177,7 +177,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// output is itself a passing test.
 	updateOutputPasses := updateIdentical
 	if !updateIdentical {
-		capUR := &cuetxtar.FailCapture{TB: t}
+		capUR := &inlinetest.FailCapture{TB: t}
 		withCUEUpdate("", func() {
 			runner := newCaptureRunner(t, cloneTxtarArchive(update1), capUR)
 			runner.Run()
@@ -193,7 +193,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// out/force/ sections: present only when force produces a different result than update.
 
 	forceArchive := cloneTxtarArchive(inputArchive)
-	capF := &cuetxtar.FailCapture{TB: t}
+	capF := &inlinetest.FailCapture{TB: t}
 	withCUEUpdate("force", func() {
 		runner := newCaptureRunner(t, forceArchive, capF)
 		runner.Run()
@@ -308,8 +308,8 @@ func (ctx *sectionCtx) apply(s section) {
 
 // newCaptureRunner returns an inline runner over archive which captures
 // assertion failures into cap.
-func newCaptureRunner(t *testing.T, archive *txtar.Archive, cap *cuetxtar.FailCapture) *cuetxtar.InlineRunner {
-	return cuetxtar.NewInlineRunnerCapture(t, nil, archive, t.TempDir(), cap)
+func newCaptureRunner(t *testing.T, archive *txtar.Archive, cap *inlinetest.FailCapture) *inlinetest.InlineRunner {
+	return inlinetest.NewInlineRunnerCapture(t, nil, archive, t.TempDir(), cap)
 }
 
 // withCUEUpdate sets CUE_UPDATE to v for the duration of fn, then restores it.

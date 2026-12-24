@@ -1,7 +1,7 @@
 # Inline Test Attributes
 
 This is the reference for the **inline assertion** system implemented in
-`internal/cuetxtar/inline.go`, which any `.txtar` archive under
+`internal/cuetxtar/inlinetest`, which any `.txtar` archive under
 `cue/testdata` may use. The [inlinetest](inlinetest/) directory holds its
 reference test suite, each archive exercising a distinct feature area.
 

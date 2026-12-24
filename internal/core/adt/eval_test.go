@@ -32,6 +32,7 @@ import (
 	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetxtar/inlinetest"
 	_ "cuelang.org/go/pkg"
 )
 
@@ -58,7 +59,7 @@ func TestEvalV3(t *testing.T) {
 			runEvalTest(t)
 			return
 		}
-		writeStats(t, cuetxtar.RunArchive(t.Txtar))
+		writeStats(t, inlinetest.RunArchive(t.Txtar))
 	})
 }
 
@@ -223,6 +224,6 @@ b: c: a @test(shareID=A)
 	}
 
 	archive := txtar.Parse([]byte(in))
-	runner := cuetxtar.NewInlineRunner(t, m, archive, t.TempDir())
+	runner := inlinetest.NewInlineRunner(t, m, archive, t.TempDir())
 	runner.Run()
 }

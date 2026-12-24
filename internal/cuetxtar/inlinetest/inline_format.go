@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuetxtar
+package inlinetest
 
 // This file implements value formatting for @test(eq, ...) bodies and
 // @test(debug, ...) / @test(debugCheck, ...) output capture.

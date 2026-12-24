@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuetxtar
+package inlinetest
 
 // This file implements @test(shareID=...) vertex-sharing assertions.
 // This is isolated here because it is high-scrutiny: it verifies evaluator

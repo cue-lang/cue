@@ -12,9 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package cuetxtar provides utilities for running CUE tests from txtar archives.
-// This file implements inline-assertion mode where @test(...) attributes on CUE
-// fields replace golden-file comparison.
+// Package inlinetest runs the tests of txtar archives whose CUE files state what
+// they expect in @test(...) attributes on their fields, or inline assertions,
+// rather than in golden sections.
 //
 // The attribute syntax is documented in full in cue/testdata/readme.md.
 //
@@ -31,7 +31,7 @@
 //     @test(eq, {a: 1, b: 2})
 //     Checks the entire file's evaluated value against VALUE.
 //     All fields are implicitly covered — no per-field @test is required.
-package cuetxtar
+package inlinetest
 
 import (
 	"fmt"
@@ -52,6 +52,7 @@ import (
 	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/cuetdtest"
 	"cuelang.org/go/internal/cuetest"
+	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/internal/value"
 )
 
@@ -440,7 +441,7 @@ func (r *inlineRunner) relFilename(absPath string) string {
 	return filepath.Base(absPath)
 }
 
-// buildFromArchive loads the archive via [Load], extracts @test attrs
+// buildFromArchive loads the archive via [cuetxtar.Load], extracts @test attrs
 // from the parsed AST files, then builds the value directly from the original
 // loaded instance (with @test attrs still present). CUE ignores attributes
 // during evaluation, so the result is identical to stripping them, but error
@@ -449,7 +450,7 @@ func (r *inlineRunner) relFilename(absPath string) string {
 //
 // It also returns the stats of evaluating the value.
 func (r *inlineRunner) buildFromArchive(ctx *cue.Context) (cue.Value, stats.Counts, []attrRecord, error) {
-	insts := Load(r.archive, r.dir)
+	insts := cuetxtar.Load(r.archive, r.dir)
 	if len(insts) == 0 {
 		return cue.Value{}, stats.Counts{}, nil, fmt.Errorf("no instances found")
 	}

@@ -16,7 +16,7 @@
 // types, parsing, matching, position checking, and write-back for
 // @test(err, ...) and @test(err, suberr=(...)) directives.
 
-package cuetxtar
+package inlinetest
 
 import (
 	"errors"

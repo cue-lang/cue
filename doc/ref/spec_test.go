@@ -32,7 +32,7 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/cuetest"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetxtar/inlinetest"
 	"cuelang.org/go/internal/value"
 	"github.com/go-quicktest/qt"
 	mdast "github.com/yuin/goldmark/v2/ast"
@@ -337,7 +337,7 @@ func checkClaims(t *testing.T, blockPos string, val cue.Value, file *ast.File, b
 				continue
 			}
 			// Struct literals unified into the field declare its fields too.
-			for _, x := range cuetxtar.FlattenConjunction(field.Value) {
+			for _, x := range inlinetest.FlattenConjunction(field.Value) {
 				if lit, ok := x.(*ast.StructLit); ok {
 					walk(path, lit.Elts)
 				}
@@ -389,10 +389,10 @@ func checkClaim(t *testing.T, blockPos string, path cue.Path, claim string, v cu
 		t.Errorf("%s: %v: comment within claim %q", blockPos, path, claim)
 	}
 	// A claim of a single value is about the field's default, if it has one.
-	if !cuetxtar.IsDisjunction(want) {
+	if !inlinetest.IsDisjunction(want) {
 		v, _ = v.Default()
 	}
-	if err := cuetxtar.CompareExpr(want, v); err != nil {
+	if err := inlinetest.CompareExpr(want, v); err != nil {
 		t.Errorf("%s: %v does not match its claim %s: %v", blockPos, path, claim, err)
 	}
 }

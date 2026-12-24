@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuetxtar
+package inlinetest
 
 // This file implements @test attribute parsing and AST extraction. These
 // components are self-contained and medium-risk: they parse CUE source and

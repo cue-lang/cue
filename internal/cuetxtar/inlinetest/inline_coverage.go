@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuetxtar
+package inlinetest
 
 // This file implements field coverage checking for inline-assertion test
 // archives. Every field in any struct that contains @test attributes must be

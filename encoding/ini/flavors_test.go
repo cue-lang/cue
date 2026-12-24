@@ -31,7 +31,7 @@ import (
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/encoding/ini"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 // TestFlavors decodes in.ini of each archive in testdata/flavors under the
@@ -43,7 +43,7 @@ import (
 // A file the zero Config accepts must also decode with every value equal to
 // its trimmed source text.
 func TestFlavors(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "testdata/flavors",
 		Name: "decode",
 	}
@@ -53,7 +53,7 @@ func TestFlavors(t *testing.T) {
 		"systemd": ini.SystemdConfig,
 		"windows": ini.WindowsConfig,
 	}
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		var data []byte
 		for _, f := range t.Archive.Files {
 			if f.Name == "in.ini" {
@@ -85,11 +85,11 @@ func TestFlavors(t *testing.T) {
 	// Each archive's in.cue is a reference document, hand-written for its
 	// flavor's tool; it is encoded under the generic flavor and under the
 	// archive's flavor, and each output reads back.
-	test = cuetxtar.TxTarTest{
+	test = cuetest.TxtarTest{
 		Root: "testdata/flavors",
 		Name: "encode",
 	}
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		var data []byte
 		for _, f := range t.Archive.Files {
 			if f.Name == "in.cue" {
@@ -109,7 +109,7 @@ func TestFlavors(t *testing.T) {
 
 // encodeTo writes v encoded under cfg to w, or the encoding error, and
 // checks that the encoded output reads back.
-func encodeTo(t *cuetxtar.Test, w io.Writer, cfg ini.Config, v cue.Value) {
+func encodeTo(t *cuetest.Txtar, w io.Writer, cfg ini.Config, v cue.Value) {
 	out, err := encode(cfg, v)
 	if err != nil {
 		fmt.Fprint(w, errors.Details(err, nil))
@@ -121,7 +121,7 @@ func encodeTo(t *cuetxtar.Test, w io.Writer, cfg ini.Config, v cue.Value) {
 
 // decode decodes data under cfg and writes the formatted CUE, or the error
 // with its positions, to w. It returns the decoded expression, or nil on error.
-func decode(t *cuetxtar.Test, w io.Writer, data []byte, cfg ini.Config) ast.Expr {
+func decode(t *cuetest.Txtar, w io.Writer, data []byte, cfg ini.Config) ast.Expr {
 	t.Helper()
 	expr, err := ini.NewDecoder("in.ini", bytes.NewReader(data), cfg).Decode()
 	if err != nil {
@@ -138,7 +138,7 @@ func decode(t *cuetxtar.Test, w io.Writer, data []byte, cfg ini.Config) ast.Expr
 
 // checkTrimmedValues checks that expr holds exactly the properties of data,
 // each with its trimmed source text as the value.
-func checkTrimmedValues(t *cuetxtar.Test, expr ast.Expr, data []byte) {
+func checkTrimmedValues(t *cuetest.Txtar, expr ast.Expr, data []byte) {
 	t.Helper()
 	got := flattenStrings(t, expr, nil, map[string]string{})
 	var section string

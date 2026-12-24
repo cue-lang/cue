@@ -214,7 +214,7 @@ func syncTestdataInputsCUE(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dstPath := range slices.Sorted(maps.Keys(want)) {
-		cuetxtar.UpdateInputs(t, dstPath, want[dstPath])
+		cuetest.UpdateInputs(t, dstPath, want[dstPath])
 	}
 }
 

@@ -19,20 +19,21 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/encoding/protobuf/jsonpb"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 func TestEncoder(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "./testdata/encoder",
 		Name: "jsonpb",
 	}
 
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		// TODO: use high-level API.
 
 		var schema cue.Value
@@ -41,15 +42,15 @@ func TestEncoder(t *testing.T) {
 		for _, f := range t.Archive.Files {
 			switch f.Name {
 			case "schema.cue":
-				schema = t.CueContext().CompileBytes(f.Data)
+				schema = cuecontext.New().CompileBytes(f.Data)
 				if err := schema.Err(); err != nil {
-					t.WriteErrors(errors.Promote(err, "test"))
+					errors.Print(t, err, nil)
 					return
 				}
 			case "value.cue":
 				f, err := parser.ParseFile(f.Name, f.Data, parser.ParseComments)
 				if err != nil {
-					t.WriteErrors(errors.Promote(err, "test"))
+					errors.Print(t, err, nil)
 					return
 				}
 				file = f
@@ -57,9 +58,9 @@ func TestEncoder(t *testing.T) {
 		}
 
 		if !schema.Exists() {
-			schema = t.CueContext().BuildFile(file)
+			schema = cuecontext.New().BuildFile(file)
 			if err := schema.Err(); err != nil {
-				t.WriteErrors(errors.Promote(err, "test"))
+				errors.Print(t, err, nil)
 				return
 			}
 		}

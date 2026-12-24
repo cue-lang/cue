@@ -28,16 +28,16 @@ import (
 	"cuelang.org/go/encoding/json"
 	"cuelang.org/go/encoding/protobuf/jsonpb"
 	"cuelang.org/go/encoding/yaml"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 func TestParse(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "./testdata/decoder",
 		Name: "jsonpb",
 	}
 
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		// TODO: use high-level API.
 
 		var schema cue.Value
@@ -46,9 +46,9 @@ func TestParse(t *testing.T) {
 		for _, f := range t.Archive.Files {
 			switch {
 			case f.Name == "schema.cue":
-				schema = t.CueContext().CompileBytes(f.Data, cue.Filename(f.Name))
+				schema = cuecontext.New().CompileBytes(f.Data, cue.Filename(f.Name))
 				if err := schema.Err(); err != nil {
-					t.WriteErrors(errors.Promote(err, "test"))
+					errors.Print(t, err, nil)
 					return
 				}
 				continue

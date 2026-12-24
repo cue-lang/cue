@@ -34,7 +34,7 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/encoding/toml"
 	"cuelang.org/go/internal/astinternal"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 func TestDecoder(t *testing.T) {
@@ -1128,12 +1128,12 @@ var (
 )
 
 func TestDecoderTxtar(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "testdata",
 		Name: "decode",
 	}
 
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		for _, file := range t.Archive.Files {
 			if strings.HasPrefix(file.Name, "out/") {
 				continue

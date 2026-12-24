@@ -22,7 +22,6 @@ import (
 
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/internal/cuetest"
-	"cuelang.org/go/internal/cuetxtar"
 	"cuelang.org/go/pkg/internal/builtintest"
 )
 
@@ -84,5 +83,5 @@ func updateGoldenFiles(t *testing.T) {
 	var buf bytes.Buffer
 	fmt.Fprintln(&buf, "-- in.cue --")
 	fmt.Fprintf(&buf, "%s", fInputs)
-	cuetxtar.UpdateInputs(t, "testdata/gen.txtar", buf.Bytes())
+	cuetest.UpdateInputs(t, "testdata/gen.txtar", buf.Bytes())
 }

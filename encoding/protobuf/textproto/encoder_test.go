@@ -19,18 +19,19 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/encoding/protobuf/textproto"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 func TestEncode(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "./testdata/encoder",
 		Name: "encode",
 	}
 
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		// TODO: use high-level API.
 
 		var schema, value cue.Value
@@ -38,9 +39,9 @@ func TestEncode(t *testing.T) {
 		for _, f := range t.Archive.Files {
 			switch {
 			case strings.HasSuffix(f.Name, ".cue"):
-				val := t.CueContext().CompileBytes(f.Data)
+				val := cuecontext.New().CompileBytes(f.Data)
 				if err := val.Err(); err != nil {
-					t.WriteErrors(errors.Promote(err, "test"))
+					errors.Print(t, err, nil)
 					return
 				}
 				switch f.Name {
@@ -54,13 +55,13 @@ func TestEncode(t *testing.T) {
 
 		v := schema.Unify(value)
 		if err := v.Err(); err != nil {
-			t.WriteErrors(errors.Promote(err, "test"))
+			errors.Print(t, err, nil)
 			return
 		}
 
 		b, err := textproto.NewEncoder().Encode(v)
 		if err != nil {
-			t.WriteErrors(errors.Promote(err, "test"))
+			errors.Print(t, err, nil)
 			return
 		}
 		_, _ = t.Write(b)

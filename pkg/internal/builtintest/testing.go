@@ -16,30 +16,35 @@ package builtintest
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/export"
-	"cuelang.org/go/internal/cuetdtest"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/core/runtime"
+	"cuelang.org/go/internal/cuetest"
 )
 
+// Run evaluates each archive below testdata, whose only CUE file must be in.cue.
+// A test which needs more than that can use internal/cuetxtar, at the cost of
+// linking the module loader.
 func Run(name string, t *testing.T) {
-	test := cuetxtar.TxTarTest{
-		Root:   "./testdata",
-		Name:   name,
-		Matrix: cuetdtest.SmallMatrix,
-	}
-
-	test.Run(t, func(t *cuetxtar.Test) {
-		r := t.Runtime()
-		a := t.Instance()
-
-		v, errs := r.Build(nil, a)
-		if errs != nil {
-			t.Fatal(errs)
+	test := cuetest.TxtarTest{Root: "testdata", Name: name}
+	test.Run(t, func(t *cuetest.Txtar) {
+		in := t.Archive.Files[0]
+		for i, f := range t.Archive.Files {
+			if (i == 0 && f.Name != "in.cue") || (i > 0 && strings.HasSuffix(f.Name, ".cue")) {
+				t.Fatalf("unexpected file %s; the first and only CUE file must be in.cue", f.Name)
+			}
+		}
+		r := (*runtime.Runtime)(cuecontext.New())
+		v, inst := r.Compile(&runtime.Config{Filename: filepath.Join(t.Dir, in.Name)}, in.Data)
+		if inst.Err != nil {
+			t.Fatal(errors.Details(inst.Err, &errors.Config{Cwd: t.Dir, ToSlash: true}))
 		}
 
 		ctx := adt.NewContext(r, v)
@@ -51,7 +56,7 @@ func Run(name string, t *testing.T) {
 		}
 		if verr != nil {
 			fmt.Fprintln(t, "Errors:")
-			t.WriteErrors(verr)
+			errors.Print(t, verr, &errors.Config{Cwd: t.Dir, ToSlash: true})
 			fmt.Fprintln(t, "")
 			fmt.Fprintln(t, "Result:")
 		}
@@ -59,7 +64,7 @@ func Run(name string, t *testing.T) {
 		p := *export.All
 		p.ShowErrors = true
 
-		files, errs := p.Vertex(r, test.Name, v)
+		files, errs := p.Vertex(r, name, v)
 		if errs != nil {
 			t.Fatal(errs)
 		}

@@ -21,21 +21,22 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast/astutil"
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/encoding/protobuf/textproto"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 )
 
 func TestParse(t *testing.T) {
-	test := cuetxtar.TxTarTest{
+	test := cuetest.TxtarTest{
 		Root: "./testdata/decoder",
 		Name: "decode",
 	}
 
 	d := textproto.NewDecoder()
 
-	test.Run(t, func(t *cuetxtar.Test) {
+	test.Run(t, func(t *cuetest.Txtar) {
 		// TODO: use high-level API.
 
 		var schema cue.Value
@@ -45,9 +46,9 @@ func TestParse(t *testing.T) {
 		for _, f := range t.Archive.Files {
 			switch {
 			case strings.HasSuffix(f.Name, ".cue"):
-				schema = t.CueContext().CompileBytes(f.Data)
+				schema = cuecontext.New().CompileBytes(f.Data)
 				if err := schema.Err(); err != nil {
-					t.WriteErrors(errors.Promote(err, "test"))
+					errors.Print(t, err, nil)
 					return
 				}
 

@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"io"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -220,4 +221,23 @@ func TagValue(a *txtar.Archive, key string) (value string, ok bool) {
 		}
 	}
 	return "", false
+}
+
+// UpdateInputs is for tests which generate the input files of the golden
+// archive at path, whose output sections are then filled in by the test
+// itself. It carries the archive's current output sections over to the
+// given inputs and hands the result to [WriteGoldenFile], so that
+// the archive is rewritten or reported as stale only when the inputs differ.
+// Callers must be gated on [UpdateOrDiffGoldenFiles].
+func UpdateInputs(t testing.TB, path string, inputs []byte) {
+	t.Helper()
+	archive := txtar.Parse(inputs)
+	if data, err := os.ReadFile(path); err == nil {
+		for _, f := range txtar.Parse(data).Files {
+			if strings.HasPrefix(f.Name, "out/") {
+				archive.Files = append(archive.Files, f)
+			}
+		}
+	}
+	WriteGoldenFile(t, path, txtar.Format(archive))
 }

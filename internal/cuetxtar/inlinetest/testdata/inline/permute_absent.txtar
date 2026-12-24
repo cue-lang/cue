@@ -18,7 +18,7 @@ absent: {
 	b?: {
 		x: 1 @test(permute, count=2)
 		y: 2 @test(permute)
-		@test(err)
+		@test(err, code=incomplete, path=absent, contains="field not found: %v%s", args=[b, ], pos=[])
 	}
 }
 -- out/status.txt --

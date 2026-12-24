@@ -133,18 +133,7 @@ func (r *InlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedT
 // buildPermuteAttr constructs the replacement text for a @test(permute, count=N)
 // directive, preserving any version suffix and non-count options.
 func buildPermuteAttr(pa parsedTestAttr, count int) string {
-	directive := pa.versioned("permute")
-	var extras []string
-	for _, f := range pa.raw.Fields[1:] {
-		if f.Key() == "count" {
-			continue // replaced below
-		}
-		extras = append(extras, f.Text())
-	}
-	if len(extras) > 0 {
-		return fmt.Sprintf("@test(%s, %s, count=%d)", directive, strings.Join(extras, ", "), count)
-	}
-	return fmt.Sprintf("@test(%s, count=%d)", directive, count)
+	return fmt.Sprintf("@test(%s%s, count=%d)", pa.versioned("permute"), pa.otherArgs(), count)
 }
 
 // runPermuteAssertion evaluates targetLit, the struct at structPath, with its

@@ -450,7 +450,7 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 			return
 		}
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, r.formatErrFillAttr(val, pa, path.String(), ""))
+			r.enqueueInlineFill(pa, r.formatErrFillAttr(val, pa, path.String()))
 		}
 		return
 	}
@@ -486,7 +486,7 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 		// Fill from the sub-path error when CUE_UPDATE=1.
 		if ea.isBareAt() && cuetest.UpdateOrDiffGoldenFiles() && pa.srcAttr != nil {
 			if checkIsErr(subVal) == nil {
-				r.enqueueInlineFill(pa, r.formatErrFillAttr(subVal, pa, "", ea.at))
+				r.enqueueInlineFill(pa, r.formatErrFillAttr(subVal, pa, subFullPath.String()))
 			}
 		}
 		r.runErrAssertion(t, subFullPath, subVal, subPA)
@@ -1022,9 +1022,9 @@ func (r *InlineRunner) errFillIndent(pa parsedTestAttr) string {
 // Used by CUE_UPDATE=1 to replace bare @test(err) placeholders.
 //
 // fieldPath is the CUE path string (dot-joined) of the field being annotated.
-// A non-empty atPath is written as at=, right after the directive.
+// The other arguments of pa, such as at= and hint=, are kept after the directive.
 // path= is suppressed when the error's own path equals fieldPath (error is at
-// the current field) or when atPath is a path-boundary suffix of the error's
+// the current field) or when at= is a path-boundary suffix of the error's
 // path (the at= flag already encodes that location).
 //
 // Single errors produce:
@@ -1036,12 +1036,9 @@ func (r *InlineRunner) errFillIndent(pa parsedTestAttr) string {
 //	@test(err,
 //		suberr=(contains="...", pos=[0:5]),
 //		suberr=(contains="...", pos=[]))
-func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath, atPath string) string {
+func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath string) string {
 	var b strings.Builder
-	b.WriteString("@test(" + pa.versioned("err"))
-	if atPath != "" {
-		b.WriteString(", at=" + atPath)
-	}
+	b.WriteString("@test(" + pa.versioned("err") + pa.otherArgs())
 	err := valErr(val)
 	if err == nil {
 		b.WriteString(")")
@@ -1060,7 +1057,7 @@ func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 	}
 	// writeErr appends the path, contains, args and pos of one error.
 	writeErr := func(b *strings.Builder, e cueerrors.Error) {
-		if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(atPath, epath) {
+		if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(pa.at, epath) {
 			if rel := relativePathTo(epath, fieldPath); rel != "" {
 				b.WriteString(", path=" + rel)
 			}

@@ -102,7 +102,7 @@ import "struct"
 
 case1: {
 	bad: 1 & 2
-} @test(err)
+} @test(err, code=eval, path=bad, contains="conflicting values %s and %s", args=[2, 1], pos=[1:7, 1:11])
 
 case2: {
 	bad: 1 & 2
@@ -132,12 +132,12 @@ incompleteArcsErr: {
 
 permanentArcs: {
 	bad: struct.MaxFields(1) & {c: 1, d: 1}
-} @test(err)
+} @test(err, code=eval, path=bad, contains="invalid value %s (does not satisfy %s)", args=[{c:1,d:1}, struct.MaxFields(1)], pos=[1:7, 1:24])
 
 rootArcs: {
 	struct.MinFields(3)
 	c: 1
-} @test(err)
+} @test(err, code=incomplete, contains="invalid value %s (does not satisfy %s)", args=[{c:1}, struct.MinFields(3)], pos=[1:2, 0:11, 1:19])
 
 rootArcsErr: {
 	struct.MinFields(3)
@@ -155,7 +155,7 @@ nonConcrete: {
 cycleRef: {
 	in: {a: b: a}
 	ref: in
-} @test(err)
+} @test(err, code=structural_cycle, path=in.a.b, contains="structural cycle", pos=[])
 
 cycleRefErr: {
 	in: {a: b: a}

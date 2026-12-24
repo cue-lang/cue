@@ -26,8 +26,10 @@ b: {
 	@test(err, at=y, code=incomplete)
 	@test(err, at=y, code=eval)
 }
-c: {x: 1 & 2} @test(err)
-d: {x: 1 & 2, _|_} @test(err)
+c: {x: 1 & 2} @test(err, code=eval, path=x, contains="conflicting values %s and %s", args=[2, 1], pos=[0:8, 0:12])
+d: {x: 1 & 2, _|_} @test(err, code=eval,
+	suberr=(path=x, contains="conflicting values %s and %s", args=[2, 1], pos=[0:8, 0:12]),
+	suberr=(contains="explicit error (_|_ literal) in source", pos=[0:15]))
 -- out/force/errors.txt --
 path b.y: @test(err): expected error code [incomplete], got "eval"
 -- out/status.txt --

@@ -1,0 +1,31 @@
+# Tests that filling a placeholder keeps the other arguments of its attribute,
+# and that an error is filled in full by a single CUE_UPDATE=1, also at an at= path.
+-- in/test.cue --
+empty: 1 & 2 @test()
+eq: 1 @test(eq, hint="a, b)")
+eqAt: {"x,y": 1} @test(eq, at="\"x,y\"", hint="h", incorrect)
+eqErr: 1 & 2 @test(eq, hint="h")
+eqErrAt: {a: 1 & 2, b: 1} @test(eq, at=a)
+eqErrBelow: {a: b: 1 & 2} @test(eq, at=a)
+eqIncompleteAt: {a: {b: int, c: b + 1}, d: 1} @test(eq, at=a.c)
+errAt: {a: 1 & 2} @test(err, at=a, hint="h", incorrect)
+errTodoAt: {a: 1 & 2} @test(err:todo, at=a, p=1)
+debugCheck: 1 @test(debugCheck, hint="h")
+debug: 1 @test(debug, "old", hint="h")
+permute: {a: 1, b: a, @test(permute, count=, hint="h", incorrect)}
+-- out/update/test.cue --
+empty: 1 & 2 @test(err, code=eval, contains="conflicting values %s and %s", args=[2, 1], pos=[0:8, 0:12])
+eq: 1 @test(eq, 1, hint="a, b)")
+eqAt: {"x,y": 1} @test(eq, 1, at="\"x,y\"", hint="h", incorrect)
+eqErr: 1 & 2 @test(err, hint="h", code=eval, contains="conflicting values %s and %s", args=[2, 1], pos=[0:8, 0:12])
+eqErrAt: {a: 1 & 2, b: 1} @test(err, at=a, code=eval, contains="conflicting values %s and %s", args=[2, 1], pos=[0:14, 0:18])
+eqErrBelow: {a: b: 1 & 2} @test(err, at=a, code=eval, path=b, contains="conflicting values %s and %s", args=[2, 1], pos=[0:20, 0:24])
+eqIncompleteAt: {a: {b: int, c: b + 1}, d: 1} @test(err, at=a.c, code=incomplete, contains="non-concrete value %v in operand to %s", args=[int, +], pos=[0:33, 0:25])
+errAt: {a: 1 & 2} @test(err, at=a, hint="h", incorrect, code=eval, contains="conflicting values %s and %s", args=[2, 1], pos=[0:12, 0:16])
+errTodoAt: {a: 1 & 2} @test(err, at=a, p=1, code=eval, contains="conflicting values %s and %s", args=[2, 1], pos=[0:16, 0:20])
+debugCheck: 1 @test(debugCheck, "(int){ 1 }", hint="h")
+debug: 1 @test(debug, "(int){ 1 }", hint="h")
+permute: {a: 1, b: a, @test(permute, hint="h", incorrect, count=2)}
+-- out/status.txt --
+update: output passes run
+force:  identical to update

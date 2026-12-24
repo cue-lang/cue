@@ -587,6 +587,22 @@ func (pa parsedTestAttr) versioned(directive string) string {
 	return directive + ":" + pa.version
 }
 
+// otherArgs returns the text of the arguments of pa, each after a comma, for an
+// attribute which is to be written in place of pa. It leaves out the directive,
+// the expected value, and count=, which a rewrite replaces.
+func (pa parsedTestAttr) otherArgs() string {
+	var b strings.Builder
+	for i := range pa.raw.Fields {
+		kv := &pa.raw.Fields[i]
+		text := strings.TrimSpace(kv.Text())
+		if i == 0 || kv == pa.arg || text == "" || kv.Key() == "count" {
+			continue
+		}
+		b.WriteString(", " + text)
+	}
+	return b.String()
+}
+
 // allowsSelector returns the raw selector argument of an allows directive,
 // its first positional argument after the directive itself, or "" if there
 // is none.

@@ -29,7 +29,7 @@ right: 1 & 2 @test(err, contains="conflicting values")
 wrong: 1 & 2 @test(err, contains="WRONG_SUBSTRING")
 
 rightEq: {b: 1, a: null & string} @test(eq, {b: 1, a: _|_ @test(err, contains="conflicting values")})
-wrongEq: {b: 1, a: null & string} @test(err)
+wrongEq: {b: 1, a: null & string} @test(err, code=eval, path=a, contains="conflicting values %s and %s (mismatched types %s and %s)", args=[null, string, null, string], pos=[0:20, 0:27])
 
 inAlias: {
 	let x = self

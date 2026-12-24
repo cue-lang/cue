@@ -69,20 +69,21 @@ func (w *eqWriter) makeSafeVal(v adt.Value) cue.Value {
 	return value.Make(w.opCtx, v)
 }
 
-// eqFillAttr builds an @test(eq, <value>[, at=<pa.at>]) attribute for fill/force-update.
-func (r *InlineRunner) eqFillAttr(v cue.Value, pa parsedTestAttr) string {
+// eqFillAttr builds the attribute which asserts v, the value at path, in place
+// of the @test(eq, ...) or @test() of pa.
+func (r *InlineRunner) eqFillAttr(path cue.Path, v cue.Value, pa parsedTestAttr) string {
 	if r.isError(v) {
 		if pa.version != "" {
 			// Keep the directive, as an err:v3 would not replace an
 			// unversioned eq.
 			return r.eqFillAttrStr("_|_", pa)
 		}
-		return "@test(err)"
+		return r.formatErrFillAttr(v, pa, path.String())
 	}
 	return r.eqFillAttrStr(r.formatValue(v, pa.srcFileName, pa.baseLine), pa)
 }
 
-// eqFillAttrStr builds @test(eq, <exprStr>[, at=<pa.at>]).
+// eqFillAttrStr builds @test(eq, <exprStr>), keeping the other arguments of pa.
 // For multi-line expressions, if the compact single-line form is < 20 chars it
 // is used directly; otherwise lines after the first are re-indented using the
 // leading whitespace of the source line containing the @test attribute (the
@@ -108,11 +109,7 @@ func (r *InlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
 			exprStr = strings.Join(lines, "\n")
 		}
 	}
-	name := pa.versioned("eq")
-	if pa.at != "" {
-		return fmt.Sprintf("@test(%s, %s, at=%s)", name, exprStr, pa.at)
-	}
-	return fmt.Sprintf("@test(%s, %s)", name, exprStr)
+	return fmt.Sprintf("@test(%s, %s%s)", pa.versioned("eq"), exprStr, pa.otherArgs())
 }
 
 // compactCUEExpr collapses a multi-line CUE expression produced by format.Node
@@ -652,7 +649,7 @@ func (r *InlineRunner) formatDebugAttr(name, actual string, pa parsedTestAttr) s
 	actual = strings.TrimRight(actual, "\n")
 	n := strings.Count(r.attrLineIndent(pa), "\t")
 	actual = literal.String.WithOptionalTabIndent(n + 1).Quote(actual)
-	return fmt.Sprintf("@test(%s, %s)", name, actual)
+	return fmt.Sprintf("@test(%s, %s%s)", name, actual, pa.otherArgs())
 }
 
 // attrLineIndent returns the leading tabs on the source line that

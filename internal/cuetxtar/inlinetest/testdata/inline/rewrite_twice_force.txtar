@@ -12,7 +12,7 @@ path x: a: @test(err, pos=...): got 2 position(s), want 1; extra positions are o
 x: {
 	a: 1 & 2
 	b: 1
-} @test(err)
+} @test(err, code=eval, path=a, contains="conflicting values %s and %s", args=[2, 1], pos=[1:5, 1:9])
 after: {a: 1, b: 2, c: 3, d: 4} @test(eq, {a: 1, b: 2, c: 3, d: 4})
 -- out/status.txt --
 update: identical to input

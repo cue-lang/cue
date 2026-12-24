@@ -667,7 +667,7 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	if pa.eqExpr == nil {
 		// Empty @test(eq) or @test(eq, at=N) — fill placeholder.
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, r.eqFillAttr(val, pa))
+			r.enqueueInlineFill(pa, r.eqFillAttr(path, val, pa))
 		}
 		return
 	}
@@ -687,7 +687,7 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	// Comparison failed — genuine mismatch.
 	if cuetest.ForceUpdateGoldenFiles() {
 		// CUE_UPDATE=force: overwrite the assertion with the actual value.
-		r.enqueueInlineFill(pa, r.eqFillAttr(val, pa))
+		r.enqueueInlineFill(pa, r.eqFillAttr(path, val, pa))
 		return
 	}
 	t.Errorf("path %s: %v", path, cmpErr)

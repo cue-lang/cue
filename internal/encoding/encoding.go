@@ -57,6 +57,7 @@ type Decoder struct {
 	rewriteFunc    rewriteFunc
 	interpretFunc  interpretFunc
 	autoInterpret  bool
+	anySyntax      bool // expr may be any CUE, from a registered encoding
 	interpretation build.Interpretation
 	expr           ast.Expr
 	file           *ast.File
@@ -133,6 +134,12 @@ func (i *Decoder) doInterpret() {
 		i.hasValue = false
 	}
 	if i.interpretFunc != nil {
+		if i.autoInterpret && i.expr != nil && !i.anySyntax {
+			i.interpretation = detectExpr(i.ctx, i.expr)
+			if i.interpretation == "" {
+				return
+			}
+		}
 		var v cue.Value
 		if i.hasValue {
 			v = i.value
@@ -512,6 +519,7 @@ func NewDecoder(ctx *cue.Context, f *build.File, cfg *Config) *Decoder {
 				i.err = err
 				break
 			}
+			i.anySyntax = true
 			i.next = dec.Decode
 			i.Next()
 			break

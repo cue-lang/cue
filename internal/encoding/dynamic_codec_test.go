@@ -19,11 +19,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-quicktest/qt"
+
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/format"
+	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/internal/encoding"
 	"cuelang.org/go/internal/filetypes"
 )
@@ -219,5 +222,52 @@ func TestDynamicDecoderMissingConstructor(t *testing.T) {
 	err = dec.Err()
 	if err == nil || !strings.Contains(err.Error(), `unsupported encoding "nocodec"`) {
 		t.Fatalf("Err() = %v; want unsupported-encoding error", err)
+	}
+}
+
+type exprDecoder struct{ expr ast.Expr }
+
+func (d *exprDecoder) Decode() (ast.Expr, error) {
+	if d.expr == nil {
+		return nil, io.EOF
+	}
+	x := d.expr
+	d.expr = nil
+	return x, nil
+}
+
+// TestDynamicSyntaxDecoderAuto verifies that [build.Auto] detects schemas in
+// registered encodings, which may use any CUE syntax.
+func TestDynamicSyntaxDecoderAuto(t *testing.T) {
+	resetRegistry(t)
+	err := filetypes.RegisterEncoding(filetypes.DynamicEncoding{
+		Name:       "synauto",
+		Extensions: []string{".synauto"},
+		Info:       filetypes.DynamicFileInfo{Interpretation: "auto"},
+		Codec: filetypes.Codec{
+			NewDecoder: func(f *build.File, r io.Reader) (filetypes.Decoder, error) {
+				x, err := parser.ParseExpr(f.Filename, r)
+				return &exprDecoder{x}, err
+			},
+		},
+	})
+	qt.Assert(t, qt.IsNil(err))
+
+	for _, in := range []string{
+		`{let S = "http://json-schema.org/draft-07/schema#", $schema: S}`,
+		`{{$schema: "http://json-schema.org/draft-07/schema#"}}`,
+		`{("$" + "schema"): "http://json-schema.org/draft-07/schema#"}`,
+	} {
+		t.Run("", func(t *testing.T) {
+			dec := encoding.NewDecoder(cuecontext.New(), &build.File{
+				Filename:       "in.synauto",
+				Encoding:       "synauto",
+				Interpretation: build.Auto,
+				Source:         in,
+			}, nil)
+			defer dec.Close()
+			qt.Assert(t, qt.IsNil(dec.Err()))
+			qt.Assert(t, qt.Equals(dec.Interpretation(), build.JSONSchema))
+		})
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
 )
 
@@ -32,6 +33,33 @@ func Detect(v cue.Value) (i build.Interpretation) {
 		return build.JSONSchema
 	}
 	return i
+}
+
+// detectExpr is like [Detect], but only evaluates the fields of x it may need.
+func detectExpr(ctx *cue.Context, x ast.Expr) build.Interpretation {
+	s, ok := x.(*ast.StructLit)
+	if !ok {
+		return ""
+	}
+	var used ast.StructLit
+	marked := false
+	for _, elt := range s.Elts {
+		f, ok := elt.(*ast.Field)
+		if !ok {
+			continue
+		}
+		switch name, _, _ := ast.LabelName(f.Label); name {
+		case "$schema", "openapi":
+			marked = true
+			used.Elts = append(used.Elts, f)
+		case "info":
+			used.Elts = append(used.Elts, f)
+		}
+	}
+	if !marked {
+		return ""
+	}
+	return Detect(ctx.BuildExpr(&used))
 }
 
 func isOpenAPI(v cue.Value) bool {

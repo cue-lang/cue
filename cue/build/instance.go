@@ -341,14 +341,21 @@ func (inst *Instance) AddFile(filename string, src interface{}) error {
 		inst.ReportError(err)
 		return err
 	}
-
-	return inst.AddSyntax(file)
+	if inst.ctxt != nil && inst.ctxt.parseFunc != nil {
+		return inst.AddSyntax(file)
+	}
+	// The parser has just resolved the file without errors.
+	return inst.addResolved(file)
 }
 
 // AddSyntax adds the given file to list of files for this instance. The package
 // name of the file must match the package name of the instance.
 func (inst *Instance) AddSyntax(file *ast.File) errors.Error {
 	inst.Err = errors.Append(inst.Err, inst.ctxt.resolve(file))
+	return inst.addResolved(file)
+}
+
+func (inst *Instance) addResolved(file *ast.File) errors.Error {
 	pkg := file.PackageName()
 	if pkg != "" && pkg != "_" && !inst.User && !inst.setPkg(pkg) && pkg != inst.PkgName {
 		err := errors.Newf(file.Pos(),

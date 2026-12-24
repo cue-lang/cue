@@ -42,11 +42,6 @@ maxFields: {
 	fail1: {a: 1, b: 2}
 }
 
--- diff/todo/p2 --
-Missing error positions.
--- diff/explanation --
-minFields1.fail1: the new evaluator fails as expected. It is more precise than
-the old evaluator.
 -- out/structs --
 Errors:
 minFields1.fail1: invalid value {} (does not satisfy struct.MinFields(1)): len(fields) < MinFields(1) (0 < 1):

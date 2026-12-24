@@ -37,8 +37,6 @@ additional: {
 [additional]
 [additional env]
 [additional confs]
--- diff/value/explanation --
-Benign change in error message.
 -- out/value --
 == Simplified
 {

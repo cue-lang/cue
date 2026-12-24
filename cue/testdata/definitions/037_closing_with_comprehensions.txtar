@@ -50,5 +50,3 @@ Conjuncts:    43
 Disjuncts:    0
 
 NumCloseIDs: 16
--- out/diff-v2-v3.txt --
-Error positions: v3 reports fewer positions than v2 for the "field not allowed" errors (v2 includes definition site positions, v3 only reports the immediate error site).

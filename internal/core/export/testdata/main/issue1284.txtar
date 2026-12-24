@@ -56,8 +56,6 @@ a4: l: [...] & ["a", ...] & ["a", "b", ...] & {@decl(1), _, #foo: 1}
 [a4 l #foo]
 [a4 l 0]
 [a4 l 1]
--- diff/value/todo/p2 --
-Slightly changed error messages.
 -- out/value --
 == Simplified
 _|_ // a2.l: conflicting values [...] and {} (mismatched types list and struct)

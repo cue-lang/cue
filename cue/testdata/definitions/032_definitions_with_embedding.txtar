@@ -38,6 +38,3 @@ Conjuncts:    36
 Disjuncts:    0
 
 NumCloseIDs: 11
--- out/diff-v2-v3.txt --
-Reordering / missing positions.
-Verdict: worsening -- v3 reports fewer error positions; field reordering.

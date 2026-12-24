@@ -20,9 +20,6 @@ Conjuncts:    9
 Disjuncts:    0
 
 NumCloseIDs: 1
--- out/diff-v2-v3.txt --
-Missing positions: v3 reports fewer positions than v2 for the "field not allowed" error.
- a.v.b: field not allowed:
--    ./in.cue:2:12
--    ./in.cue:4:4
-     ./in.cue:5:6
+-- out/todo.txt --
+a.v.b: the error should also have the positions in.cue:2:12 and in.cue:4:4, of
+the struct which disallows the field and of the reference to it.

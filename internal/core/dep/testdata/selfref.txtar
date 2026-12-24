@@ -1,7 +1,9 @@
 #Issue: 1405
 
 # TODO:
-# One X.enabled should be a.#combined.enabled
+# The dynamic case should perhaps report X.enabled as a.instance.enabled. A
+# reference to a field of the same struct is reported from the value of another
+# field, but not from the guard of a comprehension.
 
 -- in.cue --
 a: {
@@ -48,7 +50,3 @@ line  reference                                     path of resulting vertex
 // COUNT: 8
 -- out/dependencies/stats/dynamic --
 // COUNT: 16
--- diff/dependencies-v3/todo/p1 --
-bring in line with evalv2.
-Also, this drops some entries from the dynamic case that seem perhaps too
-aggressive.

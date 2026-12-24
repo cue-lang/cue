@@ -28,8 +28,7 @@ Retain: 0
 Unifications: 11
 Conjuncts:    12
 Disjuncts:    0
--- out/diff-v2-v3.txt --
-v2 produces two replacement characters for bytes2s ("a\uFFFD\uFFFDa"); v3
-produces one ("a\uFFFDa"). Reason: V2 implements Go conversions standard, which
-deviates from the Unicode standard. V3 implements the Unicode standard in this
-regard.
+-- out/todo.txt --
+bytes2s should have two replacement characters, as the spec replaces each
+maximal subpart of an ill-formed sequence, and neither byte can start one.
+strings.ToValidUTF8 replaces the whole run with a single one.

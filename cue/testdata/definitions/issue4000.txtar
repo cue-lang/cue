@@ -79,6 +79,3 @@ Conjuncts:    77
 Disjuncts:    12
 
 NumCloseIDs: 17
--- out/diff-v2-v3.txt --
-Structure sharing: v3 uses ~(#VMRuleList.0) etc. for items list elements.
-Default disjunction: kind field uses *"default" | string — needs @test(final) for precise testing.

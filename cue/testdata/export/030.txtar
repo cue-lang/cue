@@ -29,8 +29,6 @@ Conjuncts:    25
 Disjuncts:    10
 
 NumCloseIDs: 3
--- diff/todo/p2 --
-Structural cycle eliminated too soon?
 -- out/eval --
 (struct){
   #Foo: (#struct){

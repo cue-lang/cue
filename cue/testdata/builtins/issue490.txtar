@@ -44,7 +44,3 @@ NumCloseIDs: 3
 -- out/errors.txt --
 [eval] B.c: field not allowed:
     ./test.cue:7:2
--- out/diff-v2-v3.txt --
-positions
-Reordering
-Verdict: worsening -- v3 reports different error positions; field reordering.

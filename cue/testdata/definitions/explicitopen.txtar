@@ -942,8 +942,6 @@ directAfterEmbeddedDisjunction.embeddedReverse.k: conflicting values "b" and "a"
     ./old.cue:110:19
     ./old.cue:110:23
     ./old.cue:110:32
--- out/diff-v2-v3.txt --
-Structure sharing: NewOpen2: ~(#A), combinenew.f4.ok ~(NewClosed1), combinenew.f18.ok ~(NewClosed1).
 -- out/eval/stats --
 Leaks:  2
 Freed:  1154

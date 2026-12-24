@@ -377,8 +377,6 @@ within them, so the conjunction is not wrapped in a struct of its own.
 [y]
 [Y]
 [filepath]
--- diff/value/explanation --
-Improved error messages.
 -- out/value --
 == Simplified
 {

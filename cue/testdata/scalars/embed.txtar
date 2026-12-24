@@ -238,6 +238,3 @@ Disjuncts:    8
 Notifications: 2
 
 NumCloseIDs: 66
--- out/diff-v2-v3.txt --
-v3 uses structure sharing for intEmbed.a2.w: ~(intEmbed.a2.v) and stringEmbed.s2[0]: ~(stringEmbed.s1).
-v2 expands these fields independently.

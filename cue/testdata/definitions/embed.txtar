@@ -105,6 +105,3 @@ ConjunctInfos:       85
 MaxConjunctInfos:    7
 MaxReqSets:          12
 MaxRedirect:         2
--- out/diff-v2-v3.txt --
-Reordering.
-Missing error positions: v3 reports fewer positions than v2.

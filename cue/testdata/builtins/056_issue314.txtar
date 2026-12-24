@@ -57,6 +57,3 @@ NumCloseIDs: 3
     ./in.cue:29:7
     ./in.cue:28:7
     ./in.cue:29:26
--- out/diff-v2-v3.txt --
-positions: v3 reports different position for some errors
-Verdict: worsening -- v3 reports different error positions.

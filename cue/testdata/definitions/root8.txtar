@@ -34,5 +34,3 @@ Disjuncts:    2
 Notifications: 1
 
 NumCloseIDs: 3
--- out/diff-v2-v3.txt --
-Disjunctions with defaults: needs @test(final) for default field selection

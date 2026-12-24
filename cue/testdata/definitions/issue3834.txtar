@@ -167,6 +167,3 @@ Disjuncts:    48
 Notifications: 6
 
 NumCloseIDs: 69
--- out/diff-v2-v3.txt --
-Disjunction handling: _a: _ | close({y!: z?: _}) uses disjunction; needs @test(final) for precise testing.
-Verdict: cosmetic -- Disjunction with @test(final) annotation artifact. No semantic change.

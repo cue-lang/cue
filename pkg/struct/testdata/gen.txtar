@@ -8,9 +8,6 @@ t2: struct.MinFields(0) & {a: 1}
 t3: struct.MinFields(2) & {a: 1}
 t4: struct.MaxFields(0) & {a: 1}
 t5: struct.MaxFields(2) & {a: 1}
--- diff/explanation --
-Benign differences in error message due to different order of
-evaluation.
 -- out/structs --
 Errors:
 t1: conflicting values "" and struct.MinFields(0) (mismatched types string and struct):

@@ -62,9 +62,3 @@ Disjuncts:    0
 Notifications: 2
 
 NumCloseIDs: 14
--- out/diff-v2-v3.txt --
-Structural cycle reported in different location between v2 and v3.
-v2: _schema_1: structural cycle (with position ./in.cue:32:8)
-v3: schema.next: structural cycle
-Seems fine, as ultimately we need to print the paths of the cycle anyway.
-v3 also reports a position.

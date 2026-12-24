@@ -16,9 +16,6 @@ F2: {
 	L
 }
 D: {}
--- diff/doc/explanation --
-An incomplete dynamic field does not manifest itself as an invalid field
-in the new evaluator. This is probably for the better.
 -- out/doc --
 []
 [F1]
@@ -27,8 +24,6 @@ in the new evaluator. This is probably for the better.
 [F2]
 [D]
 [L]
--- diff/value/todo/p2 --
-Seemingly benign change in error message.
 -- out/value --
 == Simplified
 {

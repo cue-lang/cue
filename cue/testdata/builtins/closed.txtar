@@ -550,7 +550,3 @@ scalar.denied.b: field not allowed:
     ./in.cue:311:23
 [eval] issue4589.closeDef.definition.a.z: field not allowed:
     ./in.cue:317:24
--- out/diff-v2-v3.txt --
-Reordering
-Let differs.
-Verdict: cosmetic -- Field reordering; let binding differences. No semantic change.

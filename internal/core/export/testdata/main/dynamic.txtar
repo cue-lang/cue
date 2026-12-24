@@ -65,9 +65,6 @@ nested: {
 		viaLet:     L
 	}
 }
--- diff/out/todo/p3 --
-One missing entry is the result of the new evaluator not generating a
-bogus field for a failed dynamic field.
 -- out/doc --
 []
 [x]
@@ -97,8 +94,6 @@ clause is first used, and thus exported, within the nested struct.
 ["s-q1" r1]
 ["s-r"]
 ["s-q"]
--- diff/value/todo/p0 --
-Ignored errors?
 -- out/value --
 == Simplified
 {

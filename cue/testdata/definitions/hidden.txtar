@@ -53,6 +53,3 @@ Conjuncts:    51
 Disjuncts:    0
 
 NumCloseIDs: 4
--- out/diff-v2-v3.txt --
-g: v2 evaluator expands g to {f: 4}; v3 uses structure sharing (~(f._val(:foo))).
-Verdict: improvement -- v3 uses structure sharing for g; more efficient.

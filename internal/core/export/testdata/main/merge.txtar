@@ -36,8 +36,6 @@
 	#def: 3
 	#bar: int
 }
--- diff/doc/explanation --
-Reordering.
 -- out/doc --
 []
 [#A]

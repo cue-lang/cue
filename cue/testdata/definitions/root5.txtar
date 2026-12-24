@@ -51,6 +51,3 @@ Disjuncts:    0
 Notifications: 4
 
 NumCloseIDs: 7
--- out/diff-v2-v3.txt --
-Reordering
-Verdict: cosmetic -- Field reordering only. No semantic change.

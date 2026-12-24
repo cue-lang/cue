@@ -100,9 +100,6 @@ hidden: ok2: {
     ./in.cue:39:14
 [eval] hidden.err1.a._foo.b: field not allowed:
     ./in.cue:57:14
--- out/diff-v2-v3.txt --
-Reordering.
-Missing error positions: v3 reports fewer positions than v2.
 -- out/eval/stats --
 Leaks:  1
 Freed:  71

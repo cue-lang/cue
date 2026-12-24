@@ -30,6 +30,3 @@ Disjuncts:    14
 Notifications: 2
 
 NumCloseIDs: 5
--- out/diff-v2-v3.txt --
-Disjunctions with defaults: needs @test(final) for default field selection
-v3: sub2 is (#struct); v2: sub2 is (struct)

@@ -180,8 +180,6 @@ dynamicSimple: {
 [dynamicSimple]
 [dynamicSimple a]
 [dynamicSimple b]
--- diff/value/todo/p3 --
-Reordering of attributes.
 -- out/value --
 == Simplified
 {

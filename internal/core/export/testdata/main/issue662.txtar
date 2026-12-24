@@ -10,8 +10,6 @@
 -- out/definition --
 #LineConfig: lineColor?: string
 #GraphFieldConfig: #LineConfig & {drawStyle?: int}
--- diff/doc/explanation --
-reordering
 -- out/doc --
 []
 [#LineConfig]

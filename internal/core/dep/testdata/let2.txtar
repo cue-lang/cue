@@ -47,5 +47,3 @@ line  reference    path of resulting vertex
 // COUNT: 12
 -- out/dependencies/stats/dynamic --
 // COUNT: 24
--- diff/dependencies-v3/todo/p2 --
-bring in line with evalv2

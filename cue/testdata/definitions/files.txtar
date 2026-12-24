@@ -50,6 +50,3 @@ Disjuncts:    4
 Notifications: 1
 
 NumCloseIDs: 13
--- out/diff-v2-v3.txt --
-Reordering.
-Disjunctions with defaults: needs @test(final) for console field.

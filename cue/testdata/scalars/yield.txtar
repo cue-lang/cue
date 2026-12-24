@@ -43,5 +43,3 @@ Conjuncts:    16
 Disjuncts:    0
 
 NumCloseIDs: 12
--- out/diff-v2-v3.txt --
-v2 does not report in.cue:7:19 in the error; v3 does.

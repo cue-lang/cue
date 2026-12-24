@@ -47,13 +47,3 @@ Disjuncts:    4
 Notifications: 1
 
 NumCloseIDs: 5
--- out/diff-v2-v3.txt --
-missing error positions: v3 reports fewer positions than v2.
-listOfCloseds.0.b: field not allowed:
--    ./in.cue:2:18
--    ./in.cue:2:21
--    ./in.cue:5:10
--    ./in.cue:13:1
--    ./in.cue:14:18
--    ./in.cue:15:3
-     ./in.cue:16:4

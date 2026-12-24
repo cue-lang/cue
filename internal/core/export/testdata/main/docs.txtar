@@ -74,9 +74,6 @@ sub: {
 -- b.cue --
 // foobar also defines bar.
 package foobar
--- out.txt --
--- diff/out/explanation --
-Reordering.
 -- out/doc --
 []
 - foobar also defines bar.
@@ -203,8 +200,6 @@ sub: {
 #X: {
 	[string]: int // end
 }
--- diff/value/explanation --
-Reordering.
 -- out/value --
 == Simplified
 {

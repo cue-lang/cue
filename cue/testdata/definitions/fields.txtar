@@ -427,7 +427,3 @@ NumCloseIDs: 121
     ./in.cue:285:10
 [eval] validator.keepClosed.x.c: field not allowed:
     ./validators.cue:36:5
--- out/diff-v2-v3.txt --
-Error positions: v3 reports fewer positions than v2.
-Field reordering differences between v2 and v3.
-Verdict: worsening -- v3 reports fewer error positions than v2; field reordering.

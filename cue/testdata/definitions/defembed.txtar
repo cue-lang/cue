@@ -129,6 +129,3 @@ Disjuncts:    8
 Notifications: 10
 
 NumCloseIDs: 33
--- out/diff-v2-v3.txt --
-Positions: v3 reports fewer positions than v2 for the "field not allowed" error.
-Reordering.

@@ -193,9 +193,6 @@ was known to compile and is known to be correct.
 [issue2374 a r]
 [issue2374 a z]
 [issue2374 a b]
--- diff/value/explanation --
-Improved error message.
-Reorderings?
 -- out/value --
 == Simplified
 {

@@ -101,9 +101,6 @@ issue3416: sumSecond: {
 
 // The default "yes" is selected, so the list contains "yes": expect true.
 issue3950: list.Contains(["no", "no"|*"yes"], "yes")
--- diff/explanation --
-issue3541: evalv3 correctly spots an invalid operand error which evalv2 drops on the floor.
-issue2594: evalv3 fixes an ordering issue present in evalv2.
 -- out/list --
 Errors:
 issue3541: error in call to list.Sum: invalid operands 2 and {num:6} to '+' (type int and struct):

@@ -54,5 +54,3 @@ Conjuncts:    36
 Disjuncts:    4
 
 NumCloseIDs: 2
--- out/diff-v2-v3.txt --
-Disjunctions with defaults: needs @test(final) for x.a.b.c field.

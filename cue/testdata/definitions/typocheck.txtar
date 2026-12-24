@@ -1211,7 +1211,3 @@ disjunction.withErr.t1.out.b1.b2: conflicting values {b3:params.mayExistLater} a
 disjunction.withErr.t1.out.b1.b2.b3: undefined field: mayExistLater:
     ./validators.cue:65:22
     ./validators.cue:63:2
--- out/diff-v2-v3.txt --
-Errors differ between v2 and v3 evaluators (v3 reports fewer positions).
-Structure sharing differences between v2 and v3.
-Verdict: mix -- improvement: v3 uses structure sharing. worsening: v3 reports fewer error positions.

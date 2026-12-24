@@ -397,7 +397,6 @@ language: version: "v0.9.0"
     module.cue:3:1`,
 }, {
 	// The fields which mark a schema are not special in module files.
-	// TODO: they cause the file to be converted from a schema.
 	testName: "SchemaFieldsNotAllowed",
 	parse:    Parse,
 	data: `
@@ -405,7 +404,8 @@ $schema: "http://json-schema.org/draft-07/schema#"
 module: "foo.com/bar@v0"
 language: version: "v0.8.0-alpha.0"
 `,
-	wantError: `invalid module file value: incomplete value _`,
+	wantError: `\$schema: field not allowed:
+    module.cue:2:1`,
 }, {
 	testName: "CustomData",
 	parse:    Parse,
@@ -465,7 +465,6 @@ module: ""
 		"test.example": "v0",
 	},
 }, {
-	// TODO: the fields should not be lost.
 	testName: "FixLegacyWithSchemaFields",
 	parse:    FixLegacy,
 	data: `
@@ -474,11 +473,17 @@ type: "object"
 module: "foo.com/bar"
 `,
 	want: &File{
-		Module:   "test.example",
+		Module:   "foo.com/bar",
 		Language: &Language{Version: "v0.9.0"},
+		Custom: map[string]map[string]any{
+			"legacy": {
+				"$schema": "http://json-schema.org/draft-07/schema#",
+				"type":    "object",
+			},
+		},
 	},
 	wantDefaults: map[string]string{
-		"test.example": "v0",
+		"foo.com/bar": "v0",
 	},
 }, {
 	testName: "FixLegacyWithCustomFields",

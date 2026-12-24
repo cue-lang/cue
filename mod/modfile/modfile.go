@@ -481,11 +481,10 @@ var ErrNoLanguageVersion = fmt.Errorf("no language version declared in module.cu
 
 func parseDataOnlyCUE(ctx *cue.Context, cueData []byte, filename string) (*ast.File, error) {
 	dec := encoding.NewDecoder(ctx, &build.File{
-		Filename:       filename,
-		Encoding:       build.CUE,
-		Interpretation: build.Auto,
-		Form:           build.Data,
-		Source:         cueData,
+		Filename: filename,
+		Encoding: build.CUE,
+		Form:     build.Data,
+		Source:   cueData,
 	}, &encoding.Config{
 		Mode:      filetypes.Export,
 		AllErrors: true,

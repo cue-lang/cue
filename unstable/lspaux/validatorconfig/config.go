@@ -70,11 +70,10 @@ func Parse(path string) (file *File, err error) {
 
 func parseDataOnlyCUE(ctx *cue.Context, cueData []byte, filename string) (*ast.File, error) {
 	dec := encoding.NewDecoder(ctx, &build.File{
-		Filename:       filename,
-		Encoding:       build.CUE,
-		Interpretation: build.Auto,
-		Form:           build.Data,
-		Source:         cueData,
+		Filename: filename,
+		Encoding: build.CUE,
+		Form:     build.Data,
+		Source:   cueData,
 	}, &encoding.Config{
 		Mode:      filetypes.Export,
 		AllErrors: true,

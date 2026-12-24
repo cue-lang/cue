@@ -22,16 +22,16 @@ cmp stdout expect-schema
 stderr 'a: conflicting values 2 and 1'
 ! exec cue import -o - data: conflict.json
 stderr 'a: conflicting values 2 and 1'
-exec cue import -o - json: conflict.json
-stdout 'a: 1\na: 2'
-exec cue import -o - schema.cue json+pb: conflict.json
-stdout 'a: 1\na: 2'
-exec cue import --list -o - json: conflict.json
-stdout 'a: 1, a: 2'
-exec cue import --files -o - json: conflict.json
-stdout 'a: 1\na: 2'
-exec cue import -o - conflict.jsonl
-stdout 'a: 1\na: 2'
+! exec cue import -o - json: conflict.json
+stderr 'a: conflicting values 2 and 1'
+! exec cue import -o - schema.cue json+pb: conflict.json
+stderr 'a: conflicting values 2 and 1'
+! exec cue import --list -o - json: conflict.json
+stderr 'a: conflicting values 2 and 1'
+! exec cue import --files -o - json: conflict.json
+stderr 'a: conflicting values 2 and 1'
+! exec cue import -o - conflict.jsonl
+stderr 'a: conflicting values 2 and 1'
 
 # The schema modes only select files as well, so that they can be used where
 # there are other files too. A qualifier reads a schema without marker fields.

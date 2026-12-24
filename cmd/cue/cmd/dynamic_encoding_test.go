@@ -22,9 +22,13 @@ import (
 	"testing"
 
 	"cuelang.org/go/cmd/cue/cmd"
+	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
+	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/encoding/json"
+	"cuelang.org/go/internal"
+	"cuelang.org/go/internal/encoding"
 	"cuelang.org/go/internal/filetypes"
 	"github.com/go-quicktest/qt"
 )
@@ -111,4 +115,90 @@ foo_bar: int @protobuf(1,int64)
 	// The registered encoding must behave identically.
 	got = run(t, "export", "sch.cue", "data.zzpb")
 	qt.Assert(t, qt.Equals(got, want))
+}
+
+// exprDecoder is a syntax-plane decoder whose payload is a CUE file.
+type exprDecoder struct {
+	filename string
+	r        io.Reader
+	done     bool
+}
+
+func newExprDecoder(f *build.File, r io.Reader) (filetypes.Decoder, error) {
+	return &exprDecoder{filename: f.Filename, r: r}, nil
+}
+
+func (d *exprDecoder) Decode() (ast.Expr, error) {
+	if d.done {
+		return nil, io.EOF
+	}
+	d.done = true
+	f, err := parser.ParseFile(d.filename, d.r)
+	if err != nil {
+		return nil, err
+	}
+	return internal.ToExpr(f), nil
+}
+
+// valueDecoder is a value-plane decoder whose payload is a CUE file.
+type valueDecoder struct {
+	ctx  *cue.Context
+	file *build.File
+	r    io.Reader
+	done bool
+}
+
+func newValueDecoder(ctx *cue.Context, f *build.File, r io.Reader) (encoding.ValueDecoder, error) {
+	return &valueDecoder{ctx: ctx, file: f, r: r}, nil
+}
+
+func (d *valueDecoder) Decode() (cue.Value, error) {
+	if d.done {
+		return cue.Value{}, io.EOF
+	}
+	d.done = true
+	b, err := io.ReadAll(d.r)
+	if err != nil {
+		return cue.Value{}, err
+	}
+	return d.ctx.CompileBytes(b, cue.Filename(d.file.Filename)), nil
+}
+
+// TestDynamicEncodingImport verifies that cue import does not check registered
+// encodings, which can refer to their package or carry errors.
+func TestDynamicEncodingImport(t *testing.T) {
+	filetypes.ResetDynamicRegistryForTesting()
+	t.Cleanup(filetypes.ResetDynamicRegistryForTesting)
+
+	for _, e := range []filetypes.DynamicEncoding{{
+		Name:       "zzexpr",
+		Extensions: []string{".zzexpr"},
+		Info:       filetypes.DynamicFileInfo{Form: "schema"},
+		Codec:      filetypes.Codec{NewDecoder: newExprDecoder},
+	}, {
+		Name:       "zzvalue",
+		Extensions: []string{".zzvalue"},
+		Info:       filetypes.DynamicFileInfo{Form: "schema"},
+		Codec:      filetypes.Codec{Value: &encoding.ValueCodec{NewValueDecoder: newValueDecoder}},
+	}} {
+		qt.Assert(t, qt.IsNil(filetypes.RegisterEncoding(e)))
+	}
+
+	t.Chdir(t.TempDir())
+	for _, test := range []struct{ file, content, want string }{
+		{"ref.zzexpr", "a: #Foo", "a: #Foo\n"},
+		{"conflict.zzvalue", "a: 1\na: 2", "a: _|_ // conflicting values 2 and 1\n"},
+	} {
+		t.Run(test.file, func(t *testing.T) {
+			err := os.WriteFile(test.file, []byte(test.content), 0o666)
+			qt.Assert(t, qt.IsNil(err))
+			c, err := cmd.New([]string{"import", "-o", "-", "./" + test.file})
+			qt.Assert(t, qt.IsNil(err))
+			var stdout bytes.Buffer
+			c.SetOut(&stdout)
+			c.SetErr(io.Discard)
+			qt.Assert(t, qt.IsNil(c.Run(t.Context())))
+			qt.Assert(t, qt.Equals(stdout.String(), test.want))
+		})
+	}
 }

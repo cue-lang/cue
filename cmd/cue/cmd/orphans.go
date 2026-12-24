@@ -31,6 +31,7 @@ import (
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/astinternal"
 	"cuelang.org/go/internal/encoding"
+	"cuelang.org/go/internal/filetypes"
 )
 
 // This file contains logic for placing orphan files within a CUE namespace.
@@ -80,6 +81,22 @@ func (b *buildPlan) parsePlacementFlags() error {
 	return nil
 }
 
+// checkImported returns any error in the current document of d, which decodes f,
+// as importing prints its syntax without evaluating it.
+func checkImported(ctx *cue.Context, f *build.File, d *encoding.Decoder) error {
+	if _, ok := filetypes.LookupCodec(string(f.Encoding)); ok {
+		return nil // may refer to its package
+	}
+	if d.SourceExpr() == nil {
+		return nil // generated from Protobuf
+	}
+	switch d.Interpretation() {
+	case build.JSONSchema, build.OpenAPI:
+		return nil // already evaluated
+	}
+	return ctx.BuildExpr(d.SourceExpr()).Err()
+}
+
 func (b *buildPlan) placeOrphans(i *build.Instance, a []*decoderInfo) error {
 	// With no orphan files to place, --package just renames the output package,
 	// which the encoder handles; skip the clash check below, which is only
@@ -116,6 +133,12 @@ func (b *buildPlan) placeOrphans(i *build.Instance, a []*decoderInfo) error {
 		for ; !d.Done(); d.Next() {
 			var f *ast.File
 			if b.importing {
+				// Placing at a path already evaluates.
+				if len(b.path) == 0 {
+					if err := checkImported(b.cmd.ctx, di.file, d); err != nil {
+						return err
+					}
+				}
 				f = d.File() // imported files get printed, not only evaluated
 			} else {
 				f = d.EvalFile()

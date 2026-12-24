@@ -484,9 +484,16 @@ func parse(modfile []byte, filename string, defaultLangVersion string) (*File, e
 		// The declared version is earlier than every schema.
 		return nil, fmt.Errorf("cannot find schema suitable for reading module file with language version %q", base.Language.Version)
 	}
-	v = v.Unify(schemas[i].value())
-	if err := v.Validate(); err != nil {
-		return nil, newCUEError(err)
+	// As v is concrete data and the schemas have no defaults, unifying with the
+	// schema adds nothing to v, so it suffices to check that v is an instance
+	// of it, which is much cheaper. If not, or if subsumption cannot tell,
+	// unify to obtain the errors.
+	schema := schemas[i].value()
+	if schema.Subsume(v, cue.Final()) != nil {
+		v = v.Unify(schema)
+		if err := v.Validate(); err != nil {
+			return nil, newCUEError(err)
+		}
 	}
 	var mf File
 	if err := v.Decode(&mf); err != nil {

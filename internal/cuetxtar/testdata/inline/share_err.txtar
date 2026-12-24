@@ -1,25 +1,29 @@
 # Tests shareID failure cases: independently-defined fields, list literals,
 # and 4 siblings under a 3-deep path.
+#no-coverage
 -- in/test.cue --
-// TODO(inline): this test is not idempotent. Fix later.
-//
 // Two independently-defined abstract fields do not share a vertex.
-// x: int @test(shareID=S)
-// y: int @test(shareID=S)
+x: int @test(shareID=S)
+y: int @test(shareID=S)
 
-// // List literal [{x:1}] is not shared with a, unlike l: [a] which would be.
-// litA: {x: 1}
-// litL: [{x: 1}] @test(shareID=EL, at=0)
-// litM: litA     @test(shareID=EL)
+// List literal [{x:1}] is not shared with a, unlike l: [a] which would be.
+litA: {x: 1}
+litL: [{x: 1}] @test(shareID=EL, at=0)
+litM: litA     @test(shareID=EL)
 
-// // a and b must each keep their own path, not that of the last sibling d,
-// // so that the check reports them as independent.
-// p: q: r: {
-// 	a: {x: 1} @test(shareID=AB)
-// 	b: {x: 1} @test(shareID=AB)
-// 	c: {x: 2}
-// 	d: {x: 3}
-// }
+// a and b must each keep their own path, not that of the last sibling d,
+// so that the check reports them as independent.
+p: q: r: {
+	a: {x: 1} @test(shareID=AB)
+	b: {x: 1} @test(shareID=AB)
+	c: {x: 2}
+	d: {x: 3}
+}
+-- out/run/errors.txt --
+@test(shareID=AB): p.q.r.a and p.q.r.b are not shared (different vertices)
+@test(shareID=AB): p.q.r.a and p.q.r.b are not shared (different vertices)
+@test(shareID=EL): litL[0] and litM are not shared (different vertices)
+@test(shareID=S): x and y are not shared (different vertices)
 -- out/status.txt --
 update: identical to input
 force:  identical to update

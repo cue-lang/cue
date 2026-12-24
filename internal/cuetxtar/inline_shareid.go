@@ -20,6 +20,7 @@ package cuetxtar
 // regressions in structure sharing.
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -154,8 +155,8 @@ func (r *inlineRunner) collectShareIDsForRoot(records []attrRecord, rootPath cue
 // vertex rather than copying it.
 func (r *inlineRunner) runShareIDChecks(t testing.TB, fileVal cue.Value, shareGroups map[string][]cue.Path) {
 	t.Helper()
-	for id, paths := range shareGroups {
-		r.checkShareIDGroup(t, fileVal, id, paths)
+	for _, id := range slices.Sorted(maps.Keys(shareGroups)) {
+		r.checkShareIDGroup(t, fileVal, id, shareGroups[id])
 	}
 }
 

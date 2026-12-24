@@ -1,5 +1,5 @@
-# Tests that @test(permute) rejects groups of more than five fields,
-# and that a larger struct can permute some of its fields.
+# Tests that @test(permute) rejects groups of less than two or more than five
+# fields, and that a larger struct can permute some of its fields.
 -- in/test.cue --
 tooMany: {
 	@test(permute)
@@ -10,6 +10,17 @@ tooMany: {
 	e: 5
 	f: 6
 	@test(eq, {a: 1, b: 2, c: 3, d: 4, e: 5, f: 6})
+}
+tooFew: {
+	a: 1 @test(permute, count=2)
+	b: 2
+	@test(eq, {a: 1, b: 2})
+}
+embedded: {
+	@test(permute)
+	int
+	>1
+	@test(eq, int & >1)
 }
 marked: {
 	a: b @test(permute, count=2)
@@ -22,6 +33,8 @@ marked: {
 }
 -- out/run/errors.txt --
 path tooMany: @test(permute): cannot permute 6 fields, the limit is 5; mark only the fields whose order matters with @test(permute)
+path tooFew: @test(permute): need at least two fields to permute, got 1
+path embedded: @test(permute): need at least two fields to permute, got 0
 -- out/status.txt --
 update: identical to input
 force:  identical to update

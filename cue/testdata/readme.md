@@ -374,8 +374,9 @@ dependence which only shows once a field outside the struct is evaluated first.
 Nor does the struct get an error from an enclosing closed struct which does not
 allow it, so do not permute a struct whose `@test(err)` expects that error.
 
-A group may have at most five fields, which is 120 orderings. In a larger
-struct, mark only the fields whose order matters.
+A group must have two to five fields, as five is already 120 orderings. In a
+larger struct, mark only the fields whose order matters. Embeddings and
+comprehensions are not permuted.
 
 Two placement forms:
 

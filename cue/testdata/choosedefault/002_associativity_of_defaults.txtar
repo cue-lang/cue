@@ -57,7 +57,6 @@ t2: {
 // issue3908: Tests that nested defaults (e.g. null default overridden by a
 // string default) are handled correctly in evalv3. https://cuelang.org/issue/3908
 issue3908: reduced: {
-	@test(permute)
 	string | *null
 	string | *"str"
 	@test(eq, *"str" | string)

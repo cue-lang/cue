@@ -15,8 +15,6 @@ freezing: t1: ok: {
 // This test would fail in the old evaluator, depending on ordering.
 comprehension: t1: _
 comprehension: t1: ok:{
-	@test(permute, count=)
-
 	x: y: {}
 	// order of comprehensions matter in old evaluator.
 	for _ in x {
@@ -140,17 +138,17 @@ issue2615: {
 }
 -- out/errors.txt --
 [eval] comprehension.t2.err.a: adding field xq not allowed as field set was already iterated over by comprehension:
-    ./comprehension.cue:23:13
-    ./comprehension.cue:22:3
+    ./comprehension.cue:21:13
+    ./comprehension.cue:20:3
 [eval] comprehension.t3.err.a: adding field xq not allowed as field set was already iterated over by comprehension:
-    ./comprehension.cue:35:13
-    ./comprehension.cue:42:3
+    ./comprehension.cue:33:13
+    ./comprehension.cue:40:3
 comprehension.t3.err.a: adding field yq not allowed as field set was already iterated over by comprehension:
-    ./comprehension.cue:35:13
-    ./comprehension.cue:42:3
+    ./comprehension.cue:33:13
+    ./comprehension.cue:40:3
 [eval] comprehension.moreSpecific.err.a.x: adding field z not allowed as field set was already referenced:
-    ./comprehension.cue:89:9
-    ./comprehension.cue:88:3
+    ./comprehension.cue:87:9
+    ./comprehension.cue:86:3
 [eval] issue2615.repos: adding field "cue-trybot" not allowed as field set was already iterated over by comprehension:
     ./issue2615.cue:11:25
     ./issue2615.cue:10:2

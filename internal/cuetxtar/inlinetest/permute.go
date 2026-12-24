@@ -155,8 +155,8 @@ func buildPermuteAttr(pa parsedTestAttr, count int) string {
 // It reorders the compiled declarations rather than the source, so the fields
 // keep their positions, and errors still point at the archive's source lines.
 //
-// Returns the number of permutations evaluated (N!), or 0 if skipped
-// (fewer than 2 permutable fields, or more than [maxPermuteFields]).
+// Returns the number of permutations evaluated (N!), or 0 after reporting why
+// there are none.
 func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLit, structPath cue.Path, fieldNames []string, records []attrRecord) int {
 	t.Helper()
 	lit := r.compiledStruct(targetLit)
@@ -173,7 +173,8 @@ func (r *inlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 	}
 	n := len(at)
 	if n < 2 {
-		return 0 // nothing to permute
+		t.Errorf("path %s: @test(permute): need at least two fields to permute, got %d", structPath, n)
+		return 0
 	}
 	if n > maxPermuteFields {
 		t.Errorf("path %s: @test(permute): cannot permute %d fields, the limit is %d; mark only the fields whose order matters with @test(permute)",

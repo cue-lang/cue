@@ -22,6 +22,7 @@ package modfile
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"sync"
 
 	"cuelang.org/go/cue"
@@ -30,6 +31,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
+	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/cueversion"
@@ -169,21 +171,60 @@ type noDepsFile struct {
 	Module string `json:"module"`
 }
 
-// moduleSchemas returns the schemas present in schema.cue, keyed by version.
-var moduleSchemas = sync.OnceValue(func() map[string]cue.Value {
+// A moduleSchema is the schema for module files declaring
+// language version version or later, up to the next schema.
+type moduleSchema struct {
+	version string
+	// value returns the #File schema, which is only evaluated when first needed.
+	value func() cue.Value
+}
+
+// moduleSchemas returns the schemas present in schema.cue, latest first.
+var moduleSchemas = sync.OnceValue(func() []moduleSchema {
+	file, err := parser.ParseFile(schemaFile, moduleSchemaData)
+	if err != nil {
+		panic(fmt.Errorf("internal error: invalid CUE module.cue schema: %v", errors.Details(err, nil)))
+	}
+	// Each declaration is either for one version, or for all of them.
+	declVersion := func(d ast.Decl) string {
+		inner := d.(*ast.Field).Value.(*ast.StructLit).Elts[0].(*ast.Field)
+		version, _, _ := ast.LabelName(inner.Label)
+		return version
+	}
 	// It is important that this cue.Context not be used for building any other cue.Value,
 	// such as in [Parse] or [ParseLegacy].
 	// A value holds memory as long as the context it was built with is kept alive for,
 	// and this context is alive forever via the moduleSchemas global.
 	ctx := cuecontext.New()
-	schemav := ctx.CompileString(moduleSchemaData, cue.Filename(schemaFile))
-	var info struct {
-		Versions map[string]cue.Value `json:"versions"`
+	var mu sync.Mutex // the schemas share syntax nodes, which building may modify
+
+	var schemas []moduleSchema
+	for _, d := range file.Decls {
+		version := declVersion(d)
+		if version == "" {
+			continue
+		}
+		schemas = append(schemas, moduleSchema{version, sync.OnceValue(func() cue.Value {
+			mu.Lock()
+			defer mu.Unlock()
+			// A schema may only refer to later ones, so leave out any earlier ones.
+			f := &ast.File{Filename: schemaFile}
+			for _, d := range file.Decls {
+				if v := declVersion(d); v == "" || semver.Compare(v, version) >= 0 {
+					f.Decls = append(f.Decls, d)
+				}
+			}
+			schema := lookup(ctx.BuildFile(f), cue.Str("versions"), cue.Str(version), cue.Def("#File"))
+			if err := schema.Err(); err != nil {
+				panic(fmt.Errorf("internal error: invalid CUE module.cue schema: %v", errors.Details(err, nil)))
+			}
+			return schema
+		})})
 	}
-	if err := schemav.Decode(&info); err != nil {
-		panic(fmt.Errorf("internal error: invalid CUE module.cue schema: %v", errors.Details(err, nil)))
-	}
-	return info.Versions
+	slices.SortFunc(schemas, func(a, b moduleSchema) int {
+		return semver.Compare(b.version, a.version)
+	})
+	return schemas
 })
 
 func lookup(v cue.Value, sels ...cue.Selector) cue.Value {
@@ -195,18 +236,9 @@ func lookup(v cue.Value, sels ...cue.Selector) cue.Value {
 // should be at least this, because that's when we added the language.version
 // field itself.
 func EarliestClosedSchemaVersion() string {
-	return earliestClosedSchemaVersion()
+	schemas := moduleSchemas()
+	return schemas[len(schemas)-1].version
 }
-
-var earliestClosedSchemaVersion = sync.OnceValue(func() string {
-	earliest := ""
-	for v := range moduleSchemas() {
-		if earliest == "" || semver.Compare(v, earliest) < 0 {
-			earliest = v
-		}
-	}
-	return earliest
-})
 
 // Parse verifies that the module file has correct syntax
 // and follows the schema following the required language.version field.
@@ -444,22 +476,15 @@ func parse(modfile []byte, filename string, defaultLangVersion string) (*File, e
 	}
 	// Now that we're happy we're within bounds, find the latest
 	// schema that applies to the declared version.
-	latest := ""
-	var latestSchema cue.Value
-	for vers, schema := range moduleSchemas() {
-		if semver.Compare(vers, base.Language.Version) > 0 {
-			continue
-		}
-		if latest == "" || semver.Compare(vers, latest) > 0 {
-			latest = vers
-			latestSchema = schema
-		}
-	}
-	if latest == "" {
+	schemas := moduleSchemas()
+	i := slices.IndexFunc(schemas, func(s moduleSchema) bool {
+		return semver.Compare(s.version, base.Language.Version) <= 0
+	})
+	if i < 0 {
 		// The declared version is earlier than every schema.
 		return nil, fmt.Errorf("cannot find schema suitable for reading module file with language version %q", base.Language.Version)
 	}
-	v = v.Unify(lookup(latestSchema, cue.Def("#File")))
+	v = v.Unify(schemas[i].value())
 	if err := v.Validate(); err != nil {
 		return nil, newCUEError(err)
 	}

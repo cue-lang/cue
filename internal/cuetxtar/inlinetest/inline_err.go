@@ -40,7 +40,7 @@ import (
 // posSpec is an expected error position. Two forms are supported:
 //
 // Relative form (fileName == ""): the position is expressed as a signed line
-// delta from the directive's base line, [parsedTestAttr.baseLine]
+// delta from the directive's base line, [parsedTestAttr.basePos]
 // (0 = same line), and a 1-indexed column. Written as deltaLine:col (e.g.
 // "0:5", "-2:13"). Using a delta keeps the assertion stable when lines are
 // added or removed above the test.
@@ -88,7 +88,7 @@ type errArgs struct {
 	// its own location. An empty string means no path check is performed.
 	path string
 	// pos lists expected error positions as (deltaLine:col) pairs relative to
-	// the directive's base line, [parsedTestAttr.baseLine].
+	// the directive's base line, [parsedTestAttr.basePos].
 	pos []posSpec
 	// posSet is true when pos= was explicitly provided (including pos=[] to
 	// assert no positions).
@@ -458,7 +458,7 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 			return
 		}
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, r.formatErrFillAttr(val, pa, path.String()))
+			r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(val, pa, path.String()) })
 		}
 		return
 	}
@@ -494,7 +494,7 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 		// Fill from the sub-path error when CUE_UPDATE=1.
 		if ea.isBareAt() && cuetest.UpdateOrDiffGoldenFiles() && pa.srcAttr != nil {
 			if checkIsErr(subVal) == nil {
-				r.enqueueInlineFill(pa, r.formatErrFillAttr(subVal, pa, subFullPath.String()))
+				r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(subVal, pa, subFullPath.String()) })
 			}
 		}
 		r.runErrAssertion(t, subFullPath, subVal, subPA)
@@ -589,7 +589,7 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 	// match pairs expected[i] with the first unused sub-error which spec matches.
 	match := func(i int, spec *errArgs) {
 		j := slices.IndexFunc(unused, func(act cueerrors.Error) bool {
-			return r.matchesErrSpec(act, spec, pa.baseLine, fieldPath)
+			return r.matchesErrSpec(act, spec, pa.basePos.Line(), fieldPath)
 		})
 		if j >= 0 {
 			matched[i] = unused[j]
@@ -624,24 +624,22 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 	}
 }
 
-// formatPosSpec converts a single token.Pos to a position spec string.
-// Positions in the same file are written as deltaLine:col (relative to
-// baseLine); positions in other files are written as filename:absLine:col.
-// Pass the directive's baseLine and srcFileName to keep same-file positions
-// relative to the enclosing assertion. Use baseLine=0 only when absolute line
-// numbers are explicitly required.
-func (r *InlineRunner) formatPosSpec(p token.Pos, baseLine int, srcFileName string) string {
-	if p.Filename() == "" || r.relFilename(p.Filename()) == srcFileName {
-		return fmt.Sprintf("%d:%d", p.Line()-baseLine, p.Column())
+// formatPosSpec returns the pos= spec of p in the updated archive: relative to
+// the line of basePos if both are in the same file, and absolute otherwise.
+func (r *InlineRunner) formatPosSpec(p, basePos token.Pos) string {
+	line, col := r.finalPos(p)
+	if name := p.Filename(); name != "" && name != basePos.Filename() {
+		return posSpec{fileName: r.relFilename(name), absLine: line, col: col}.String()
 	}
-	return fmt.Sprintf("%s:%d:%d", r.relFilename(p.Filename()), p.Line(), p.Column())
+	baseLine, _ := r.finalPos(basePos)
+	return posSpec{deltaLine: line - baseLine, col: col}.String()
 }
 
 // formatPosSpecs returns the text within pos=[...] for positions.
-func (r *InlineRunner) formatPosSpecs(positions []token.Pos, baseLine int, srcFileName string) string {
+func (r *InlineRunner) formatPosSpecs(positions []token.Pos, basePos token.Pos) string {
 	specs := make([]string, len(positions))
 	for i, p := range positions {
-		specs[i] = r.formatPosSpec(p, baseLine, srcFileName)
+		specs[i] = r.formatPosSpec(p, basePos)
 	}
 	return strings.Join(specs, ", ")
 }
@@ -683,7 +681,7 @@ func positionsFromSingleError(e cueerrors.Error) []token.Pos {
 // not manually inspect token.Pos values.
 
 // posSpecsMatch reports whether positions match specs in any order.
-// baseLine resolves relative specs; see [parsedTestAttr.baseLine].
+// baseLine resolves relative specs; see [parsedTestAttr.basePos].
 // The runner's relFilename method is needed for absolute specs — pass it as a func.
 func posSpecsMatch(positions []token.Pos, specs []posSpec, baseLine int, relFilename func(string) string) bool {
 	if len(positions) != len(specs) {
@@ -783,21 +781,23 @@ func (r *InlineRunner) reportPosMismatch(t testing.TB, path cue.Path, directive 
 //   - pos=[non-empty]: update on CUE_UPDATE=force only.
 func (r *InlineRunner) checkPositions(t testing.TB, path cue.Path, directive string, positions []token.Pos, ea *errArgs, pa parsedTestAttr) {
 	t.Helper()
-	if posSpecsMatch(positions, ea.pos, pa.baseLine, r.relFilename) {
+	if posSpecsMatch(positions, ea.pos, pa.basePos.Line(), r.relFilename) {
 		return
 	}
 	if (len(ea.pos) == 0 && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
 		r.enqueuePosWrite(pa, ea.posStart, ea.posEnd, positions)
 		return
 	}
-	r.reportPosMismatch(t, path, directive, positions, ea.pos, pa.baseLine, pa.hint)
+	r.reportPosMismatch(t, path, directive, positions, ea.pos, pa.basePos.Line(), pa.hint)
 }
 
 // enqueuePosWrite enqueues a rewrite of the pos=[...] specs between the given
 // offsets in pa's attribute to the given positions, which are relative to
-// pa.baseLine unless they are in a different file.
+// the line of pa.basePos unless they are in a different file.
 func (r *InlineRunner) enqueuePosWrite(pa parsedTestAttr, start, end int, positions []token.Pos) {
-	r.enqueueWrite(pa.srcFileName, start, end, r.formatPosSpecs(positions, pa.baseLine, pa.srcFileName), cue.Path{})
+	r.enqueueWrite(pa.srcFileName, start, end, func() string {
+		return r.formatPosSpecs(positions, pa.basePos)
+	}, cue.Path{})
 }
 
 // isError reports whether val is an error value (bottom).
@@ -1057,7 +1057,7 @@ func (r *InlineRunner) formatErrPos(b *strings.Builder, positions []token.Pos, p
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		b.WriteString(r.formatPosSpec(p, pa.baseLine, pa.srcFileName))
+		b.WriteString(r.formatPosSpec(p, pa.basePos))
 	}
 	b.WriteByte(']')
 }

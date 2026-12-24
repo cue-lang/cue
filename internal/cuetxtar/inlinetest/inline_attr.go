@@ -27,6 +27,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/parser"
+	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal"
 )
 
@@ -102,12 +103,12 @@ type parsedTestAttr struct {
 	// e.g. "in.cue" (needed to locate the file for CUE_UPDATE write-back).
 	srcFileName string
 
-	// baseLine is the 1-indexed source line that relative pos= specs in this
+	// basePos is the position whose line relative pos= specs in this
 	// attribute, including those nested in an eq body, are resolved against:
 	// the start of the field for a field attribute, the opening brace of the
 	// enclosing struct for a decl attribute, and the attribute itself at file
 	// level.
-	baseLine int
+	basePos token.Pos
 }
 
 // parseTestAttr parses the body of a @test(...) attribute node.
@@ -377,7 +378,7 @@ type attrExtractor struct {
 
 // processAttr handles a single @test attribute: marks it visited, parses it,
 // and appends an attrRecord (or an error record on parse failure).
-func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.StructLit, field *ast.Field, fileLevel bool, baseLine int) {
+func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.StructLit, field *ast.Field, fileLevel bool, basePos token.Pos) {
 	ex.visited[a] = true
 	pa, err := parseTestAttr(a)
 	if err == nil && !directiveSpecs[pa.directive].topLevel {
@@ -394,7 +395,7 @@ func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.St
 		rec.parsed = parsedTestAttr{srcAttr: a}
 		rec.parseErr = err
 	} else {
-		rec.parsed.baseLine = baseLine
+		rec.parsed.basePos = basePos
 	}
 	rec.parsed.srcFileName = ex.fileName
 	ex.records = append(ex.records, rec)
@@ -405,14 +406,12 @@ func (ex *attrExtractor) processAttr(a *ast.Attribute, path cue.Path, sl *ast.St
 // the evaluated value is built from the original source; CUE ignores
 // attributes during evaluation, so positions reference original source lines.
 func (ex *attrExtractor) walkField(field *ast.Field, path cue.Path, parent *ast.StructLit) {
-	fieldBaseLine := field.Pos().Line()
-
 	for _, a := range field.Attrs {
 		k, _ := a.Split()
 		if k != "test" {
 			continue
 		}
-		ex.processAttr(a, path, parent, field, false, fieldBaseLine)
+		ex.processAttr(a, path, parent, field, false, field.Pos())
 	}
 
 	expr := field.Value
@@ -428,10 +427,6 @@ func (ex *attrExtractor) walkField(field *ast.Field, path cue.Path, parent *ast.
 
 // walkStruct records @test decl attrs and recurses into all sub-fields.
 func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
-	// Use the opening brace line as the base for decl-level @test pos= specs.
-	// File-level @test attrs (no braces) use their own line as baseLine (see below).
-	structBaseLine := sl.Lbrace.Line()
-
 	for _, elt := range sl.Elts {
 		switch e := elt.(type) {
 		case *ast.Attribute:
@@ -439,7 +434,7 @@ func (ex *attrExtractor) walkStruct(sl *ast.StructLit, path cue.Path) {
 			if k != "test" {
 				continue
 			}
-			ex.processAttr(e, path, sl, nil, false, structBaseLine)
+			ex.processAttr(e, path, sl, nil, false, sl.Lbrace)
 
 		case *ast.Field:
 			// A field with a dynamic label, such as (k) or a pattern
@@ -479,7 +474,7 @@ func extractTestAttrs(f *ast.File, fileName, hidPkg string) []attrRecord {
 		if a, ok := decl.(*ast.Attribute); ok {
 			k, _ := a.Split()
 			if k == "test" {
-				ex.processAttr(a, cue.Path{}, nil, nil, true, a.Pos().Line())
+				ex.processAttr(a, cue.Path{}, nil, nil, true, a.Pos())
 			}
 		}
 	}

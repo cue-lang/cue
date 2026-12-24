@@ -239,6 +239,29 @@ func runUpdateTest(t *testing.T, filePath string) {
 	}
 }
 
+// TestRunArchiveUpdateErrors tests that a single CUE_UPDATE=1 records errors with
+// their positions in the updated archive, where the filled attribute of x takes
+// up more lines.
+func TestRunArchiveUpdateErrors(t *testing.T) {
+	dir := t.TempDir()
+	const archive = `
+-- in.cue --
+x: (1 & 2) | (3 & 4) @test(err)
+y: 5 & 6 @test(err)
+`
+	if err := os.WriteFile(filepath.Join(dir, "a.txtar"), []byte(archive), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"1", "diff"} {
+		withCUEUpdate(mode, func() {
+			t.Run(mode, func(t *testing.T) {
+				test := cuetest.TxtarTest{Root: dir, Name: "inline"}
+				test.Run(t, func(t *cuetest.Txtar) { inlinetest.RunArchive(t) })
+			})
+		})
+	}
+}
+
 // singleFile wraps content in a single-file archive with an empty file name.
 // Used for sections where the prefix is the full file name (e.g. "out/status.txt").
 func singleFile(content string) *txtar.Archive {

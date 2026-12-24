@@ -38,14 +38,13 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-// eqWriter bundles the runner and source file name for writing @test(eq, ...)
+// eqWriter bundles the runner and base position for writing @test(eq, ...)
 // bodies. Methods on eqWriter access r.formatPosSpec and the opCtx directly,
 // eliminating the need to thread a formatPos closure through every call.
 type eqWriter struct {
-	r           *InlineRunner
-	srcFileName string
-	baseLine    int
-	opCtx       *adt.OpContext
+	r       *InlineRunner
+	basePos token.Pos // see [parsedTestAttr.basePos]
+	opCtx   *adt.OpContext
 	// seen tracks vertices currently on the write stack for cycle detection.
 	// When writeStruct encounters a vertex already in seen, it emits "~" to
 	// indicate a shared/cyclic reference and avoids infinite recursion.
@@ -53,7 +52,7 @@ type eqWriter struct {
 }
 
 func (w *eqWriter) formatPos(p token.Pos) string {
-	return w.r.formatPosSpec(p, w.baseLine, w.srcFileName)
+	return w.r.formatPosSpec(p, w.basePos)
 }
 
 // makeSafeVal wraps v in a cue.Value via value.Make, guarding against infinite
@@ -80,7 +79,7 @@ func (r *InlineRunner) eqFillAttr(path cue.Path, v cue.Value, pa parsedTestAttr)
 		}
 		return r.formatErrFillAttr(v, pa, path.String())
 	}
-	return r.eqFillAttrStr(r.formatValue(v, pa.srcFileName, pa.baseLine), pa)
+	return r.eqFillAttrStr(r.formatValue(v, pa.basePos), pa)
 }
 
 // eqFillAttrStr builds @test(eq, <exprStr>), keeping the other arguments of pa.
@@ -112,9 +111,9 @@ const eqCompactThreshold = 40
 // form exceeds eqCompactThreshold are returned in multi-line form with
 // recursive indentation; eqFillAttrStr handles re-indentation relative to the
 // source attribute line.
-func (r *InlineRunner) formatValue(v cue.Value, srcFileName string, baseLine int) string {
+func (r *InlineRunner) formatValue(v cue.Value, basePos token.Pos) string {
 	var b strings.Builder
-	w := &eqWriter{r: r, srcFileName: srcFileName, baseLine: baseLine, opCtx: value.OpContext(v)}
+	w := &eqWriter{r: r, basePos: basePos, opCtx: value.OpContext(v)}
 	w.writeValue(&b, v, "\t")
 	// When the root value itself collapses to a bare _|_ (e.g. a struct
 	// whose BaseValue is *adt.Bottom), there is no enclosing writeStruct
@@ -553,7 +552,7 @@ func (r *InlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 		// an output the evaluator does not produce yet, so never fill it in.
 		if cuetest.UpdateOrDiffGoldenFiles() && !pa.isTodo {
 			actual := r.debugPrinterOutput(val)
-			r.enqueueInlineFill(pa, r.formatDebugAttr(name, actual, pa))
+			r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
 		}
 		return
 	}
@@ -576,7 +575,7 @@ func (r *InlineRunner) runDebugCheckInline(t testing.TB, path cue.Path, val cue.
 		return
 	}
 	if cuetest.ForceUpdateGoldenFiles() {
-		r.enqueueInlineFill(pa, r.formatDebugAttr(name, actual, pa))
+		r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
 		return
 	}
 	t.Errorf("path %s: @test(debugCheck) mismatch:\ngot:  %q\nwant: %q", path, actual, expected)
@@ -594,7 +593,7 @@ func (r *InlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue
 	if pa.arg == nil {
 		// Empty @test(debug) — fill placeholder.
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, r.formatDebugAttr(name, actual, pa))
+			r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
 		}
 		return
 	}
@@ -605,7 +604,7 @@ func (r *InlineRunner) runDebugOutputInline(t testing.TB, path cue.Path, val cue
 	}
 	// Always auto-update on mismatch (informational, not an assertion).
 	if cuetest.UpdateOrDiffGoldenFiles() {
-		r.enqueueInlineFill(pa, r.formatDebugAttr(name, actual, pa))
+		r.enqueueInlineFill(pa, func() string { return r.formatDebugAttr(name, actual, pa) })
 		return
 	}
 	t.Logf("path %s: @test(debug) changed:\ngot:  %q\nwant: %q", path, actual, expected)

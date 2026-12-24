@@ -20,9 +20,13 @@ package inlinetest
 // offsets, handling fill, force-overwrite, and todo-promotion.
 
 import (
+	"bytes"
 	"slices"
 
+	"golang.org/x/tools/txtar"
+
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/cuetest"
 )
 
@@ -37,7 +41,13 @@ import (
 type inlineFillWrite struct {
 	fileName   string // archive .cue file name, e.g. "in.cue"
 	start, end int    // byte offsets in the original file data
-	newText    string // replacement text
+
+	// newText returns the replacement text. It is only called once all writes
+	// are known, as they may move the positions within the text.
+	newText func() string
+
+	// text is the latest result of newText. See [InlineRunner.finalPos].
+	text string
 
 	// gatePath, when non-empty, names the @test(eq:todo) being promoted:
 	// dropGatedTodoPromotes removes this write if that todo failed under some
@@ -62,8 +72,7 @@ func (r *InlineRunner) dropGatedTodoPromotes() {
 }
 
 // applyInlineFillWritebacks applies all pending byte-level @test attribute
-// rewrites to the archive, in a single descending-offset pass per file so that
-// no write shifts the byte positions used by another write in the same pass.
+// rewrites to the archive.
 //
 // Under CUE_UPDATE=diff the archive is left alone and each file that would
 // be rewritten is reported as a failure instead.
@@ -74,19 +83,58 @@ func (r *InlineRunner) applyInlineFillWritebacks() {
 	if len(r.pendingWrites) == 0 {
 		return
 	}
-	// Apply them in descending order, so that earlier offsets remain valid.
-	slices.SortFunc(r.pendingWrites, func(a, b inlineFillWrite) int {
-		return b.start - a.start
+	r.finalWrites = slices.SortedFunc(slices.Values(r.pendingWrites), func(a, b inlineFillWrite) int {
+		return a.start - b.start
 	})
-	for i, f := range r.archive.Files {
-		data := slices.Clone(f.Data)
-		for _, w := range r.pendingWrites {
-			if w.fileName == f.Name {
-				data = slices.Replace(data, w.start, w.end, []byte(w.newText)...)
+	// The texts hold positions which the length of other texts moves, so repeat
+	// until they settle. That takes a few rounds, as only the number of digits in
+	// a position can still change after the first; the limit is a safety net.
+	for range 10 {
+		changed := false
+		for i := range r.finalWrites {
+			w := &r.finalWrites[i]
+			if text := w.newText(); text != w.text {
+				w.text = text
+				changed = true
 			}
 		}
-		if cuetest.UpdateGolden(r.sinkOrT(), f.Name, f.Data, data) {
-			r.archive.Files[i].Data = data
+		if !changed {
+			break
 		}
 	}
+	for i, f := range r.archive.Files {
+		data := r.updatedPrefix(f, len(f.Data))
+		if cuetest.UpdateGolden(r.sinkOrT(), f.Name, f.Data, data) {
+			r.archive.Files[i].Data = data
+			r.updated = true
+		}
+	}
+}
+
+// updatedPrefix returns the first n bytes of f with finalWrites applied.
+func (r *InlineRunner) updatedPrefix(f txtar.File, n int) []byte {
+	var data []byte
+	last := 0
+	for _, w := range r.finalWrites {
+		if w.fileName == f.Name && w.end <= n {
+			data = append(data, f.Data[last:w.start]...)
+			data = append(data, w.text...)
+			last = w.end
+		}
+	}
+	return append(data, f.Data[last:n]...)
+}
+
+// finalPos returns the line and column which p has with finalWrites applied.
+func (r *InlineRunner) finalPos(p token.Pos) (line, col int) {
+	if len(r.finalWrites) > 0 && p.Filename() != "" {
+		fileName := r.relFilename(p.Filename())
+		for _, f := range r.archive.Files {
+			if f.Name == fileName {
+				data := r.updatedPrefix(f, p.Offset())
+				return 1 + bytes.Count(data, []byte("\n")), len(data) - bytes.LastIndexByte(data, '\n')
+			}
+		}
+	}
+	return p.Line(), p.Column()
 }

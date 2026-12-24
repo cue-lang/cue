@@ -239,7 +239,7 @@ func (r *InlineRunner) runTodoShareIDChecks(t testing.TB, fileVal cue.Value, gro
 			continue
 		}
 		for _, m := range members {
-			r.enqueueInlineFill(m.attr, promoteTodoAttr(m.attr))
+			r.enqueueInlineFill(m.attr, func() string { return promoteTodoAttr(m.attr) })
 		}
 	}
 }

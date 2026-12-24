@@ -92,6 +92,15 @@ func (r *InlineRunner) Run() cue.Value {
 func RunArchive(t *cuetest.Txtar) stats.Counts {
 	r := NewInlineRunner(t.T, nil, t.Archive, t.Dir)
 	v, counts := r.runArchive()
+	if r.updated {
+		// The updated attributes may have moved the positions of errors.
+		// Use a new context, as errors may hold numbers which it assigns.
+		var err error
+		v, _, _, err = r.buildFromArchive(r.cueContext())
+		if err != nil {
+			t.Fatalf("the updated archive, which is not written, does not load:\n%s", cueerrors.Details(err, nil))
+		}
+	}
 	WriteErrors(t, v)
 	return counts
 }
@@ -115,6 +124,13 @@ type InlineRunner struct {
 	// overwrite, todo promotion, positions) to apply after all subtests have run
 	// (CUE_UPDATE mode only). No two of them overlap.
 	pendingWrites []inlineFillWrite
+
+	// finalWrites holds pendingWrites by offset once all are known, which is when
+	// they are applied.
+	finalWrites []inlineFillWrite
+
+	// updated reports whether applying them changed the archive.
+	updated bool
 
 	// suppressWritebacks disables enqueueing source rewrites during checks that
 	// intentionally evaluate non-source-order variants, such as @test(permute)
@@ -641,7 +657,7 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 			return
 		}
 		ctx := &cmpCtx{
-			baseLine:    pa.baseLine,
+			baseLine:    pa.basePos.Line(),
 			relFilename: r.relFilename,
 			experiments: pa.experimentPrefix(),
 		}
@@ -668,13 +684,13 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	if pa.eqExpr == nil {
 		// Empty @test(eq) or @test(eq, at=N) — fill placeholder.
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, r.eqFillAttr(path, val, pa))
+			r.enqueueInlineFill(pa, func() string { return r.eqFillAttr(path, val, pa) })
 		}
 		return
 	}
 
 	ctx := &cmpCtx{
-		baseLine:    pa.baseLine,
+		baseLine:    pa.basePos.Line(),
 		relFilename: r.relFilename,
 		posWriteback: func(start, end int, positions []token.Pos) {
 			r.enqueuePosWrite(pa, pa.argOffset+start, pa.argOffset+end, positions)
@@ -689,7 +705,7 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 	// Comparison failed — genuine mismatch.
 	if cuetest.ForceUpdateGoldenFiles() {
 		// CUE_UPDATE=force: overwrite the assertion with the actual value.
-		r.enqueueInlineFill(pa, r.eqFillAttr(path, val, pa))
+		r.enqueueInlineFill(pa, func() string { return r.eqFillAttr(path, val, pa) })
 		return
 	}
 	t.Errorf("path %s: %v", path, cmpErr)
@@ -778,7 +794,7 @@ func (r *InlineRunner) logTodo(t testing.TB, path cue.Path, pa parsedTestAttr, p
 	if passes {
 		t.Logf("WARNING: path %s: TODO %s:todo now passes — consider upgrading to %s", path, pa.directive, promoteTodoAttr(pa))
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, promoteTodoAttr(pa))
+			r.enqueueInlineFill(pa, func() string { return promoteTodoAttr(pa) })
 		}
 		return
 	}
@@ -842,8 +858,8 @@ func promoteTodoAttr(pa parsedTestAttr) string {
 }
 
 // enqueueInlineFill enqueues a replacement for the whole of pa's @test
-// attribute. newAttrText is the full replacement text including the leading @.
-func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) {
+// attribute. newAttrText returns the full replacement text including the leading @.
+func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText func() string) {
 	if pa.srcAttr != nil {
 		start := pa.srcAttr.Pos().Offset()
 		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), newAttrText, cue.Path{})
@@ -853,7 +869,7 @@ func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) 
 // enqueueWrite enqueues a replacement of the bytes from start to end in a file,
 // dropping any earlier ones within that range.
 // See [inlineFillWrite] for gatePath.
-func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText string, gatePath cue.Path) {
+func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText func() string, gatePath cue.Path) {
 	if r.suppressWritebacks {
 		return
 	}
@@ -878,7 +894,7 @@ func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText str
 func (r *InlineRunner) enqueueTodoPromote(pa parsedTestAttr, path cue.Path) {
 	if pa.srcAttr != nil {
 		start := pa.srcAttr.Pos().Offset()
-		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), promoteTodoAttr(pa), path)
+		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), func() string { return promoteTodoAttr(pa) }, path)
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
 )
 
@@ -64,7 +65,7 @@ func TestFormatStructLevelError(t *testing.T) {
 	}
 
 	r := &InlineRunner{}
-	got := r.formatValue(tv, "", 0)
+	got := r.formatValue(tv, token.NoPos)
 
 	// Output must be a bare error, not a struct literal containing the
 	// embedded _|_ alongside foo and bar.
@@ -114,7 +115,7 @@ container: {
 	}
 
 	r := &InlineRunner{}
-	got := r.formatValue(c, "", 0)
+	got := r.formatValue(c, token.NoPos)
 
 	if strings.Contains(got, "{") {
 		t.Errorf("expected container collapsed to bare _|_; got brace in:\n%s", got)

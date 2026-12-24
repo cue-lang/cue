@@ -25,6 +25,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/core/walk"
@@ -110,7 +111,7 @@ func (r *InlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedT
 	if pa.count == nil || pa.count.Value() == "" {
 		// No count= option yet, or an empty placeholder: fill it in when updating.
 		if cuetest.UpdateOrDiffGoldenFiles() {
-			r.enqueueInlineFill(pa, buildPermuteAttr(pa, actualCount))
+			r.enqueueInlineFill(pa, func() string { return buildPermuteAttr(pa, actualCount) })
 		}
 		return
 	}
@@ -124,7 +125,7 @@ func (r *InlineRunner) checkPermuteCount(t testing.TB, path cue.Path, pa parsedT
 		return // matches
 	}
 	if cuetest.ForceUpdateGoldenFiles() {
-		r.enqueueInlineFill(pa, buildPermuteAttr(pa, actualCount))
+		r.enqueueInlineFill(pa, func() string { return buildPermuteAttr(pa, actualCount) })
 		return
 	}
 	t.Errorf("path %s: @test(permute, count=...): got %d permutations, want %d", path, actualCount, expected)
@@ -220,7 +221,7 @@ func (r *InlineRunner) runPermuteAssertion(t testing.TB, targetLit *ast.StructLi
 			order = append(order, labelKey(decls[i].Source().(*ast.Field).Label))
 		}
 		t.Errorf("path %s: @test(permute): ordering [%s] fails directive checks:\n%s\ngot:  %s",
-			structPath, strings.Join(order, ", "), strings.TrimSpace(cap.Messages()), r.formatValue(val, "", 0))
+			structPath, strings.Join(order, ", "), strings.TrimSpace(cap.Messages()), r.formatValue(val, token.NoPos))
 	}
 
 	// Heap's algorithm: generates all N! permutations via in-place swaps,

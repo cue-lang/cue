@@ -67,7 +67,7 @@ func TestFormatInput(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir, read := writeArchive(t, tt.in)
-			test := cuetxtar.TxTarTest{Root: dir, Name: "foo"}
+			test := cuetxtar.TxTarTest{Root: dir, Name: "foo", Others: []string{"other"}}
 			test.Run(t, func(t *cuetxtar.Test) {})
 			qt.Assert(t, qt.Equals(read(), tt.want))
 		})

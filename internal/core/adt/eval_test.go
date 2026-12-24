@@ -38,8 +38,9 @@ import (
 
 func TestEvalV3(t *testing.T) {
 	test := cuetxtar.TxTarTest{
-		Root: "../../../cue/testdata",
-		Name: "eval",
+		Root:   "../../../cue/testdata",
+		Name:   "eval",
+		Others: []string{"todo.txt"},
 	}
 
 	// TODO: also run with sharing disabled, as the v3-noshare entry of

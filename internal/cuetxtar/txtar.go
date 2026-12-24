@@ -44,6 +44,8 @@ type TxTarTest struct {
 	Root string // the directory
 	Name string // names the golden sections; see [cuetest.Txtar]
 
+	Others []string // other sections; see [cuetest.TxtarTest.Others]
+
 	// If Matrix is non-nil, the test runs for each of its configurations, which
 	// must all have the same output.
 	Matrix cuetdtest.Matrix
@@ -62,7 +64,7 @@ type Test struct {
 func (x *TxTarTest) Run(t *testing.T, f func(*Test)) {
 	t.Helper()
 	run := func(t *testing.T, m *cuetdtest.M) {
-		test := cuetest.TxtarTest{Root: x.Root, Name: x.Name}
+		test := cuetest.TxtarTest{Root: x.Root, Name: x.Name, Others: x.Others}
 		test.Run(t, func(tc *cuetest.Txtar) {
 			if m != nil && tc.HasTag("skip-"+m.Name()) {
 				tc.Skip()

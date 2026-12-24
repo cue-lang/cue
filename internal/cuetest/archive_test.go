@@ -56,6 +56,10 @@ var txtarTests = []struct {
 	in:   "-- main --\nx\n-- out/foo --\nx\n-- out/foo/a --\ny\n-- out/foobar --\nz\n",
 	want: "-- main --\nx\n-- out/foo --\nx\n-- out/foobar --\nz\n",
 }, {
+	name:  "unknown",
+	in:    "-- main --\nx\n-- out/foo --\nx\n-- out/foo-old --\nz\n",
+	fails: true,
+}, {
 	name: "empty",
 	in:   "-- a --\n-- out/foo/a --\n",
 	want: "-- a --\n",
@@ -170,7 +174,7 @@ func runTxtar(t *cuetest.Txtar) {
 
 func TestTxtar(t *testing.T) {
 	if os.Getenv(childEnv) != "" {
-		test := cuetest.TxtarTest{Root: "testdata", Name: "foo"}
+		test := cuetest.TxtarTest{Root: "testdata", Name: "foo", Others: []string{"foobar", "other"}}
 		test.Run(t, runTxtar)
 		return
 	}
@@ -236,9 +240,9 @@ func TestTxtarShared(t *testing.T) {
 	in := "-- in --\nx\n-- out/bar/changed --\nold\n-- out/bar/stale --\nold\n-- out/foo --\nold\n-- out/other --\nz\n"
 	qt.Assert(t, qt.IsNil(os.WriteFile(file, []byte(in), 0o666)))
 
-	foo := cuetest.TxtarTest{Root: dir, Name: "foo"}
+	foo := cuetest.TxtarTest{Root: dir, Name: "foo", Others: []string{"bar", "other"}}
 	foo.Run(t, func(a *cuetest.Txtar) {
-		bar := cuetest.TxtarTest{Root: dir, Name: "bar"}
+		bar := cuetest.TxtarTest{Root: dir, Name: "bar", Others: []string{"foo", "other"}}
 		bar.Run(a.T, func(a *cuetest.Txtar) {
 			a.Archive.Files[0].Data = []byte("bar\n")
 			a.Writer("changed").Write([]byte("bar\n"))
@@ -265,7 +269,7 @@ func TestTxtarConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Go(func() {
-			test := cuetest.TxtarTest{Root: dir, Name: fmt.Sprintf("all/%d", i)}
+			test := cuetest.TxtarTest{Root: dir, Name: fmt.Sprintf("all/%d", i), Others: []string{"all"}}
 			test.Run(t, func(a *cuetest.Txtar) {
 				qt.Assert(a, qt.Not(qt.HasLen(a.Archive.Files, 0)))
 				a.Write(a.Archive.Files[0].Data)

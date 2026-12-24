@@ -34,6 +34,7 @@ func TestExtractV2(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root:   "./testdata",
 		Name:   t.Name(),
+		Others: []string{"TestDecode", "TestGenerateOpenAPI"},
 		Matrix: matrix,
 	}
 	test.Run(t, func(t *cuetxtar.Test) {

@@ -31,8 +31,9 @@ import (
 // TestWasm tests Wasm using the API.
 func TestWasm(t *testing.T) {
 	test := cuetxtar.TxTarTest{
-		Root: "./testdata/cue",
-		Name: "wasm",
+		Root:   "./testdata/cue",
+		Name:   "wasm",
+		Others: []string{"cue-def-stdout"},
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {

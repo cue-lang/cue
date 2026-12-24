@@ -80,6 +80,7 @@ func TestDecode(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root:   "./testdata/txtar",
 		Name:   "decode",
+		Others: []string{"decodeCRD"},
 		Matrix: cuetdtest.FullMatrix,
 	}
 	test.Run(t, func(t *cuetxtar.Test) {
@@ -278,6 +279,7 @@ func TestDecodeCRD(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root:   "./testdata/txtar",
 		Name:   "decodeCRD",
+		Others: []string{"decode"},
 		Matrix: cuetdtest.FullMatrix,
 	}
 	test.Run(t, func(t *cuetxtar.Test) {

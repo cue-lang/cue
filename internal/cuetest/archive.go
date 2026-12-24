@@ -51,6 +51,7 @@ type Txtar struct {
 
 	prefix     string       // "out/" and the test's name
 	input      []txtar.File // the files as read, to tell which ones the test changed
+	others     []string     // see [TxtarTest.Others]
 	out        []*section
 	incomplete bool // a subtest did not run to completion
 }
@@ -65,6 +66,12 @@ type section struct {
 type TxtarTest struct {
 	Root string // the directory
 	Name string // names the golden sections; see [Txtar]
+
+	// Others names the other sections which the archives may have, such as those
+	// of tests which share the directory. As with Name, "bar" stands for the
+	// section "out/bar" and those below "out/bar/". Any others below "out/" are
+	// an error, as they may be left over from a renamed test.
+	Others []string
 }
 
 // Run runs f in a subtest for each archive.
@@ -96,6 +103,7 @@ func (x TxtarTest) Run(t *testing.T, f func(*Txtar)) {
 				Path:    file,
 				prefix:  path.Join("out", x.Name),
 				input:   slices.Clone(ar.Files),
+				others:  x.Others,
 			}
 			if a.HasTag("skip") {
 				t.Skip()
@@ -243,10 +251,14 @@ func (a *Txtar) finish() {
 	// Remove the sections without output, unless they may just be missing it.
 	if complete {
 		files = slices.DeleteFunc(files, func(f txtar.File) bool {
-			owned := f.Name == a.prefix || strings.HasPrefix(f.Name, a.prefix+"/") ||
-				slices.ContainsFunc(a.out, func(s *section) bool { return s.name == f.Name })
-			return owned && !written[f.Name] && remove(a, f.Name)
+			return a.owns(f.Name) && !written[f.Name] && remove(a, f.Name)
 		})
+	}
+	for _, f := range files {
+		if strings.HasPrefix(f.Name, "out/") && !a.owns(f.Name) &&
+			!slices.ContainsFunc(a.others, func(name string) bool { return isOrBelow(f.Name, path.Join("out", name)) }) {
+			a.Errorf("%s belongs to no known test; remove it, or add it to TxtarTest.Others", f.Name)
+		}
 	}
 	a.Archive.Files = files
 	if !slices.EqualFunc(files, disk.Files, func(x, y txtar.File) bool {
@@ -255,6 +267,16 @@ func (a *Txtar) finish() {
 		WriteGoldenFile(a, a.Path, txtar.Format(a.Archive))
 	}
 	matched[run] = updateGoldenFiles() || !a.Failed()
+}
+
+// owns reports whether the section called name belongs to this test.
+func (a *Txtar) owns(name string) bool {
+	return isOrBelow(name, a.prefix) ||
+		slices.ContainsFunc(a.out, func(s *section) bool { return s.name == name })
+}
+
+func isOrBelow(name, dir string) bool {
+	return name == dir || strings.HasPrefix(name, dir+"/")
 }
 
 // archiveMu is held to read or write an archive, as parallel tests can share one.

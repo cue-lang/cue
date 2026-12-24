@@ -26,8 +26,9 @@ import (
 
 func TestExtract(t *testing.T) {
 	test := cuetxtar.TxTarTest{
-		Root: "./testdata/main",
-		Name: "doc",
+		Root:   "./testdata/main",
+		Name:   "doc",
+		Others: []string{"definition", "value"},
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {

@@ -47,6 +47,7 @@ func TestDefinition(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root:   "./testdata/main",
 		Name:   "definition",
+		Others: []string{"doc", "value"},
 		Matrix: cuetdtest.FullMatrix,
 	}
 

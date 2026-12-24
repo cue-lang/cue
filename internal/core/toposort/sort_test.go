@@ -33,7 +33,7 @@ import (
 )
 
 func TestTopologicalSort(t *testing.T) {
-	test := cuetxtar.TxTarTest{Root: "testdata"}
+	test := cuetxtar.TxTarTest{Root: "testdata", Others: []string{"TestTopologicalSort"}}
 
 	for _, lexico := range []bool{false, true} {
 		t.Run(fmt.Sprintf("lexicographical=%v", lexico), func(t *testing.T) {

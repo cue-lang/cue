@@ -39,6 +39,7 @@ func TestGenerateOpenAPI(t *testing.T) {
 	test := cuetxtar.TxTarTest{
 		Root:   "./testdata",
 		Name:   t.Name(),
+		Others: []string{"TestDecode", "TestExtractV2"},
 		Matrix: matrix,
 	}
 

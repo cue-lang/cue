@@ -44,8 +44,9 @@ import (
 // its trimmed source text.
 func TestFlavors(t *testing.T) {
 	test := cuetest.TxtarTest{
-		Root: "testdata/flavors",
-		Name: "decode",
+		Root:   "testdata/flavors",
+		Name:   "decode",
+		Others: []string{"encode"},
 	}
 	flavors := map[string]func() ini.Config{
 		"git":     ini.GitConfig,
@@ -86,8 +87,9 @@ func TestFlavors(t *testing.T) {
 	// flavor's tool; it is encoded under the generic flavor and under the
 	// archive's flavor, and each output reads back.
 	test = cuetest.TxtarTest{
-		Root: "testdata/flavors",
-		Name: "encode",
+		Root:   "testdata/flavors",
+		Name:   "encode",
+		Others: []string{"decode"},
 	}
 	test.Run(t, func(t *cuetest.Txtar) {
 		var data []byte

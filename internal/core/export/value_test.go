@@ -33,8 +33,9 @@ import (
 func TestValue(t *testing.T) {
 	t.Parallel()
 	test := cuetxtar.TxTarTest{
-		Root: "./testdata/main",
-		Name: "value",
+		Root:   "./testdata/main",
+		Name:   "value",
+		Others: []string{"definition", "doc"},
 	}
 
 	test.Run(t, func(t *cuetxtar.Test) {

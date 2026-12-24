@@ -55,6 +55,9 @@ type parsedTestAttr struct {
 	// the expected value or the selector. Nil if there is none.
 	arg *internal.KeyValue
 
+	// argOffset is the byte offset of the text of arg in the file.
+	argOffset int
+
 	// eqExpr is arg parsed as an expression, for eq.
 	eqExpr ast.Expr
 
@@ -198,6 +201,7 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 				// An empty argument after a trailing comma.
 			case spec.arg && result.arg == nil:
 				result.arg = kv
+				result.argOffset = fieldOffset(attr, i)
 			case spec.ownArgs:
 				// Validated by parseErrArgs.
 			default:
@@ -219,6 +223,16 @@ func parseTestAttr(astAttr *ast.Attribute) (parsedTestAttr, error) {
 		result.eqExpr = expr
 	}
 	return result, nil
+}
+
+// fieldOffset returns the byte offset where the text of the i-th field of a starts
+// in the source which a was parsed from: a file, or an @test(eq, ...) body.
+func fieldOffset(a *internal.Attr, i int) int {
+	offset := a.Pos.Offset() + len("@"+a.Name+"(")
+	for _, f := range a.Fields[:i] {
+		offset += len(f.Text()) + len(",")
+	}
+	return offset
 }
 
 // directiveSpec describes the arguments which a @test directive takes,

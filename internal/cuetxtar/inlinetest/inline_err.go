@@ -97,12 +97,10 @@ type errArgs struct {
 	// msgArgs holds expected fmt.Sprint representations of Msg() args to check
 	// order-independently against the error's Msg() arguments.
 	msgArgs []string
-	// srcAttrText is the raw text of the @test(err,...) attribute as it
-	// appears in source (e.g. "@test(err, code=eval, pos=[])").  Set only for
-	// @test(err) attributes that appear inside an @test(eq, {...}) body; used
-	// by cmpErr to locate and rewrite a pos=[] placeholder in the outer
-	// @test(eq,...) attribute text.
-	srcAttrText string
+	// posStart and posEnd are the byte offsets of the text within the brackets
+	// of pos=[...], for rewriting it, in the file or the @test(eq, ...) body
+	// which holds the attribute.
+	posStart, posEnd int
 }
 
 // matchesCode reports whether the given error code satisfies the codes
@@ -194,18 +192,12 @@ func (ea *errArgs) containsMatch(msg string, err error) bool {
 	return false
 }
 
-// posUpdate records a pending pos=[...] replacement within a suberr=(...) group.
-type posUpdate struct {
-	expIdx    int         // 0-based index of the suberr=(...) group in the attribute
-	positions []token.Pos // actual positions to write
-}
-
 // parseErrArgs extracts err sub-options from an already-parsed Attr.
 // The attribute body is expected to start with "err" as the first positional arg.
 func parseErrArgs(a *internal.Attr) (errArgs, error) {
 	var ea errArgs
 	// Start from index 1 (index 0 is "err").
-	for _, kv := range a.Fields[1:] {
+	for i, kv := range a.Fields[1:] {
 		switch {
 		case kv.Key() == "code":
 			codes, err := parseParenList(kv.Value())
@@ -228,6 +220,9 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 			}
 			ea.pos = specs
 			ea.posSet = true
+			offset := fieldOffset(a, i+1)
+			ea.posStart = offset + strings.IndexByte(kv.Text(), '[') + 1
+			ea.posEnd = offset + strings.LastIndexByte(kv.Text(), ']')
 		case kv.Key() == "suberr":
 			raw := strings.TrimSpace(kv.Value())
 			inner, err := trimSurrounding(raw, '(', ')')
@@ -235,9 +230,8 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 				return ea, fmt.Errorf("@test(err, suberr=...): %w", err)
 			}
 			// Reuse parseErrArgs by building a synthetic "err, <inner>" attr body.
-			syntheticAttr := internal.ParseAttr(&ast.Attribute{
-				Text: fmt.Sprintf("@test(err, %s)", inner),
-			})
+			const prefix = "@test(err, "
+			syntheticAttr := internal.ParseAttr(&ast.Attribute{Text: prefix + inner + ")"})
 			// A sub-error has no code of its own and is matched among the
 			// sub-errors of the annotated value, so only the options which
 			// checkSubErrors compares are valid.
@@ -255,6 +249,9 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 			if err != nil {
 				return ea, fmt.Errorf("@test(err, suberr=...): %w", err)
 			}
+			shift := fieldOffset(a, i+1) + strings.IndexByte(kv.Text(), '(') + 1 - len(prefix)
+			subEA.posStart += shift
+			subEA.posEnd += shift
 			ea.suberrs = append(ea.suberrs, &subEA)
 		case kv.Key() == "args":
 			args, err := parseArgsList(kv.Value())
@@ -479,6 +476,8 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 			path:     ea.path,
 			posSet:   ea.posSet,
 			pos:      ea.pos,
+			posStart: ea.posStart,
+			posEnd:   ea.posEnd,
 			suberrs:  ea.suberrs,
 			msgArgs:  ea.msgArgs,
 			// at is intentionally omitted: we already navigated to the sub-path.
@@ -579,14 +578,9 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 		return
 	}
 
-	// matchedPair records an (actual, expected) pairing together with expIdx —
-	// the 0-based index of the expected spec within ea.suberrs, which is the
-	// same as its ordinal position among suberr=(...) groups in the source
-	// attribute text (needed for pos= writeback).
 	type matchedPair struct {
-		act    cueerrors.Error
-		exp    *errArgs
-		expIdx int
+		act cueerrors.Error
+		exp *errArgs
 	}
 
 	usedAct := make([]bool, len(actual))
@@ -603,7 +597,7 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 			if !usedAct[j] && r.matchesErrSpec(act, exp, pa.baseLine, fieldPath) {
 				usedAct[j] = true
 				expMatched[i] = true
-				pairs = append(pairs, matchedPair{act, exp, i})
+				pairs = append(pairs, matchedPair{act, exp})
 				break
 			}
 		}
@@ -626,7 +620,7 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 				usedAct[j] = true
 				expMatched[i] = true
 				matched = true
-				pairs = append(pairs, matchedPair{act, exp, i})
+				pairs = append(pairs, matchedPair{act, exp})
 				break
 			}
 		}
@@ -666,10 +660,6 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 	}
 
 	// Validate / writeback positions for matched pairs.
-	// Collect all placeholder updates and apply them atomically to avoid
-	// multiple writes clobbering each other on the same attribute.
-	var posUpdates []posUpdate
-	needWriteback := false
 	for _, p := range pairs {
 		if !p.exp.posSet {
 			continue
@@ -679,21 +669,12 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 		if posSpecsMatch(positions, p.exp.pos, pa.baseLine, r.relFilename) {
 			continue
 		}
-		if isPlaceholder && cuetest.UpdateOrDiffGoldenFiles() {
-			posUpdates = append(posUpdates, posUpdate{p.expIdx, positions})
-			needWriteback = true
-			continue
-		}
-		if !isPlaceholder && cuetest.ForceUpdateGoldenFiles() {
-			posUpdates = append(posUpdates, posUpdate{p.expIdx, positions})
-			needWriteback = true
+		if (isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
+			r.enqueuePosWrite(pa, p.exp.posStart, p.exp.posEnd, positions)
 			continue
 		}
 		// Report mismatch.
 		r.reportPosMismatch(t, path, "@test(err, suberr=...)", positions, p.exp.pos, pa.baseLine, pa.hint)
-	}
-	if needWriteback {
-		r.enqueueSubErrPosWrites(pa, posUpdates)
 	}
 	// Validate Msg() args and path for matched pairs (order-independent).
 	for _, p := range pairs {
@@ -724,131 +705,13 @@ func (r *InlineRunner) formatPosSpec(p token.Pos, baseLine int, srcFileName stri
 	return fmt.Sprintf("%s:%d:%d", r.relFilename(p.Filename()), p.Line(), p.Column())
 }
 
-// replacePosSpec replaces the content of the first pos=[...] found in text
-// starting at offset with newContent. Returns (newText, true) on success, or
-// (text, false) when no pos=[...] bracket pair is found.
-func replacePosSpec(text string, offset int, newContent string) (string, bool) {
-	prefix, rest, found := strings.Cut(text[offset:], "pos=[")
-	if !found {
-		return text, false
-	}
-	_, suffix, found := strings.Cut(rest, "]")
-	if !found {
-		return text, false
-	}
-	return text[:offset] + prefix + "pos=[" + newContent + "]" + suffix, true
-}
-
-// enqueueNestedPosWrite fills a pos=[] placeholder inside an @test(eq, {...})
-// body.  innerAttrText is the raw text of the inner @test(err,...) attribute
-// (e.g. "@test(err, code=eval, pos=[])"); it is located by substring search
-// within the outer @test(eq,...) attribute text and the pos=[...] within it is
-// replaced with the formatted positions.
-//
-// Multiple calls for the same outer attribute accumulate into nestedPosFills
-// so that all fills are applied sequentially to the same evolving text, rather
-// than each independently overwriting the original. applyInlineFillWritebacks
-// drains nestedPosFills into pendingInlineFillWrites.
-func (r *InlineRunner) enqueueNestedPosWrite(outerPa parsedTestAttr, innerAttrText string, positions []token.Pos) {
-	if r.suppressWritebacks {
-		return
-	}
-	// Look up or create the accumulator entry for this outer attribute.
-	if r.nestedPosFills == nil {
-		r.nestedPosFills = make(map[*ast.Attribute]*inlineFillWrite)
-	}
-	entry, ok := r.nestedPosFills[outerPa.srcAttr]
-	if !ok {
-		entry = &inlineFillWrite{
-			fileName:    outerPa.srcFileName,
-			attrOffset:  outerPa.srcAttr.Pos().Offset(),
-			attrLen:     len(outerPa.srcAttr.Text),
-			newAttrText: outerPa.srcAttr.Text,
-		}
-		r.nestedPosFills[outerPa.srcAttr] = entry
-	}
-
-	// Search for the inner attr text within the current accumulated text so
-	// that previously-filled placeholders do not confuse the index.
-	innerIdx := strings.Index(entry.newAttrText, innerAttrText)
-	if innerIdx < 0 {
-		return // inner attr not found — skip
-	}
-	// Keep nested pos= specs relative to the enclosing @test(eq, ...) baseline.
-	parts := make([]string, len(positions))
+// formatPosSpecs returns the text within pos=[...] for positions.
+func (r *InlineRunner) formatPosSpecs(positions []token.Pos, baseLine int, srcFileName string) string {
+	specs := make([]string, len(positions))
 	for i, p := range positions {
-		parts[i] = r.formatPosSpec(p, outerPa.baseLine, outerPa.srcFileName)
+		specs[i] = r.formatPosSpec(p, baseLine, srcFileName)
 	}
-	newText, replaced := replacePosSpec(entry.newAttrText, innerIdx, strings.Join(parts, ", "))
-	if !replaced {
-		return
-	}
-	entry.newAttrText = newText
-}
-
-func (r *InlineRunner) enqueueSubErrPosWrites(pa parsedTestAttr, updates []posUpdate) {
-	if r.suppressWritebacks {
-		return
-	}
-	newAttrText := pa.srcAttr.Text
-	// Apply updates from highest expIdx to lowest so earlier indices stay valid.
-	slices.SortFunc(updates, func(a, b posUpdate) int {
-		return b.expIdx - a.expIdx
-	})
-	for _, u := range updates {
-		parts := make([]string, len(u.positions))
-		for i, p := range u.positions {
-			parts[i] = r.formatPosSpec(p, pa.baseLine, pa.srcFileName)
-		}
-		newPosStr := strings.Join(parts, ", ")
-		newAttrText = replaceSuberrPos(newAttrText, u.expIdx, newPosStr)
-	}
-	r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, inlineFillWrite{
-		fileName:    pa.srcFileName,
-		attrOffset:  pa.srcAttr.Pos().Offset(),
-		attrLen:     len(pa.srcAttr.Text),
-		newAttrText: newAttrText,
-	})
-}
-
-// replaceSuberrPos replaces the pos=[...] content in the n-th suberr=(...)
-// group within attrText with newPosContent.
-func replaceSuberrPos(attrText string, n int, newPosContent string) string {
-	// Find the start of the n-th "suberr=(" occurrence.
-	pos := 0
-	for i := 0; i <= n; i++ {
-		idx := strings.Index(attrText[pos:], "suberr=(")
-		if idx < 0 {
-			return attrText
-		}
-		if i < n {
-			pos += idx + len("suberr=(")
-		} else {
-			pos += idx
-		}
-	}
-	// Scan past "suberr=(" to find the content end (matching closing paren).
-	innerStart := pos + len("suberr=(")
-	depth := 1
-	end := innerStart
-	for end < len(attrText) && depth > 0 {
-		switch attrText[end] {
-		case '(':
-			depth++
-		case ')':
-			depth--
-		}
-		if depth > 0 {
-			end++
-		}
-	}
-	// attrText[innerStart:end] is the content inside suberr=(...).
-	inner := attrText[innerStart:end]
-	newInner, ok := replacePosSpec(inner, 0, newPosContent)
-	if !ok {
-		return attrText // no pos= in this suberr group
-	}
-	return attrText[:innerStart] + newInner + attrText[end:]
+	return strings.Join(specs, ", ")
 }
 
 // isDisjunctionHeader reports whether e is the synthetic summary error that
@@ -1004,37 +867,18 @@ func (r *InlineRunner) checkErrPositions(t testing.TB, path cue.Path, val cue.Va
 	// pos=[non-empty] that is wrong: update only with CUE_UPDATE=force.
 	isPlaceholder := len(expected) == 0
 	if (isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles() {
-		r.enqueuePosWrite(pa, positions)
+		r.enqueuePosWrite(pa, pa.errArgs.posStart, pa.errArgs.posEnd, positions)
 		return
 	}
 
 	r.reportPosMismatch(t, path, "@test(err, pos=...)", positions, expected, pa.baseLine, pa.hint)
 }
 
-// enqueuePosWrite formats positions as pos specs and enqueues a write-back
-// that replaces the pos=[...] value in the source attribute.
-//
-// Positions in the same file as the @test attribute are written as deltaLine:col
-// (relative to pa.baseLine).  Positions in a different file are written as
-// filename:absLine:col (absolute).
-func (r *InlineRunner) enqueuePosWrite(pa parsedTestAttr, positions []token.Pos) {
-	if r.suppressWritebacks {
-		return
-	}
-	parts := make([]string, len(positions))
-	for i, p := range positions {
-		parts[i] = r.formatPosSpec(p, pa.baseLine, pa.srcFileName)
-	}
-	newAttrText, ok := replacePosSpec(pa.srcAttr.Text, 0, strings.Join(parts, ", "))
-	if !ok {
-		return
-	}
-	r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, inlineFillWrite{
-		fileName:    pa.srcFileName,
-		attrOffset:  pa.srcAttr.Pos().Offset(),
-		attrLen:     len(pa.srcAttr.Text),
-		newAttrText: newAttrText,
-	})
+// enqueuePosWrite enqueues a rewrite of the pos=[...] specs between the given
+// offsets in pa's attribute to the given positions, which are relative to
+// pa.baseLine unless they are in a different file.
+func (r *InlineRunner) enqueuePosWrite(pa parsedTestAttr, start, end int, positions []token.Pos) {
+	r.enqueueWrite(pa.srcFileName, start, end, r.formatPosSpecs(positions, pa.baseLine, pa.srcFileName), cue.Path{})
 }
 
 // isError reports whether val is an error value (bottom).

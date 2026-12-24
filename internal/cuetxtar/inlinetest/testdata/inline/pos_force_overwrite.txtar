@@ -1,8 +1,7 @@
 # Tests that CUE_UPDATE=force overwrites wrong (non-placeholder) positions, while
 # CUE_UPDATE=1 leaves them unchanged and reports a position mismatch error.
 # Also tests that two wrong positions inside the same @test(eq, {...}) are both
-# corrected — exercising the nestedPosFills accumulator that merges multiple
-# nested pos writes for the same outer attribute into a single write.
+# corrected, as the rewrites of nested positions in one outer attribute add up.
 -- in/test.cue --
 x: 100 & 200 @test(err, code=eval, pos=[0:4, 0:999999])
 

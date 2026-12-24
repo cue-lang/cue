@@ -111,17 +111,10 @@ type InlineRunner struct {
 	ctx      *cue.Context   // set by runArchive; the context cueFiles were built with
 	compiled []adt.Conjunct // set by runArchive; the unevaluated root conjuncts of cueFiles
 
-	// nestedPosFills accumulates pos=[] fill-ins for nested @test(err) attrs
-	// inside @test(eq, {...}) bodies, keyed by the outer attribute.
-	// Multiple fills for the same outer attribute are merged here so that only
-	// one write is produced per outer attribute, avoiding duplicate-bracket
-	// artifacts when two pos=[] placeholders share the same outer @test(eq).
-	nestedPosFills map[*ast.Attribute]*inlineFillWrite
-
-	// pendingInlineFillWrites accumulates inline @test attribute rewrites
-	// (fill, force overwrite, todo promotion, positions)
-	// to apply after all subtests have run (CUE_UPDATE mode only).
-	pendingInlineFillWrites []inlineFillWrite
+	// pendingWrites accumulates rewrites of @test attributes (fill, force
+	// overwrite, todo promotion, positions) to apply after all subtests have run
+	// (CUE_UPDATE mode only). No two of them overlap.
+	pendingWrites []inlineFillWrite
 
 	// suppressWritebacks disables enqueueing source rewrites during checks that
 	// intentionally evaluate non-source-order variants, such as @test(permute)
@@ -681,8 +674,8 @@ func (r *InlineRunner) runEqInline(t testing.TB, path cue.Path, val cue.Value, p
 
 	ctx := &cmpCtx{
 		baseLine: pa.baseLine,
-		posWriteback: func(innerAttrText string, positions []token.Pos) {
-			r.enqueueNestedPosWrite(pa, innerAttrText, positions)
+		posWriteback: func(start, end int, positions []token.Pos) {
+			r.enqueuePosWrite(pa, pa.argOffset+start, pa.argOffset+end, positions)
 		},
 		experiments: pa.experimentPrefix(),
 	}
@@ -846,23 +839,33 @@ func promoteTodoAttr(pa parsedTestAttr) string {
 	return strings.Replace(pa.srcAttr.Text, pa.directive+":todo", pa.directive, 1)
 }
 
-// enqueueInlineFill appends a byte-level replacement for pa's @test attribute.
-// newAttrText is the full replacement text including the leading @.
-// It is a no-op when pa.srcAttr is nil (e.g. in unit tests that construct
-// parsedTestAttr directly without a source attribute).
+// enqueueInlineFill enqueues a replacement for the whole of pa's @test
+// attribute. newAttrText is the full replacement text including the leading @.
 func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) {
+	if pa.srcAttr != nil {
+		start := pa.srcAttr.Pos().Offset()
+		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), newAttrText, cue.Path{})
+	}
+}
+
+// enqueueWrite enqueues a replacement of the bytes from start to end in a file,
+// dropping any earlier ones within that range.
+// See [inlineFillWrite] for gatePath.
+func (r *InlineRunner) enqueueWrite(fileName string, start, end int, newText string, gatePath cue.Path) {
 	if r.suppressWritebacks {
 		return
 	}
-	if pa.srcAttr == nil {
-		return
+	w := inlineFillWrite{
+		fileName: fileName,
+		start:    start,
+		end:      end,
+		newText:  newText,
+		gatePath: gatePath,
 	}
-	r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, inlineFillWrite{
-		fileName:    pa.srcFileName,
-		attrOffset:  pa.srcAttr.Pos().Offset(),
-		attrLen:     len(pa.srcAttr.Text),
-		newAttrText: newAttrText,
+	r.pendingWrites = slices.DeleteFunc(r.pendingWrites, func(old inlineFillWrite) bool {
+		return old.fileName == w.fileName && w.start <= old.start && old.end <= w.end
 	})
+	r.pendingWrites = append(r.pendingWrites, w)
 }
 
 // enqueueTodoPromote enqueues the promotion of an @test(eq:todo, ...) at path to
@@ -871,16 +874,10 @@ func (r *InlineRunner) enqueueInlineFill(pa parsedTestAttr, newAttrText string) 
 // survives. Without this, a value that matches in source order but is still
 // order-dependent would be promoted, producing a test that fails when re-run.
 func (r *InlineRunner) enqueueTodoPromote(pa parsedTestAttr, path cue.Path) {
-	if r.suppressWritebacks || pa.srcAttr == nil {
-		return
+	if pa.srcAttr != nil {
+		start := pa.srcAttr.Pos().Offset()
+		r.enqueueWrite(pa.srcFileName, start, start+len(pa.srcAttr.Text), promoteTodoAttr(pa), path)
 	}
-	r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, inlineFillWrite{
-		fileName:    pa.srcFileName,
-		attrOffset:  pa.srcAttr.Pos().Offset(),
-		attrLen:     len(pa.srcAttr.Text),
-		newAttrText: promoteTodoAttr(pa),
-		gatePath:    path,
-	})
 }
 
 // fileExperimentPrefix returns a source prefix that gives a synthetic file the

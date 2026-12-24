@@ -1,0 +1,36 @@
+# Tests that CUE_UPDATE=1 rewrites two parts of one attribute without changing what
+# follows it: two nested positions, or those of an error and of its sub-error.
+# The positions within a disjunct are those of the value disjunct which matches it,
+# rather than those of one which it was compared with first.
+-- in/test.cue --
+nested: {
+	a: 1 & 2
+	b: 3 & 4
+} @test(eq, {
+	a: _|_ @test(err, code=eval, pos=[])
+	b: _|_ @test(err, code=eval, pos=[])
+}, hint="both conflict")
+suberr: 1 & 2 @test(err, pos=[], suberr=(contains="values 2 and 1", pos=[]))
+disjuncts: {y?: null & int, a: 1} | {y?: null & string, a: 2} @test(eq,
+	{y?: _|_ @test(err, pos=[]), a: 2} | {y?: _|_ @test(err, pos=[]), a: 1})
+after: {a: 1, b: 2} @test(eq, {a: 1, b: 2})
+-- out/run/errors.txt --
+path nested: a: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [test.cue:2:5 test.cue:2:9]
+path suberr: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path suberr: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path disjuncts: @test(eq):2:2: no matching non-default disjunct {y?: _|_ @test(err, pos=[]), a: 2}
+-- out/update/test.cue --
+nested: {
+	a: 1 & 2
+	b: 3 & 4
+} @test(eq, {
+	a: _|_ @test(err, code=eval, pos=[1:5, 1:9])
+	b: _|_ @test(err, code=eval, pos=[2:5, 2:9])
+}, hint="both conflict")
+suberr: 1 & 2 @test(err, pos=[0:9, 0:13], suberr=(contains="values 2 and 1", pos=[0:9, 0:13]))
+disjuncts: {y?: null & int, a: 1} | {y?: null & string, a: 2} @test(eq,
+	{y?: _|_ @test(err, pos=[0:42, 0:49]), a: 2} | {y?: _|_ @test(err, pos=[0:17, 0:24]), a: 1})
+after: {a: 1, b: 2} @test(eq, {a: 1, b: 2})
+-- out/status.txt --
+update: output passes run
+force:  identical to update

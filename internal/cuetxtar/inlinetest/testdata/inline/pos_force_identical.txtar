@@ -1,0 +1,24 @@
+# Tests that CUE_UPDATE=force corrects the second of two identical nested
+# attributes when the first one is already correct.
+-- in/test.cue --
+x: {
+	a: 1 & 2
+	b: 3 & 4
+	@test(eq, {
+		a: _|_ @test(err, code=eval, pos=[1:5, 1:9])
+		b: _|_ @test(err, code=eval, pos=[1:5, 1:9])
+	})
+}
+-- out/run/errors.txt --
+path x: b: @test(err, pos=...): no match for expected position 2:5 in [test.cue:3:5 test.cue:3:9]
+-- out/force/test.cue --
+x: {
+	a: 1 & 2
+	b: 3 & 4
+	@test(eq, {
+		a: _|_ @test(err, code=eval, pos=[1:5, 1:9])
+		b: _|_ @test(err, code=eval, pos=[2:5, 2:9])
+	})
+}
+-- out/status.txt --
+update: identical to input

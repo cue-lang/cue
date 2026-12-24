@@ -1,0 +1,18 @@
+# Tests that CUE_UPDATE=force overwrites a wrong value once, even if it holds
+# positions which are wrong too, without changing what follows.
+-- in/test.cue --
+x: {
+	a: 1 & 2
+	b: 1
+} @test(eq, {a: _|_ @test(err, code=eval, pos=[0:1]), b: 999})
+after: {a: 1, b: 2, c: 3, d: 4} @test(eq, {a: 1, b: 2, c: 3, d: 4})
+-- out/run/errors.txt --
+path x: a: @test(err, pos=...): got 2 position(s), want 1; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [test.cue:2:5 test.cue:2:9]
+-- out/force/test.cue --
+x: {
+	a: 1 & 2
+	b: 1
+} @test(err)
+after: {a: 1, b: 2, c: 3, d: 4} @test(eq, {a: 1, b: 2, c: 3, d: 4})
+-- out/status.txt --
+update: identical to input

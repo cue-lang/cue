@@ -1,0 +1,32 @@
+# Tests that CUE_UPDATE=1 fills the pos=[] arguments themselves, however they are
+# ordered and spaced, and leaves alone any other text which looks like them.
+-- in/test.cue --
+order: 1 & 2 @test(err, suberr=(contains="values 2 and 1", pos=[]), pos=[])
+space: 1 & 2 @test(err, pos = [], suberr= ( pos= [] ))
+hint: 1 & 2 @test(err, hint="see pos=[] and suberr=(", suberr=(pos=[]), pos=[])
+paren: ":)" & "b" @test(err, suberr=(contains=":)", pos=[]))
+nested: {a: 1 & 2} @test(eq, {
+	// Not a: _|_ @test(err, pos=[], hint="pos=[]").
+	a: _|_ @test(err, hint="pos=[]", pos=[])
+}, hint="@test(err, pos=[])")
+-- out/run/errors.txt --
+path order: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path order: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path space: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path space: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path hint: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path hint: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path paren: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
+path nested: a: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [test.cue:5:13 test.cue:5:17]
+-- out/update/test.cue --
+order: 1 & 2 @test(err, suberr=(contains="values 2 and 1", pos=[0:8, 0:12]), pos=[0:8, 0:12])
+space: 1 & 2 @test(err, pos = [0:8, 0:12], suberr= ( pos= [0:8, 0:12] ))
+hint: 1 & 2 @test(err, hint="see pos=[] and suberr=(", suberr=(pos=[0:7, 0:11]), pos=[0:7, 0:11])
+paren: ":)" & "b" @test(err, suberr=(contains=":)", pos=[0:8, 0:15]))
+nested: {a: 1 & 2} @test(eq, {
+	// Not a: _|_ @test(err, pos=[], hint="pos=[]").
+	a: _|_ @test(err, hint="pos=[]", pos=[0:13, 0:17])
+}, hint="@test(err, pos=[])")
+-- out/status.txt --
+update: output passes run
+force:  identical to update

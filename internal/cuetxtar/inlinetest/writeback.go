@@ -28,17 +28,16 @@ import (
 
 // ── inline fill write-back ─────────────────────────────────────────────────────
 
-// inlineFillWrite records a byte-level replacement of a @test attribute in a
-// .cue archive file.  Used for these operations:
+// inlineFillWrite records a byte-level replacement of a @test attribute, or a
+// part of one, in a .cue archive file.  Used for these operations:
 //   - fill: @test() → @test(eq, <value>) or @test(err, ...)
 //   - force: @test(eq, old) → @test(eq, <actual>)  [CUE_UPDATE=force only]
 //   - promote: @test(eq:todo, ...) → @test(eq, ...)
 //   - positions: @test(err, pos=[]) → @test(err, pos=[...])
 type inlineFillWrite struct {
-	fileName    string // archive .cue file name, e.g. "in.cue"
-	attrOffset  int    // byte offset of the @ in the original file data
-	attrLen     int    // byte length of the original @test(...) text
-	newAttrText string // replacement text
+	fileName   string // archive .cue file name, e.g. "in.cue"
+	start, end int    // byte offsets in the original file data
+	newText    string // replacement text
 
 	// gatePath, when non-empty, names the @test(eq:todo) being promoted:
 	// dropGatedTodoPromotes removes this write if that todo failed under some
@@ -55,7 +54,7 @@ func (r *InlineRunner) dropGatedTodoPromotes() {
 	if len(r.todoFailedUnderPermute) == 0 {
 		return
 	}
-	r.pendingInlineFillWrites = slices.DeleteFunc(r.pendingInlineFillWrites,
+	r.pendingWrites = slices.DeleteFunc(r.pendingWrites,
 		func(ifw inlineFillWrite) bool {
 			return len(ifw.gatePath.Selectors()) > 0 &&
 				r.todoFailedUnderPermute[ifw.gatePath.String()]
@@ -72,39 +71,19 @@ func (r *InlineRunner) applyInlineFillWritebacks() {
 	// Drop eq:todo promotions for structs whose @test(permute) failed.
 	r.dropGatedTodoPromotes()
 
-	// Each entry is an outer @test(eq, {...}) attribute whose text was updated
-	// to fill nested pos=[] placeholders.
-	for _, entry := range r.nestedPosFills {
-		r.pendingInlineFillWrites = append(r.pendingInlineFillWrites, *entry)
-	}
-	r.nestedPosFills = nil
-
-	if len(r.pendingInlineFillWrites) == 0 {
+	if len(r.pendingWrites) == 0 {
 		return
 	}
-	// Group writes by file name.
-	byFile := make(map[string][]inlineFillWrite, 2)
-	for _, ifw := range r.pendingInlineFillWrites {
-		byFile[ifw.fileName] = append(byFile[ifw.fileName], ifw)
-	}
-
+	// Apply them in descending order, so that earlier offsets remain valid.
+	slices.SortFunc(r.pendingWrites, func(a, b inlineFillWrite) int {
+		return b.start - a.start
+	})
 	for i, f := range r.archive.Files {
-		writes, ok := byFile[f.Name]
-		if !ok {
-			continue
-		}
-		// Sort descending by offset so earlier positions remain valid.
-		slices.SortFunc(writes, func(a, b inlineFillWrite) int {
-			return b.attrOffset - a.attrOffset
-		})
-		data := append([]byte(nil), f.Data...)
-		for _, w := range writes {
-			end := w.attrOffset + w.attrLen
-			if end > len(data) {
-				continue
+		data := slices.Clone(f.Data)
+		for _, w := range r.pendingWrites {
+			if w.fileName == f.Name {
+				data = slices.Replace(data, w.start, w.end, []byte(w.newText)...)
 			}
-			data = append(data[:w.attrOffset:w.attrOffset],
-				append([]byte(w.newAttrText), data[end:]...)...)
 		}
 		if cuetest.UpdateGolden(r.sinkOrT(), f.Name, f.Data, data) {
 			r.archive.Files[i].Data = data

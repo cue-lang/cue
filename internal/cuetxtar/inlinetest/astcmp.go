@@ -15,7 +15,6 @@
 package inlinetest
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -41,12 +40,10 @@ type cmpCtx struct {
 	// writebacks stay relative to the surrounding assertion instead of baking
 	// in absolute source lines.
 	baseLine int
-	// posWriteback, when non-nil, is called by cmpErr when it encounters a
-	// pos=[] placeholder inside an @test(eq, {...}) body.  The runner uses it
-	// to locate and fill that placeholder in the source attribute.
-	// innerAttrText is the raw text of the inner @test(err,...) attribute
-	// (used to locate it within the outer @test(eq,...) source text).
-	posWriteback func(innerAttrText string, positions []token.Pos)
+	// posWriteback, when non-nil, is called by cmpErr to rewrite the pos=[...]
+	// of an @test(err, ...) inside an @test(eq, {...}) body, such as a pos=[]
+	// placeholder. start and end are offsets within that body.
+	posWriteback func(start, end int, positions []token.Pos)
 	// experiments, when non-empty, is a source prefix of file attributes (e.g.
 	// "@version(v0.19.0)\n@experiment(predicates)\n") that carries the
 	// language version and experiments of the file under test; see
@@ -362,9 +359,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 					// Top-level @test(err, ...) refers to the error
 					// carried by the struct's BaseValue (paired with an
 					// embedded _|_ on the same struct).
-					ea := cmp.Or(pa.errArgs, &errArgs{})
-					ea.srcAttrText = d.Text
-					embedErrChecks = append(embedErrChecks, ea)
+					embedErrChecks = append(embedErrChecks, pa.errArgs)
 				}
 			}
 		case *ast.LetClause:
@@ -389,9 +384,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 					case "ignore":
 						isIgnore = true
 					case "err":
-						ea := cmp.Or(pa.errArgs, &errArgs{}) // bare @test(err) → empty errArgs
-						ea.srcAttrText = a.Text
-						errCks = append(errCks, ea)
+						errCks = append(errCks, pa.errArgs)
 					case "shareID":
 						// The first field with a given shareID name runs the eq check
 						// normally so every value-expr pair is checked at least once.
@@ -830,8 +823,8 @@ func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 		isPlaceholder := len(ea.pos) == 0
 		// pos=[] is a fill-in placeholder: update with CUE_UPDATE=1, same as
 		// the top-level @test(err, pos=[]) path in checkErrPositions.
-		if ((isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles()) && c.posWriteback != nil && ea.srcAttrText != "" {
-			c.posWriteback(ea.srcAttrText, positions)
+		if ((isPlaceholder && cuetest.UpdateOrDiffGoldenFiles()) || cuetest.ForceUpdateGoldenFiles()) && c.posWriteback != nil {
+			c.posWriteback(ea.posStart, ea.posEnd, positions)
 			return nil
 		}
 		if len(positions) != len(ea.pos) {

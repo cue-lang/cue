@@ -463,6 +463,8 @@ func (o *oracle) toFileUncached(v cue.Value, stringTags map[string]string, boolT
 	if v.Validate() != nil {
 		return false, nil
 	}
+	// Differing defaults cancel out, which leaves no interpretation.
+	v = v.FillPath(cue.ParsePath("interpretation"), resolveStr(v, "interpretation"))
 	if !hasEncoding(v) {
 		return false, nil
 	}

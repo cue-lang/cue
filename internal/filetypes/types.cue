@@ -359,7 +359,8 @@ tagInfo: {
 	schema: form: "schema"
 	graph: form:  "graph"
 	dag: form:    "dag"
-	data: form:   "data"
+	// The default cancels out the "auto" of an extension, but not "json+pb".
+	data: {form: "data", interpretation: *"" | _}
 
 	cue: {
 		encoding: "cue"

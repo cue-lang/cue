@@ -352,6 +352,24 @@ func TestParseFile(t *testing.T) {
 			BoolTags:       map[string]bool{"compact": false},
 		},
 	}, {
+		// Asking for data means that no schema is detected.
+		in: "data:file.json",
+		out: &build.File{
+			Filename: "file.json",
+			Encoding: build.JSON,
+			Form:     build.Data,
+			BoolTags: map[string]bool{"compact": false},
+		},
+	}, {
+		in: "json+pb+data:file.json",
+		out: &build.File{
+			Filename:       "file.json",
+			Encoding:       build.JSON,
+			Interpretation: build.ProtobufJSON,
+			Form:           build.Data,
+			BoolTags:       map[string]bool{"compact": false},
+		},
+	}, {
 		in: "openapi:-",
 		out: &build.File{
 			Filename:       "-",

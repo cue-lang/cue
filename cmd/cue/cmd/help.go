@@ -591,9 +591,12 @@ var filetypeHelp = &cobra.Command{
                                 must be of type string or bytes.
 
 OpenAPI, JSON Schema and Protocol Buffer definitions are
-always interpreted as schema. YAML and JSON are always
-interpreted as data. CUE and Go are interpreted as schema by
-default, but may be selected to operate in data mode.
+always interpreted as schema. CUE and Go are interpreted as
+schema by default, but may be selected to operate in data mode.
+JSON, YAML and TOML are interpreted as data, except for files
+marked as JSON Schema or OpenAPI; see "auto mode" in
+"cue help import". Use a qualifier like "json:" or "data:" to
+always read data.
 
 The cue tool will infer a file's type from its extension by
 default. The user may override this behavior by using qualifiers.

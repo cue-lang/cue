@@ -50,7 +50,7 @@ cmp stdout expect-schema
 exec cue import json -o - jsonschema: marked.json
 cmp stdout expect-schema
 exec cue import jsonschema -o - data: marked.json
-cmp stdout expect-schema
+cmp stdout expect-data
 exec cue import data -o - auto: marked.json
 cmp stdout expect-schema
 

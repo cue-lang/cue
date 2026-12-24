@@ -731,8 +731,9 @@ func newBuiltinRegistry() *registryData {
 				aspects: aspectSet2,
 			},
 			"data": {
-				form:    sval{kind: concrete, value: "data"},
-				aspects: aspectSet2,
+				interpretation: sval{kind: dflt, value: ""},
+				form:           sval{kind: concrete, value: "data"},
+				aspects:        aspectSet2,
 			},
 			"go": {
 				encoding:       sval{kind: concrete, value: "code"},

@@ -9,9 +9,8 @@ cmp stdout expect-graph-bar
 
 # JSON Schema and OpenAPI documents are detected without a qualifier,
 # but asking for data means that they must be read as such.
-# TODO: they are still detected as schemas, which vet does not check.
 exec cue vet -c check.cue openapi.yaml
-exec cue vet -c check.cue data: openapi.yaml
+! exec cue vet -c check.cue data: openapi.yaml
 cmp stderr expect-data-openapi
 exec cue export jsonschema.json
 cmp stdout expect-schema-jsonschema
@@ -66,7 +65,13 @@ components:
     "type": "object"
 }
 -- expect-data-openapi --
+paths."/foo".get: field is required but not present:
+    ./check.cue:1:19
+    ./openapi.yaml:6:9
 -- expect-schema-jsonschema --
 {}
 -- expect-data-jsonschema --
-{}
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object"
+}

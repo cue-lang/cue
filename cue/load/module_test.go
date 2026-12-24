@@ -16,7 +16,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/load"
-	"cuelang.org/go/internal/cuetxtar"
+	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/mod/modcache"
 	"cuelang.org/go/mod/modconfig"
 	"cuelang.org/go/mod/modregistry"
@@ -105,33 +105,11 @@ func TestModuleLoadWithInvalidRegistryConfig(t *testing.T) {
 }
 
 func TestModuleFetch(t *testing.T) {
-	test := cuetxtar.TxTarTest{
-		Root: "./testdata/testfetch",
-		Name: "modfetch",
-	}
-	test.Run(t, func(t *cuetxtar.Test) {
-		tfs, err := txtar.FS(t.Archive)
-		qt.Assert(t, qt.IsNil(err))
-		rfs, err := fs.Sub(tfs, "_registry")
-		qt.Assert(t, qt.IsNil(err))
-		r, err := modregistrytest.New(rfs, "")
-		qt.Assert(t, qt.IsNil(err))
-		defer r.Close()
-
-		tmpDir := t.TempDir()
-		t.LoadConfig.Env = []string{
-			"CUE_CACHE_DIR=" + filepath.Join(tmpDir, "cache"),
-			"CUE_REGISTRY=" + r.Host() + "+insecure",
-			"CUE_CONFIG_DIR=" + filepath.Join(tmpDir, "config"),
-		}
-		// The fetched files are read-only, so testing fails when trying
-		// to remove them.
-		defer modcache.RemoveAll(tmpDir)
+	test := cuetest.TxtarTest{Root: "testdata/testfetch", Name: "modfetch"}
+	test.Run(t, func(t *cuetest.Txtar) {
+		cfg := registryConfig(t.T, t.Archive)
 		ctx := cuecontext.New()
-		// Note: avoid calling RawInstances with no arguments, because
-		// that loads the top level CUE files directly rather than just
-		// loading the package which is what we want.
-		insts := t.RawInstances(".")
+		insts := load.Instances([]string{"."}, cfg)
 		if len(insts) != 1 {
 			t.Fatalf("wrong instance count; got %d want 1", len(insts))
 		}
@@ -139,7 +117,7 @@ func TestModuleFetch(t *testing.T) {
 		if inst.Err != nil {
 			errors.Print(t.Writer("error"), inst.Err, &errors.Config{
 				ToSlash: true,
-				Cwd:     t.Dir,
+				Cwd:     cfg.Dir,
 			})
 			return
 		}
@@ -154,6 +132,38 @@ func TestModuleFetch(t *testing.T) {
 		}
 		fmt.Fprintf(t.Writer("result"), "%v\n", v)
 	})
+}
+
+// registryConfig returns a config to load ar from a temporary directory, with
+// its _registry directory served as the module registry.
+func registryConfig(t *testing.T, ar *txtar.Archive) *load.Config {
+	t.Helper()
+	tfs, err := txtar.FS(ar)
+	qt.Assert(t, qt.IsNil(err))
+	rfs, err := fs.Sub(tfs, "_registry")
+	qt.Assert(t, qt.IsNil(err))
+	r, err := modregistrytest.New(rfs, "")
+	qt.Assert(t, qt.IsNil(err))
+	t.Cleanup(r.Close)
+
+	dir := t.TempDir()
+	// The fetched files are read-only, so t.TempDir cannot remove them.
+	t.Cleanup(func() { modcache.RemoveAll(dir) })
+	cfg := &load.Config{
+		Dir:     dir,
+		Overlay: map[string]load.Source{},
+		Env: []string{
+			"CUE_CACHE_DIR=" + filepath.Join(dir, "cache"),
+			"CUE_REGISTRY=" + r.Host() + "+insecure",
+			"CUE_CONFIG_DIR=" + filepath.Join(dir, "config"),
+		},
+	}
+	for _, f := range ar.Files {
+		if !strings.HasPrefix(f.Name, "_registry/") {
+			cfg.Overlay[filepath.Join(dir, f.Name)] = load.FromBytes(f.Data)
+		}
+	}
+	return cfg
 }
 
 func writeInstanceInfo(t *testing.T, w io.Writer, inst *build.Instance, mainVersion string, depth int) {
@@ -198,7 +208,7 @@ func writeInstanceInfo(t *testing.T, w io.Writer, inst *build.Instance, mainVers
 // importing it spell its import path differently. The section is only
 // written when there is something to report, so it appears only in fixtures
 // that exhibit the problem and fails any other fixture that starts to.
-func writeDuplicateInstances(t *cuetxtar.Test, root *build.Instance) {
+func writeDuplicateInstances(t *cuetest.Txtar, root *build.Instance) {
 	type pkgKey struct {
 		mod     module.Version
 		dir     string
@@ -241,29 +251,7 @@ language: version: "v0.9.0"
 package foo
 foo: "bar"
 `))
-	tfs, err := txtar.FS(a)
-	qt.Assert(t, qt.IsNil(err))
-	rfs, err := fs.Sub(tfs, "_registry")
-	qt.Assert(t, qt.IsNil(err))
-	r, err := modregistrytest.New(rfs, "")
-	qt.Assert(t, qt.IsNil(err))
-	defer r.Close()
-
-	dir := t.TempDir()
-	cfg := &load.Config{
-		Dir:     dir,
-		Overlay: map[string]load.Source{},
-		Env: []string{
-			"CUE_CACHE_DIR=" + filepath.Join(dir, "cache"),
-			"CUE_REGISTRY=" + r.Host() + "+insecure",
-		},
-	}
-	for _, f := range a.Files {
-		if !strings.HasPrefix(f.Name, "_registry/") {
-			cfg.Overlay[filepath.Join(dir, f.Name)] = load.FromBytes(f.Data)
-		}
-	}
-	defer modcache.RemoveAll(filepath.Join(dir, "cache"))
+	cfg := registryConfig(t, a)
 	insts := load.Instances([]string{"."}, cfg)
 	qt.Assert(t, qt.HasLen(insts, 1))
 	qt.Assert(t, qt.IsNil(insts[0].Err))
@@ -297,29 +285,7 @@ language: version: "v0.12.0"
 package foo
 foo: X={a: "bar", b: X.a}
 `))
-	tfs, err := txtar.FS(a)
-	qt.Assert(t, qt.IsNil(err))
-	rfs, err := fs.Sub(tfs, "_registry")
-	qt.Assert(t, qt.IsNil(err))
-	r, err := modregistrytest.New(rfs, "")
-	qt.Assert(t, qt.IsNil(err))
-	defer r.Close()
-
-	dir := t.TempDir()
-	cfg := &load.Config{
-		Dir:     dir,
-		Overlay: map[string]load.Source{},
-		Env: []string{
-			"CUE_CACHE_DIR=" + filepath.Join(dir, "cache"),
-			"CUE_REGISTRY=" + r.Host() + "+insecure",
-		},
-	}
-	for _, f := range a.Files {
-		if !strings.HasPrefix(f.Name, "_registry/") {
-			cfg.Overlay[filepath.Join(dir, f.Name)] = load.FromBytes(f.Data)
-		}
-	}
-	defer modcache.RemoveAll(filepath.Join(dir, "cache"))
+	cfg := registryConfig(t, a)
 	insts := load.Instances([]string{"."}, cfg)
 	qt.Assert(t, qt.HasLen(insts, 1))
 	qt.Assert(t, qt.IsNil(insts[0].Err))

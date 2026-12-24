@@ -66,11 +66,6 @@ type TxTarTest struct {
 	// ToDo is a map of tests that should be skipped now, but should be fixed.
 	ToDo map[string]string
 
-	// LoadConfig is passed to load.Instances when loading instances.
-	// It's copied before doing that and the Dir, Overlay, and ModuleRoot fields
-	// are overwritten.
-	LoadConfig load.Config
-
 	// If Matrix is non-nil, the tests are run for each configuration in the
 	// matrix.
 	Matrix cuetdtest.Matrix
@@ -128,8 +123,7 @@ type Test struct {
 	buf      *bytes.Buffer // the default buffer
 	outFiles []file
 
-	Archive    *txtar.Archive
-	LoadConfig load.Config
+	Archive *txtar.Archive
 
 	// The absolute path of the current test directory.
 	Dir string
@@ -336,18 +330,13 @@ func (t *Test) Instances(args ...string) []*build.Instance {
 // RawInstances returns the instances represented by this .txtar file. The
 // returned instances are not checked for errors.
 func (t *Test) RawInstances(args ...string) []*build.Instance {
-	return loadWithConfig(t.Archive, t.Dir, t.LoadConfig, args...)
+	return Load(t.Archive, t.Dir, args...)
 }
 
 // Load loads the instances of a txtar file. By default, it only loads
 // files in the root directory. Relative files in the archive are given an
 // absolute location by prefixing it with dir.
 func Load(a *txtar.Archive, dir string, args ...string) []*build.Instance {
-	// Don't let Env be nil, as the tests shouldn't depend on os.Environ.
-	return loadWithConfig(a, dir, load.Config{Env: []string{}}, args...)
-}
-
-func loadWithConfig(a *txtar.Archive, dir string, cfg load.Config, args ...string) []*build.Instance {
 	auto := len(args) == 0
 	overlay := map[string]load.Source{}
 	for _, f := range a.Files {
@@ -357,13 +346,15 @@ func loadWithConfig(a *txtar.Archive, dir string, cfg load.Config, args ...strin
 		overlay[filepath.Join(dir, f.Name)] = load.FromBytes(f.Data)
 	}
 
-	// Don't walk the chain of parent directories; this busts Go's test cache,
-	// and also leads to loading the root module "cuelang.org/go" repeatedly for no reason.
-	cfg.ModuleRoot = "."
-	cfg.Dir = dir
-	cfg.Overlay = overlay
-
-	return load.Instances(args, &cfg)
+	return load.Instances(args, &load.Config{
+		// Don't walk the chain of parent directories; this busts Go's test cache,
+		// and also leads to loading the root module "cuelang.org/go" repeatedly for no reason.
+		ModuleRoot: ".",
+		Dir:        dir,
+		Overlay:    overlay,
+		// Don't let Env be nil, as the tests shouldn't depend on os.Environ.
+		Env: []string{},
+	})
 }
 
 // Run runs tests defined in txtar files in x.Root or its subdirectories.
@@ -421,12 +412,7 @@ func (x *TxTarTest) run(t *testing.T, m *cuetdtest.M, f func(tc *Test)) {
 				Archive: archive,
 				Dir:     "/tmp",
 
-				prefix:     path.Join("out", x.Name),
-				LoadConfig: x.LoadConfig,
-			}
-			// Don't let Env be nil, as the tests shouldn't depend on os.Environ.
-			if tc.LoadConfig.Env == nil {
-				tc.LoadConfig.Env = []string{}
+				prefix: path.Join("out", x.Name),
 			}
 
 			f(tc)
@@ -520,12 +506,7 @@ func (x *TxTarTest) run(t *testing.T, m *cuetdtest.M, f func(tc *Test)) {
 				Dir:     filepath.Dir(abs),
 				Path:    abs,
 
-				prefix:     path.Join("out", x.Name),
-				LoadConfig: x.LoadConfig,
-			}
-			// Don't let Env be nil, as the tests shouldn't depend on os.Environ.
-			if tc.LoadConfig.Env == nil {
-				tc.LoadConfig.Env = []string{}
+				prefix: path.Join("out", x.Name),
 			}
 			if x.Fallback != "" {
 				tc.fallback = path.Join("out", x.Fallback)

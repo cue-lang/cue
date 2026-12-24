@@ -84,57 +84,23 @@ func (r *InlineRunner) eqFillAttr(path cue.Path, v cue.Value, pa parsedTestAttr)
 }
 
 // eqFillAttrStr builds @test(eq, <exprStr>), keeping the other arguments of pa.
-// For multi-line expressions, if the compact single-line form is < 20 chars it
-// is used directly; otherwise lines after the first are re-indented using the
+// In multi-line expressions, lines after the first are re-indented using the
 // leading whitespace of the source line containing the @test attribute (the
 // same offset trick as formatDebugAttr, but without an extra tab because
 // format.Node already carries one tab of relative indentation).
 func (r *InlineRunner) eqFillAttrStr(exprStr string, pa parsedTestAttr) string {
 	if strings.Contains(exprStr, "\n") {
-		if compact := compactCUEExpr(exprStr); len(compact) < 20 {
-			exprStr = compact
-		} else {
-			indent := r.attrLineIndent(pa)
-			exprStr = strings.ReplaceAll(exprStr, "\n", "\n"+indent)
-			// Strip trailing whitespace from blank lines to avoid
-			// "non-matching whitespace" parse errors in multiline strings:
-			// a blank line that is all-whitespace must have zero characters
-			// (not indentation spaces) to satisfy CUE's multiline string rules.
-			lines := strings.Split(exprStr, "\n")
-			for i, line := range lines {
-				if strings.TrimSpace(line) == "" {
-					lines[i] = ""
-				}
+		indent := r.attrLineIndent(pa)
+		lines := strings.Split(exprStr, "\n")
+		for i, line := range lines {
+			// An empty line of a multiline string needs no indentation.
+			if i > 0 && line != "" {
+				lines[i] = indent + line
 			}
-			exprStr = strings.Join(lines, "\n")
 		}
+		exprStr = strings.Join(lines, "\n")
 	}
 	return fmt.Sprintf("@test(%s, %s%s)", pa.versioned("eq"), exprStr, pa.otherArgs())
-}
-
-// compactCUEExpr collapses a multi-line CUE expression produced by format.Node
-// into a single line. It handles struct and list literals by joining their
-// tab-indented field lines with ", ". Only safe for shallow (non-nested)
-// structures; deeply-nested values will exceed the 20-char threshold and use
-// the indented form instead.
-func compactCUEExpr(s string) string {
-	lines := strings.Split(s, "\n")
-	parts := make([]string, 0, len(lines))
-	for _, line := range lines {
-		trimmed := strings.TrimLeft(line, "\t")
-		if trimmed != "" {
-			parts = append(parts, trimmed)
-		}
-	}
-	if len(parts) < 2 {
-		return strings.Join(parts, "")
-	}
-	open, close_ := parts[0], parts[len(parts)-1]
-	middle := parts[1 : len(parts)-1]
-	if (open == "{" || open == "[") && len(middle) > 0 {
-		return open + strings.Join(middle, ", ") + close_
-	}
-	return strings.Join(parts, " ")
 }
 
 // eqCompactThreshold is the maximum byte length of a compact struct expression

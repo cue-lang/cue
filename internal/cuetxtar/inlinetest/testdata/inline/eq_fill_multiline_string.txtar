@@ -1,0 +1,44 @@
+# Tests that CUE_UPDATE=1 keeps the lines of a string which has several, however
+# short they are, including those which are only spaces.
+-- in/test.cue --
+str: "a\nb" @test()
+bytes: '\x00\n\xff' @test()
+field: {
+	s: "a\nb"
+	@test(eq)
+}
+spaces: {
+	s: "a\n  \n\n\t\nb  "
+	@test(eq)
+}
+key: {"a\nb": 1} @test(eq)
+-- out/update/test.cue --
+str: "a\nb" @test(eq, """
+	a
+	b
+	""")
+bytes: '\x00\n\xff' @test(eq, '''
+	\x00
+	\xff
+	''')
+field: {
+	s: "a\nb"
+	@test(eq, {s: """
+		a
+		b
+		"""})
+}
+spaces: {
+	s: "a\n  \n\n\t\nb  "
+	@test(eq, {s: """
+		a
+		  
+
+		\t
+		b  
+		"""})
+}
+key: {"a\nb": 1} @test(eq, {"a\nb": 1})
+-- out/status.txt --
+update: output passes run
+force:  identical to update

@@ -31,13 +31,11 @@ type M struct {
 	Flags cuedebug.Config
 
 	name      string
-	fallback  string
 	version   internal.EvaluatorVersion
 	isDefault bool
 }
 
-func (t *M) Name() string     { return t.name }
-func (t *M) Fallback() string { return t.fallback }
+func (t *M) Name() string { return t.name }
 
 func (t *M) CueContext() *cue.Context {
 	ctx := cuecontext.New()
@@ -59,15 +57,13 @@ type Matrix []M
 
 var (
 	evalv3 = M{
-		name:     "v3",
-		fallback: "v2",
-		version:  internal.EvalV3,
-		Flags:    cuedebug.Config{Sharing: true},
+		name:    "v3",
+		version: internal.EvalV3,
+		Flags:   cuedebug.Config{Sharing: true},
 	}
 	evalv3NoShare = M{
-		name:     "v3-noshare",
-		fallback: "v2",
-		version:  internal.EvalV3,
+		name:    "v3-noshare",
+		version: internal.EvalV3,
 	}
 )
 

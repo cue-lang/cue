@@ -16,13 +16,13 @@ package adt_test
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
 	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/stats"
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/debug"
@@ -30,23 +30,15 @@ import (
 	"cuelang.org/go/internal/cuedebug"
 	"cuelang.org/go/internal/cueexperiment"
 	"cuelang.org/go/internal/cuetdtest"
+	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/cuetxtar"
 	_ "cuelang.org/go/pkg"
 )
 
 func TestEvalV3(t *testing.T) {
-	// TxTarTest.run dispatches inline archives (those with @test attributes)
-	// to the inline runner automatically; other archives use golden-file
-	// comparison.
-	//
-	// Fallback lets existing out/eval golden-file sections pass until
-	// out/evalalpha sections are generated with CUE_UPDATE=1.
 	test := cuetxtar.TxTarTest{
-		Root:        "../../../cue/testdata",
-		Name:        "evalalpha",
-		Fallback:    "eval", // Allow eval golden files to pass these tests.
-		Inline:      true,   // Dispatch @test archives to inline runner.
-		RecordStats: true,   // Ensure inline runner generates stats in eval_test
+		Root: "../../../cue/testdata",
+		Name: "eval",
 	}
 
 	// TODO: also run with sharing disabled, as the v3-noshare entry of
@@ -54,21 +46,65 @@ func TestEvalV3(t *testing.T) {
 	// should only affect performance. Some cycle tests do not terminate
 	// without sharing; see https://cuelang.org/issue/4527.
 
-	cuedebug.Init()
-	dbg := cuedebug.Flags
-	cueexperiment.Init()
-	exp := cueexperiment.Flags
-
 	test.Run(t, func(t *cuetxtar.Test) {
+		// Each archive records stats from its own OpContext, so archives can
+		// run in parallel.
 		t.Parallel()
-		runEvalTest(t, dbg, exp)
+		if !cuetxtar.HasTestAttrs(t.Archive) {
+			if why, _ := t.Value("inlinetest"); !strings.HasPrefix(why, "exclude ") {
+				t.Errorf("archive has no @test directives;\n" +
+					"\tadd some or explain why not via '#inlinetest:exclude <reason>' in the archive comment")
+			}
+			runEvalTest(t)
+			return
+		}
+		writeStats(t, cuetxtar.RunArchive(t.Txtar))
 	})
 }
 
-func runEvalTest(t *cuetxtar.Test, dbg cuedebug.Config, exp cueexperiment.Config) {
+// writeStats records the stats of evaluating an archive with inline assertions.
+// So that minor fluctuations do not churn the archives, it keeps those already
+// there unless the change is significant.
+func writeStats(t *cuetxtar.Test, counts stats.Counts) {
+	w := t.Writer("stats")
+	old, _ := t.Golden("stats")
+	if !cuetest.UpdateOrDiffGoldenFiles() {
+		w.Write(old) // a plain run does not compare them
+		return
+	}
+	if len(old) > 0 && !cuetest.ForceUpdateGoldenFiles() {
+		var orig stats.Counts
+		t.CueContext().CompileBytes(old).Decode(&orig)
+		if !significantStatsChange(orig, counts) {
+			w.Write(old)
+			return
+		}
+	}
+	fmt.Fprintln(w, counts)
+}
+
+// significantStatsChange reports whether the difference between original and new
+// evaluation counts represents a significant change worth recording in golden files.
+// For now, we mainly care about disjuncts, but other thresholds apply.
+// TODO: add triggers once the disjunction issues have been solved.
+func significantStatsChange(orig, counts stats.Counts) bool {
+	switch {
+	case orig.Disjuncts < counts.Disjuncts,
+		orig.Disjuncts > counts.Disjuncts*5 && counts.Disjuncts > 20,
+		orig.Conjuncts > counts.Conjuncts*2,
+		counts.Notifications > 10,
+		counts.NumCloseIDs > 100,
+		counts.MaxReqSets > 15,
+		counts.Leaks()-orig.Leaks() > 17,
+		counts.Allocs-orig.Allocs > 50:
+		return true
+	}
+	return false
+}
+
+func runEvalTest(t *cuetxtar.Test) {
 	a := t.Instance()
-	r := runtime.NewWithSettings(internal.EvalV3, dbg)
-	r.SetGlobalExperiments(&exp)
+	r := t.Runtime()
 
 	v, err := r.Build(nil, a)
 	if err != nil {
@@ -79,14 +115,9 @@ func runEvalTest(t *cuetxtar.Test, dbg cuedebug.Config, exp cueexperiment.Config
 	ctx := adt.NewContext(r, v)
 	v.Finalize(ctx)
 
-	// Write stats to out/eval/stats, the fallback name, when present.
-	if slices.ContainsFunc(t.Archive.Files, func(f txtar.File) bool { return f.Name == "out/eval/stats" }) {
-		fmt.Fprintln(t.WriterFallback("stats"), ctx.Stats())
+	if _, ok := t.Golden("stats"); ok {
+		fmt.Fprintln(t.Writer("stats"), ctx.Stats())
 	}
-
-	// if n := stats.Leaks(); n > 0 {
-	// 	t.Skipf("%d leaks reported", n)
-	// }
 
 	var errs errors.Error
 	for _, b := range adt.ValidateAll(ctx, v, nil) {
@@ -98,13 +129,6 @@ func runEvalTest(t *cuetxtar.Test, dbg cuedebug.Config, exp cueexperiment.Config
 		fmt.Fprintln(t, "")
 		fmt.Fprintln(t, "Result:")
 	}
-
-	// Write all errors (including incomplete) with [code] prefixes to the
-	// documentary errors.txt section (only updated if the section exists).
-	cuetxtar.PrintErrors(t.WriterDoc("errors.txt"), v, &errors.Config{
-		Cwd:     t.Dir,
-		ToSlash: true,
-	})
 
 	if v == nil {
 		return

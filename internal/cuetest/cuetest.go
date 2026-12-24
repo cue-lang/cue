@@ -92,9 +92,11 @@ func UpdateGolden(t testing.TB, name string, old, new []byte) bool {
 		return true
 	}
 	t.Errorf("%s is stale; CUE_UPDATE=1 would rewrite it: (-want +got)\n%s",
-		name, cmp.Diff(string(old), string(new)))
+		name, diff(old, new))
 	return false
 }
+
+func diff(old, new []byte) string { return cmp.Diff(string(old), string(new)) }
 
 // RemoveGolden is like [UpdateGolden] for golden output name which should
 // no longer exist.

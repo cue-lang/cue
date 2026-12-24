@@ -100,7 +100,6 @@ func (r *inlineRunner) applyInlineFillWritebacks() {
 		byFile[pw.fileName] = append(byFile[pw.fileName], pw)
 	}
 
-	changed := false
 	for i, f := range r.archive.Files {
 		writes, ok := byFile[f.Name]
 		if !ok {
@@ -119,13 +118,8 @@ func (r *inlineRunner) applyInlineFillWritebacks() {
 			data = append(data[:w.attrOffset:w.attrOffset],
 				append([]byte(w.newAttrText), data[end:]...)...)
 		}
-		if !cuetest.UpdateGolden(r.sinkOrT(), f.Name, f.Data, data) {
-			continue
+		if cuetest.UpdateGolden(r.sinkOrT(), f.Name, f.Data, data) {
+			r.archive.Files[i].Data = data
 		}
-		r.archive.Files[i].Data = data
-		changed = true
-	}
-	if changed {
-		r.writeArchive()
 	}
 }

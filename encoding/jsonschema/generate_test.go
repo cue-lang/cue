@@ -124,9 +124,7 @@ func TestGenerate(t *testing.T) {
 		outert := t
 		for _, testName := range slices.Sorted(maps.Keys(tests)) {
 			dataTest := tests[testName]
-			// Each data test runs as its own subtest with its own "out"
-			// file; `go run ./internal/cuetxtar/gc.go` removes those
-			// left behind by renamed tests.
+			// Each data test runs as its own subtest with its own section.
 			t.Run(testName, func(t *testing.T) {
 				qt.Assert(t, qt.IsTrue(dataTest.Data.Exists()))
 				qt.Assert(t, qt.IsNil(dataTest.Data.Validate(cue.Concrete(true))))

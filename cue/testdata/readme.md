@@ -10,12 +10,10 @@ reference test suite, each archive exercising a distinct feature area.
 ## Overview
 
 Inline assertion mode replaces golden-file comparison with `@test(...)`
-attributes written directly in the `.cue` source of a txtar archive.  The
-runner detects inline mode automatically wherever it is enabled (`Inline:
-true` on a `cuetxtar.TxTarTest`, as in `TestEvalV3`): if any `.cue` file in
-the archive contains at least one `@test(...)` attribute, the archive is
-processed as an inline test.  Archives with no `@test` attributes continue to
-use golden-file comparison unchanged.
+attributes written directly in the `.cue` source of a txtar archive.
+`TestEvalV3` processes any archive with at least one `@test(...)` attribute as
+an inline test. An archive without any uses golden files, and its comment must
+[say why](#archives-that-cannot-use-inline-mode).
 
 There are two syntactic positions for `@test(...)` attributes:
 
@@ -582,9 +580,8 @@ file which produces compile errors of its own — arithmetic on abstract types
 such as `string + ":" + string`, or comparisons such as `string == number` —
 cannot carry inline assertions and stays in golden-file form.
 
-Where inline mode is enabled, an archive with no `@test` directives must say
-why in its archive comment, so that unconverted files cannot be added
-silently:
+Such an archive must say why in its archive comment, so that unconverted
+files cannot be added silently:
 
 ```
 #inlinetest:exclude the file does not compile on its own

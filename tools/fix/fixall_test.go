@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
@@ -76,31 +77,26 @@ func TestInstances(t *testing.T) {
 		// If any input CUE file has @test annotations, verify that the
 		// assertions pass on both the original and the fixed output.
 		// This ensures the fix is semantics-preserving.
-		runInlineTests(t.T, t.Archive, t.Dir, t.Path, fixedFiles)
+		cuetxtar.WriteErrors(t.Txtar, runInlineTests(t.T, t.Archive, t.Dir, fixedFiles))
 	})
 }
 
 // runInlineTests runs @test assertions on both the original archive and
 // on a post-fix archive built from fixedFiles. Skipped if the archive
 // has no @test annotations (making this a no-op for existing tests).
-//
-// path is the file of the original archive, whose out/errors.txt section
-// the pre-fix run maintains, or empty for an archive which is not on disk.
-func runInlineTests(t *testing.T, archive *txtar.Archive, dir, path string, fixedFiles map[string][]byte) {
+// It returns the evaluated original archive.
+func runInlineTests(t *testing.T, archive *txtar.Archive, dir string, fixedFiles map[string][]byte) (preFix cue.Value) {
 	t.Helper()
 
 	if !cuetxtar.HasTestAttrs(archive) {
-		return
+		return cue.Value{}
 	}
 
 	// Run @test assertions on the original (pre-fix) archive.
 	t.Run("pre-fix", func(t *testing.T) {
 		cap := &cuetxtar.FailCapture{TB: t}
 		runner := cuetxtar.NewInlineRunnerCapture(t, nil, archive, dir, cap).SuppressWritebacks()
-		if path != "" {
-			runner.RecordErrors(path)
-		}
-		runner.Run()
+		preFix = runner.Run()
 		if cap.Failed() {
 			t.Errorf("@test assertions failed on original (pre-fix) input:\n%s", cap.Messages())
 		}
@@ -118,6 +114,7 @@ func runInlineTests(t *testing.T, archive *txtar.Archive, dir, path string, fixe
 			t.Errorf("@test assertions failed on fixed output:\n%s", cap.Messages())
 		}
 	})
+	return preFix
 }
 
 // TestFixSemanticsDetectsBreak verifies that runInlineTests catches a
@@ -170,7 +167,7 @@ tests: {
 }
 `),
 		}
-		runInlineTests(t, archive, dir, "", correctFixed)
+		runInlineTests(t, archive, dir, correctFixed)
 	})
 
 	// Broken fix: __reclose is missing, X becomes open, t1 should fail.

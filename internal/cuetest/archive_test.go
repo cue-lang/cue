@@ -15,13 +15,16 @@
 package cuetest_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/go-quicktest/qt"
+	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/internal/cuetest"
 )
@@ -35,7 +38,8 @@ var txtarTests = []struct {
 	in   string // the archive; see runTxtar
 	want string // the archive after an update, if that changes it
 
-	fails bool // the test itself fails
+	plainOK bool // only a CUE_UPDATE=diff run notices the change
+	fails   bool // the test itself fails
 }{{
 	name: "unchanged",
 	in:   "-- main --\nx\n-- sub/a --\ny\n-- out/foo --\nx\n-- out/foo/sub/a --\ny\n",
@@ -59,6 +63,42 @@ var txtarTests = []struct {
 	name: "emptied",
 	in:   "-- a --\n-- out/foo/a --\nx\n",
 	want: "-- a --\n",
+}, {
+	name: "doc missing",
+	in:   "-- doc --\nx\n-- out/other --\nz\n",
+	want: "-- doc --\nx\n-- out/doc --\nx\n-- out/other --\nz\n",
+
+	plainOK: true,
+}, {
+	name: "doc empty",
+	in:   "-- doc --\n-- out/doc --\nx\n",
+	want: "-- doc --\n",
+
+	plainOK: true,
+}, {
+	name: "doc changed",
+	in:   "-- doc --\nx\n-- out/doc --\ny\n-- out/other --\nz\n",
+	want: "-- doc --\nx\n-- out/doc --\nx\n-- out/other --\nz\n",
+
+	plainOK: true,
+}, {
+	// A documentation section may also be below the test's own name.
+	name: "doc own",
+	in:   "-- foo/doc --\nx\n-- out/foo/doc --\ny\n",
+	want: "-- foo/doc --\nx\n-- out/foo/doc --\nx\n",
+
+	plainOK: true,
+}, {
+	name: "doc own empty",
+	in:   "-- foo/doc --\n-- out/foo/doc --\ny\n",
+	want: "-- foo/doc --\n",
+
+	plainOK: true,
+}, {
+	// The test may also change its input.
+	name: "modified",
+	in:   "-- modify --\nx\n",
+	want: "-- modify --\nmodified\n",
 }, {
 	name: "skipped",
 	in:   "#skip\n-- main --\nx\n",
@@ -85,18 +125,33 @@ var txtarTests = []struct {
 	name:  "duplicated",
 	in:    "-- a --\n-- a --\n-- out/foo/b --\nx\n",
 	fails: true,
+}, {
+	// The second run has a different output, and must not update the file.
+	name:  "differs",
+	in:    "-- count --\n-- out/foo --\n1\n",
+	fails: true,
 }}
+
+// runs counts the runs of the archive named "differs".
+var runs int
 
 // runTxtar writes each input section to the output section of the same name,
 // except that some names stand for another action.
 func runTxtar(t *cuetest.Txtar) {
-	for _, f := range t.Archive.Files {
+	for i, f := range t.Archive.Files {
 		switch {
 		case strings.HasPrefix(f.Name, "out/"):
 		case f.Name == "main":
 			t.Write(f.Data)
+		case f.Name == "count":
+			runs++
+			fmt.Fprintln(t, runs)
+		case f.Name == "modify":
+			t.Archive.Files[i].Data = []byte("modified\n")
 		case f.Name == "fail":
 			t.Errorf("failed")
+		case f.Name == "doc", f.Name == "foo/doc":
+			t.WriterDoc(f.Name).Write(f.Data)
 		case f.Name == "subtest writer":
 			w := t.Writer(f.Name)
 			t.Run(f.Name, func(*testing.T) { w.Write(f.Data) })
@@ -129,12 +184,15 @@ func TestTxtar(t *testing.T) {
 		qt.Assert(t, qt.IsNil(os.WriteFile(file(test.name), []byte(test.in), 0o666)))
 	}
 
-	// run reports which archives fail for a value of CUE_UPDATE.
+	// run reports which archives fail for a value of CUE_UPDATE. Each archive
+	// runs twice, which must not make a difference if the output is the same.
 	run := func(update string) (failed map[string]bool) {
-		cmd := exec.Command(exe, "-test.v", "-test.run=^TestTxtar$/^[^/]*$/^(ran|parallel)$")
+		cmd := exec.Command(exe, "-test.v", "-test.count=2", "-test.run=^TestTxtar$/^[^/]*$/^(ran|parallel)$")
 		cmd.Env = append(os.Environ(), childEnv+"=1", "CUE_UPDATE="+update)
 		cmd.Dir = dir
 		out, _ := cmd.CombinedOutput() // an error if any archive fails
+		// The second run of "differs" must not suggest an update, which cannot help.
+		qt.Check(t, qt.StringContains(string(out), "out/foo differs from the first run"))
 		failed = map[string]bool{}
 		for _, test := range txtarTests {
 			line := ": TestTxtar/" + strings.ReplaceAll(test.name, " ", "_") + " ("
@@ -154,7 +212,7 @@ func TestTxtar(t *testing.T) {
 	for _, test := range txtarTests {
 		changes := test.want != ""
 		qt.Check(t, qt.Equals(diff[test.name], changes || test.fails), qt.Commentf("%s", test.name))
-		qt.Check(t, qt.Equals(plain[test.name], changes || test.fails), qt.Commentf("%s", test.name))
+		qt.Check(t, qt.Equals(plain[test.name], (changes && !test.plainOK) || test.fails), qt.Commentf("%s", test.name))
 		check(test.name, test.in)
 	}
 
@@ -166,5 +224,60 @@ func TestTxtar(t *testing.T) {
 			test.want = test.in
 		}
 		check(test.name, test.want)
+	}
+}
+
+// TestTxtarShared updates an archive from two tests at once, as parallel tests
+// of a package may do. The second one starts and ends within the first.
+func TestTxtarShared(t *testing.T) {
+	t.Setenv("CUE_UPDATE", "1")
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.txtar")
+	in := "-- in --\nx\n-- out/bar/changed --\nold\n-- out/bar/stale --\nold\n-- out/foo --\nold\n-- out/other --\nz\n"
+	qt.Assert(t, qt.IsNil(os.WriteFile(file, []byte(in), 0o666)))
+
+	foo := cuetest.TxtarTest{Root: dir, Name: "foo"}
+	foo.Run(t, func(a *cuetest.Txtar) {
+		bar := cuetest.TxtarTest{Root: dir, Name: "bar"}
+		bar.Run(a.T, func(a *cuetest.Txtar) {
+			a.Archive.Files[0].Data = []byte("bar\n")
+			a.Writer("changed").Write([]byte("bar\n"))
+			a.Writer("missing").Write([]byte("bar\n"))
+		})
+		a.Write([]byte("foo\n"))
+	})
+
+	got, err := os.ReadFile(file)
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(string(got), "-- in --\nbar\n-- out/bar/changed --\nbar\n-- out/foo --\nfoo\n-- out/other --\nz\n-- out/bar/missing --\nbar\n"))
+}
+
+// TestTxtarConcurrent updates an archive from many tests which run at the same
+// time, each of which must see a whole archive and keep the others' sections.
+func TestTxtarConcurrent(t *testing.T) {
+	t.Setenv("CUE_UPDATE", "1") // rules out testing.T.Parallel
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.txtar")
+	in := "-- in --\nx\n"
+	qt.Assert(t, qt.IsNil(os.WriteFile(file, []byte(in), 0o666)))
+
+	const n = 50
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			test := cuetest.TxtarTest{Root: dir, Name: fmt.Sprintf("all/%d", i)}
+			test.Run(t, func(a *cuetest.Txtar) {
+				qt.Assert(a, qt.Not(qt.HasLen(a.Archive.Files, 0)))
+				a.Write(a.Archive.Files[0].Data)
+			})
+		})
+	}
+	wg.Wait()
+
+	got, err := txtar.ParseFile(file)
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.HasLen(got.Files, 1+n))
+	for _, f := range got.Files {
+		qt.Check(t, qt.Equals(string(f.Data), "x\n"), qt.Commentf("%s", f.Name))
 	}
 }

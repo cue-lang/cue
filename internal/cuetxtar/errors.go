@@ -20,21 +20,32 @@ import (
 	"fmt"
 	"io"
 
+	"cuelang.org/go/cue"
 	cueerrors "cuelang.org/go/cue/errors"
 	"cuelang.org/go/internal/core/adt"
+	"cuelang.org/go/internal/cuetest"
 )
 
-// PrintErrors writes all errors found in the vertex tree to w, each
-// prefixed with [code]. Child-error markers (errors propagated from children)
-// are suppressed; only the originating errors are reported.
-//
-// Used to populate the out/errors.txt (inline tests) and out/<name>/errors.txt
-// (golden-file tests) documentary sections.
-func PrintErrors(w io.Writer, v *adt.Vertex, cfg *cueerrors.Config) {
-	printVertexErrorsRec(w, v, cfg)
+// WriteErrors records all errors found in v, the value of t's archive, in the
+// out/errors.txt section, each prefixed with [code]. Child-error markers
+// (errors propagated from children) are suppressed; only the originating errors
+// are reported.
+func WriteErrors(t *cuetest.Txtar, v cue.Value) {
+	vertex := v.Core().V
+	if vertex == nil {
+		return
+	}
+	w := t.WriterDoc("errors.txt")
+	// A plain run ignores the section, so do not build it.
+	if cuetest.UpdateOrDiffGoldenFiles() {
+		printErrors(w, vertex, &cueerrors.Config{
+			Cwd:     t.Dir,
+			ToSlash: true,
+		})
+	}
 }
 
-func printVertexErrorsRec(w io.Writer, v *adt.Vertex, cfg *cueerrors.Config) {
+func printErrors(w io.Writer, v *adt.Vertex, cfg *cueerrors.Config) {
 	if b := v.Bottom(); b != nil {
 		if !b.ChildError && b.Err != nil {
 			fmt.Fprintf(w, "[%s] ", b.Code)
@@ -48,6 +59,6 @@ func printVertexErrorsRec(w io.Writer, v *adt.Vertex, cfg *cueerrors.Config) {
 		if a.Label.IsLet() {
 			continue
 		}
-		printVertexErrorsRec(w, a, cfg)
+		printErrors(w, a, cfg)
 	}
 }

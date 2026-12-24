@@ -34,7 +34,6 @@
 package cuetxtar
 
 import (
-	"bytes"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -69,20 +68,10 @@ func NewInlineRunner(t *testing.T, m *cuetdtest.M, archive *txtar.Archive, dir s
 }
 
 // NewInlineRunnerCapture creates an InlineRunner that captures assertion
-// failures into cap without propagating them to t. Infrastructure errors
-// (compile errors, write-back failures) still propagate through t.
+// failures into cap without propagating them to t. Compile errors and invalid
+// @test attributes are still reported to t.
 func NewInlineRunnerCapture(t *testing.T, m *cuetdtest.M, archive *txtar.Archive, dir string, cap *FailCapture) *InlineRunner {
 	return &InlineRunner{r: &inlineRunner{t: t, m: m, archive: archive, dir: dir, errSink: cap}}
-}
-
-// RecordErrors enables the out/errors.txt documentary section, which
-// [TxTarTest.Run] maintains for the inline archives it runs, and sets the
-// file to write it back to under CUE_UPDATE=1: the one the archive was
-// read from, or empty for an archive which is not on disk. It returns ir.
-func (ir *InlineRunner) RecordErrors(path string) *InlineRunner {
-	ir.r.recordErrors = true
-	ir.r.filePath = path
-	return ir
 }
 
 // SuppressWritebacks runs the assertions without completing them in the
@@ -95,9 +84,21 @@ func (ir *InlineRunner) SuppressWritebacks() *InlineRunner {
 	return ir
 }
 
-// Run executes all inline test cases in the archive.
-func (ir *InlineRunner) Run() {
-	ir.r.runArchive()
+// Run executes all inline test cases in the archive, and returns the value of
+// its CUE files.
+func (ir *InlineRunner) Run() cue.Value {
+	v, _ := ir.r.runArchive()
+	return v
+}
+
+// RunArchive runs the inline assertions of t's archive, updating them and the
+// errors which [WriteErrors] records as CUE_UPDATE asks. It fails if the archive
+// has no assertions, and returns the stats of evaluating it.
+func RunArchive(t *cuetest.Txtar) stats.Counts {
+	r := &inlineRunner{t: t.T, archive: t.Archive, dir: t.Dir}
+	v, counts := r.runArchive()
+	WriteErrors(t, v)
+	return counts
 }
 
 // Section 4: Core Test Runner (inline mode)
@@ -110,14 +111,13 @@ type inlineRunner struct {
 	m        *cuetdtest.M
 	archive  *txtar.Archive
 	dir      string
-	filePath string         // path to the archive file on disk; empty for in-memory tests
 	cueFiles []*ast.File    // set by runArchive; used by the field coverage check
 	byPath   recordsByPath  // set by runArchive; all @test records by path
 	ctx      *cue.Context   // set by runArchive; the context cueFiles were built with
 	compiled []adt.Conjunct // set by runArchive; the unevaluated root conjuncts of cueFiles
 
 	// pendingPosWrites accumulates pos= attribute updates to write back to the
-	// archive file after all subtests have run (CUE_UPDATE mode only).
+	// archive after all subtests have run (CUE_UPDATE mode only).
 	pendingPosWrites []posWrite
 
 	// nestedPosFills accumulates pos=[] fill-ins for nested @test(err) attrs
@@ -136,12 +136,6 @@ type inlineRunner struct {
 	// intentionally evaluate non-source-order variants, such as @test(permute)
 	// validation runs.
 	suppressWritebacks bool
-
-	// recordErrors, if true, maintains the out/errors.txt documentary section.
-	recordErrors bool
-
-	// recordStats, if true, enables generation and tracking of evaluation stats.
-	recordStats bool
 
 	// todoFailedUnderPermute records, by path string, @test(eq:todo) directives
 	// that failed when re-evaluated under a non-source ordering by @test(permute).
@@ -270,7 +264,7 @@ func (r *inlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue
 }
 
 // runArchive runs all test cases in the archive.
-func (r *inlineRunner) runArchive() {
+func (r *inlineRunner) runArchive() (cue.Value, stats.Counts) {
 	r.t.Helper()
 
 	// Check for #subpath restriction.
@@ -283,7 +277,6 @@ func (r *inlineRunner) runArchive() {
 	val, evalStats, allRecords, compileErr := r.buildFromArchive(r.ctx)
 	if compileErr != nil {
 		r.t.Fatalf("inline: CUE compile error:\n%s", cueerrors.Details(compileErr, nil))
-		return
 	}
 	r.byPath = indexRecords(allRecords)
 	if len(allRecords) == 0 {
@@ -417,160 +410,12 @@ func (r *inlineRunner) runArchive() {
 	r.runTodoShareIDChecks(r.sinkOrT(), val, fileShareGroups, r.collectTodoShareIDs(runRecords))
 
 	// After all subtests complete, write back any pending updates.
-	// Byte-level write-backs (pos, inline-fill) run first so subsequent
-	// AST-based write-backs re-parse the updated bytes.
 	r.applyInlineFillWritebacks()
 
 	if subpath == "" {
 		r.reportIneffective(r.sinkOrT(), runRecords, filteredRoots)
 	}
-
-	if r.recordErrors {
-		// Update the optional out/errors.txt documentary section.
-		r.handleErrorsTxtSection(val)
-	}
-	if r.recordStats {
-		// Update the optional out/eval/stats documentary section.
-		r.handleStatsSection(evalStats)
-	}
-}
-
-// handleErrorsTxtSection manages the out/errors.txt documentary section.
-//
-// On CUE_UPDATE=1:
-//   - If the section is absent and there are errors → insert it after the
-//     last input file (before any out/ section such as out/compile).
-//   - If the section is present and there are no errors → remove it.
-//   - If the section is present and content differs → update it in place.
-//
-// On CUE_UPDATE=diff:
-//   - Report a diff if present content or absent-but-needed differs.
-//
-// Otherwise: silently skip any difference.
-func (r *inlineRunner) handleErrorsTxtSection(val cue.Value) {
-	const sectionName = "out/errors.txt"
-
-	// A plain run does nothing with the section, so do not build it.
-	if !cuetest.UpdateOrDiffGoldenFiles() {
-		return
-	}
-
-	// Collect all errors (including incomplete) from the evaluated value,
-	// with their positions relative to the archive directory.
-	var buf strings.Builder
-	core := val.Core()
-	if core.V != nil {
-		PrintErrors(&buf, core.V, &cueerrors.Config{
-			Cwd:     r.dir,
-			ToSlash: true,
-		})
-	}
-	result := buf.String()
-	if result != "" && result[len(result)-1] != '\n' {
-		result += "\n"
-	}
-	resultBytes := []byte(result)
-
-	// Find the section in the archive.
-	sectionIdx := -1
-	for i, f := range r.archive.Files {
-		if f.Name == sectionName {
-			sectionIdx = i
-			break
-		}
-	}
-
-	// Determine the existing content, if any.
-	var existing []byte
-	if sectionIdx >= 0 {
-		existing = r.archive.Files[sectionIdx].Data
-	}
-
-	switch {
-	case sectionIdx >= 0 && len(resultBytes) == 0:
-		// Section exists but should be absent — remove it.
-		if !cuetest.RemoveGolden(r.sinkOrT(), sectionName) {
-			return
-		}
-		r.archive.Files = slices.Delete(r.archive.Files, sectionIdx, sectionIdx+1)
-	case !cuetest.UpdateGolden(r.sinkOrT(), sectionName, existing, resultBytes):
-		return
-	case sectionIdx >= 0:
-		// Section exists with wrong content — update in place.
-		r.archive.Files[sectionIdx].Data = resultBytes
-	default:
-		// Section absent but should exist — insert after last input file.
-		insertIdx := r.errorsInsertIdx()
-		r.archive.Files = slices.Insert(r.archive.Files, insertIdx,
-			txtar.File{Name: sectionName, Data: resultBytes})
-	}
-	r.writeArchive()
-}
-
-// writeArchive writes the archive back to its file, if it has one.
-func (r *inlineRunner) writeArchive() {
-	if r.filePath == "" {
-		return
-	}
-	cuetest.WriteGoldenFile(r.t, r.filePath, txtar.Format(r.archive))
-}
-
-// handleStatsSection manages the out/eval/stats documentary section.
-func (r *inlineRunner) handleStatsSection(counts stats.Counts) {
-	const sectionName = "out/eval/stats"
-
-	// Match the formatting of the old testing framework
-	result := fmt.Sprintf("%v\n", counts)
-	resultBytes := []byte(result)
-
-	sectionIdx := slices.IndexFunc(r.archive.Files, func(f txtar.File) bool {
-		return f.Name == sectionName
-	})
-	var existing []byte
-	if sectionIdx >= 0 {
-		existing = r.archive.Files[sectionIdx].Data
-	}
-	if sectionIdx >= 0 && bytes.Equal(existing, resultBytes) {
-		return
-	}
-	if !cuetest.UpdateOrDiffGoldenFiles() {
-		return
-	}
-
-	// An existing section is only rewritten on a significant change, so that
-	// minor fluctuations do not churn the archives. For now, we mainly care
-	// about disjuncts, but other thresholds apply.
-	// TODO: add triggers once the disjunction issues have been solved.
-	if sectionIdx >= 0 && !cuetest.ForceUpdateGoldenFiles() {
-		var orig stats.Counts
-		r.cueContext().CompileBytes(existing).Decode(&orig)
-		if !SignificantStatsChange(orig, counts) {
-			return
-		}
-	}
-	if !cuetest.UpdateGolden(r.sinkOrT(), sectionName, existing, resultBytes) {
-		return
-	}
-	if sectionIdx >= 0 {
-		r.archive.Files[sectionIdx].Data = resultBytes
-	} else {
-		// Section absent but should exist — append it to the archive.
-		r.archive.Files = append(r.archive.Files, txtar.File{Name: sectionName, Data: resultBytes})
-	}
-	r.writeArchive()
-}
-
-// errorsInsertIdx returns the index at which to insert out/errors.txt:
-// directly after the last input file (name not starting with "out/"),
-// which places it before any out/ sections such as out/compile.
-func (r *inlineRunner) errorsInsertIdx() int {
-	last := -1
-	for i, f := range r.archive.Files {
-		if !strings.HasPrefix(f.Name, "out/") {
-			last = i
-		}
-	}
-	return last + 1
+	return val, evalStats
 }
 
 // subTestName returns the sub-test name for a root.

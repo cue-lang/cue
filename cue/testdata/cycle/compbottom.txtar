@@ -161,3 +161,14 @@ mediumB: {
 	}
 }
 -- out/eval/stats --
+Leaks:  0
+Freed:  41
+Reused: 25
+Allocs: 16
+Retain: 0
+
+Unifications: 41
+Conjuncts:    69
+Disjuncts:    0
+
+NumCloseIDs: 14

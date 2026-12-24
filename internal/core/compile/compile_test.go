@@ -172,7 +172,7 @@ func syncTestdataInputsCUE(t *testing.T) {
 				continue
 			}
 			// Strip @test attributes from the source before mirroring it.
-			// They are inline-test assertions for the evalalpha runner and
+			// They are inline-test assertions for the runner of TestEvalV3 and
 			// have no effect on compile output, but leaving them in causes
 			// the compile goldens to churn whenever a @test directive is
 			// added, updated, or removed.

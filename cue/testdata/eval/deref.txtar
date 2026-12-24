@@ -77,3 +77,12 @@ issue4011: reducedB: {
 	envs: foo: {}
 }
 -- out/eval/stats --
+Leaks:  10
+Freed:  36
+Reused: 26
+Allocs: 20
+Retain: 0
+
+Unifications: 46
+Conjuncts:    63
+Disjuncts:    0

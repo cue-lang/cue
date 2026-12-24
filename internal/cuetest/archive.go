@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"golang.org/x/tools/txtar"
@@ -36,6 +37,9 @@ import (
 // a section which the test owns but wrote nothing to is an error. CUE_UPDATE=1
 // updates the file instead; see the package documentation.
 //
+// A test can run on a file several times, such as once per configuration. All
+// runs must have the same output, so only the first one updates the file.
+//
 // Lines in the archive's comment can configure a test; see [Txtar.HasTag] and
 // [Txtar.Value]. An archive with the line "#skip" is skipped.
 type Txtar struct {
@@ -45,13 +49,15 @@ type Txtar struct {
 	Dir     string // absolute path of the directory holding the file
 	Path    string // absolute path of the file
 
-	prefix     string // "out/" and the test's name
+	prefix     string       // "out/" and the test's name
+	input      []txtar.File // the files as read, to tell which ones the test changed
 	out        []*section
 	incomplete bool // a subtest did not run to completion
 }
 
 type section struct {
 	name string
+	doc  bool
 	bytes.Buffer
 }
 
@@ -77,7 +83,9 @@ func (x TxtarTest) Run(t *testing.T, f func(*Txtar)) {
 			return err
 		}
 		t.Run(name, func(t *testing.T) {
+			archiveMu.Lock()
 			ar, err := txtar.ParseFile(file)
+			archiveMu.Unlock()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -87,6 +95,7 @@ func (x TxtarTest) Run(t *testing.T, f func(*Txtar)) {
 				Dir:     filepath.Dir(file),
 				Path:    file,
 				prefix:  path.Join("out", x.Name),
+				input:   slices.Clone(ar.Files),
 			}
 			if a.HasTag("skip") {
 				t.Skip()
@@ -124,15 +133,13 @@ func (a *Txtar) Run(name string, f func(t *testing.T)) bool {
 // Writer returns a writer for the section "out/foo/name", or for "out/foo" if
 // name is empty, where foo is the name of the test.
 func (a *Txtar) Writer(name string) io.Writer {
-	name = path.Join(a.prefix, name)
-	for _, s := range a.out {
-		if s.name == name {
-			return s
-		}
-	}
-	s := &section{name: name}
-	a.out = append(a.out, s)
-	return s
+	return a.section(path.Join(a.prefix, name), false)
+}
+
+// WriterDoc returns a writer for the section "out/name", which documents the
+// input rather than belonging to one test. Only a CUE_UPDATE run checks it.
+func (a *Txtar) WriterDoc(name string) io.Writer {
+	return a.section(path.Join("out", name), true)
 }
 
 // Write writes to the section "out/foo", where foo is the name of the test.
@@ -140,20 +147,74 @@ func (a *Txtar) Write(b []byte) (int, error) {
 	return a.Writer("").Write(b)
 }
 
-// finish compares the output to the golden sections, or updates them.
-func (a *Txtar) finish() {
-	a.Helper()
-	files := a.Archive.Files
-	for i, f := range files {
-		if indexFile(files, f.Name) != i {
-			a.Errorf("duplicated txtar file entry %s", f.Name)
+// Golden returns the current contents of a section written via [Txtar.Writer].
+func (a *Txtar) Golden(name string) (data []byte, ok bool) {
+	i := indexFile(a.Archive.Files, path.Join(a.prefix, name))
+	if i < 0 {
+		return nil, false
+	}
+	return a.Archive.Files[i].Data, true
+}
+
+func (a *Txtar) section(name string, doc bool) *section {
+	for _, s := range a.out {
+		if s.name == name {
+			return s
 		}
 	}
+	s := &section{name: name, doc: doc}
+	a.out = append(a.out, s)
+	return s
+}
+
+// finish compares the output to the golden sections, or updates them. It also
+// writes any changes which the test made to the files of the archive.
+func (a *Txtar) finish() {
+	a.Helper()
+	for i, f := range a.Archive.Files {
+		if indexFile(a.Archive.Files, f.Name) != i {
+			a.Fatalf("duplicated txtar file entry %s", f.Name)
+		}
+	}
+	// Start from the file as it is now, as parallel tests can share one, and
+	// apply any changes which this test made to its input.
+	archiveMu.Lock()
+	defer archiveMu.Unlock()
+	disk, err := txtar.ParseFile(a.Path)
+	if err != nil {
+		a.Fatal(err)
+	}
 	complete := !a.incomplete && !a.Failed()
-	changed := false
+	files := slices.Clone(disk.Files)
+	run := archiveTest{a.Path, a.prefix}
+	update, remove := UpdateGolden, RemoveGolden
+	if matched[run] {
+		// The file holds the output of the first run, so updating it cannot help.
+		update = func(t testing.TB, name string, old, new []byte) bool {
+			if !bytes.Equal(old, new) {
+				t.Errorf("%s differs from the first run of this test, such as for another configuration: (-first +this)\n%s", name, diff(old, new))
+			}
+			return false
+		}
+		remove = func(t testing.TB, name string) bool {
+			t.Errorf("%s is missing, unlike in the first run of this test, such as for another configuration", name)
+			return false
+		}
+	}
+	for _, f := range a.input {
+		i, j := indexFile(files, f.Name), indexFile(a.Archive.Files, f.Name)
+		if i >= 0 && j >= 0 && !strings.HasPrefix(f.Name, "out/") && !bytes.Equal(a.Archive.Files[j].Data, f.Data) &&
+			update(a, f.Name, files[i].Data, a.Archive.Files[j].Data) {
+			files[i].Data = a.Archive.Files[j].Data
+		}
+	}
 	written := map[string]bool{}
 	for _, s := range a.out {
 		got := s.Bytes()
+		if s.doc && !UpdateOrDiffGoldenFiles() {
+			written[s.name] = true // not checked, so not stale either
+			continue
+		}
 		if len(got) == 0 {
 			continue
 		}
@@ -167,30 +228,43 @@ func (a *Txtar) finish() {
 		if i >= 0 {
 			old = files[i].Data
 		}
-		if !UpdateGolden(a, s.name, old, got) {
+		if !update(a, s.name, old, got) {
 			continue
 		}
-		changed = true
 		if i < 0 {
 			i = len(files)
-			files = append(files, txtar.File{Name: s.name})
+			for s.doc && i > 0 && strings.HasPrefix(files[i-1].Name, "out/") {
+				i-- // goes right after the input
+			}
+			files = slices.Insert(files, i, txtar.File{Name: s.name})
 		}
 		files[i].Data = got
 	}
 	// Remove the sections without output, unless they may just be missing it.
 	if complete {
 		files = slices.DeleteFunc(files, func(f txtar.File) bool {
-			owned := f.Name == a.prefix || strings.HasPrefix(f.Name, a.prefix+"/")
-			remove := owned && !written[f.Name] && RemoveGolden(a, f.Name)
-			changed = changed || remove
-			return remove
+			owned := f.Name == a.prefix || strings.HasPrefix(f.Name, a.prefix+"/") ||
+				slices.ContainsFunc(a.out, func(s *section) bool { return s.name == f.Name })
+			return owned && !written[f.Name] && remove(a, f.Name)
 		})
 	}
 	a.Archive.Files = files
-	if changed {
+	if !slices.EqualFunc(files, disk.Files, func(x, y txtar.File) bool {
+		return x.Name == y.Name && bytes.Equal(x.Data, y.Data)
+	}) {
 		WriteGoldenFile(a, a.Path, txtar.Format(a.Archive))
 	}
+	matched[run] = updateGoldenFiles() || !a.Failed()
 }
+
+// archiveMu is held to read or write an archive, as parallel tests can share one.
+var archiveMu sync.Mutex
+
+// matched holds the tests whose last run matched an archive, or brought it up to
+// date, guarded by archiveMu.
+var matched = map[archiveTest]bool{}
+
+type archiveTest struct{ path, prefix string }
 
 func indexFile(files []txtar.File, name string) int {
 	return slices.IndexFunc(files, func(f txtar.File) bool { return f.Name == name })

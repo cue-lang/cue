@@ -81,9 +81,6 @@ type parser struct {
 	syncPos token.Pos // last synchronization position
 	syncCnt int       // number of calls to sync... functions without progress
 
-	// Non-syntactic parser control
-	exprLev int // < 0: in control clause, >= 0: in expression
-
 	// inLookahead is set while speculatively scanning ahead with a copy of
 	// the scanner. Scan errors are suppressed while it is set: the real
 	// parse re-scans the same tokens and reports any errors.
@@ -771,11 +768,9 @@ func (p *parser) parseOperand() (expr ast.Expr) {
 		p.next()
 		p.pushCloser(token.RPAREN)
 		defer p.popCloser()
-		p.exprLev++
 		p.openList()
 		x := p.parseRHS() // types may be parenthesized: (some type)
 		p.closeList()
-		p.exprLev--
 		rparen := p.expect(token.RPAREN)
 		return &ast.ParenExpr{
 			Lparen: lparen,
@@ -806,43 +801,36 @@ func (p *parser) parseIndexOrSlice(x ast.Expr) (expr ast.Expr) {
 	defer func() { c.closeNode(p, expr) }()
 	c.pos = 1
 
-	const N = 2
 	lbrack := p.expect(token.LBRACK)
 	p.pushCloser(token.RBRACK)
 	defer p.popCloser()
 
-	p.exprLev++
-	var index [N]ast.Expr
-	var colons [N - 1]token.Pos
+	var low, high ast.Expr
 	if p.tok == token.RBRACK {
 		// An empty index is not permitted; accept it for parsing
 		// tolerance, but complain.
 		p.errorExpected(p.pos, "operand")
-		index[0] = &ast.BadExpr{From: p.pos, To: p.pos}
+		low = &ast.BadExpr{From: p.pos, To: p.pos}
 	} else if p.tok != token.COLON {
-		index[0] = p.parseRHS()
+		low = p.parseRHS()
 	}
-	nColons := 0
-	for p.tok == token.COLON && nColons < len(colons) {
-		colons[nColons] = p.pos
-		nColons++
+	isSlice := p.tok == token.COLON
+	if isSlice {
 		p.next()
 		if p.tok != token.COLON && p.tok != token.RBRACK && p.tok != token.EOF {
-			index[nColons] = p.parseRHS()
+			high = p.parseRHS()
 		}
-	}
-	if nColons == 0 && p.tok == token.COMMA {
+	} else if p.tok == token.COMMA {
 		p.next()
 	}
-	p.exprLev--
 	rbrack := p.expect(token.RBRACK)
 
-	if nColons > 0 {
+	if isSlice {
 		return &ast.SliceExpr{
 			X:      x,
 			Lbrack: lbrack,
-			Low:    index[0],
-			High:   index[1],
+			Low:    low,
+			High:   high,
 			Rbrack: rbrack,
 		}
 	}
@@ -850,7 +838,7 @@ func (p *parser) parseIndexOrSlice(x ast.Expr) (expr ast.Expr) {
 	result := &ast.IndexExpr{
 		X:      x,
 		Lbrack: lbrack,
-		Index:  index[0],
+		Index:  low,
 		Rbrack: rbrack,
 	}
 	return p.wrapOptional(result, p.tok)
@@ -879,7 +867,6 @@ func (p *parser) parseCallOrConversion(fun ast.Expr) (expr *ast.CallExpr) {
 	p.pushCloser(token.RPAREN)
 	defer p.popCloser()
 
-	p.exprLev++
 	var list []ast.Expr
 	var labels []ast.Label
 	var ellipsis token.Pos
@@ -916,7 +903,6 @@ func (p *parser) parseCallOrConversion(fun ast.Expr) (expr *ast.CallExpr) {
 		}
 		p.next()
 	}
-	p.exprLev--
 	rparen := p.expectClosing(token.RPAREN, "argument list")
 
 	return &ast.CallExpr{
@@ -1044,24 +1030,32 @@ func (p *parser) parseComprehension() (decl ast.Decl, ident *ast.Ident) {
 		return nil, ident
 	}
 
-	sc := p.openComments()
-	expr := p.parseStruct()
-	sc.closeExpr(p, expr)
+	return p.parseComprehensionBody(clauses, "struct literal", token.RBRACE), nil
+}
 
-	var fallbackClause *ast.FallbackClause
-	if p.tok == token.ELSE || p.tok == token.FALLBACK || p.tok == token.OTHERWISE {
-		fallbackClause = p.parseFallbackClause(clauses)
+// parseComprehensionBody parses the value of a comprehension with the given
+// clauses, any fallback clause, and the comma following it unless the
+// enclosing construct, described by context, ends with closer.
+func (p *parser) parseComprehensionBody(clauses []ast.Clause, context string, closer token.Token) *ast.Comprehension {
+	c := p.openComments()
+	value := p.parseStruct()
+	c.closeNode(p, value)
+
+	var fallback *ast.FallbackClause
+	switch p.tok {
+	case token.ELSE, token.FALLBACK, token.OTHERWISE:
+		fallback = p.parseFallbackClause(clauses)
 	}
 
-	if p.atComma("struct literal", token.RBRACE) { // TODO: may be EOF
+	if p.atComma(context, closer) { // TODO: may be EOF
 		p.next()
 	}
 
 	return &ast.Comprehension{
 		Clauses:  clauses,
-		Value:    expr,
-		Fallback: fallbackClause,
-	}, nil
+		Value:    value,
+		Fallback: fallback,
+	}
 }
 
 func (p *parser) parseField() (decl ast.Decl) {
@@ -1356,7 +1350,7 @@ func (p *parser) parseLabel(rhs bool) (label ast.Label, expr ast.Expr, decl ast.
 	return label, expr, nil, ok
 }
 
-func (p *parser) parseStruct() (expr ast.Expr) {
+func (p *parser) parseStruct() *ast.StructLit {
 	lbrace := p.expect(token.LBRACE)
 
 	if p.trace {
@@ -1379,7 +1373,6 @@ func (p *parser) parseStructBody() []ast.Decl {
 		defer un(trace(p, "StructBody"))
 	}
 
-	p.exprLev++
 	var elts []ast.Decl
 
 	// TODO: consider "stealing" non-lead comments.
@@ -1393,7 +1386,6 @@ func (p *parser) parseStructBody() []ast.Decl {
 	if p.tok != token.RBRACE {
 		elts = p.parseFieldList()
 	}
-	p.exprLev--
 
 	return elts
 }
@@ -1519,45 +1511,27 @@ func (p *parser) parseFallbackClause(clauses []ast.Clause) *ast.FallbackClause {
 		p.errf(p.pos, "%s requires @experiment(try)", p.tok)
 	}
 
-	// Determine if this is a single if or try clause
-	isSingleGuard := len(clauses) == 1
-	if isSingleGuard {
+	singleGuard := false
+	if len(clauses) == 1 {
 		switch clauses[0].(type) {
 		case *ast.IfClause, *ast.TryClause:
-			// Single if or try: use else
-		default:
-			isSingleGuard = false
+			singleGuard = true
 		}
 	}
 
-	var pos token.Pos
-	if isSingleGuard {
-		// Single if/try clause: must use else
-		if p.tok == token.FALLBACK || p.tok == token.OTHERWISE {
-			p.errf(p.pos, "use 'else' with single 'if' or 'try' clause")
-			pos = p.pos
-			p.next()
-		} else {
-			pos = p.expect(token.ELSE)
-		}
-	} else {
-		// Everything else: must use otherwise (or legacy fallback)
-		if p.tok == token.ELSE {
-			p.errf(p.pos, "use 'otherwise' for comprehensions with multiple clauses or 'for' clauses")
-			pos = p.pos
-			p.next()
-		} else {
-			// Accept both 'otherwise' (primary) and 'fallback' (legacy alias)
-			// TODO: once support for fallback token is removed, use
-			// p.expect(token.OTHERWISE) here instead.
-			pos = p.pos
-			p.next()
-		}
+	switch isElse := p.tok == token.ELSE; {
+	case singleGuard && !isElse:
+		p.errf(p.pos, "use 'else' with single 'if' or 'try' clause")
+	case !singleGuard && isElse:
+		p.errf(p.pos, "use 'otherwise' for comprehensions with multiple clauses or 'for' clauses")
 	}
+	// Accept both 'otherwise' (primary) and 'fallback' (legacy alias).
+	pos := p.pos
+	p.next()
 	body := p.parseStruct()
 	return c.closeClause(p, &ast.FallbackClause{
 		Fallback: pos,
-		Body:     body.(*ast.StructLit),
+		Body:     body,
 	}).(*ast.FallbackClause)
 }
 
@@ -1586,10 +1560,8 @@ func (p *parser) parseClosedLiteral() ast.Expr {
 		}
 		hash := p.pos
 		p.next()
-		s, ok := p.parseStruct().(*ast.StructLit)
-		if ok {
-			s.Hash = hash
-		}
+		s := p.parseStruct()
+		s.Hash = hash
 		return s
 
 	case next.tok == token.LBRACK && enabled && !adjacent:
@@ -1598,10 +1570,7 @@ func (p *parser) parseClosedLiteral() ast.Expr {
 	case next.tok == token.LBRACK && enabled:
 		hash := p.pos
 		p.next()
-		l, ok := p.parseList().(*ast.ListLit)
-		if !ok {
-			return l
-		}
+		l := p.parseList()
 		l.Hash = hash
 		if n := len(l.Elts); n > 0 {
 			if e, ok := l.Elts[n-1].(*ast.Ellipsis); ok {
@@ -2054,7 +2023,7 @@ func (p *parser) skipFuncParam(from token.Pos) ast.Expr {
 	return &ast.BadExpr{From: from, To: p.pos}
 }
 
-func (p *parser) parseList() (expr ast.Expr) {
+func (p *parser) parseList() *ast.ListLit {
 	lbrack := p.expect(token.LBRACK)
 
 	if p.trace {
@@ -2118,24 +2087,7 @@ func (p *parser) parseListElement() (expr ast.Expr, ok bool) {
 		pos := p.pos
 		clauses, fc := p.parseComprehensionClauses()
 		if clauses != nil {
-			sc := p.openComments()
-			expr := p.parseStruct()
-			sc.closeExpr(p, expr)
-
-			var fallbackClause *ast.FallbackClause
-			if p.tok == token.ELSE || p.tok == token.FALLBACK || p.tok == token.OTHERWISE {
-				fallbackClause = p.parseFallbackClause(clauses)
-			}
-
-			if p.atComma("list literal", token.RBRACK) { // TODO: may be EOF
-				p.next()
-			}
-
-			return &ast.Comprehension{
-				Clauses:  clauses,
-				Value:    expr,
-				Fallback: fallbackClause,
-			}, true
+			return p.parseComprehensionBody(clauses, "list literal", token.RBRACK), true
 		}
 
 		expr = &ast.Ident{

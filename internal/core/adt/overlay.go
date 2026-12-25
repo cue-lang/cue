@@ -52,9 +52,6 @@ func newOverlayContext(ctx *OpContext) *overlayContext {
 type overlayContext struct {
 	ctx *OpContext
 
-	// root is the root of the disjunct.
-	root *Vertex
-
 	// TODO(mvdan): investigate if we can avoid vertexMap by using a field on [nodeContext].
 	// Note that this is likely not trivial, as we might need a stacking behavior
 	// similar to [OpContext.overlays].
@@ -150,14 +147,13 @@ func (m *vertexMap) origs() iter.Seq[*Vertex] {
 // overlap, there will be no cycles.
 type overlayFrame struct {
 	vertexMap vertexMap
-	root      *Vertex
 	// taskDepth is the length of the task stack when the frame was pushed;
 	// see [OpContext.rootedTaskNode].
 	taskDepth int
 }
 
-func (c *OpContext) pushOverlay(v *Vertex, m vertexMap) {
-	c.overlays = append(c.overlays, overlayFrame{m, v, len(c.stack)})
+func (c *OpContext) pushOverlay(m vertexMap) {
+	c.overlays = append(c.overlays, overlayFrame{m, len(c.stack)})
 }
 
 func (c *OpContext) popOverlay() {
@@ -226,7 +222,6 @@ func (ctx *overlayContext) cloneRoot(root *nodeContext) *nodeContext {
 	v := ctx.cloneVertex(root.node)
 	v.IsDisjunct = true
 	v.state.vertexMap = ctx.vertexMap
-	ctx.root = v
 
 	for v := range ctx.vertexMap.origs() {
 		v = ctx.cloneOf(v)

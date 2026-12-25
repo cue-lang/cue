@@ -432,22 +432,3 @@ func Extract(filename string, src any, c *Config) (f *ast.File, err error) {
 	p.file.Filename = filename[:len(filename)-len(".proto")] + "_gen.cue"
 	return p.file, b.Err()
 }
-
-// TODO
-// func GenDefinition
-
-// func MarshalText(cue.Value) (string, error) {
-// 	return "", nil
-// }
-
-// func MarshalBytes(cue.Value) ([]byte, error) {
-// 	return nil, nil
-// }
-
-// func UnmarshalText(descriptor cue.Value, b string) (ast.Expr, error) {
-// 	return nil, nil
-// }
-
-// func UnmarshalBytes(descriptor cue.Value, b []byte) (ast.Expr, error) {
-// 	return nil, nil
-// }

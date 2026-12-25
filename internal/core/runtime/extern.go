@@ -286,6 +286,8 @@ type ExternAttrs struct {
 type ExternAttr struct {
 	// TopLevel holds the top level @extern attribute for the attribute, for example @extern(embed).
 	// This is the same as ExternAttrs.TopLevel[TopLevel.Name].
+	//
+	// TODO: nothing reads this field; either use it or remove it.
 	TopLevel *internal.Attr
 
 	// Parent holds the parent AST node that contains the attribute.

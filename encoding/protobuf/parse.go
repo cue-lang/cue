@@ -204,8 +204,6 @@ type protoConverter struct {
 	state *Extractor
 	tfile *token.File
 
-	proto3 bool
-
 	id           string
 	protoPkg     string
 	shortPkgName string
@@ -302,8 +300,8 @@ func (p *protoConverter) popNames() {
 	p.scope = p.scope[:len(p.scope)-1]
 }
 
-func (p *protoConverter) resolve(pos scanner.Position, name string, options []*proto.Option) ast.Expr {
-	if expr := protoToCUE(name, options); expr != nil {
+func (p *protoConverter) resolve(pos scanner.Position, name string) ast.Expr {
+	if expr := protoToCUE(name); expr != nil {
 		ast.SetPos(expr, p.toCUEPos(pos))
 		return expr
 	}
@@ -475,7 +473,6 @@ func (p *protoConverter) addTag(f *ast.Field, body string) {
 func (p *protoConverter) topElement(v proto.Visitee) {
 	switch x := v.(type) {
 	case *proto.Syntax:
-		p.proto3 = x.Value == "proto3"
 
 	case *proto.Comment:
 		addComments(p.file, 0, x, nil)
@@ -576,7 +573,7 @@ func (p *protoConverter) messageField(s *ast.StructLit, i int, v proto.Visitee) 
 		// All keys are converted to strings.
 		// TODO: support integer keys.
 		f.Label = ast.NewList(ast.NewIdent("string"))
-		f.Value = p.resolve(x.Position, x.Type, x.Options)
+		f.Value = p.resolve(x.Position, x.Type)
 
 		name := p.ident(x.Position, x.Name)
 		f = &ast.Field{
@@ -680,9 +677,6 @@ func (p *protoConverter) enum(x *proto.Enum) {
 
 	firstSpace := token.NewSection
 
-	// The line comments for an enum field need to attach after the '|', which
-	// is only known at the next iteration.
-	var lastComment *proto.Comment
 	for i, v := range x.Elements {
 		switch y := v.(type) {
 		case *proto.EnumField:
@@ -750,7 +744,6 @@ func (p *protoConverter) enum(x *proto.Enum) {
 		}
 	}
 	p.addDecl(d)
-	addComments(enum.Value, 1, nil, lastComment)
 }
 
 // oneOf converts a Proto OneOf field to CUE. Note that Protobuf defines
@@ -802,7 +795,7 @@ func (p *protoConverter) parseField(s *ast.StructLit, i int, x *proto.Field) *as
 
 	name := p.ident(x.Position, x.Name)
 	f.Label = name
-	typ := p.resolve(x.Position, x.Type, x.Options)
+	typ := p.resolve(x.Position, x.Type)
 	f.Value = typ
 	s.Elts = append(s.Elts, f)
 

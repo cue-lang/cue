@@ -78,104 +78,11 @@ func matchSegments(name string, segs []string) bool {
 // A match represents the result of matching a single package pattern.
 type match struct {
 	Pattern string // the pattern itself
-	Literal bool   // whether it is a literal (no wildcards)
 	Pkgs    []*build.Instance
 	Err     errors.Error
 }
 
-// TODO: should be matched from module file only.
-// The pattern is either "all" (all packages), "std" (standard packages),
-// "cmd" (standard commands), or a path including "...".
-func (l *loader) matchPackages(pattern, pkgName string) *match {
-	// cfg := l.cfg
-	m := &match{
-		Pattern: pattern,
-		Literal: false,
-	}
-	// match := func(string) bool { return true }
-	// treeCanMatch := func(string) bool { return true }
-	// if !isMetaPackage(pattern) {
-	// 	match = matchPattern(pattern)
-	// 	treeCanMatch = treeCanMatchPattern(pattern)
-	// }
-
-	// have := map[string]bool{
-	// 	"builtin": true, // ignore pseudo-package that exists only for documentation
-	// }
-
-	// for _, src := range cfg.srcDirs() {
-	// 	if pattern == "std" || pattern == "cmd" {
-	// 		continue
-	// 	}
-	// 	src = filepath.Clean(src) + string(filepath.Separator)
-	// 	root := src
-	// 	if pattern == "cmd" {
-	// 		root += "cmd" + string(filepath.Separator)
-	// 	}
-	// 	filepath.Walk(root, func(path string, fi os.FileInfo, err error) error {
-	// 		if err != nil || path == src {
-	// 			return nil
-	// 		}
-
-	// 		want := true
-	// 		// Avoid .foo, _foo, and testdata directory trees.
-	// 		_, elem := filepath.Split(path)
-	// 		if strings.HasPrefix(elem, ".") || strings.HasPrefix(elem, "_") || elem == "testdata" {
-	// 			want = false
-	// 		}
-
-	// 		name := filepath.ToSlash(path[len(src):])
-	// 		if pattern == "std" && (!isStandardImportPath(name) || name == "cmd") {
-	// 			// The name "std" is only the standard library.
-	// 			// If the name is cmd, it's the root of the command tree.
-	// 			want = false
-	// 		}
-	// 		if !treeCanMatch(name) {
-	// 			want = false
-	// 		}
-
-	// 		if !fi.IsDir() {
-	// 			if fi.Mode()&os.ModeSymlink != 0 && want {
-	// 				if target, err := os.Stat(path); err == nil && target.IsDir() {
-	// 					fmt.Fprintf(os.Stderr, "warning: ignoring symlink %s\n", path)
-	// 				}
-	// 			}
-	// 			return nil
-	// 		}
-	// 		if !want {
-	// 			return skipDir
-	// 		}
-
-	// 		if have[name] {
-	// 			return nil
-	// 		}
-	// 		have[name] = true
-	// 		if !match(name) {
-	// 			return nil
-	// 		}
-	// 		pkg := l.importPkg(".", path)
-	// 		if err := pkg.Error; err != nil {
-	// 			if _, noGo := err.(*noCUEError); noGo {
-	// 				return nil
-	// 			}
-	// 		}
-
-	// 		// If we are expanding "cmd", skip main
-	// 		// packages under cmd/vendor. At least as of
-	// 		// March, 2017, there is one there for the
-	// 		// vendored pprof tool.
-	// 		if pattern == "cmd" && strings.HasPrefix(pkg.DisplayPath, "cmd/vendor") && pkg.PkgName == "main" {
-	// 			return nil
-	// 		}
-
-	// 		m.Pkgs = append(m.Pkgs, pkg)
-	// 		return nil
-	// 	})
-	// }
-	return m
-}
-
-// matchPackagesInFS is like matchPackages but is passed a pattern
+// matchPackagesInFS returns the packages matching a pattern
 // beginning ./ or ../, meaning it should scan the tree rooted
 // at the given directory. There are ... in the pattern too.
 // (See cue help inputs for pattern syntax.)
@@ -183,10 +90,7 @@ func (l *loader) matchPackages(pattern, pkgName string) *match {
 // orig is the pattern as given, for errors; pattern has no qualifier.
 func (l *loader) matchPackagesInFS(orig, pattern, pkgName string) *match {
 	c := l.cfg
-	m := &match{
-		Pattern: orig,
-		Literal: false,
-	}
+	m := &match{Pattern: orig}
 
 	// Find directory to begin the scan.
 	// Could be smarter but this one optimization
@@ -304,7 +208,8 @@ func (l *loader) importPathsQuiet(patterns []string) []*match {
 	var out []*match
 	for _, a := range cleanPatterns(patterns, l.cfg.pathOS) {
 		if isMetaPackage(a) {
-			out = append(out, l.matchPackages(a, l.cfg.Package))
+			// TODO: meta packages match no packages.
+			out = append(out, &match{Pattern: a})
 			continue
 		}
 
@@ -326,9 +231,8 @@ func (l *loader) importPathsQuiet(patterns []string) []*match {
 				out = append(out, l.matchPackagesInFS(orig, a, pkgName))
 			} else {
 				// TODO: patterns with a non-relative prefix, such as a
-				// package path inside the main module, match no packages
-				// because matchPackages is an empty stub.
-				out = append(out, l.matchPackages(a, pkgName))
+				// package path inside the main module, match no packages.
+				out = append(out, &match{Pattern: a})
 			}
 			continue
 		}
@@ -354,7 +258,7 @@ func (l *loader) importPathsQuiet(patterns []string) []*match {
 		}
 
 		pkgs := l.importPkg(token.NoPos, p)
-		out = append(out, &match{Pattern: a, Literal: true, Pkgs: pkgs})
+		out = append(out, &match{Pattern: a, Pkgs: pkgs})
 	}
 	return out
 }

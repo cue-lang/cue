@@ -96,15 +96,13 @@ removal.
 }
 
 func runTrim(cmd *Command, args []string) error {
-	defCfg, err := defaultConfig()
-	if err != nil {
+	loadCfg := defaultLoadConfig()
+	var err error
+	loadCfg.Stdin = cmd.InOrStdin()
+	if loadCfg.LanguageVersion, err = languageVersionFlag(cmd.Flags()); err != nil {
 		return err
 	}
-	defCfg.loadCfg.Stdin = cmd.InOrStdin()
-	if defCfg.loadCfg.LanguageVersion, err = languageVersionFlag(cmd.Flags()); err != nil {
-		return err
-	}
-	binst, err := loadFromArgs(cmd, args, defCfg.loadCfg)
+	binst, err := loadFromArgs(cmd, args, loadCfg)
 	if err != nil {
 		return err
 	}
@@ -130,7 +128,7 @@ func runTrim(cmd *Command, args []string) error {
 		}
 	}
 
-	cfg := *defCfg.loadCfg
+	cfg := *loadCfg
 	cfg.Overlay = map[string]load.Source{}
 
 	for i, inst := range binst {

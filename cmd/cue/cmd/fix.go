@@ -18,7 +18,6 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/load"
@@ -125,8 +124,7 @@ func runFixAll(cmd *Command, args []string) error {
 	if len(args) == 0 {
 		return fixModule(cmd, flagForce.Bool(cmd), opts...)
 	}
-	_, errs := fixInstances(cmd, args, flagForce.Bool(cmd), opts...)
-	return errs
+	return fixInstances(cmd, args, flagForce.Bool(cmd), opts...)
 }
 
 // fixModule rewrites every file of the module, selected and grouped as
@@ -164,10 +162,10 @@ func fixModule(cmd *Command, force bool, opts ...fix.Option) error {
 // fixInstances loads the packages args name and rewrites their files; it
 // is the explicit-argument path of cue fix. Without arguments, fix and mod
 // upgrade select the module's files by walking it instead (fixModule).
-func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) ([]*build.Instance, errors.Error) {
+func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) errors.Error {
 	langVersion, err := languageVersionFlag(cmd.Flags())
 	if err != nil {
-		return nil, errors.Promote(err, "")
+		return errors.Promote(err, "")
 	}
 	// Only syntax is rewritten, so [Command.beforeLoad] does not apply.
 	instances := load.Instances(args, &load.Config{
@@ -188,7 +186,7 @@ func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) (
 	}
 
 	if errs != nil && !force {
-		return nil, errs
+		return errs
 	}
 
 	done := map[*ast.File]bool{}
@@ -211,7 +209,7 @@ func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) (
 
 			if f.Filename == "-" {
 				if _, err := cmd.OutOrStdout().Write(b); err != nil {
-					return nil, errors.Promote(err, "format")
+					return errors.Promote(err, "format")
 				}
 			} else {
 				oldData, _ := i.BuildFiles[fi].Source.([]byte)
@@ -224,5 +222,5 @@ func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) (
 
 	// With force the errors were proceeded past, not resolved: they are
 	// still reported, and still make the command fail.
-	return instances, errs
+	return errs
 }

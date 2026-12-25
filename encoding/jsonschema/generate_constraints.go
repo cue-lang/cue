@@ -42,46 +42,29 @@ func main() {
 }
 
 type graph struct {
-	Constraints []constraint `json:"constraints"`
-	DataNodes   []dataNode   `json:"dataNodes"`
-	Edges       []edge       `json:"edges"`
-	NumPhases   int          `json:"numPhases"`
+	Constraints []constraint
+	DataNodes   []dataNode
+	NumPhases   int
 }
 
 type constraint struct {
-	Key      string   `json:"key"`
-	Phase    int      `json:"phase"`
-	Versions string   `json:"versions"`
-	Func     string   `json:"func"`
-	Produces []string `json:"produces"`
-	Consumes []string `json:"consumes"`
+	Key      string
+	Phase    int
+	Versions string
+	Func     string
+	Consumes []string
 }
 
 type dataNode struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	StateField  string   `json:"stateField"`
-	Producers   []string `json:"producers"`
-	Consumers   []string `json:"consumers"`
-	Notes       []string `json:"notes"`
-}
-
-type edge struct {
-	From string `json:"from"`
-	To   string `json:"to"`
+	Name      string   `json:"name"`
+	Producers []string `json:"producers"`
+	Consumers []string `json:"consumers"`
 }
 
 type cueConstraint struct {
 	Key      string `json:"key"`
 	Func     string `json:"fn"`
 	Versions string `json:"versions"`
-}
-
-func (c cueConstraint) resolvedFunc() string {
-	if c.Func == "" {
-		return "constraintTODO"
-	}
-	return c.Func
 }
 
 type cueGraph struct {
@@ -97,7 +80,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	computeEdges(g)
 	assignPhases(g)
 	if err := writeOutput(outputPath, g); err != nil {
 		return err
@@ -107,7 +89,7 @@ func run() error {
 
 func writeOutput(path string, g *graph) error {
 	slices.SortFunc(g.Constraints, func(a, b constraint) int {
-		return cmpString(a.Key, b.Key)
+		return strings.Compare(a.Key, b.Key)
 	})
 
 	var buf bytes.Buffer
@@ -180,14 +162,14 @@ func loadGraph() (*graph, error) {
 		dn.Name = name
 		nodes = append(nodes, dn)
 		for _, p := range dn.Producers {
-			if p == "<all-constraints>" || internalSet[p] {
+			if internalSet[p] {
 				continue
 			}
 			producerKeys[p] = true
 		}
 	}
 	slices.SortFunc(nodes, func(a, b dataNode) int {
-		return cmpString(a.Name, b.Name)
+		return strings.Compare(a.Name, b.Name)
 	})
 
 	var constraints []constraint
@@ -227,11 +209,9 @@ func mergeConstraints(g *graph, internalSet map[string]bool) error {
 			if internalSet[prod] {
 				continue
 			}
-			c := byKey[prod]
-			if c == nil {
+			if byKey[prod] == nil {
 				return fmt.Errorf("data node %q refers to unknown producer %q", dn.Name, prod)
 			}
-			c.Produces = append(c.Produces, dn.Name)
 		}
 		for _, cons := range dn.Consumers {
 			if cons == "<all-constraints>" {
@@ -252,33 +232,9 @@ func mergeConstraints(g *graph, internalSet map[string]bool) error {
 	}
 
 	for i := range g.Constraints {
-		slices.Sort(g.Constraints[i].Produces)
 		slices.Sort(g.Constraints[i].Consumes)
 	}
 	return nil
-}
-
-func computeEdges(g *graph) {
-	var edges []edge
-	adj := buildAdjacency(g)
-	for _, dn := range g.DataNodes {
-		for _, p := range dn.Producers {
-			if p == "<all-constraints>" {
-				continue
-			}
-			if _, ok := adj[p]; !ok {
-				continue
-			}
-			edges = append(edges, edge{From: p, To: dn.Name})
-		}
-		for _, c := range dn.Consumers {
-			if _, ok := adj[c]; !ok {
-				continue
-			}
-			edges = append(edges, edge{From: dn.Name, To: c})
-		}
-	}
-	g.Edges = edges
 }
 
 func assignPhases(g *graph) {
@@ -286,7 +242,6 @@ func assignPhases(g *graph) {
 		panic(err)
 	}
 
-	adj := buildAdjacency(g)
 	dataDepth := map[string]int{}
 	byName := map[string]dataNode{}
 	for _, dn := range g.DataNodes {
@@ -310,12 +265,6 @@ func assignPhases(g *graph) {
 		}
 		maxProd := 0
 		for _, p := range dn.Producers {
-			if p == "<all-constraints>" {
-				continue
-			}
-			if _, ok := adj[p]; !ok {
-				continue
-			}
 			idx, ok := consIndex[p]
 			if !ok {
 				continue
@@ -391,18 +340,12 @@ func buildAdjacency(g *graph) map[string][]string {
 	}
 	for _, dn := range g.DataNodes {
 		for _, p := range dn.Producers {
-			if p == "<all-constraints>" {
-				continue
-			}
 			if _, ok := adj[p]; !ok {
 				continue
 			}
 			adj[p] = append(adj[p], dn.Name)
 		}
 		for _, c := range dn.Consumers {
-			if _, ok := adj[dn.Name]; !ok {
-				continue
-			}
 			if _, ok := adj[c]; !ok {
 				continue
 			}
@@ -420,12 +363,4 @@ func phaseFuncName(c constraint) string {
 		return "px"
 	}
 	return fmt.Sprintf("p%d", c.Phase)
-}
-
-func cmpString(a, b string) int {
-	return stringsCompare(a, b)
-}
-
-func stringsCompare(a, b string) int {
-	return strings.Compare(a, b)
 }

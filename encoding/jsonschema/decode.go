@@ -55,9 +55,8 @@ const rootDefs = "#"
 
 // A decoder converts JSON schema to CUE.
 type decoder struct {
-	cfg          *Config
-	errs         errors.Error
-	mapURLErrors map[string]bool
+	cfg  *Config
+	errs errors.Error
 
 	// targetExp holds the experiments of [Config.TargetLanguageVersion],
 	// which decide the spellings the extracted syntax may use.
@@ -437,8 +436,6 @@ func (d *decoder) ensureDefinition(n cue.Value) {
 	}
 }
 
-// const draftCutoff = 5
-
 type coreType int
 
 const (
@@ -587,8 +584,6 @@ type state struct {
 	ifConstraint   cue.Value
 	thenConstraint cue.Value
 	elseConstraint cue.Value
-
-	definitions []ast.Decl
 
 	// Used for inserting definitions, properties, etc.
 	obj  *ast.StructLit
@@ -870,22 +865,8 @@ func (s *state) finalize() (e ast.Expr) {
 		e = ast.NewBinExpr(token.AND, conjuncts...)
 	}
 
-	a := []ast.Expr{e}
 	if s.nullable != nil {
-		a = []ast.Expr{s.nullable, e}
-	}
-
-	e = ast.NewBinExpr(token.OR, a...)
-
-	if len(s.definitions) > 0 {
-		if st, ok := e.(*ast.StructLit); ok {
-			st.Elts = append(st.Elts, s.definitions...)
-		} else {
-			st = ast.NewStruct()
-			st.Elts = append(st.Elts, &ast.EmbedDecl{Expr: e})
-			st.Elts = append(st.Elts, s.definitions...)
-			e = st
-		}
+		e = ast.NewBinExpr(token.OR, s.nullable, e)
 	}
 
 	// If an "$id" exists, make sure it's present in the output.

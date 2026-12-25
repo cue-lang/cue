@@ -172,21 +172,6 @@ func fromGoValue(x interface{}, nilIsNull bool) (v cue.Value, err error) {
 		return v, err
 	}
 	return v, nil
-
-	// // This should be equivalent to the following:
-	// b, err := json.Marshal(x)
-	// if err != nil {
-	// 	return v, err
-	// }
-	// expr, err := parser.ParseExpr(fset, "", b)
-	// if err != nil {
-	// 	return v, err
-	// }
-	// mutex.Lock()
-	// v = instance.Eval(expr)
-	// mutex.Unlock()
-	// return v, nil
-
 }
 
 func fromGoType(x interface{}) cue.Value {

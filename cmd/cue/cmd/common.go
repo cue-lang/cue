@@ -39,19 +39,17 @@ import (
 	"cuelang.org/go/internal/value"
 )
 
-func defaultConfig() (*config, error) {
-	return &config{
-		loadCfg: &load.Config{
-			ParseFile: func(name string, src interface{}, cfg parser.Config) (*ast.File, error) {
-				cuedebug.Init()
-				if cuedebug.Flags.ParserTrace {
-					cfg = cfg.Apply(parser.Trace)
-				}
-				return parser.ParseFile(name, src, cfg)
-			},
-			Registry: getLazyRegistry(), // delay any setup errors until we actually need the registry
+func defaultLoadConfig() *load.Config {
+	return &load.Config{
+		ParseFile: func(name string, src interface{}, cfg parser.Config) (*ast.File, error) {
+			cuedebug.Init()
+			if cuedebug.Flags.ParserTrace {
+				cfg = cfg.Apply(parser.Trace)
+			}
+			return parser.ParseFile(name, src, cfg)
 		},
-	}, nil
+		Registry: getLazyRegistry(), // delay any setup errors until we actually need the registry
+	}
 }
 
 func getLang() language.Tag {
@@ -238,7 +236,6 @@ func (i *instanceIterator) id() string {
 
 type streamingIterator struct {
 	b   *buildPlan
-	cfg *encoding.Config
 	a   []*decoderInfo
 	dec *encoding.Decoder
 	v   cue.Value
@@ -247,12 +244,7 @@ type streamingIterator struct {
 }
 
 func newStreamingIterator(b *buildPlan) *streamingIterator {
-	i := &streamingIterator{
-		cfg: b.encConfig,
-		a:   b.orphaned,
-		b:   b,
-	}
-	return i
+	return &streamingIterator{a: b.orphaned, b: b}
 }
 
 func (i *streamingIterator) file() *ast.File  { return i.f }
@@ -383,19 +375,8 @@ type config struct {
 }
 
 func newBuildPlan(cmd *Command, cfg *config) (p *buildPlan, err error) {
-	var defCfg *config
-	if cfg == nil || cfg.loadCfg == nil {
-		var err error
-		defCfg, err = defaultConfig()
-		if err != nil {
-			return nil, err
-		}
-	}
-	if cfg == nil {
-		cfg = defCfg
-	}
 	if cfg.loadCfg == nil {
-		cfg.loadCfg = defCfg.loadCfg
+		cfg.loadCfg = defaultLoadConfig()
 	}
 	cfg.loadCfg.Stdin = cmd.InOrStdin()
 	if cfg.loadCfg.LanguageVersion, err = languageVersionFlag(cmd.Flags()); err != nil {
@@ -933,13 +914,10 @@ func buildTools(cmd *Command, args []string) (*cue.Instance, error) {
 // loadTools loads the packages in args along with their tool files.
 // Errors in the packages themselves are left for [buildLoadedTools].
 func loadTools(cmd *Command, args []string) ([]*build.Instance, error) {
-	cfg, err := defaultConfig()
-	if err != nil {
-		return nil, err
-	}
-	loadCfg := *cfg.loadCfg
+	loadCfg := *defaultLoadConfig()
 	loadCfg.Tools = true
 	setTags(&loadCfg, cmd.cmdCmd.Flags())
+	var err error
 	if loadCfg.LanguageVersion, err = languageVersionFlag(cmd.cmdCmd.Flags()); err != nil {
 		return nil, err
 	}

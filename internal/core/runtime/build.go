@@ -21,7 +21,6 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
-	"cuelang.org/go/cue/stats"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/compile"
 )
@@ -30,8 +29,6 @@ type Config struct {
 	Runtime    *Runtime
 	Filename   string
 	ImportPath string
-
-	Counts *stats.Counts
 
 	compile.Config
 }
@@ -82,14 +79,6 @@ func (x *Runtime) buildOwned(cfg *Config, b *build.Instance) (*adt.Vertex, error
 // build builds b, which is complete, without looking for an earlier build of
 // it nor recording it.
 func (x *Runtime) build(cfg *Config, b *build.Instance) (v *adt.Vertex, errs errors.Error) {
-	// TODO: clear cache of old implementation.
-	// if s := b.ImportPath; s != "" {
-	// 	// Use cached result, if available.
-	// 	if v, err := x.LoadImport(s); v != nil || err != nil {
-	// 		return v, err
-	// 	}
-	// }
-
 	errs = b.Err
 
 	// Build transitive dependencies.

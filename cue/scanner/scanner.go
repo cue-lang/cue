@@ -20,7 +20,6 @@ package scanner
 import (
 	"bytes"
 	"fmt"
-	"path/filepath"
 	"unicode"
 	"unicode/utf8"
 
@@ -39,7 +38,6 @@ type ErrorHandler func(pos token.Pos, msg string, args []interface{})
 type Scanner struct {
 	// immutable state
 	file *token.File  // source file handle
-	dir  string       // directory portion of file.Name()
 	src  []byte       // source
 	errh ErrorHandler // error reporting; or nil
 	mode Mode         // scanning mode
@@ -146,11 +144,9 @@ func (s *Scanner) Init(file *token.File, src []byte, eh ErrorHandler, mode Mode)
 	if file.Size() != len(src) {
 		panic(fmt.Sprintf("file size (%d) does not match src len (%d)", file.Size(), len(src)))
 	}
-	dir, _ := filepath.Split(file.Name())
 
 	*s = Scanner{
 		file: file,
-		dir:  dir,
 		src:  src,
 		errh: eh,
 		mode: mode,
@@ -176,27 +172,19 @@ func (s *Scanner) scanComment() string {
 	offs := s.offset - 1 // position of initial '/'
 	hasCR := false
 
-	if s.ch == '/' {
-		//-style comment
-		s.next()
-		for s.ch != '\n' && s.ch >= 0 {
-			if s.ch == '\r' {
-				hasCR = true
-			}
-			// Skip over printable ASCII, which needs no checks nor decoding.
-			i := s.rdOffset
-			for i < len(s.src) && s.src[i]-' ' < utf8.RuneSelf-' ' {
-				i++
-			}
-			s.rdOffset = i
-			s.next()
+	s.next()
+	for s.ch != '\n' && s.ch >= 0 {
+		if s.ch == '\r' {
+			hasCR = true
 		}
-		goto exit
+		// Skip over printable ASCII, which needs no checks nor decoding.
+		i := s.rdOffset
+		for i < len(s.src) && s.src[i]-' ' < utf8.RuneSelf-' ' {
+			i++
+		}
+		s.rdOffset = i
+		s.next()
 	}
-
-	s.errf(offs, "comment not terminated")
-
-exit:
 	lit := s.src[offs:s.offset]
 	if hasCR {
 		// TODO: preserve /r/n

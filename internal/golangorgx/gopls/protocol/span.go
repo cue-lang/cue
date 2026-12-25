@@ -13,14 +13,6 @@ import (
 	"unicode/utf8"
 )
 
-func Intersect(a, b Range) bool {
-	if a.Start.Line > b.End.Line || a.End.Line < b.Start.Line {
-		return false
-	}
-	return !((a.Start.Line == b.End.Line) && a.Start.Character > b.End.Character ||
-		(a.End.Line == b.Start.Line) && a.End.Character < b.Start.Character)
-}
-
 // Format implements fmt.Formatter.
 //
 // Note: Formatter is implemented instead of Stringer (presumably) for

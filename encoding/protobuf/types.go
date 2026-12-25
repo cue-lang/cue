@@ -19,10 +19,9 @@ import (
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/parser"
-	"github.com/emicklei/proto"
 )
 
-func protoToCUE(typ string, options []*proto.Option) ast.Expr {
+func protoToCUE(typ string) ast.Expr {
 	t, ok := scalars[typ]
 	if !ok {
 		return nil
@@ -155,11 +154,6 @@ func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
 		p.setBuiltinParse("google.protobuf.StringValue", `null | string`, nil)
 		p.setBuiltinParse("google.protobuf.BytesValue", `null | bytes`, nil)
 		return true
-
-		// case "google/protobuf/field_mask.proto":
-		// 	p.setBuiltin("google.protobuf.FieldMask", "protobuf.FieldMask", nil)
-
-		// 	protobuf.Any
 	}
 	return false
 }

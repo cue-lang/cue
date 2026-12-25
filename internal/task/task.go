@@ -192,11 +192,7 @@ func (c Context) ForkRunLoop(ctx context.Context, path cue.Path, v cue.Value, r 
 		if v.Path().String() == path.String() {
 			return c.flowFunc(r), nil
 		}
-		var didWork atomic.Bool
-		// if !didWork.Load() {
-		// 	return nil, fmt.Errorf("%v: no tasks found", cmdPath)
-		// }
-		return c.TaskFunc(&didWork)(v)
+		return c.TaskFunc(new(atomic.Bool))(v)
 	}
 
 	return flow.New(cfg, root, taskFunc)
@@ -239,11 +235,6 @@ type RunnerFunc func(v cue.Value) (Runner, error)
 
 // A Runner defines a command type.
 type Runner interface {
-	// Init is called with the original configuration before any task is run.
-	// As a result, the configuration may be incomplete, but allows some
-	// validation before tasks are kicked off.
-	// Init(v cue.Value)
-
 	// Run runs given the current value and returns a new value which is to
 	// be unified with the original result.
 	Run(ctx *Context) (results interface{}, err error)

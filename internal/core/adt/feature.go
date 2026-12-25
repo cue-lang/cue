@@ -42,10 +42,8 @@ const (
 
 // These labels can be used for wildcard queries.
 var (
-	AnyDefinition Feature = makeLabel(MaxIndex, DefinitionLabel)
-	AnyHidden     Feature = makeLabel(MaxIndex, HiddenLabel)
-	AnyString     Feature = makeLabel(MaxIndex, StringLabel)
-	AnyIndex      Feature = makeLabel(MaxIndex, IntLabel)
+	AnyString Feature = makeLabel(MaxIndex, StringLabel)
+	AnyIndex  Feature = makeLabel(MaxIndex, IntLabel)
 )
 
 // A StringIndexer converts strings to and from an index that is unique for a

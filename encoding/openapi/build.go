@@ -192,13 +192,6 @@ func (b *builder) failf(v cue.Value, format string, args ...interface{}) {
 	})
 }
 
-func (b *builder) unsupported(v cue.Value) {
-	if b.format == "" {
-		// Not strictly an error, but consider listing it as a warning
-		// in strict mode.
-	}
-}
-
 func (b *builder) checkArgs(a []cue.Value, n int) {
 	if len(a)-1 != n {
 		b.failf(a[0], "%v must be used with %d arguments", a[0], len(a)-1)
@@ -362,7 +355,7 @@ func (b *builder) value(v cue.Value, f typeFunc) (isRef bool) {
 		}
 
 		conjuncts := appendSplit(nil, cue.AndOp, values)
-		for i, v := range conjuncts {
+		for _, v := range conjuncts {
 			switch {
 			case isConcrete(v):
 				b.dispatch(f, v)
@@ -377,35 +370,7 @@ func (b *builder) value(v cue.Value, f typeFunc) (isRef bool) {
 					}
 				}
 
-				_ = i
-				// TODO: it matters here whether a conjunct is obtained
-				// from embedding or normal unification. Fix this at some
-				// point.
-				//
-				// if len(a) > 1 {
-				// 	// Filter disjuncts that cannot unify with other conjuncts,
-				// 	// and thus can never be satisfied.
-				// 	// TODO: there should be generalized simplification logic
-				// 	// in CUE (outside of the usual implicit simplifications).
-				// 	k := 0
-				// outer:
-				// 	for _, d := range a {
-				// 		for j, w := range conjuncts {
-				// 			if i == j {
-				// 				continue
-				// 			}
-				// 			if d.Unify(w).Err() != nil {
-				// 				continue outer
-				// 			}
-				// 		}
-				// 		a[k] = d
-				// 		k++
-				// 	}
-				// 	a = a[:k]
-				// }
 				switch len(a) {
-				case 0:
-					// Conjunct entirely eliminated.
 				case 1:
 					v = a[0]
 					if err := v.Err(); err != nil {
@@ -680,17 +645,12 @@ func (b *builder) object(v cue.Value) {
 		case "struct.MinFields":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "minProperties", b.int(a[1]))
-			return
 
 		case "struct.MaxFields":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "maxProperties", b.int(a[1]))
-			return
-
-		default:
-			b.unsupported(a[0])
-			return
 		}
+		return
 
 	case cue.NoOp:
 		// TODO: extract format from specific type.
@@ -789,22 +749,16 @@ func (b *builder) array(v cue.Value) {
 		case "list.UniqueItems", "list.UniqueItems()":
 			b.checkArgs(a, 0)
 			b.setFilter("Schema", "uniqueItems", ast.NewBool(true))
-			return
 
 		case "list.MinItems":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "minItems", b.int(a[1]))
-			return
 
 		case "list.MaxItems":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "maxItems", b.int(a[1]))
-			return
-
-		default:
-			b.unsupported(a[0])
-			return
 		}
+		return
 
 	case cue.NoOp:
 		// TODO: extract format from specific type.
@@ -930,10 +884,6 @@ func (b *builder) number(v cue.Value) {
 		case "math.MultipleOf":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "multipleOf", b.int(a[1]))
-
-		default:
-			b.unsupported(a[0])
-			return
 		}
 
 	case cue.NoOp:
@@ -1009,16 +959,10 @@ func (b *builder) string(v cue.Value) {
 		case "strings.MinRunes":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "minLength", b.int(a[1]))
-			return
 
 		case "strings.MaxRunes":
 			b.checkArgs(a, 1)
 			b.setFilter("Schema", "maxLength", b.int(a[1]))
-			return
-
-		default:
-			b.unsupported(a[0])
-			return
 		}
 
 	default:

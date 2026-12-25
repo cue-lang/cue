@@ -154,7 +154,6 @@ import (
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
-	"cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/core/subsume"
 	"cuelang.org/go/internal/value"
 )
@@ -184,7 +183,6 @@ func filesV3(files []*ast.File, val cue.Value, cfg *Config) error {
 	r, v := value.ToInternal(val)
 	ctx := adt.NewContext(r, v)
 	t := &trimmerV3{
-		r:        r,
 		ctx:      ctx,
 		nodes:    make(map[ast.Node]*nodeMeta),
 		explored: make(map[*adt.Vertex]bool),
@@ -394,7 +392,6 @@ type pendingConjunct struct {
 }
 
 type trimmerV3 struct {
-	r     *runtime.Runtime
 	ctx   *adt.OpContext
 	nodes map[ast.Node]*nodeMeta
 
@@ -875,7 +872,7 @@ func (t *trimmerV3) findRedundancies(v *adt.Vertex, keepAll bool) {
 			}
 		}
 
-		t.linkResolvers(c, false)
+		t.linkResolvers(c)
 	}
 
 	if keepAll {
@@ -942,19 +939,19 @@ func (t *trimmerV3) findRedundancies(v *adt.Vertex, keepAll bool) {
 //     survive. This enforces the basic rule that if a conjunct
 //     survives then all the references to that conjunct must also
 //     survive.
-func (t *trimmerV3) linkResolvers(c adt.Conjunct, addInverse bool) {
+func (t *trimmerV3) linkResolvers(c adt.Conjunct) {
 	var origNm *nodeMeta
 	if src := c.Field().Source(); src != nil {
 		origNm = t.getNodeMeta(src)
 	}
-	t.linkResolversOrig(c, addInverse, origNm, false)
+	t.linkResolversOrig(c, origNm, false)
 }
 
 // linkResolversOrig is like linkResolvers but uses an explicit origNm instead
 // of deriving it from c.Field(). This allows callers to supply a different
 // origin node, such as that of a comprehension. If recordReads is set, the
 // resolved vertices are also recorded in origNm.reads.
-func (t *trimmerV3) linkResolversOrig(c adt.Conjunct, addInverse bool, origNm *nodeMeta, recordReads bool) {
+func (t *trimmerV3) linkResolversOrig(c adt.Conjunct, origNm *nodeMeta, recordReads bool) {
 	t.resolveElemAll(c, func(resolver adt.Resolver, resolvedTo *adt.Vertex) {
 		if recordReads && !slices.Contains(origNm.reads, resolvedTo) {
 			origNm.reads = append(origNm.reads, resolvedTo)
@@ -972,11 +969,6 @@ func (t *trimmerV3) linkResolversOrig(c adt.Conjunct, addInverse bool, origNm *n
 			resolverNm.addRequiredBy(resolvedToNm)
 			t.logf("  (regular) %v reqBy %v",
 				resolverNm.src.Pos(), resolvedToNm.src.Pos())
-			if addInverse {
-				t.logf("  (inverse) %v reqBy %v",
-					resolvedToNm.src.Pos(), resolverNm.src.Pos())
-				resolvedToNm.addRequiredBy(resolverNm)
-			}
 
 			// Don't break lexical scopes. Consider:
 			//
@@ -1026,7 +1018,7 @@ func (t *trimmerV3) linkStructComprehension(childEnv *adt.Environment, compr *ad
 	}
 	// This links the clauses, but not the body.
 	c := adt.MakeConjunct(childEnv, compr, ci)
-	t.linkResolversOrig(c, false, comprNm, comprNm != nil)
+	t.linkResolversOrig(c, comprNm, comprNm != nil)
 }
 
 // emptyScope stands in for a scope populated only during evaluation, such as

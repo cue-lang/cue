@@ -247,27 +247,6 @@ func commandErrors(v cue.Value) errors.Error {
 	return errs
 }
 
-// func (r *customRunner) tagReference(t *task, ref cue.Value) error {
-// 	inst, path := ref.Reference()
-// 	if len(path) == 0 {
-// 		return errors.Newf(ref.Pos(),
-// 			"$after must be a reference or list of references, found %s", ref)
-// 	}
-// 	if inst != r.root {
-// 		return errors.Newf(ref.Pos(),
-// 			"reference in $after must refer to value in same package")
-// 	}
-// 	// TODO: allow referring to group of tasks.
-// 	if !r.tagDependencies(t, path) {
-// 		return errors.Newf(ref.Pos(),
-// 			"reference %s does not refer to task or task group",
-// 			strings.Join(path, "."), // TODO: more correct representation.
-// 		)
-
-// 	}
-// 	return nil
-// }
-
 func taskKey(v cue.Value) (string, error) {
 	// This mimics the v0.2 behavior. The cutoff is really quite arbitrary. A
 	// sane implementation should not use InferTasks, really.

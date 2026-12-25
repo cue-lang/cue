@@ -94,8 +94,6 @@ func (r *Runtime) SetVersion(v internal.EvaluatorVersion) {
 		r.version = v
 	case internal.EvalVersionUnset, internal.DefaultVersion:
 		// TODO(evalv4): read from cueexperiment.
-		// cueexperiment.Init()
-		// if cueexperiment.Flags.EvalV3 {
 		r.version = internal.EvalV3
 	}
 }
@@ -104,13 +102,6 @@ func (r *Runtime) SetVersion(v internal.EvaluatorVersion) {
 // be set before first use.
 func (r *Runtime) SetDebugOptions(flags *cuedebug.Config) {
 	r.flags = *flags
-}
-
-// SetGlobalExperiments that apply to language evaluation.
-// It does not set the version.
-func (r *Runtime) SetGlobalExperiments(flags *cueexperiment.Config) {
-	// Do not set version as this is already set by NewWithSettings or
-	// SetVersion.
 }
 
 // IsInitialized reports whether the runtime has been initialized.
@@ -136,5 +127,4 @@ func (r *Runtime) Init() {
 	r.SetDebugOptions(&cuedebug.Flags)
 
 	cueexperiment.Init()
-	r.SetGlobalExperiments(&cueexperiment.Flags)
 }

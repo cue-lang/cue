@@ -263,7 +263,7 @@ func (c *Controller) updateTaskResults(t *Task) bool {
 
 	// TODO: replace rather than add conjunct if this task already added a
 	// conjunct before. This will allow for serving applications.
-	c.conjuncts = append(c.conjuncts, adt.MakeRootConjunct(c.env, expr))
+	c.conjuncts = append(c.conjuncts, adt.MakeRootConjunct(nil, expr))
 	c.conjunctSeq++
 
 	return true

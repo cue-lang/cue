@@ -47,12 +47,10 @@ updating import statements in source files as required.
 }
 
 type modRenamer struct {
-	oldModulePath      string
-	oldModuleMajor     string
-	oldModuleQualifier string
-	newModulePath      string
-	newModuleMajor     string
-	newModuleQualifier string
+	oldModulePath  string
+	oldModuleMajor string
+	newModulePath  string
+	newModuleMajor string
 }
 
 func runModRename(cmd *Command, args []string) error {
@@ -69,13 +67,11 @@ func runModRename(cmd *Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	mr.oldModuleQualifier = ast.ParseImportPath(mr.oldModulePath).Qualifier
 	mf.Module = args[0]
 	mr.newModulePath, mr.newModuleMajor, err = splitModulePath(mf.Module)
 	if err != nil {
 		return err
 	}
-	mr.newModuleQualifier = ast.ParseImportPath(mr.newModulePath).Qualifier
 
 	// TODO if we're renaming to a module that we currently depend on,
 	// perhaps we should detect that and give an error.

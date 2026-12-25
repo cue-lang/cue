@@ -124,10 +124,9 @@ func openDebugGraph(ctx *OpContext, v *Vertex, name string) {
 // mermaidContext is used to create a dependency analysis for a node.
 type mermaidContext struct {
 	ctx *OpContext
-	v   *Vertex
 
-	// roots maps a Vertex to the analysis data for that Vertex.
-	roots map[*Vertex]*mermaidVertex
+	// roots holds the vertices which are already in vertices.
+	roots map[*Vertex]bool
 
 	w io.Writer
 
@@ -137,12 +136,9 @@ type mermaidContext struct {
 }
 
 type mermaidVertex struct {
-	vertex    *Vertex
-	f         Feature
-	w         *bytes.Buffer
-	tasks     *bytes.Buffer
-	intra     *bytes.Buffer
-	processed bool
+	vertex *Vertex
+	w      *bytes.Buffer
+	tasks  *bytes.Buffer
 }
 
 // CreateMermaidGraph creates a graph of the tasks and closedness information
@@ -152,8 +148,7 @@ func CreateMermaidGraph(ctx *OpContext, v *Vertex) string {
 
 	m := &mermaidContext{
 		ctx:   ctx,
-		v:     v,
-		roots: map[*Vertex]*mermaidVertex{},
+		roots: map[*Vertex]bool{},
 		w:     buf,
 	}
 
@@ -196,21 +191,17 @@ func CreateMermaidGraph(ctx *OpContext, v *Vertex) string {
 // required defIDs, its conjuncts with their defIDs and flags, and its defID
 // replacements. Edges to other vertices, such as an R edge from a required
 // defID to the vertex that defines it, go in the top-level graph.
-func (m *mermaidContext) vertex(v *Vertex, recursive bool) *mermaidVertex {
-	vc := m.roots[v]
-	if vc != nil {
-		return vc
+func (m *mermaidContext) vertex(v *Vertex, recursive bool) {
+	if m.roots[v] {
+		return
 	}
+	m.roots[v] = true
 
-	vc = &mermaidVertex{
+	vc := &mermaidVertex{
 		vertex: v,
-		f:      v.Label,
 		w:      &bytes.Buffer{},
-		intra:  &bytes.Buffer{},
 	}
 	m.vertices = append(m.vertices, vc)
-
-	m.roots[v] = vc
 	w := vc.w
 
 	var status string
@@ -231,8 +222,6 @@ func (m *mermaidContext) vertex(v *Vertex, recursive bool) *mermaidVertex {
 	fmt.Fprintf(w, "subgraph %s[%s: %s]\n", m.vertexID(v), path, status)
 
 	m.vertexInfo(vc, recursive)
-
-	return vc
 }
 
 func (v *mermaidVertex) closeVertex() {
@@ -250,7 +239,7 @@ func (v *mermaidVertex) closeVertex() {
 	fmt.Fprintf(w, "\nend\n")
 }
 
-func (m *mermaidContext) task(vc *mermaidVertex, t *task, id int) string {
+func (m *mermaidContext) task(vc *mermaidVertex, t *task, id int) {
 	v := vc.vertex
 
 	if vc.tasks == nil {
@@ -259,44 +248,27 @@ func (m *mermaidContext) task(vc *mermaidVertex, t *task, id int) string {
 		fmt.Fprintf(vc.tasks, "subgraph %s_tasks[tasks]\n", m.vertexID(v))
 	}
 
-	if t != nil && v != t.node.node {
+	if v != t.node.node {
 		panic("inconsistent task")
 	}
 	taskID := fmt.Sprintf("%s_%d", m.vertexID(v), id)
-	var state string
-	var completes condition
-	var kind string
-	if t != nil {
-		state = t.state.String()[:2]
-		completes = t.completes
-		kind = t.run.name
-	}
 	indentOnNewline(vc.tasks, 3)
 	fmt.Fprintf(vc.tasks, "%s(%d", taskID, id)
 	indentOnNewline(vc.tasks, 4)
-	io.WriteString(vc.tasks, state)
+	io.WriteString(vc.tasks, t.state.String()[:2])
 	indentOnNewline(vc.tasks, 4)
-	io.WriteString(vc.tasks, kind)
+	io.WriteString(vc.tasks, t.run.name)
 	indentOnNewline(vc.tasks, 4)
-	fmt.Fprintf(vc.tasks, "%x)\n", completes)
+	fmt.Fprintf(vc.tasks, "%x)\n", t.completes)
 
 	if s := t.blockedOn; s != nil {
 		m.vertex(s.node.node, false)
 		fmt.Fprintf(m.w, "%s_tasks == BLOCKED ==> %s\n", m.vertexID(s.node.node), taskID)
 	}
-
-	return taskID
 }
 
 func (m *mermaidContext) vertexInfo(vc *mermaidVertex, recursive bool) {
-	if vc.processed {
-		return
-	}
-	vc.processed = true
-
 	v := vc.vertex
-
-	// This must already exist.
 
 	// Dependencies at different scope levels.
 	global := m.w
@@ -304,12 +276,7 @@ func (m *mermaidContext) vertexInfo(vc *mermaidVertex, recursive bool) {
 
 	if s := v.state; s != nil {
 		for i, t := range s.tasks {
-			taskID := m.task(vc, t, i)
-			name := fmt.Sprintf("%s((%d))", taskID, 1)
-			_ = name
-			// 		dst := m.pstr(cc)
-			// 		indent(w, indentLevel)
-			// 		fmt.Fprintf(w, "%s %s %s\n", name, link, dst)
+			m.task(vc, t, i)
 		}
 	}
 
@@ -345,7 +312,6 @@ func (m *mermaidContext) vertexInfo(vc *mermaidVertex, recursive bool) {
 		}
 		indentOnNewline(node, 2)
 
-		// fmt.Fprintf(node, "subgraph %s_conjuncts[conjunctInfo]\n", m.vertexID(v))
 		fmt.Fprintf(node, "subgraph %s_conjuncts[conjuncts]\n", m.vertexID(v))
 		for i, conj := range n.conjunctInfo {
 			indentOnNewline(node, 3)
@@ -384,11 +350,9 @@ func (m *mermaidContext) vertexInfo(vc *mermaidVertex, recursive bool) {
 			for i, r := range n.replaceIDs {
 				indentOnNewline(node, 3)
 				dropID := fmt.Sprintf("%s_drop_%d", m.vertexID(v), i)
-				flags := ""
-				fmt.Fprintf(node, "%s((%d->%d%s))\n", dropID, r.from, r.to, flags)
+				fmt.Fprintf(node, "%s((%d->%d))\n", dropID, r.from, r.to)
 			}
 			indentOnNewline(node, 2)
-			// fmt.Fprintf(node, "end\n")
 			fmt.Fprintln(node, "end")
 		}
 	}

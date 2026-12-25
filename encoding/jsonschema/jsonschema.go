@@ -84,13 +84,12 @@ func extract(data cue.InstanceOrValue, cfg *Config, extra []ast.Decl) (*ast.File
 		return nil, err
 	}
 	d := &decoder{
-		cfg:          cfg,
-		targetExp:    targetExp,
-		mapURLErrors: make(map[string]bool),
-		root:         data.Value(),
-		rootID:       rootIDURI,
-		defs:         make(map[string]*definedSchema),
-		defForValue:  newValueMap[*definedSchema](),
+		cfg:         cfg,
+		targetExp:   targetExp,
+		root:        data.Value(),
+		rootID:      rootIDURI,
+		defs:        make(map[string]*definedSchema),
+		defForValue: newValueMap[*definedSchema](),
 	}
 
 	f := d.decode(d.root)

@@ -19,7 +19,6 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/encoding/protobuf/pbinternal"
@@ -57,9 +56,8 @@ func NewEncoder(schema cue.Value, options ...Option) *Encoder {
 // RewriteFile is idempotent, calling it multiple times on an expression gives
 // the same result.
 func (e *Encoder) RewriteFile(file *ast.File) error {
-	var enc encoder
-	enc.rewriteDecls(e.schema, file.Decls)
-	return enc.errs
+	rewriteDecls(e.schema, file.Decls)
+	return nil
 }
 
 // RewriteExpr modifies expr to conform to the Protocol buffer to JSON mapping
@@ -68,16 +66,10 @@ func (e *Encoder) RewriteFile(file *ast.File) error {
 // RewriteExpr is idempotent, calling it multiple times on an expression gives
 // the same result.
 func (e *Encoder) RewriteExpr(expr ast.Expr) (ast.Expr, error) {
-	var enc encoder
-	x := enc.rewrite(e.schema, expr)
-	return x, enc.errs
+	return rewrite(e.schema, expr), nil
 }
 
-type encoder struct {
-	errs errors.Error
-}
-
-func (e *encoder) rewriteDecls(schema cue.Value, decls []ast.Decl) {
+func rewriteDecls(schema cue.Value, decls []ast.Decl) {
 	for _, f := range decls {
 		field, ok := f.(*ast.Field)
 		if !ok {
@@ -93,11 +85,11 @@ func (e *encoder) rewriteDecls(schema cue.Value, decls []ast.Decl) {
 			continue
 		}
 
-		field.Value = e.rewrite(v, field.Value)
+		field.Value = rewrite(v, field.Value)
 	}
 }
 
-func (e *encoder) rewrite(schema cue.Value, expr ast.Expr) (x ast.Expr) {
+func rewrite(schema cue.Value, expr ast.Expr) ast.Expr {
 	switch x := expr.(type) {
 	case *ast.ListLit:
 		for i, elem := range x.Elts {
@@ -105,12 +97,12 @@ func (e *encoder) rewrite(schema cue.Value, expr ast.Expr) (x ast.Expr) {
 			if !v.Exists() {
 				break
 			}
-			x.Elts[i] = e.rewrite(v, elem)
+			x.Elts[i] = rewrite(v, elem)
 		}
 		return expr
 
 	case *ast.StructLit:
-		e.rewriteDecls(schema, x.Elts)
+		rewriteDecls(schema, x.Elts)
 		return expr
 
 	case *ast.BasicLit:

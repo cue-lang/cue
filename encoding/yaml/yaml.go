@@ -109,7 +109,6 @@ func EncodeStream(iter cue.Iterator) ([]byte, error) {
 func NewDecoder(path string, src io.Reader) *Decoder {
 	b, err := source.ReadAll(path, src)
 	return &Decoder{
-		path:       path,
 		dec:        cueyaml.NewDecoder(path, b),
 		readAllErr: err,
 	}
@@ -117,7 +116,6 @@ func NewDecoder(path string, src io.Reader) *Decoder {
 
 // A Decoder converts YAML values to CUE.
 type Decoder struct {
-	path       string
 	dec        cueyaml.Decoder
 	readAllErr error
 }

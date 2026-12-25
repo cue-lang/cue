@@ -116,11 +116,6 @@ func Extract(data cue.InstanceOrValue, c *Config) (*ast.File, error) {
 
 	// TODO: allow attributes before imports? Would be easier.
 
-	// TODO: do we want to store the OpenAPI version?
-	// if version, _ := v.Lookup("openapi").String(); version != "" {
-	//  add(&ast.Attribute{Text: fmt.Sprintf("@openapi(version=%s)", version)})
-	// }
-
 	if info := v.LookupPath(cue.MakePath(cue.Str("info"))); info.Exists() {
 		decls := []interface{}{}
 		if st, ok := info.Syntax().(*ast.StructLit); ok {

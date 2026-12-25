@@ -180,8 +180,6 @@ type Controller struct {
 	// paths and labels are stored relative to it.
 	instPath cue.Path
 
-	env *adt.Environment
-
 	conjuncts   []adt.Conjunct
 	conjunctSeq int64
 
@@ -373,7 +371,6 @@ type Task struct {
 
 	index       int
 	path        cue.Path
-	key         string
 	labels      []adt.Feature
 	isService   bool    // if true, this task is a service
 	deferred    bool    // if true, this task is skipped at runtime (discovered from Service)

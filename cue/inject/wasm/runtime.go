@@ -207,9 +207,3 @@ func (m *memory) WriteAt(p []byte, off int64) (int, error) {
 	}
 	return len(p), nil
 }
-
-// Args returns a memory in the form of pair of arguments directly
-// passable to Wasm.
-func (m *memory) Args() []uint64 {
-	return []uint64{uint64(m.ptr), uint64(m.len)}
-}

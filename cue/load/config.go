@@ -606,9 +606,7 @@ func (c *Config) loadModule() error {
 		return err
 	}
 	parseModFile := modfile.ParseNonStrict
-	if c.Registry == nil {
-		parseModFile = modfile.ParseLegacy
-	} else if c.AcceptLegacyModules {
+	if c.AcceptLegacyModules {
 		// Note: technically this does not support all legacy module
 		// files because some old module files might contain non-concrete
 		// data, but that seems like an OK restriction for now at least,

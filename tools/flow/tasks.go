@@ -123,7 +123,7 @@ func (c *Controller) initTasks(addStats bool) {
 
 // findRootTasks finds tasks under the root.
 func (c *Controller) findRootTasks(v cue.Value) {
-	t := c.getTask(nil, v)
+	t := c.getTask(v)
 
 	if t != nil {
 		return
@@ -151,7 +151,7 @@ func (c *Controller) findRootTasks(v cue.Value) {
 // The node-to-task map is used to determine task dependencies.
 
 // getTask finds and marks tasks that are descendents of v.
-func (c *Controller) getTask(scope *Task, v cue.Value) *Task {
+func (c *Controller) getTask(v cue.Value) *Task {
 	// Look up cached node.
 	_, w := value.ToInternal(v)
 	if t, ok := c.nodes[w]; ok {
@@ -203,7 +203,6 @@ func (c *Controller) getTask(scope *Task, v cue.Value) *Task {
 				r:      r,
 				path:   p,
 				labels: labels,
-				key:    key,
 				index:  index,
 				err:    errs,
 			}
@@ -218,7 +217,6 @@ func (c *Controller) getTask(scope *Task, v cue.Value) *Task {
 
 	// Process nodes of task for this evaluation.
 	if t != nil {
-		scope = t
 		if t.state <= Ready {
 			// Don't set the value if the task is currently running as this may
 			// result in all kinds of inconsistency issues.
@@ -228,7 +226,7 @@ func (c *Controller) getTask(scope *Task, v cue.Value) *Task {
 		c.tagChildren(w, t)
 	}
 
-	c.nodes[w] = scope
+	c.nodes[w] = t
 
 	return t
 }
@@ -273,7 +271,7 @@ func (c *Controller) findImpliedTask(d dep.Dependency) *Task {
 		if !d.IsRoot() && n.Rooted() {
 			v := value.Make(c.opCtx, n)
 
-			if t := c.getTask(nil, v); t != nil {
+			if t := c.getTask(v); t != nil {
 				return t
 			}
 		}

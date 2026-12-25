@@ -177,7 +177,7 @@ func (b *buildPlan) placeOrphans(i *build.Instance, a []*decoderInfo) error {
 		if !b.useList && len(b.path) == 0 && !b.useContext {
 			for _, f := range objs {
 				if pkg := b.encConfig.PkgName; pkg != "" {
-					setPackage(f, pkg, false)
+					setPackage(f, pkg)
 				}
 				files = append(files, f)
 			}
@@ -260,13 +260,9 @@ func (b *buildPlan) placeValue(v cue.Value) (cue.Value, error) {
 	return wrapped, wrapped.Err()
 }
 
-func setPackage(f *ast.File, name string, overwrite bool) {
+// setPackage adds a package clause to f, unless it already has one.
+func setPackage(f *ast.File, name string) {
 	if pkg, _ := internal.Package(f); pkg != nil {
-		if !overwrite || pkg.Name.Name == name {
-			return
-		}
-		ident := ast.NewIdent(name)
-		astutil.CopyMeta(ident, pkg.Name)
 		return
 	}
 
@@ -399,7 +395,7 @@ objsLoop:
 	}
 
 	if pkg != "" {
-		setPackage(f, pkg, false)
+		setPackage(f, pkg)
 	}
 
 	if b.useList {

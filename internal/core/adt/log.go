@@ -25,21 +25,6 @@ import (
 	"cuelang.org/go/cue/token"
 )
 
-// Assertf panics if the condition is false. Assertf can be used to check for
-// conditions that are considered to break an internal invariant or unexpected
-// condition, but that nonetheless probably will be handled correctly down the
-// line. For instance, a faulty condition could lead to error being caught
-// down the road, but resulting in an inaccurate error message. In production
-// code it is better to deal with the bad error message than to panic.
-//
-// It is advisable for each use of Assertf to document how the error is expected
-// to be handled down the line.
-func Assertf(c *OpContext, b bool, format string, args ...interface{}) {
-	if c.Strict && !b {
-		panic(fmt.Sprintf("assertion failed: "+format, args...))
-	}
-}
-
 // Assertf either panics or reports an error to c if the condition is not met.
 func (c *OpContext) Assertf(pos token.Pos, b bool, format string, args ...interface{}) {
 	if !b {

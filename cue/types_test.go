@@ -582,9 +582,9 @@ func TestFloat(t *testing.T) {
 		kind:    cue.FloatKind,
 		err:     cue.ErrAbove.Error(),
 	}, {
-		// TODO: zero has no digits to pad to its exponent, so this should be "0".
+		// Zero has no digits to pad to its exponent.
 		value:   "0E+5",
-		float:   "000000",
+		float:   "0",
 		mant:    "0",
 		exp:     5,
 		float64: 0,

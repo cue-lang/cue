@@ -99,7 +99,6 @@ t84: math.Pow(2, -9223372036854775808)
 // TODO: this one is padded to the 34 digits of the decimal context.
 t85: math.Pow(2.5, -2)
 // The root of a number near the bottom of the exponent range is well within it.
-// TODO: this one fails.
 t86: math.Cbrt(1E-99999)
 -- out/math --
 Errors:
@@ -126,8 +125,6 @@ t78: error in call to math.Pow: exponent out of range:
     ./in.cue:84:6
 t84: error in call to math.Pow: exponent out of range:
     ./in.cue:94:6
-t86: error in call to math.Cbrt: exponent out of range:
-    ./in.cue:100:6
 
 Result:
 t2:  3
@@ -226,5 +223,4 @@ t84: _|_ // t84: error in call to math.Pow: exponent out of range
 // TODO: this one is padded to the 34 digits of the decimal context.
 t85: 0.1600000000000000000000000000000000
 // The root of a number near the bottom of the exponent range is well within it.
-// TODO: this one fails.
-t86: _|_ // t86: error in call to math.Cbrt: exponent out of range
+t86: 1.000000000000000000000000000000000e-33333

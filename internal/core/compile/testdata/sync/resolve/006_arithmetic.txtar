@@ -40,7 +40,7 @@ p10: (0.0 * -1) / 2
 // carries no information, and 0.0 reads better.
 p11: 0 / 3.00
 // An inexact quotient has 34 digits even when rounding up carries into a new
-// digit. TODO: this one has 35 digits.
+// digit.
 p12: 9999999999999999999999999999999999.5 / 1.0
 
 // A quotient is an integer only when both operands are integers and it can be

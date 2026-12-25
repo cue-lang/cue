@@ -1,0 +1,19 @@
+-- in.cue --
+import (
+	"encoding/json"
+	"math"
+	"strings"
+)
+
+// A number so close to one that the terms of its logarithm's series underflow
+// must give an error rather than never return.
+nearOne: math.Log(json.Unmarshal("1." + strings.Repeat("0", 34000) + "1"))
+-- out/math --
+Errors:
+nearOne: error in call to math.Log: exponent out of range:
+    ./in.cue:9:10
+
+Result:
+// A number so close to one that the terms of its logarithm's series underflow
+// must give an error rather than never return.
+nearOne: _|_ // nearOne: error in call to math.Log: exponent out of range

@@ -204,7 +204,9 @@ func fixInstances(cmd *Command, args []string, force bool, opts ...fix.Option) (
 
 			b, err := format.Node(f)
 			if err != nil {
+				// The output is not a faithful rendering of the file.
 				errs = errors.Append(errs, errors.Promote(err, "format"))
+				continue
 			}
 
 			if f.Filename == "-" {

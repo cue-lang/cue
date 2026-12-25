@@ -568,24 +568,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 			if !d.yamlNonEmpty {
 				// If the input is empty, we produce `*null | _` followed by EOF.
 				// Attach positions which at least point to the filename.
-				pos := d.tokFile.Pos(0, token.NoRelPos)
-				return &ast.BinaryExpr{
-					Op:    token.OR,
-					OpPos: pos,
-					X: &ast.UnaryExpr{
-						Op:    token.MUL,
-						OpPos: pos,
-						X: &ast.BasicLit{
-							Kind:     token.NULL,
-							ValuePos: pos,
-							Value:    "null",
-						},
-					},
-					Y: &ast.Ident{
-						Name:    "_",
-						NamePos: pos,
-					},
-				}, nil
+				return yamlbase.EmptyExpr(d.tokFile.Pos(0, token.NoRelPos)), nil
 			}
 			return nil, io.EOF
 		}

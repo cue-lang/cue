@@ -146,24 +146,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 			// with a null scalar value inside instead.
 			if !d.yamlNonEmpty {
 				// Attach positions which at least point to the filename.
-				pos := d.tokFile.Pos(0, token.NoRelPos)
-				return &ast.BinaryExpr{
-					Op:    token.OR,
-					OpPos: pos,
-					X: &ast.UnaryExpr{
-						Op:    token.MUL,
-						OpPos: pos,
-						X: &ast.BasicLit{
-							Kind:     token.NULL,
-							ValuePos: pos,
-							Value:    "null",
-						},
-					},
-					Y: &ast.Ident{
-						Name:    "_",
-						NamePos: pos,
-					},
-				}, nil
+				return yamlbase.EmptyExpr(d.tokFile.Pos(0, token.NoRelPos)), nil
 			}
 			// If the input wasn't empty, we already decoded some CUE syntax nodes,
 			// so here we should just return io.EOF to stop.
@@ -793,8 +776,6 @@ const (
 	intTag       = "!!int"
 	floatTag     = "!!float"
 	timestampTag = "!!timestamp"
-	seqTag       = "!!seq"
-	mapTag       = "!!map"
 	binaryTag    = "!!binary"
 	mergeTag     = "!!merge"
 )

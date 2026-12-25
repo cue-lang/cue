@@ -27,8 +27,10 @@ import (
 	"unicode/utf8"
 
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
+	"cuelang.org/go/internal"
 )
 
 // ComposeFile assembles decoded YAML document expressions into a CUE
@@ -50,6 +52,57 @@ func ComposeFile(filename string, docs []ast.Expr) *ast.File {
 		f.Decls = []ast.Decl{&ast.EmbedDecl{Expr: &ast.ListLit{Elts: docs}}}
 	}
 	return f
+}
+
+// EmptyExpr returns the `*null | _` which empty input decodes as, with
+// all of its nodes at pos.
+func EmptyExpr(pos token.Pos) ast.Expr {
+	return &ast.BinaryExpr{
+		Op:    token.OR,
+		OpPos: pos,
+		X: &ast.UnaryExpr{
+			Op:    token.MUL,
+			OpPos: pos,
+			X: &ast.BasicLit{
+				Kind:     token.NULL,
+				ValuePos: pos,
+				Value:    "null",
+			},
+		},
+		Y: &ast.Ident{
+			Name:    "_",
+			NamePos: pos,
+		},
+	}
+}
+
+// TagAttr returns the tag which any @yaml(,tag=...) attributes in attrs
+// declare, and the position of the last such attribute. The tag is empty
+// if there are none.
+func TagAttr(attrs []*ast.Attribute) (string, token.Pos, error) {
+	tag := ""
+	var pos token.Pos
+	for _, attr := range attrs {
+		if attr.Name() != "yaml" {
+			continue
+		}
+		parsed := internal.ParseAttr(attr)
+		if parsed.Err != nil {
+			return "", token.NoPos, parsed.Err
+		}
+		val, found, err := parsed.Lookup(1, "tag")
+		if err != nil {
+			return "", token.NoPos, err
+		}
+		if !found || val == "" {
+			continue
+		}
+		if tag != "" && val != tag {
+			return "", token.NoPos, errors.Newf(attr.Pos(), "yaml: conflicting tags %q and %q", tag, val)
+		}
+		tag, pos = val, attr.Pos()
+	}
+	return tag, pos, nil
 }
 
 // SpecialFloats maps the plain scalar spellings of infinities and NaN

@@ -129,21 +129,7 @@ func NewEncoder(ctx *cue.Context, f *build.File, cfg *Config) (*Encoder, error) 
 		}
 		e.concrete = !fi.Incomplete
 
-		synOpts := []cue.Option{}
-		if !fi.KeepDefaults || !fi.Incomplete {
-			synOpts = append(synOpts, cue.Final())
-		}
-
-		synOpts = append(synOpts,
-			cue.Docs(fi.Docs),
-			cue.Attributes(fi.Attributes),
-			cue.Optional(fi.Optional),
-			cue.Concrete(!fi.Incomplete),
-			cue.Definitions(fi.Definitions),
-			cue.DisallowCycles(!fi.Cycles),
-			cue.InlineImports(cfg.InlineImports),
-		)
-
+		synOpts := syntaxOptions(fi, cfg)
 		opts := []format.Option{}
 		opts = append(opts, cfg.Format...)
 		compact := f.BoolTags["compact"]
@@ -349,19 +335,7 @@ func NewEncoder(ctx *cue.Context, f *build.File, cfg *Config) (*Encoder, error) 
 			// attributes, optional fields, definitions, and mode-driven
 			// concreteness, rather than an unconditionally concrete
 			// projection.
-			synOpts := []cue.Option{}
-			if !fi.KeepDefaults || !fi.Incomplete {
-				synOpts = append(synOpts, cue.Final())
-			}
-			synOpts = append(synOpts,
-				cue.Docs(fi.Docs),
-				cue.Attributes(fi.Attributes),
-				cue.Optional(fi.Optional),
-				cue.Concrete(!fi.Incomplete),
-				cue.Definitions(fi.Definitions),
-				cue.DisallowCycles(!fi.Cycles),
-				cue.InlineImports(cfg.InlineImports),
-			)
+			synOpts := syntaxOptions(fi, cfg)
 			e.encValue = func(v cue.Value) error {
 				return enc.Encode(v.Syntax(synOpts...))
 			}
@@ -469,4 +443,22 @@ func writer(f *build.File, cfg *Config) (_ io.Writer, close func() error) {
 		return err
 	}
 	return b, fn
+}
+
+// syntaxOptions returns the options with which a value is converted to
+// syntax for an encoding which represents CUE as is.
+func syntaxOptions(fi *filetypes.FileInfo, cfg *Config) []cue.Option {
+	var opts []cue.Option
+	if !fi.KeepDefaults || !fi.Incomplete {
+		opts = append(opts, cue.Final())
+	}
+	return append(opts,
+		cue.Docs(fi.Docs),
+		cue.Attributes(fi.Attributes),
+		cue.Optional(fi.Optional),
+		cue.Concrete(!fi.Incomplete),
+		cue.Definitions(fi.Definitions),
+		cue.DisallowCycles(!fi.Cycles),
+		cue.InlineImports(cfg.InlineImports),
+	)
 }

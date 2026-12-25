@@ -225,27 +225,9 @@ func encodeExprs(exprs []ast.Expr) (n *yaml.Node, err error) {
 // Returns an error if the attribute is malformed, or if the attributes
 // disagree on the tag.
 func extractYAMLTag(attrs []*ast.Attribute) (string, error) {
-	tag := ""
-	var pos token.Pos
-	for _, attr := range attrs {
-		if attr.Name() != "yaml" {
-			continue
-		}
-		parsed := internal.ParseAttr(attr)
-		if parsed.Err != nil {
-			return "", parsed.Err
-		}
-		val, found, err := parsed.Lookup(1, "tag")
-		if err != nil {
-			return "", err
-		}
-		if !found || val == "" {
-			continue
-		}
-		if tag != "" && val != tag {
-			return "", errors.Newf(attr.Pos(), "yaml: conflicting tags %q and %q", tag, val)
-		}
-		tag, pos = val, attr.Pos()
+	tag, pos, err := yamlbase.TagAttr(attrs)
+	if err != nil {
+		return "", err
 	}
 	if !utf8.ValidString(tag) {
 		// yaml.v3 loops on a tag which is not valid UTF-8.

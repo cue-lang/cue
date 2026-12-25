@@ -20,26 +20,12 @@
 package debug
 
 import (
-	"fmt"
-	"strconv"
-	"strings"
-
-	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/compile"
 )
 
-// numString renders n the way its kind reads back: a float always carries a
-// decimal point or an exponent, so that it is not mistaken for an integer.
-// An integer's decimal never has a fractional part, so it needs no such care.
-func numString(n *adt.Num) string {
-	s := n.X.String()
-	if n.K&adt.IntKind == 0 && !strings.ContainsAny(s, "eE.") {
-		s += ".0"
-	}
-	return s
-}
-
+// compactNode prints the nodes whose compact form differs from the one
+// which [printer.fullNode] prints.
 func (w *printer) compactNode(n adt.Node) {
 	switch x := n.(type) {
 	case *adt.Vertex:
@@ -130,12 +116,6 @@ func (w *printer) compactNode(n adt.Node) {
 			w.node(v)
 		}
 
-	case *adt.StructMarker:
-		w.string("struct")
-
-	case *adt.ListMarker:
-		w.string("list")
-
 	case *adt.StructLit:
 		w.string("{")
 		for i, d := range x.Decls {
@@ -183,12 +163,6 @@ func (w *printer) compactNode(n adt.Node) {
 		w.string(":")
 		w.node(x.Value)
 
-	case *adt.Ellipsis:
-		w.string("...")
-		if x.Value != nil {
-			w.node(x.Value)
-		}
-
 	case *adt.Bottom:
 		w.string(`_|_`)
 		if x.Err != nil {
@@ -204,45 +178,6 @@ func (w *printer) compactNode(n adt.Node) {
 			}
 			w.cyclic = saved
 		}
-
-	case *adt.Null:
-		w.string("null")
-
-	case *adt.Bool:
-		w.dst = strconv.AppendBool(w.dst, x.B)
-
-	case *adt.Num:
-		w.string(numString(x))
-
-	case *adt.String:
-		w.dst = literal.String.Append(w.dst, x.Str)
-
-	case *adt.Bytes:
-		w.dst = literal.Bytes.Append(w.dst, string(x.B))
-
-	case *adt.Top:
-		w.string("_")
-
-	case *adt.BasicType:
-		w.string(x.K.String())
-
-	case *adt.BoundExpr:
-		w.string(x.Op.String())
-		w.node(x.Expr)
-
-	case *adt.BoundValue:
-		w.string(x.Op.String())
-		w.node(x.Value)
-
-	case *adt.NodeLink:
-		w.string(openTuple)
-		for i, f := range x.Node.Path() {
-			if i > 0 {
-				w.string(".")
-			}
-			w.label(f)
-		}
-		w.string(closeTuple)
 
 	case *adt.FieldReference:
 		w.label(x.Label)
@@ -268,120 +203,6 @@ func (w *printer) compactNode(n adt.Node) {
 
 	case *adt.LetReference:
 		w.ident(x.Label)
-
-	case *adt.SelectorExpr:
-		w.node(x.X)
-		w.string(".")
-		w.label(x.Sel)
-		if x.Optional {
-			w.string("?")
-		}
-
-	case *adt.IndexExpr:
-		w.node(x.X)
-		w.string("[")
-		w.node(x.Index)
-		w.string("]")
-		if x.Optional {
-			w.string("?")
-		}
-
-	case *adt.SliceExpr:
-		w.node(x.X)
-		w.string("[")
-		if x.Lo != nil {
-			w.node(x.Lo)
-		}
-		w.string(":")
-		if x.Hi != nil {
-			w.node(x.Hi)
-		}
-		if x.Stride != nil {
-			w.string(":")
-			w.node(x.Stride)
-		}
-		w.string("]")
-
-	case *adt.Interpolation:
-		w.interpolation(x)
-
-	case *adt.UnaryExpr:
-		w.string(x.Op.String())
-		w.node(x.X)
-
-	case *adt.BinaryExpr:
-		w.string("(")
-		w.node(x.X)
-		w.string(" ")
-		w.string(x.Op.String())
-		w.string(" ")
-		w.node(x.Y)
-		w.string(")")
-
-	case *adt.OpenExpr:
-		w.node(x.X)
-		w.string("...")
-
-	case *adt.Function:
-		w.fn(x)
-
-	case *adt.FuncValue:
-		w.funcValue(x)
-
-	case *adt.FuncCallRef:
-		w.string("call")
-
-	case *adt.CallExpr:
-		w.node(x.Fun)
-		w.string("(")
-		for i, a := range x.Args {
-			if i > 0 {
-				w.string(", ")
-			}
-			if i < len(x.ArgLabels) && x.ArgLabels[i] != adt.InvalidLabel {
-				w.string(x.ArgLabels[i].SelectorString(w.index))
-				w.string(": ")
-			}
-			w.arg(a)
-		}
-		w.string(")")
-
-	case *adt.Builtin:
-		if x.Package != 0 {
-			w.label(x.Package)
-			w.string(".")
-		}
-		w.string(x.Name)
-
-	case *adt.BuiltinValidator:
-		if x.Builtin.ValidatorNoSelf && x.Src != nil {
-			// The arguments are unevaluated expressions kept in the call.
-			w.node(x.Src)
-			break
-		}
-		w.node(x.Builtin)
-		w.string("(")
-		for i, a := range x.Args {
-			if i > 0 {
-				w.string(", ")
-			}
-			w.arg(a)
-		}
-		w.string(")")
-
-	case *adt.DisjunctionExpr:
-		w.string("(")
-		for i, a := range x.Values {
-			if i > 0 {
-				w.string("|")
-			}
-			// Disjunct
-			if a.Default {
-				w.string("*")
-			}
-			w.node(a.Val)
-		}
-		w.string(")")
 
 	case *adt.Conjunction:
 		if w.compactBuiltins {
@@ -416,49 +237,7 @@ func (w *printer) compactNode(n adt.Node) {
 			w.node(c)
 		}
 
-	case *adt.Comprehension:
-		for _, c := range x.Clauses {
-			w.node(c)
-		}
-		w.node(adt.ToExpr(x.Value))
-		if x.Fallback != nil {
-			w.string(" else ")
-			w.node(x.Fallback)
-		}
-
-	case *adt.ForClause:
-		w.string("for ")
-		w.ident(x.Key)
-		w.string(", ")
-		w.ident(x.Value)
-		w.string(" in ")
-		w.node(x.Src)
-		w.string(" ")
-
-	case *adt.IfClause:
-		w.string("if ")
-		w.node(x.Condition)
-		w.string(" ")
-
-	case *adt.LetClause:
-		w.string("let ")
-		w.ident(x.Label)
-		w.string(" = ")
-		w.node(x.Expr)
-		w.string(" ")
-
-	case *adt.TryClause:
-		w.string("try ")
-		if x.Label != adt.InvalidLabel {
-			// Assignment form: try x = expr
-			w.ident(x.Label)
-			w.string(" = ")
-			w.node(x.Expr)
-			w.string(" ")
-		}
-		// Struct form has no Ident/Expr - body is in Comprehension.Value
-
 	default:
-		panic(fmt.Sprintf("unknown type %T", x))
+		w.fullNode(n)
 	}
 }

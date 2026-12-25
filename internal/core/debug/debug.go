@@ -398,8 +398,25 @@ func (w *printer) arg(n adt.Node) {
 func (w *printer) node(n adt.Node) {
 	if w.compact {
 		w.compactNode(n)
-		return
+	} else {
+		w.fullNode(n)
 	}
+}
+
+// numString renders n the way its kind reads back: a float always carries a
+// decimal point or an exponent, so that it is not mistaken for an integer.
+// An integer's decimal never has a fractional part, so it needs no such care.
+func numString(n *adt.Num) string {
+	s := n.X.String()
+	if n.K&adt.IntKind == 0 && !strings.ContainsAny(s, "eE.") {
+		s += ".0"
+	}
+	return s
+}
+
+// fullNode prints a node over multiple lines where needed. It also prints
+// those nodes whose form does not depend on whether the output is compact.
+func (w *printer) fullNode(n adt.Node) {
 	switch x := n.(type) {
 	case *adt.Vertex:
 		x, ok := w.printShared(x)

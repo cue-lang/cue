@@ -130,7 +130,7 @@ func (r *Runner) Run(t *testing.T, files string, test TestFunc, opts ...RunOptio
 	}
 
 	for _, tc := range tests {
-		config := defaultConfig()
+		var config runConfig
 		for _, opt := range opts {
 			opt.set(&config)
 		}
@@ -164,9 +164,7 @@ func (r *Runner) Run(t *testing.T, files string, test TestFunc, opts ...RunOptio
 				t.Fatal(err)
 			}
 
-			config.sandbox.Files = fake.UnpackTxt(files)
-			config.sandbox.RootDir = rootDir
-			sandbox, err := fake.NewSandbox(&config.sandbox)
+			sandbox, err := fake.NewSandbox(rootDir, fake.UnpackTxt(files))
 			if err != nil {
 				t.Fatal(err)
 			}

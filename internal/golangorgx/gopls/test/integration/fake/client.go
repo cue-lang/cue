@@ -29,7 +29,6 @@ type ClientHooks struct {
 	OnDiagnostics            func(context.Context, *protocol.PublishDiagnosticsParams) error
 	OnWorkDoneProgressCreate func(context.Context, *protocol.WorkDoneProgressCreateParams) error
 	OnProgress               func(context.Context, *protocol.ProgressParams) error
-	OnShowMessage            func(context.Context, *protocol.ShowMessageParams) error
 }
 
 // Client is an implementation of the [protocol.Client] interface
@@ -52,14 +51,9 @@ func (c *Client) InlineValueRefresh(context.Context) error { return nil }
 
 func (c *Client) SemanticTokensRefresh(context.Context) error { return nil }
 
-func (c *Client) LogTrace(context.Context, *protocol.LogTraceParams) error { return nil }
+func (c *Client) ShowMessage(context.Context, *protocol.ShowMessageParams) error { return nil }
 
-func (c *Client) ShowMessage(ctx context.Context, params *protocol.ShowMessageParams) error {
-	if c.hooks.OnShowMessage != nil {
-		return c.hooks.OnShowMessage(ctx, params)
-	}
-	return nil
-}
+func (c *Client) LogTrace(context.Context, *protocol.LogTraceParams) error { return nil }
 
 // ShowMessageRequest, [Client.ShowDocument] and [Client.ApplyEdit] return an
 // error, as the server never calls them.
@@ -108,8 +102,7 @@ func (c *Client) Configuration(_ context.Context, p *protocol.ParamConfiguration
 			return nil, fmt.Errorf(`malformed ScopeURI ""`)
 		}
 		if item.Section == settings.ConfigSection {
-			config := c.editor.Config()
-			results[i] = makeSettings(c.editor.sandbox, config, item.ScopeURI)
+			results[i] = makeSettings()
 		}
 	}
 	return results, nil

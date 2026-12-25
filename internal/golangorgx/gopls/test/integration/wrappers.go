@@ -10,8 +10,6 @@
 package integration
 
 import (
-	"encoding/json"
-
 	"cuelang.org/go/internal/golangorgx/gopls/protocol"
 	"cuelang.org/go/internal/golangorgx/gopls/test/integration/fake"
 )
@@ -164,41 +162,6 @@ func (e *Env) CheckForFileChanges() {
 	}
 }
 
-// CodeLens calls textDocument/codeLens for the given path, calling t.Fatal on
-// any error.
-func (e *Env) CodeLens(path string) []protocol.CodeLens {
-	e.T.Helper()
-	lens, err := e.Editor.CodeLens(e.Ctx, path)
-	if err != nil {
-		e.T.Fatal(err)
-	}
-	return lens
-}
-
-func (e *Env) ExecuteCommand(params *protocol.ExecuteCommandParams, result interface{}) {
-	e.T.Helper()
-	response, err := e.Editor.ExecuteCommand(e.Ctx, params)
-	if err != nil {
-		e.T.Fatal(err)
-	}
-	if result == nil {
-		return
-	}
-	// Hack: The result of an executeCommand request will be unmarshaled into
-	// maps. Re-marshal and unmarshal into the type we expect.
-	//
-	// This could be improved by generating a jsonrpc2 command client from the
-	// command.Interface, but that should only be done if we're consolidating
-	// this part of the tsprotocol generation.
-	data, err := json.Marshal(response)
-	if err != nil {
-		e.T.Fatal(err)
-	}
-	if err := json.Unmarshal(data, result); err != nil {
-		e.T.Fatal(err)
-	}
-}
-
 // References wraps Editor.References, calling t.Fatal on any error.
 func (e *Env) References(loc protocol.Location) []protocol.Location {
 	e.T.Helper()
@@ -225,14 +188,6 @@ func (e *Env) Completion(loc protocol.Location) *protocol.CompletionList {
 		e.T.Fatal(err)
 	}
 	return completions
-}
-
-// ChangeConfiguration updates the editor config, calling t.Fatal on any error.
-func (e *Env) ChangeConfiguration(newConfig fake.EditorConfig) {
-	e.T.Helper()
-	if err := e.Editor.ChangeConfiguration(e.Ctx, newConfig); err != nil {
-		e.T.Fatal(err)
-	}
 }
 
 // ChangeWorkspaceFolders updates the editor workspace folders, calling t.Fatal

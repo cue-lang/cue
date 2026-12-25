@@ -74,7 +74,6 @@ func (a *Awaiter) Hooks() fake.ClientHooks {
 		OnLogMessage:             a.onLogMessage,
 		OnWorkDoneProgressCreate: a.onWorkDoneProgressCreate,
 		OnProgress:               a.onProgress,
-		OnShowMessage:            a.onShowMessage,
 	}
 }
 
@@ -83,7 +82,6 @@ type State struct {
 	// diagnostics are a map of relative path->diagnostics params
 	diagnostics map[string]*protocol.PublishDiagnosticsParams
 	logs        []*protocol.LogMessageParams
-	showMessage []*protocol.ShowMessageParams
 
 	// outstandingWork is a map of token->work summary. All tokens are assumed to
 	// be string, though the spec allows for numeric tokens as well.  When work
@@ -162,15 +160,6 @@ func (a *Awaiter) onDiagnostics(_ context.Context, d *protocol.PublishDiagnostic
 
 	pth := a.workdir.URIToPath(d.URI)
 	a.state.diagnostics[pth] = d
-	a.checkConditionsLocked()
-	return nil
-}
-
-func (a *Awaiter) onShowMessage(_ context.Context, m *protocol.ShowMessageParams) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.state.showMessage = append(a.state.showMessage, m)
 	a.checkConditionsLocked()
 	return nil
 }

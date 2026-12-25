@@ -10,8 +10,6 @@
 package fake
 
 import (
-	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,80 +25,18 @@ type Sandbox struct {
 	Workdir *Workdir
 }
 
-// SandboxConfig controls the behavior of a test sandbox. The zero value
-// defines a reasonable default.
-type SandboxConfig struct {
-	// RootDir sets the base directory to use when creating temporary
-	// directories. If not specified, defaults to a new temporary directory.
-	RootDir string
-	// Files holds a txtar-encoded archive of files to populate the initial state
-	// of the working directory.
-	//
-	// For convenience, the special substring "$SANDBOX_WORKDIR" is replaced with
-	// the sandbox's resolved working directory before writing files.
-	Files map[string][]byte
-	// Workdir configures the working directory of the Sandbox. It behaves as
-	// follows:
-	//  - if set to an absolute path, use that path as the working directory.
-	//  - if set to a relative path, create and use that path relative to the
-	//    sandbox.
-	//  - if unset, default to a the 'work' subdirectory of the sandbox.
-	Workdir string
-}
-
-// NewSandbox creates a collection of named temporary resources, with a
-// working directory populated by config.Files.
-//
-// If rootDir is non-empty, it will be used as the root of temporary
-// directories created for the sandbox. Otherwise, a new temporary directory
-// will be used as root.
-//
-// TODO(rfindley): the sandbox abstraction doesn't seem to carry its weight.
-// Sandboxes should be composed out of their building-blocks, rather than via a
-// monolithic configuration.
-func NewSandbox(config *SandboxConfig) (_ *Sandbox, err error) {
-	if config == nil {
-		config = new(SandboxConfig)
-	}
-	if err := validateConfig(*config); err != nil {
-		return nil, fmt.Errorf("invalid SandboxConfig: %v", err)
-	}
-
-	sb := &Sandbox{}
-	defer func() {
-		// Clean up if we fail at any point in this constructor.
-		if err != nil {
-			sb.Close()
-		}
-	}()
-
-	rootDir := config.RootDir
-	if rootDir == "" {
-		rootDir, err = os.MkdirTemp(config.RootDir, "cue-lsp-sandbox-")
-		if err != nil {
-			return nil, fmt.Errorf("creating temporary workdir: %v", err)
-		}
-	}
-	sb.rootdir = rootDir
-	// Short-circuit writing the workdir if we're given an absolute path, since
-	// this is used for running in an existing directory.
-	// TODO(findleyr): refactor this to be less of a workaround.
-	if filepath.IsAbs(config.Workdir) {
-		sb.Workdir, err = NewWorkdir(config.Workdir, nil)
-		if err != nil {
-			return nil, err
-		}
-		return sb, nil
-	}
-	workdir := filepath.Join(sb.rootdir, cmp.Or(config.Workdir, "work"))
-	if err := os.MkdirAll(workdir, 0755); err != nil {
+// NewSandbox creates a sandbox in rootDir, with the given files in
+// its "work" subdirectory, which is the working directory.
+func NewSandbox(rootDir string, files map[string][]byte) (*Sandbox, error) {
+	dir := filepath.Join(rootDir, "work")
+	if err := os.MkdirAll(dir, 0755); err != nil {
 		return nil, err
 	}
-	sb.Workdir, err = NewWorkdir(workdir, config.Files)
+	workdir, err := NewWorkdir(dir, files)
 	if err != nil {
 		return nil, err
 	}
-	return sb, nil
+	return &Sandbox{rootdir: rootDir, Workdir: workdir}, nil
 }
 
 func UnpackTxt(txt string) map[string][]byte {
@@ -113,13 +49,6 @@ func UnpackTxt(txt string) map[string][]byte {
 		dataMap[f.Name] = f.Data
 	}
 	return dataMap
-}
-
-func validateConfig(config SandboxConfig) error {
-	if filepath.IsAbs(config.Workdir) && len(config.Files) > 0 {
-		return errors.New("absolute Workdir cannot be set in conjunction with Files")
-	}
-	return nil
 }
 
 // Close removes all state associated with the sandbox.

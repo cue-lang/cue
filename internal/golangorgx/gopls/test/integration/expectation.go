@@ -111,39 +111,6 @@ func AllOf(allOf ...Expectation) Expectation {
 	}
 }
 
-// NoShownMessage asserts that the editor has not received a ShowMessage.
-func NoShownMessage(subString string) Expectation {
-	check := func(s State) Verdict {
-		for _, m := range s.showMessage {
-			if strings.Contains(m.Message, subString) {
-				return Unmeetable
-			}
-		}
-		return Met
-	}
-	return Expectation{
-		Check:       check,
-		Description: fmt.Sprintf("no ShowMessage received containing %q", subString),
-	}
-}
-
-// ShownMessage asserts that the editor has received a ShowMessageRequest
-// containing the given substring.
-func ShownMessage(containing string) Expectation {
-	check := func(s State) Verdict {
-		for _, m := range s.showMessage {
-			if strings.Contains(m.Message, containing) {
-				return Met
-			}
-		}
-		return Unmet
-	}
-	return Expectation{
-		Check:       check,
-		Description: fmt.Sprintf("received window/showMessage containing %q", containing),
-	}
-}
-
 // DoneDiagnosingChanges expects that diagnostics are complete from common
 // change notifications: didOpen, didChange, didSave, didChangeWatchedFiles,
 // and didClose.
@@ -156,12 +123,11 @@ func ShownMessage(containing string) Expectation {
 func (e *Env) DoneDiagnosingChanges() Expectation {
 	stats := e.Editor.Stats()
 	statsBySource := map[server.ModificationSource]uint64{
-		server.FromDidOpen:                stats.DidOpen,
-		server.FromDidChange:              stats.DidChange,
-		server.FromDidSave:                stats.DidSave,
-		server.FromDidChangeWatchedFiles:  stats.DidChangeWatchedFiles,
-		server.FromDidClose:               stats.DidClose,
-		server.FromDidChangeConfiguration: stats.DidChangeConfiguration,
+		server.FromDidOpen:               stats.DidOpen,
+		server.FromDidChange:             stats.DidChange,
+		server.FromDidSave:               stats.DidSave,
+		server.FromDidChangeWatchedFiles: stats.DidChangeWatchedFiles,
+		server.FromDidClose:              stats.DidClose,
 	}
 
 	var expected []server.ModificationSource

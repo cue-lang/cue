@@ -10,16 +10,13 @@
 package integration
 
 import (
-	"maps"
-
 	"cuelang.org/go/internal/golangorgx/gopls/test/integration/fake"
 	"cuelang.org/go/internal/lsp/cache"
 )
 
 type runConfig struct {
-	editor  fake.EditorConfig
-	sandbox fake.SandboxConfig
-	modes   Mode
+	editor fake.EditorConfig
+	modes  Mode
 
 	// initializeErrorMatches is set to a non-empty string if it is expected that
 	// creating a new fake editor will fail with an error during the Initialize
@@ -28,18 +25,6 @@ type runConfig struct {
 	// TODO(myitcv): is there a better place for this?
 	initializeErrorMatches string
 	reg                    cache.Registry
-}
-
-func defaultConfig() runConfig {
-	return runConfig{
-		editor: fake.EditorConfig{
-			Settings: map[string]interface{}{
-				// Shorten the diagnostic delay to speed up test execution (else we'd add
-				// the default delay to each assertion about diagnostics)
-				"diagnosticsDelay": "10ms",
-			},
-		},
-	}
 }
 
 // A RunOption augments the behavior of the test runner.
@@ -72,16 +57,6 @@ func CapabilitiesJSON(capabilities []byte) RunOption {
 	return optionSetter(func(opts *runConfig) {
 		opts.editor.CapabilitiesJSON = capabilities
 	})
-}
-
-// Settings sets user-provided configuration for the LSP server.
-type Settings map[string]interface{}
-
-func (s Settings) set(opts *runConfig) {
-	if opts.editor.Settings == nil {
-		opts.editor.Settings = make(map[string]interface{})
-	}
-	maps.Copy(opts.editor.Settings, s)
 }
 
 // WorkspaceFolders configures the workspace folders to send to the LSP
@@ -117,23 +92,6 @@ func InitializeError(err string) RunOption {
 	return optionSetter(func(opts *runConfig) {
 		opts.initializeErrorMatches = err
 	})
-}
-
-// FolderSettings defines per-folder workspace settings, keyed by relative path
-// to the folder.
-//
-// Use in conjunction with WorkspaceFolders to have different settings for
-// different folders.
-type FolderSettings map[string]Settings
-
-func (fs FolderSettings) set(opts *runConfig) {
-	// Re-use the Settings type, for symmetry, but translate back into maps for
-	// the editor config.
-	folders := make(map[string]map[string]any)
-	for k, v := range fs {
-		folders[k] = v
-	}
-	opts.editor.FolderSettings = folders
 }
 
 // Registry configures the server to use the provided [cache.Registry]

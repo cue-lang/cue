@@ -10,7 +10,6 @@
 package fake
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -48,11 +47,9 @@ func (r RelativeTo) RelPath(fp string) string {
 	return filepath.ToSlash(fp)
 }
 
-// writeFileData writes content to the relative path, replacing the special
-// token $SANDBOX_WORKDIR with the relative root given by rel. It does not
-// trigger any file events.
+// writeFileData writes content to the path relative to the root given by rel.
+// It does not trigger any file events.
 func writeFileData(path string, content []byte, rel RelativeTo) error {
-	content = bytes.ReplaceAll(content, []byte("$SANDBOX_WORKDIR"), []byte(rel))
 	fp := rel.AbsPath(path)
 	if err := os.MkdirAll(filepath.Dir(fp), 0755); err != nil {
 		return fmt.Errorf("creating nested directory: %w", err)

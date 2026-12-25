@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -58,7 +57,7 @@ type Editor struct {
 
 // CallCounts tracks the number of protocol notifications of different types.
 type CallCounts struct {
-	DidOpen, DidChange, DidSave, DidChangeWatchedFiles, DidClose, DidChangeConfiguration uint64
+	DidOpen, DidChange, DidSave, DidChangeWatchedFiles, DidClose uint64
 }
 
 // buffer holds information about an open buffer in the editor.
@@ -90,15 +89,6 @@ type EditorConfig struct {
 	// parameter to be set to the first workspace folder, as VS Code does,
 	// or to the default workdir root if there are no workspace folders.
 	RootURIAsDefaultFolder bool
-
-	// Settings holds user-provided configuration for the LSP server.
-	Settings map[string]any
-
-	// FolderSettings holds user-provided per-folder configuration, if any.
-	//
-	// It maps each folder (as a relative path to the sandbox workdir) to its
-	// configuration mapping (like Settings).
-	FolderSettings map[string]map[string]any
 
 	// CapabilitiesJSON holds JSON client capabilities to overlay over the
 	// editor's default client capabilities.
@@ -195,40 +185,23 @@ func (e *Editor) Close(ctx context.Context) error {
 }
 
 // makeSettings builds the settings map for use in LSP settings RPCs.
-func makeSettings(sandbox *Sandbox, config EditorConfig, scopeURI *protocol.URI) map[string]any {
-	settings := map[string]any{
+func makeSettings() map[string]any {
+	return map[string]any{
 		// Use verbose progress reporting so that integration tests can assert on
 		// asynchronous operations being completed (such as diagnosing a snapshot).
 		"verboseWorkDoneProgress": true,
-	}
-	maps.Copy(settings, config.Settings)
 
-	// If the server is requesting configuration for a specific scope, apply
-	// settings for the nearest folder that has customized settings, if any.
-	if scopeURI != nil {
-		var (
-			scopePath       = protocol.DocumentURI(*scopeURI).FilePath()
-			closestDir      string         // longest dir with settings containing the scope, if any
-			closestSettings map[string]any // settings for that dir, if any
-		)
-		for relPath, settings := range config.FolderSettings {
-			dir := sandbox.Workdir.AbsPath(relPath)
-			if strings.HasPrefix(scopePath+string(filepath.Separator), dir+string(filepath.Separator)) && len(dir) > len(closestDir) {
-				closestDir = dir
-				closestSettings = settings
-			}
-		}
-		maps.Copy(settings, closestSettings)
+		// Shorten the diagnostic delay to speed up test execution (else we'd add
+		// the default delay to each assertion about diagnostics)
+		"diagnosticsDelay": "10ms",
 	}
-
-	return settings
 }
 
 func (e *Editor) initialize(ctx context.Context) error {
 	config := e.Config()
 
 	params := &protocol.ParamInitialize{}
-	params.InitializationOptions = makeSettings(e.sandbox, config, nil)
+	params.InitializationOptions = makeSettings()
 	params.WorkspaceFolders = makeWorkspaceFolders(e.sandbox, config.WorkspaceFolders)
 	if config.RootURIAsDefaultFolder {
 		if len(params.WorkspaceFolders) > 0 {
@@ -787,7 +760,7 @@ func (e *Editor) ApplyCodeAction(ctx context.Context, action protocol.CodeAction
 	// Execute any commands. The specification says that commands are
 	// executed after edits are applied.
 	if action.Command != nil {
-		if _, err := e.ExecuteCommand(ctx, &protocol.ExecuteCommandParams{
+		if err := e.ExecuteCommand(ctx, &protocol.ExecuteCommandParams{
 			Command:   action.Command.Command,
 			Arguments: action.Command.Arguments,
 		}); err != nil {
@@ -798,9 +771,9 @@ func (e *Editor) ApplyCodeAction(ctx context.Context, action protocol.CodeAction
 	return e.sandbox.Workdir.CheckForFileChanges(ctx)
 }
 
-func (e *Editor) ExecuteCommand(ctx context.Context, params *protocol.ExecuteCommandParams) (interface{}, error) {
+func (e *Editor) ExecuteCommand(ctx context.Context, params *protocol.ExecuteCommandParams) error {
 	if e.Server == nil {
-		return nil, nil
+		return nil
 	}
 	var match bool
 	if e.serverCapabilities.ExecuteCommandProvider != nil {
@@ -810,18 +783,17 @@ func (e *Editor) ExecuteCommand(ctx context.Context, params *protocol.ExecuteCom
 		}
 	}
 	if !match {
-		return nil, fmt.Errorf("unsupported command %q", params.Command)
+		return fmt.Errorf("unsupported command %q", params.Command)
 	}
-	result, err := e.Server.ExecuteCommand(ctx, params)
-	if err != nil {
-		return nil, err
+	if _, err := e.Server.ExecuteCommand(ctx, params); err != nil {
+		return err
 	}
 	// Some commands may write directly to disk.
 	// For convenience, check for those changes.
 	if err := e.sandbox.Workdir.CheckForFileChanges(ctx); err != nil {
-		return nil, fmt.Errorf("checking for file changes: %v", err)
+		return fmt.Errorf("checking for file changes: %v", err)
 	}
-	return result, nil
+	return nil
 }
 
 // FormatBuffer formats a file via textDocument/formatting.
@@ -860,27 +832,6 @@ func (e *Editor) checkBufferLocation(loc protocol.Location) error {
 
 	_, _, err := buf.mapper.RangeOffsets(loc.Range)
 	return err
-}
-
-// CodeLens executes a codelens request on the server.
-func (e *Editor) CodeLens(ctx context.Context, path string) ([]protocol.CodeLens, error) {
-	if e.Server == nil {
-		return nil, nil
-	}
-	e.mu.Lock()
-	_, ok := e.buffers[path]
-	e.mu.Unlock()
-	if !ok {
-		return nil, fmt.Errorf("buffer %q is not open", path)
-	}
-	params := &protocol.CodeLensParams{
-		TextDocument: e.TextDocumentIdentifier(path),
-	}
-	lens, err := e.Server.CodeLens(ctx, params)
-	if err != nil {
-		return nil, err
-	}
-	return lens, nil
 }
 
 // Completion executes a completion request on the server.
@@ -995,30 +946,6 @@ func (e *Editor) Config() EditorConfig {
 	return e.config
 }
 
-func (e *Editor) SetConfig(cfg EditorConfig) {
-	e.mu.Lock()
-	e.config = cfg
-	e.mu.Unlock()
-}
-
-// ChangeConfiguration sets the new editor configuration, and if applicable
-// sends a didChangeConfiguration notification.
-//
-// An error is returned if the change notification failed to send.
-func (e *Editor) ChangeConfiguration(ctx context.Context, newConfig EditorConfig) error {
-	e.SetConfig(newConfig)
-	if e.Server != nil {
-		var params protocol.DidChangeConfigurationParams // empty: the server ignores the Settings field
-		if err := e.Server.DidChangeConfiguration(ctx, &params); err != nil {
-			return err
-		}
-		e.callsMu.Lock()
-		e.calls.DidChangeConfiguration++
-		e.callsMu.Unlock()
-	}
-	return nil
-}
-
 // ChangeWorkspaceFolders sets the new workspace folders, and sends a
 // didChangeWorkspaceFolders notification to the server.
 //
@@ -1030,7 +957,9 @@ func (e *Editor) ChangeWorkspaceFolders(ctx context.Context, folders []string) e
 	oldFolders := makeWorkspaceFolders(e.sandbox, config.WorkspaceFolders)
 	newFolders := makeWorkspaceFolders(e.sandbox, folders)
 	config.WorkspaceFolders = folders
-	e.SetConfig(config)
+	e.mu.Lock()
+	e.config = config
+	e.mu.Unlock()
 
 	if e.Server == nil {
 		return nil

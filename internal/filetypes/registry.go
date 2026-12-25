@@ -376,7 +376,7 @@ func (e DynamicEncoding) modeEntries() (tagEntries, encEntries [NumModes]*entry,
 // using only the generated, pure-Go entry model.
 func (e DynamicEncoding) validateModeEntry(m Mode, info DynamicFileInfo, tagEntry, encEntry *entry) error {
 	resolved := builtinBase(m)
-	if !resolved.unifyOne(tagEntry) {
+	if !resolved.unifyAll(tagEntry) {
 		return fmt.Errorf("cannot register encoding %q: declared properties conflict in %s mode", e.Name, m)
 	}
 
@@ -388,16 +388,16 @@ func (e DynamicEncoding) validateModeEntry(m Mode, info DynamicFileInfo, tagEntr
 	form := resolved.form.resolve()
 	if form != "" {
 		fe := builtinForm(form)
-		if fe == nil || !resolved.unifyOne(fe) {
+		if fe == nil || !resolved.unifyAll(fe) {
 			return fmt.Errorf("cannot register encoding %q: form %q conflicts in %s mode", e.Name, form, m)
 		}
 	} else if interpretation != "" {
 		ie := builtinInterpretation(interpretation)
-		if ie == nil || !resolved.unifyOne(ie) {
+		if ie == nil || !resolved.unifyAll(ie) {
 			return fmt.Errorf("cannot register encoding %q: interpretation %q conflicts in %s mode", e.Name, interpretation, m)
 		}
 	}
-	if !resolved.unifyOne(encEntry) {
+	if !resolved.unifyAll(encEntry) {
 		if interpretation != "" {
 			return fmt.Errorf("cannot register encoding %q: interpretation %q conflicts with declared form %q or aspects in %s mode", e.Name, interpretation, info.Form, m)
 		}

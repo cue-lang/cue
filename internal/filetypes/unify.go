@@ -164,16 +164,9 @@ func intersectDom(a, b []string) []string {
 // survives only when the other operand's domain admits it.
 func (a sval) unifyDomains(b sval) (sval, bool) {
 	dom := intersectDom(a.domain, b.domain)
-	deny := slices.Sorted(maps.Keys(func() map[string]bool {
-		m := make(map[string]bool, len(a.excluded)+len(b.excluded))
-		for _, v := range a.excluded {
-			m[v] = true
-		}
-		for _, v := range b.excluded {
-			m[v] = true
-		}
-		return m
-	}()))
+	deny := slices.Concat(a.excluded, b.excluded)
+	slices.Sort(deny)
+	deny = slices.Compact(deny)
 	if dom != nil && !slices.ContainsFunc(dom, func(v string) bool { return !slices.Contains(deny, v) }) {
 		return sval{}, false
 	}
@@ -374,39 +367,23 @@ func (e *entry) unify1(b *entry) bool {
 	return true
 }
 
-// unifyOne unifies a single entry into e, trying disjuncts in order
-// when b has alternatives. On failure e is left in an undefined state.
-func (e *entry) unifyOne(b *entry) bool {
-	if len(b.alts) == 0 {
-		return e.unify1(b)
-	}
-	for _, alt := range b.alts {
-		save := e.clone()
-		if e.unify1(alt) {
-			return true
-		}
-		*e = *save
-	}
-	return false
-}
-
 // unifyAll unifies every entry of bs into e with backtracking over
 // struct-level disjunctions: like CUE, the outcome must not depend on
 // the order the entries are applied in, so a later conflict may force
 // an earlier entry onto one of its alternative disjuncts. Defaults are
 // tried before alternatives, mirroring CUE default semantics for this
 // shape. On failure, e is left in an undefined state.
-func (e *entry) unifyAll(bs []*entry) bool {
+func (e *entry) unifyAll(bs ...*entry) bool {
 	if len(bs) == 0 {
 		return true
 	}
 	b := bs[0]
 	if len(b.alts) == 0 {
-		return e.unify1(b) && e.unifyAll(bs[1:])
+		return e.unify1(b) && e.unifyAll(bs[1:]...)
 	}
 	for _, alt := range b.alts {
 		save := e.clone()
-		if e.unify1(alt) && e.unifyAll(bs[1:]) {
+		if e.unify1(alt) && e.unifyAll(bs[1:]...) {
 			return true
 		}
 		*e = *save
@@ -530,7 +507,7 @@ func toFileUncached(mode Mode, sc *scope, filename string) (*build.File, error) 
 		}
 	}
 	e := builtinBase(mode)
-	if !e.unifyAll(bs) {
+	if !e.unifyAll(bs...) {
 		return nil, errors.Newf(token.NoPos, "invalid tag combination")
 	}
 
@@ -554,7 +531,7 @@ func toFileUncached(mode Mode, sc *scope, filename string) (*build.File, error) 
 		// Unifying ee into the already-resolved e instead would commit
 		// pb to its binarypb default before the extension is seen.
 		e = builtinBase(mode)
-		if !e.unifyAll(append(bs, ee)) {
+		if !e.unifyAll(append(bs, ee)...) {
 			return nil, errors.Newf(token.NoPos, "could not determine file type for file %q", filename)
 		}
 	}
@@ -759,16 +736,16 @@ func fromFileUncached(b *build.File, mode Mode) (*FileInfo, error) {
 		if e.form, ok = e.form.unify(cstr(string(b.Form))); !ok {
 			return failForm()
 		}
-		if !e.unifyAll([]*entry{form}) {
+		if !e.unifyAll(form) {
 			return failForm()
 		}
 	} else if b.Interpretation != "" {
-		if !e.unifyAll([]*entry{interp}) {
+		if !e.unifyAll(interp) {
 			return failInterpretation()
 		}
 	}
 	if b.Interpretation == "" {
-		if !e.unifyAll([]*entry{ee}) {
+		if !e.unifyAll(ee) {
 			if b.Form != "" {
 				return failForm()
 			}
@@ -782,7 +759,7 @@ func fromFileUncached(b *build.File, mode Mode) (*FileInfo, error) {
 		// form and aspect overrides alongside an interpretation; those
 		// must still apply (and conflict with the interpretation if
 		// incompatible), so its entry participates regardless.
-		if !e.unifyAll([]*entry{de}) {
+		if !e.unifyAll(de) {
 			return failInterpretation()
 		}
 	}

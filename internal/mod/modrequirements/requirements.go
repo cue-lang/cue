@@ -269,7 +269,6 @@ func (rs *Requirements) cueModSummary(ctx context.Context, m module.Version) (*m
 			return nil, err
 		}
 		return &modFileSummary{
-			module:               m,
 			require:              mf.DepVersions(),
 			defaultMajorVersions: mf.DefaultMajorVersions(),
 		}, nil
@@ -277,7 +276,6 @@ func (rs *Requirements) cueModSummary(ctx context.Context, m module.Version) (*m
 }
 
 type modFileSummary struct {
-	module               module.Version
 	require              []module.Version
 	defaultMajorVersions map[string]string
 }
@@ -332,45 +330,22 @@ func (rs *Requirements) readModGraph(ctx context.Context) (*ModuleGraph, error) 
 
 	mg.g.Require(rs.mainModuleVersion, rs.rootModules)
 
-	var (
-		loadQueue = par.NewQueue(runtime.GOMAXPROCS(0))
-		loading   sync.Map // module.Version → nil; the set of modules that have been or are being loaded
-	)
-
-	// loadOne synchronously loads the explicit requirements for module m.
-	// It does not load the transitive requirements of m.
-	loadOne := func(m module.Version) (*modFileSummary, error) {
-		summary, err := rs.cueModSummary(ctx, m)
-
-		mu.Lock()
-		if err == nil {
-			mg.g.Require(m, summary.require)
-		} else {
-			hasError = true
-		}
-		mu.Unlock()
-
-		return summary, err
-	}
-
-	for _, m := range rs.rootModules {
-		if !m.IsValid() {
-			panic("root module version is invalid")
-		}
+	loadQueue := par.NewQueue(runtime.GOMAXPROCS(0))
+	// The root modules are sorted, so any duplicates are adjacent.
+	for _, m := range slices.Compact(slices.Clone(rs.rootModules)) {
 		if m.IsLocal() || m.Version() == "none" {
 			continue
 		}
-
-		if _, dup := loading.LoadOrStore(m, nil); dup {
-			// m has already been enqueued for loading. Since unpruned loading may
-			// follow cycles in the requirement graph, we need to return early
-			// to avoid making the load queue infinitely long.
-			continue
-		}
-
 		loadQueue.Add(func() {
-			loadOne(m)
-			// If there's an error, findError will report it later.
+			summary, err := rs.cueModSummary(ctx, m)
+
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				hasError = true // findError will report it later
+				return
+			}
+			mg.g.Require(m, summary.require)
 		})
 	}
 	<-loadQueue.Idle()

@@ -287,58 +287,29 @@ func typVal(v cue.Value) typ {
 	}
 }
 
+// numTypes lists the supported number types from most to least specific.
+var numTypes = []struct {
+	name string
+	typ  typ
+}{
+	{"int8", typInt8},
+	{"uint8", typUint8},
+	{"int16", typInt16},
+	{"uint16", typUint16},
+	{"int32", typInt32},
+	{"uint32", typUint32},
+	{"int64", typInt64},
+	{"uint64", typUint64},
+	{"float32", typFloat32},
+	{"float64", typFloat64},
+}
+
 func typNum(t cue.Value) typ {
 	ctx := value.Context(t)
-
-	_int8 := ctx.CompileString("int8")
-	if _int8.Subsume(t) == nil {
-		return typInt8
+	for _, nt := range numTypes {
+		if ctx.CompileString(nt.name).Subsume(t) == nil {
+			return nt.typ
+		}
 	}
-
-	_uint8 := ctx.CompileString("uint8")
-	if _uint8.Subsume(t) == nil {
-		return typUint8
-	}
-
-	_int16 := ctx.CompileString("int16")
-	if _int16.Subsume(t) == nil {
-		return typInt16
-	}
-
-	_uint16 := ctx.CompileString("uint16")
-	if _uint16.Subsume(t) == nil {
-		return typUint16
-	}
-
-	_int32 := ctx.CompileString("int32")
-	if _int32.Subsume(t) == nil {
-		return typInt32
-	}
-
-	_uint32 := ctx.CompileString("uint32")
-	if _uint32.Subsume(t) == nil {
-		return typUint32
-	}
-
-	_int64 := ctx.CompileString("int64")
-	if _int64.Subsume(t) == nil {
-		return typInt64
-	}
-
-	_uint64 := ctx.CompileString("uint64")
-	if _uint64.Subsume(t) == nil {
-		return typUint64
-	}
-
-	_float32 := ctx.CompileString("float32")
-	if _float32.Subsume(t) == nil {
-		return typFloat32
-	}
-
-	_float64 := ctx.CompileString("float64")
-	if _float64.Subsume(t) == nil {
-		return typFloat64
-	}
-
 	panic("unreachable")
 }

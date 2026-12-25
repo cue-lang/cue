@@ -162,16 +162,11 @@ func runModMirror(cmd *Command, args []string) error {
 			if len(versions) == 0 {
 				return fmt.Errorf("no versions found for module %v", m)
 			}
-			if allVersions {
-				for _, v := range versions {
-					mv, err := module.NewVersion(mpath, v)
-					if err != nil {
-						return err
-					}
-					expanded = append(expanded, mv)
-				}
-			} else {
-				mv, err := module.NewVersion(mpath, modload.LatestVersion(versions))
+			if !allVersions {
+				versions = []string{modload.LatestVersion(versions)}
+			}
+			for _, v := range versions {
+				mv, err := module.NewVersion(mpath, v)
 				if err != nil {
 					return err
 				}
@@ -188,11 +183,10 @@ func runModMirror(cmd *Command, args []string) error {
 
 	// Now copy the modules and their dependencies recursively, depth-first.
 	mm := &modMirror{
-		allVersions: allVersions,
-		srcReg:      srcReg,
-		dstReg:      dstReg,
-		noDeps:      noDeps,
-		done:        make(map[module.Version]bool),
+		srcReg: srcReg,
+		dstReg: dstReg,
+		noDeps: noDeps,
+		done:   make(map[module.Version]bool),
 	}
 	// TODO concurrency
 	for _, m := range expanded {
@@ -204,11 +198,10 @@ func runModMirror(cmd *Command, args []string) error {
 }
 
 type modMirror struct {
-	allVersions bool
-	srcReg      *modregistry.Client
-	dstReg      *modregistry.Client
-	done        map[module.Version]bool
-	noDeps      bool
+	srcReg *modregistry.Client
+	dstReg *modregistry.Client
+	done   map[module.Version]bool
+	noDeps bool
 }
 
 func (mm *modMirror) mirrorWithDeps(ctx context.Context, mv module.Version) error {

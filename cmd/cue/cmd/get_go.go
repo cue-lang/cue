@@ -372,7 +372,6 @@ type extractor struct {
 	k8sSemantic bool
 
 	// per file
-	cmap ast.CommentMap
 	// pkgNames maps the paths of the packages imported by the current Go file
 	// to the names they are imported as.
 	pkgNames map[string]string
@@ -777,8 +776,6 @@ outer:
 	// When --outfile is used, we want to generate exactly one CUE file for an entire Go package,
 	// so we instead keep joining declarations across all Go files.
 	for i, f := range p.Syntax {
-		e.cmap = ast.NewCommentMap(p.Fset, f, f.Comments)
-
 		e.pkgNames = map[string]string{}
 
 		for _, spec := range f.Imports {
@@ -1016,30 +1013,17 @@ func (e *extractor) reportDecl(x *ast.GenDecl) (a []cueast.Decl) {
 				mapNamed = true
 			}
 
-			switch tn, ok := e.pkg.TypesInfo.Defs[v.Name].(*types.TypeName); {
-			case ok:
-				if altType := e.altType(tn.Type()); altType != nil {
-					// TODO: add the underlying tag as a Go tag once we have
-					// proper string escaping for CUE.
-					a = append(a, e.def(x.Doc, name, altType, true))
-					break
-				}
-				fallthrough
-
-			default:
-				if !e.supportedType(nil, typ, e.codecs[0]) {
-					e.logf("    Dropped declaration %v of unsupported type %v", name, typ)
-					continue
-				}
-				if s := e.altType(typ); s != nil {
-					a = append(a, e.def(x.Doc, name, s, true))
-					break
-				}
-
+			if altType := e.altType(typ); altType != nil {
+				// TODO: add the underlying tag as a Go tag once we have
+				// proper string escaping for CUE.
+				a = append(a, e.def(x.Doc, name, altType, true))
+			} else if !e.supportedType(nil, typ, e.codecs[0]) {
+				e.logf("    Dropped declaration %v of unsupported type %v", name, typ)
+				continue
+			} else {
 				f, _ := e.makeField(name, definition, none, underlying, x.Doc, true)
 				a = append(a, f)
 				cueast.SetRelPos(f, cuetoken.NewSection)
-
 			}
 
 			if len(enums) > 0 && ast.IsExported(name) {
@@ -2329,7 +2313,7 @@ func (e *extractor) findJSONV2Error(x *types.Struct, c *codec) string {
 // is encoded as a string due to a "string" tag option.
 // encoding/json/v2 only allows the option for numbers.
 func (e *extractor) isStringified(typ types.Type, tag string, codec *codec) bool {
-	if codec.stringKinds == 0 || !hasFlag(tag, codec.tagKey, "string", 1) {
+	if codec.stringKinds == 0 || !hasFlag(tag, codec.tagKey, "string") {
 		return false
 	}
 	typ, _ = derefPointer(typ)
@@ -2342,7 +2326,7 @@ func (e *extractor) isStringified(typ types.Type, tag string, codec *codec) bool
 func (e *extractor) embedded(codec *codec, f *types.Var, tag string) (typ types.Type, viaPointer, ok bool) {
 	typ, viaPointer = derefPointer(f.Type())
 	if codec.inlineOption {
-		return typ, viaPointer, f.Anonymous() && hasFlag(tag, codec.tagKey, "inline", 1)
+		return typ, viaPointer, f.Anonymous() && hasFlag(tag, codec.tagKey, "inline")
 	}
 	// Like encoding/json, promote the fields of an embedded struct
 	// or pointer to struct, unless the tag gives it a name.
@@ -2356,7 +2340,7 @@ func (e *extractor) embedded(codec *codec, f *types.Var, tag string) (typ types.
 	// Go 1.27 added the "embed" option to encoding/json, which does the same
 	// for any exported field, and also allows a map with string keys or
 	// a jsontext.Value to hold the object members not encoded by other fields.
-	if !f.Exported() || !hasFlag(tag, codec.tagKey, "embed", 1) {
+	if !f.Exported() || !hasFlag(tag, codec.tagKey, "embed") {
 		return nil, false, false
 	}
 	return typ, viaPointer, isStruct || isFallback(typ)
@@ -2408,8 +2392,8 @@ func (e *extractor) detectFieldAttributes(f *types.Var, doc *ast.CommentGroup, t
 	// Go 1.24 added the "omitzero" option to encoding/json, an improvement over "omitempty";
 	// TOML and YAML libraries such as BurntSushi/toml and goccy/go-yaml support it too.
 	// TODO: also when the type is a list or other kind of pointer.
-	if hasFlag(tag, codec.tagKey, "omitzero", 1) ||
-		(hasFlag(tag, codec.tagKey, "omitempty", 1) && e.omitsEmpty(f.Type(), codec)) {
+	if hasFlag(tag, codec.tagKey, "omitzero") ||
+		(hasFlag(tag, codec.tagKey, "omitempty") && e.omitsEmpty(f.Type(), codec)) {
 		attrs |= optional
 	}
 
@@ -2427,17 +2411,11 @@ func (e *extractor) omitsEmpty(typ types.Type, codec *codec) bool {
 	return !hasBasicInfo(typ, types.IsBoolean|types.IsNumeric)
 }
 
-func hasFlag(tag, key, flag string, offset int) bool {
-	if t := reflect.StructTag(tag).Get(key); t != "" {
-		split := strings.Split(t, ",")
-		if offset >= len(split) {
-			return false
-		}
-		if slices.Contains(split[offset:], flag) {
-			return true
-		}
-	}
-	return false
+// hasFlag reports whether the struct tag's value for key,
+// a name followed by comma-separated options, has flag as an option.
+func hasFlag(tag, key, flag string) bool {
+	_, opts, _ := strings.Cut(reflect.StructTag(tag).Get(key), ",")
+	return slices.Contains(strings.Split(opts, ","), flag)
 }
 
 // structCodec returns the codec from [extractor.codecs] which governs

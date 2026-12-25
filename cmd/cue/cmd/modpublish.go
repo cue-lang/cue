@@ -26,7 +26,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 
 	"cuelabs.dev/go/oci/ociregistry"
@@ -375,21 +374,10 @@ func rootLICENSEFile(ctx context.Context, vcsImpl vcs.VCS) (string, error) {
 }
 
 // shortString returns a shortened form of an OCI reference, basically
-// [ociref.Reference.String] minus the trailing digest. The code implementation
-// is a copy-paste with exactly that adaptation.
+// [ociref.Reference.String] minus the trailing digest.
 func shortString(ref ociref.Reference) string {
-	var buf strings.Builder
-	buf.Grow(len(ref.Host) + 1 + len(ref.Repository) + 1 + len(ref.Tag))
-	if ref.Host != "" {
-		buf.WriteString(ref.Host)
-		buf.WriteByte('/')
-	}
-	buf.WriteString(ref.Repository)
-	if len(ref.Tag) > 0 {
-		buf.WriteByte(':')
-		buf.WriteString(ref.Tag)
-	}
-	return buf.String()
+	ref.Digest = ""
+	return ref.String()
 }
 
 // pathAbsPair is the pair of a path (in a zip archive) and the absolute

@@ -91,16 +91,7 @@ type modEditCmd struct {
 }
 
 func (c *modEditCmd) run(cmd *Command, args []string) error {
-	modRoot, err := findModuleRoot()
-	if err != nil {
-		return err
-	}
-	modPath := filepath.Join(modRoot, "cue.mod", "module.cue")
-	data, err := os.ReadFile(modPath)
-	if err != nil {
-		return err
-	}
-	mf, err := modfile.ParseNonStrict(data, modPath)
+	modPath, mf, data, err := readModuleFile()
 	if err != nil {
 		return err
 	}
@@ -119,14 +110,13 @@ func (c *modEditCmd) run(cmd *Command, args []string) error {
 	if len(c.localEdits) == 0 {
 		return nil
 	}
-	return c.runLocalEdits(modRoot, mf)
+	return c.runLocalEdits(filepath.Join(filepath.Dir(modPath), "local-module.cue"), mf)
 }
 
-// runLocalEdits applies the replace edits to cue.mod/local-module.cue, using
+// runLocalEdits applies the replace edits to cue.mod/local-module.cue at localPath, using
 // base (the freshly edited cue.mod/module.cue) for the module's identity and to
 // supply versions for dependencies whose version is redundant with module.cue.
-func (c *modEditCmd) runLocalEdits(modRoot string, base *modfile.File) error {
-	localPath := filepath.Join(modRoot, "cue.mod", "local-module.cue")
+func (c *modEditCmd) runLocalEdits(localPath string, base *modfile.File) error {
 	oldData, err := os.ReadFile(localPath)
 	var local *modfile.File
 	switch {

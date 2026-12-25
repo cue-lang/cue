@@ -16,7 +16,6 @@ package cache
 
 import (
 	"bytes"
-	"context"
 	"slices"
 	"strings"
 
@@ -41,24 +40,13 @@ import (
 // is returned if the conversion is not possible. If delayEdit is
 // true, an empty but non-nil [protocol.WorkspaceEdit] will be
 // returned as soon as the params have been successfully validated.
-func (w *Workspace) CodeActionConvertToStruct(ctx context.Context, params *protocol.CodeActionParams, delayEdit bool) (*protocol.WorkspaceEdit, error) {
-	f := w.GetFile(params.TextDocument.URI)
-	if f == nil || !f.isCUE() || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
-		return nil, nil
-	}
-
-	offset, _, err := f.mapper.RangeOffsets(params.Range)
-	if err != nil {
-		w.debugLog(err.Error())
-		return nil, nil
-	}
-
-	structLit, field := innermostStructFieldForOffset(f.syntax, offset)
-	if structLit == nil || field == nil {
-		return nil, nil
+func (w *Workspace) CodeActionConvertToStruct(params *protocol.CodeActionParams, delayEdit bool) *protocol.WorkspaceEdit {
+	f, structLit, field := w.structFieldForParams(params)
+	if field == nil {
+		return nil
 	}
 	if len(structLit.Elts) != 1 && (structLit.Lbrace.HasAbsPos() || structLit.Rbrace.HasAbsPos()) {
-		return nil, nil
+		return nil
 	}
 
 	content := f.tokFile.Content()
@@ -66,11 +54,11 @@ func (w *Workspace) CodeActionConvertToStruct(ctx context.Context, params *proto
 	labelStart := field.Pos()
 	lineNo := labelStart.Line() - 1 // Line is 1-based, hence the -1
 	if lineNo < 0 || lineNo >= len(lineStartOffsets) {
-		return nil, nil
+		return nil
 	}
 
 	if delayEdit {
-		return &protocol.WorkspaceEdit{}, nil
+		return &protocol.WorkspaceEdit{}
 	}
 
 	lineEnding := extractLineEnding(content, lineStartOffsets)
@@ -102,25 +90,9 @@ func (w *Workspace) CodeActionConvertToStruct(ctx context.Context, params *proto
 	contentBuilder.Write(indent)
 	contentBuilder.WriteString("}")
 
-	remaining := content[fieldEndOffset:]
-	remaining = bytes.TrimLeft(remaining, ", \t")
+	writeRemaining(&contentBuilder, content[fieldEndOffset:], indent, lineEnding)
 
-	if bytes.HasPrefix(remaining, []byte(lineEnding)) {
-		contentBuilder.Write(remaining)
-	} else if len(remaining) > 0 {
-		contentBuilder.WriteString(lineEnding)
-		contentBuilder.Write(indent)
-		contentBuilder.Write(remaining)
-	}
-
-	diffEdits := diff.Strings(string(content), contentBuilder.String())
-	edits, err := protocol.EditsFromDiffEdits(f.mapper, diffEdits)
-	if err != nil {
-		return nil, nil
-	}
-
-	docChanges := protocol.TextEditsToDocumentChanges(params.TextDocument.URI, f.tokFile.Revision(), edits)
-	return &protocol.WorkspaceEdit{DocumentChanges: docChanges}, nil
+	return f.replaceContent(contentBuilder.String())
 }
 
 // CodeActionConvertFromStruct calculates the edits needed to convert from
@@ -138,37 +110,26 @@ func (w *Workspace) CodeActionConvertToStruct(ctx context.Context, params *proto
 // is returned if the conversion is not possible. If delayEdit is
 // true, an empty but non-nil [protocol.WorkspaceEdit] will be
 // returned as soon as the params have been successfully validated.
-func (w *Workspace) CodeActionConvertFromStruct(ctx context.Context, params *protocol.CodeActionParams, delayEdit bool) (*protocol.WorkspaceEdit, error) {
-	f := w.GetFile(params.TextDocument.URI)
-	if f == nil || !f.isCUE() || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
-		return nil, nil
-	}
-
-	offset, _, err := f.mapper.RangeOffsets(params.Range)
-	if err != nil {
-		w.debugLog(err.Error())
-		return nil, nil
-	}
-
-	structLit, field := innermostStructFieldForOffset(f.syntax, offset)
-	if structLit == nil || field == nil {
-		return nil, nil
+func (w *Workspace) CodeActionConvertFromStruct(params *protocol.CodeActionParams, delayEdit bool) *protocol.WorkspaceEdit {
+	f, structLit, field := w.structFieldForParams(params)
+	if field == nil {
+		return nil
 	}
 	// Removing the braces of a closed literal, #{...}, would drop its
 	// closedness.
 	if len(structLit.Elts) != 1 || !structLit.Lbrace.HasAbsPos() || !structLit.Rbrace.HasAbsPos() || structLit.Hash.IsValid() {
-		return nil, nil
+		return nil
 	}
 
 	content := f.tokFile.Content()
 	lineStartOffsets := f.tokFile.Lines() // Lines is 0-based
 	lineNo := structLit.Pos().Line() - 1  // Line is 1-based, hence the -1
 	if lineNo < 0 || lineNo >= len(lineStartOffsets) {
-		return nil, nil
+		return nil
 	}
 
 	if delayEdit {
-		return &protocol.WorkspaceEdit{}, nil
+		return &protocol.WorkspaceEdit{}
 	}
 
 	lineEnding := extractLineEnding(content, lineStartOffsets)
@@ -191,25 +152,51 @@ func (w *Workspace) CodeActionConvertFromStruct(ctx context.Context, params *pro
 		}
 	}
 
-	remaining := content[structLit.Rbrace.Offset()+1:]
-	remaining = bytes.TrimLeft(remaining, ", \t")
+	writeRemaining(&contentBuilder, content[structLit.Rbrace.Offset()+1:], indent, lineEnding)
 
-	if bytes.HasPrefix(remaining, []byte(lineEnding)) {
-		contentBuilder.Write(remaining)
-	} else if len(remaining) > 0 {
-		contentBuilder.WriteString(lineEnding)
-		contentBuilder.Write(indent)
-		contentBuilder.Write(remaining)
+	return f.replaceContent(contentBuilder.String())
+}
+
+// structFieldForParams returns the CUE file which params refers to, and
+// the result of [innermostStructFieldForOffset] for the start of its range.
+// The field is nil if there is none.
+func (w *Workspace) structFieldForParams(params *protocol.CodeActionParams) (*File, *ast.StructLit, *ast.Field) {
+	f := w.GetFile(params.TextDocument.URI)
+	if f == nil || !f.isCUE() || f.syntax == nil || f.mapper == nil || f.tokFile == nil {
+		return nil, nil, nil
 	}
 
-	diffEdits := diff.Strings(string(content), contentBuilder.String())
+	offset, _, err := f.mapper.RangeOffsets(params.Range)
+	if err != nil {
+		w.debugLog(err.Error())
+		return nil, nil, nil
+	}
+
+	structLit, field := innermostStructFieldForOffset(f.syntax, offset)
+	return f, structLit, field
+}
+
+// writeRemaining writes the content which follows a converted field,
+// ensuring that it starts on a new line.
+func writeRemaining(b *strings.Builder, remaining, indent []byte, lineEnding string) {
+	remaining = bytes.TrimLeft(remaining, ", \t")
+	if len(remaining) > 0 && !bytes.HasPrefix(remaining, []byte(lineEnding)) {
+		b.WriteString(lineEnding)
+		b.Write(indent)
+	}
+	b.Write(remaining)
+}
+
+// replaceContent returns the edit, as a diff, which replaces the content of
+// f with newContent. It returns nil if there is no such edit.
+func (f *File) replaceContent(newContent string) *protocol.WorkspaceEdit {
+	diffEdits := diff.Strings(string(f.tokFile.Content()), newContent)
 	edits, err := protocol.EditsFromDiffEdits(f.mapper, diffEdits)
 	if err != nil {
-		return nil, nil
+		return nil
 	}
-
-	docChanges := protocol.TextEditsToDocumentChanges(params.TextDocument.URI, f.tokFile.Revision(), edits)
-	return &protocol.WorkspaceEdit{DocumentChanges: docChanges}, nil
+	docChanges := protocol.TextEditsToDocumentChanges(f.uri, f.tokFile.Revision(), edits)
+	return &protocol.WorkspaceEdit{DocumentChanges: docChanges}
 }
 
 // innermostStructFieldForOffset returns the innermost [ast.Field]

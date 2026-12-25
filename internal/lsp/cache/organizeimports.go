@@ -25,7 +25,6 @@ import (
 	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/golangorgx/gopls/protocol"
-	"cuelang.org/go/internal/golangorgx/tools/diff"
 	"cuelang.org/go/internal/mod/modpkgload"
 	"cuelang.org/go/internal/pretty"
 )
@@ -79,14 +78,7 @@ func (w *Workspace) CodeActionOrganizeImports(ctx context.Context, params *proto
 		organized = content
 	}
 
-	diffEdits := diff.Strings(string(content), string(organized))
-	edits, err := protocol.EditsFromDiffEdits(f.mapper, diffEdits)
-	if err != nil {
-		return nil, nil
-	}
-
-	docChanges := protocol.TextEditsToDocumentChanges(params.TextDocument.URI, f.tokFile.Revision(), edits)
-	return &protocol.WorkspaceEdit{DocumentChanges: docChanges}, nil
+	return f.replaceContent(string(organized)), nil
 }
 
 // organizeImports computes the organized whole-file content, or nil

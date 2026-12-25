@@ -52,77 +52,50 @@ func (s *server) CodeAction(ctx context.Context, params *protocol.CodeActionPara
 	}
 
 	var codeActions []protocol.CodeAction
-
-	convertToStructEdit, err := s.workspace.CodeActionConvertToStruct(ctx, params, delayEdit)
-	if err != nil {
-		return nil, err
-	}
-	if convertToStructEdit != nil {
-		action := protocol.CodeAction{
-			Title: "Add surrounding struct braces",
-			Kind:  protocol.RefactorRewriteConvertToStruct,
+	// add offers action if edit, the change it makes, is possible.
+	add := func(edit *protocol.WorkspaceEdit, action protocol.CodeAction) {
+		if edit == nil {
+			return
 		}
 		if delayEdit {
 			action.Data = &raw
 		} else {
-			action.Edit = convertToStructEdit
-
+			action.Edit = edit
 		}
 		codeActions = append(codeActions, action)
 	}
 
-	convertFromStructEdit, err := s.workspace.CodeActionConvertFromStruct(ctx, params, delayEdit)
-	if err != nil {
-		return nil, err
-	}
-	if convertFromStructEdit != nil {
-		action := protocol.CodeAction{
-			Title: "Remove surrounding struct braces",
-			Kind:  protocol.RefactorRewriteConvertFromStruct,
-		}
-		if delayEdit {
-			action.Data = &raw
-		} else {
-			action.Edit = convertFromStructEdit
-		}
-		codeActions = append(codeActions, action)
-	}
+	convertToStructEdit := s.workspace.CodeActionConvertToStruct(params, delayEdit)
+	add(convertToStructEdit, protocol.CodeAction{
+		Title: "Add surrounding struct braces",
+		Kind:  protocol.RefactorRewriteConvertToStruct,
+	})
+
+	convertFromStructEdit := s.workspace.CodeActionConvertFromStruct(params, delayEdit)
+	add(convertFromStructEdit, protocol.CodeAction{
+		Title: "Remove surrounding struct braces",
+		Kind:  protocol.RefactorRewriteConvertFromStruct,
+	})
 
 	// "Toggle surrounding struct braces" exists so it can be bound to a
 	// single keystroke for the 0 <-> 1 brace cycle. If "Remove..." is
 	// available at the cursor it is used; otherwise "Add..." is used.
 	// The two primitives above remain available so users can still
 	// deepen nesting explicitly.
-	if toggleEdit := cmp.Or(convertFromStructEdit, convertToStructEdit); toggleEdit != nil {
-		action := protocol.CodeAction{
-			Title:       "Toggle surrounding struct braces",
-			Kind:        protocol.RefactorRewriteConvertToFromStruct,
-			IsPreferred: true,
-		}
-		if delayEdit {
-			action.Data = &raw
-		} else {
-			action.Edit = toggleEdit
-		}
-		codeActions = append(codeActions, action)
-	}
+	add(cmp.Or(convertFromStructEdit, convertToStructEdit), protocol.CodeAction{
+		Title:       "Toggle surrounding struct braces",
+		Kind:        protocol.RefactorRewriteConvertToFromStruct,
+		IsPreferred: true,
+	})
 
 	organizeImportsEdit, err := s.workspace.CodeActionOrganizeImports(ctx, params, delayEdit)
 	if err != nil {
 		return nil, err
 	}
-	if organizeImportsEdit != nil {
-		action := protocol.CodeAction{
-			Title: "Organize Imports",
-			Kind:  protocol.SourceOrganizeImports,
-		}
-		if delayEdit {
-			action.Data = &raw
-		} else {
-			action.Edit = organizeImportsEdit
-		}
-		codeActions = append(codeActions, action)
-	}
+	add(organizeImportsEdit, protocol.CodeAction{
+		Title: "Organize Imports",
+		Kind:  protocol.SourceOrganizeImports,
+	})
 
 	return codeActions, nil
 }
@@ -137,48 +110,25 @@ func (s *server) ResolveCodeAction(ctx context.Context, action *protocol.CodeAct
 		return nil, err
 	}
 
+	var edit *protocol.WorkspaceEdit
 	switch action.Kind {
 	case protocol.RefactorRewriteConvertToStruct:
-		convertToStructEdit, err := s.workspace.CodeActionConvertToStruct(ctx, &params, false)
-		if err != nil {
-			return nil, err
-		}
-		action.Edit = convertToStructEdit
-		return action, nil
-
+		edit = s.workspace.CodeActionConvertToStruct(&params, false)
 	case protocol.RefactorRewriteConvertFromStruct:
-		convertFromStructEdit, err := s.workspace.CodeActionConvertFromStruct(ctx, &params, false)
-		if err != nil {
-			return nil, err
-		}
-		action.Edit = convertFromStructEdit
-		return action, nil
-
+		edit = s.workspace.CodeActionConvertFromStruct(&params, false)
 	case protocol.RefactorRewriteConvertToFromStruct:
-		convertFromStructEdit, err := s.workspace.CodeActionConvertFromStruct(ctx, &params, false)
-		if err != nil {
-			return nil, err
+		edit = s.workspace.CodeActionConvertFromStruct(&params, false)
+		if edit == nil {
+			edit = s.workspace.CodeActionConvertToStruct(&params, false)
 		}
-		if convertFromStructEdit != nil {
-			action.Edit = convertFromStructEdit
-			return action, nil
-		}
-		convertToStructEdit, err := s.workspace.CodeActionConvertToStruct(ctx, &params, false)
-		if err != nil {
-			return nil, err
-		}
-		action.Edit = convertToStructEdit
-		return action, nil
-
 	case protocol.SourceOrganizeImports:
-		organizeImportsEdit, err := s.workspace.CodeActionOrganizeImports(ctx, &params, false)
-		if err != nil {
-			return nil, err
-		}
-		action.Edit = organizeImportsEdit
-		return action, nil
-
+		edit, err = s.workspace.CodeActionOrganizeImports(ctx, &params, false)
 	default:
 		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
+	action.Edit = edit
+	return action, nil
 }

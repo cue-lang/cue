@@ -55,13 +55,7 @@ func (frs *FilenameRangeSet) Add(filename string, start, end int) {
 		}
 		pair.ranges.Add(start, end)
 
-		suffix := pairs[i:]
-		pairs = pairs[:i]
-		pairs = slices.Grow(pairs, 1+len(suffix))
-		pairs = pairs[:i+1+len(suffix)]
-		copy(pairs[i+1:], suffix)
-		pairs[i] = pair
-		frs.pairs = pairs
+		frs.pairs = slices.Insert(pairs, i, pair)
 	}
 }
 

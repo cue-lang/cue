@@ -462,19 +462,13 @@ func New(config Config, files ...*ast.File) *Evaluator {
 	evaluator.Reset()
 
 	pkgFrame := evaluator.pkgFrame
-	fileFramesNavigable := &navigable{
-		evaluator: evaluator,
-		parent:    pkgFrame.navigable,
-	}
-	evaluator.fileFramesNav = fileFramesNavigable
-
 	for _, file := range files {
 		fe := &FileEvaluator{
 			evaluator: evaluator,
 			File:      file,
 		}
 		evaluator.byFilename[file.Filename] = fe
-		fileFr := fe.newFrame(pkgFrame, file, fileFramesNavigable)
+		fileFr := fe.newFrame(pkgFrame, file, evaluator.fileFramesNav)
 		fileFr.kind = DeclFile
 		pkgFrame.childFrames = append(pkgFrame.childFrames, fileFr)
 		// The AST doesn't include blank space after the last token. But
@@ -2307,35 +2301,7 @@ func (f *frame) eval() {
 					remotePkgEvaluator = New(Config{})
 				}
 
-				// DefinitionNodesForOffset always traverses a path, so
-				// here we add a path so that DefinitionNodesForOffset on
-				// this import spec reports the package declarations of
-				// the remote pkg.
-				p := &path{
-					frame: f,
-					components: []pathComponent{{
-						unexpanded: []*navigable{remotePkgEvaluator.pkgDecls},
-						node:       f.key,
-					}},
-				}
-				f.childPaths = append(f.childPaths, p)
-
-				// Any path that actually traverses into the remote pkg
-				// can do so by following the resolvesTo of this frame's
-				// navigable. Rather than resolving to the remote pkg
-				// declarations, we must resolve to the files that make up
-				// the remote pkg.
-				remotePkgFileFrames := remotePkgEvaluator.pkgFrame.childFrames
-				remotePkgNavs := make([]*navigable, len(remotePkgFileFrames))
-				for i, remoteFileFr := range remotePkgFileFrames {
-					remotePkgNavs[i] = remoteFileFr.navigable
-				}
-				f.navigable.ensureResolvesTo(remotePkgNavs)
-
-				// We also record that we are using those package
-				// decls. This means that from the result of resolving the
-				// import spec, we can always get back to this frame f.
-				remotePkgEvaluator.pkgDecls.recordUsage(node, f)
+				f.resolveToPackage(remotePkgEvaluator, f.key, node)
 			}
 
 		case *ast.StructLit:
@@ -2804,36 +2770,37 @@ func (f *frame) eval() {
 			}
 
 			for _, fr := range frs {
-				// We add a path that records that this frame resolves to
-				// the remote package. DefinitionNodesForOffset always
-				// passes through a path, so this path ensures
-				// DefinitionNodesForOffset on the attr itself will take
-				// you to the embedded files.
-				p := &path{
-					frame: fr,
-					components: []pathComponent{{
-						unexpanded: []*navigable{remotePkgEvaluator.pkgDecls},
-						node:       attr,
-					}},
-				}
-				fr.childPaths = append(fr.childPaths, p)
-
-				// Ensure that the frame resolves to the file navs from
-				// the remote package. This allows paths that travel
-				// through the embed and into the remote pkg to resolve
-				// correctly.
-				remotePkgFileFrames := remotePkgEvaluator.pkgFrame.childFrames
-				remotePkgNavs := make([]*navigable, len(remotePkgFileFrames))
-				for i, remoteFileFr := range remotePkgFileFrames {
-					remotePkgNavs[i] = remoteFileFr.navigable
-				}
-				fr.navigable.ensureResolvesTo(remotePkgNavs)
-
-				// We also record that the attr uses the remote package.
-				remotePkgEvaluator.pkgDecls.recordUsage(attr, fr)
+				fr.resolveToPackage(remotePkgEvaluator, attr, attr)
 			}
 		}
 	}
+}
+
+// resolveToPackage makes f resolve to the package pkg, which f imports or
+// embeds. DefinitionNodesForOffset on node reports the package, and usage is
+// recorded as the use of it.
+func (f *frame) resolveToPackage(pkg *Evaluator, node, usage ast.Node) {
+	// DefinitionNodesForOffset always traverses a path, so add one from
+	// node to the package declarations.
+	f.childPaths = append(f.childPaths, &path{
+		frame: f,
+		components: []pathComponent{{
+			unexpanded: []*navigable{pkg.pkgDecls},
+			node:       node,
+		}},
+	})
+
+	// Any path that actually traverses into the package can do so by
+	// following the resolvesTo of this frame's navigable. Rather than
+	// resolving to the package declarations, we must resolve to the
+	// navigable shared by the files that make up the package, if any.
+	if len(pkg.byFilename) > 0 {
+		f.navigable.ensureResolvesTo([]*navigable{pkg.fileFramesNav})
+	}
+
+	// This means that from the result of resolving node, we can always
+	// get back to f.
+	pkg.pkgDecls.recordUsage(usage, f)
 }
 
 // fieldNames analyzes the field's label, returning a populated

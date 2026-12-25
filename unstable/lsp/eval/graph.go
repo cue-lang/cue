@@ -734,6 +734,15 @@ func (n *Node) Decls() iter.Seq[*Decl] {
 //	resolved.Expand().Fields() // the field a, via x
 type NodeSet []*Node
 
+// nodeSet returns the nodes for navs, in the same order.
+func nodeSet(navs []*navigable) NodeSet {
+	result := make(NodeSet, len(navs))
+	for i, nav := range navs {
+		result[i] = (*Node)(nav)
+	}
+	return result
+}
+
 // dedupeNodes returns ns with duplicate members removed, keeping the
 // first occurrence of each. Returns nil if the result would be empty.
 func dedupeNodes(ns NodeSet) NodeSet {
@@ -1217,11 +1226,7 @@ func (d *Decl) Fields() iter.Seq2[string, *Node] {
 // identifying which branch of the disjunction is open.
 func (d *Decl) Ellipses() NodeSet {
 	d.navigable.eval()
-	result := make(NodeSet, len(d.ellipses))
-	for i, nav := range d.ellipses {
-		result[i] = (*Node)(nav)
-	}
-	return result
+	return nodeSet(d.ellipses)
 }
 
 // Patterns returns the nodes for the pattern constraints declared
@@ -1235,11 +1240,7 @@ func (d *Decl) Ellipses() NodeSet {
 // identifying which branch of the disjunction declares it.
 func (d *Decl) Patterns() NodeSet {
 	d.navigable.eval()
-	result := make(NodeSet, len(d.patterns))
-	for i, nav := range d.patterns {
-		result[i] = (*Node)(nav)
-	}
-	return result
+	return nodeSet(d.patterns)
 }
 
 // Dynamics returns the nodes for the dynamic fields declared directly
@@ -1248,11 +1249,7 @@ func (d *Decl) Patterns() NodeSet {
 // [Node.Dynamics].
 func (d *Decl) Dynamics() NodeSet {
 	d.navigable.eval()
-	result := make(NodeSet, len(d.dynamics))
-	for i, nav := range d.dynamics {
-		result[i] = (*Node)(nav)
-	}
-	return result
+	return nodeSet(d.dynamics)
 }
 
 // Constraint reports this declaration's optionality marker:
@@ -1456,11 +1453,7 @@ func (d *Decl) Resolve(el ast.Node) NodeSet {
 			if len(navs) == 0 {
 				continue
 			}
-			result := make(NodeSet, len(navs))
-			for i, nav := range navs {
-				result[i] = (*Node)(nav)
-			}
-			return dedupeNodes(result)
+			return dedupeNodes(nodeSet(navs))
 		}
 		worklist = append(worklist, fr.childFrames...)
 	}

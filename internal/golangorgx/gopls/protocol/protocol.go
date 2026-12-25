@@ -108,9 +108,8 @@ func ServerHandler(server Server, handler jsonrpc2.Handler) jsonrpc2.Handler {
 }
 
 func Handlers(handler jsonrpc2.Handler) jsonrpc2.Handler {
-	return CancelHandler(
-		jsonrpc2.AsyncHandler(
-			jsonrpc2.MustReplyHandler(handler)))
+	handler, _ = HandlersWithEnqueue(handler)
+	return handler
 }
 
 func HandlersWithEnqueue(handler jsonrpc2.Handler) (jsonrpc2.Handler, *jsonrpc2.EnqueueHandler) {
@@ -151,14 +150,6 @@ func CancelHandler(handler jsonrpc2.Handler) jsonrpc2.Handler {
 		}
 		return reply(ctx, nil, nil)
 	}
-}
-
-func Call(ctx context.Context, conn jsonrpc2.Conn, method string, params interface{}, result interface{}) error {
-	id, err := conn.Call(ctx, method, params, result)
-	if ctx.Err() != nil {
-		cancelCall(ctx, clientConn{conn}, id)
-	}
-	return err
 }
 
 func cancelCall(ctx context.Context, sender connSender, id jsonrpc2.ID) {

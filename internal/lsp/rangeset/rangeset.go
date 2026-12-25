@@ -83,13 +83,7 @@ func (rs *RangeSet) Add(start, end int) {
 	}
 
 	// Replace the ranges[i:j] with the single newRange.
-	suffix := ranges[j:]
-	ranges = ranges[:i]
-	ranges = slices.Grow(ranges, 1+len(suffix))
-	ranges = ranges[:i+1+len(suffix)]
-	copy(ranges[i+1:], suffix)
-	ranges[i] = newRange
-	rs.ranges = ranges
+	rs.ranges = slices.Replace(ranges, i, j, newRange)
 }
 
 // Contains reports if an offset is within any of the ranges in the

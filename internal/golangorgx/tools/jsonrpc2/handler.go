@@ -80,38 +80,13 @@ func CancelHandler(handler Handler) (Handler, func(id ID)) {
 	}
 }
 
-// AsyncHandler returns a handler that processes each request goes in its own
-// goroutine.
-// The handler returns immediately, without the request being processed.
-// Each request then waits for the previous request to finish before it starts.
-// This allows the stream to unblock at the cost of unbounded goroutines
-// all stalled on the previous one.
-func AsyncHandler(handler Handler) Handler {
-	nextRequest := make(chan struct{})
-	close(nextRequest)
-	return func(ctx context.Context, reply Replier, req Request) error {
-		waitForPrevious := nextRequest
-		nextRequest = make(chan struct{})
-		unlockNext := nextRequest
-		innerReply := reply
-		reply = func(ctx context.Context, result interface{}, err error) error {
-			close(unlockNext)
-			return innerReply(ctx, result, err)
-		}
-		go func() {
-			<-waitForPrevious
-			handler(ctx, reply, req)
-		}()
-		return nil
-	}
-}
-
-// EnqueueHandler behaves exactly the same as [AsyncHandler]: each
-// request is processed in its own goroutine, and requests are
-// enqueued non-blocking.
+// EnqueueHandler processes each request in its own goroutine. Handling a
+// request returns immediately, without the request being processed, and each
+// request waits for the previous one to finish before it starts. This allows
+// the stream to unblock at the cost of unbounded goroutines all stalled on the
+// previous one.
 //
-// Unlike [AsyncHandler], it also allows arbitrary functions to be
-// added to the queue.
+// Arbitrary functions can be added to the queue too.
 type EnqueueHandler struct {
 	lock        sync.Mutex
 	nextRequest chan struct{}

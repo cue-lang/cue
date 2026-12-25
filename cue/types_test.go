@@ -581,6 +581,16 @@ func TestFloat(t *testing.T) {
 		fmt:     'g',
 		kind:    cue.FloatKind,
 		err:     cue.ErrAbove.Error(),
+	}, {
+		// TODO: zero has no digits to pad to its exponent, so this should be "0".
+		value:   "0E+5",
+		float:   "000000",
+		mant:    "0",
+		exp:     5,
+		float64: 0,
+		prec:    2,
+		fmt:     'f',
+		kind:    cue.FloatKind,
 	}}
 	for _, tc := range testCases {
 		cuetdtest.FullMatrix.Run(t, tc.value, func(t *testing.T, m *cuetdtest.M) {

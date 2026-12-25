@@ -95,6 +95,12 @@ t81: math.Pow(1, 9223372036854775807)
 t82: math.Pow(-1, 9223372036854775807)
 t83: math.Pow(-1, -9223372036854775808)
 t84: math.Pow(2, -9223372036854775808)
+// A decimal base with a negative exponent gives an exact result without padding.
+// TODO: this one is padded to the 34 digits of the decimal context.
+t85: math.Pow(2.5, -2)
+// The root of a number near the bottom of the exponent range is well within it.
+// TODO: this one fails.
+t86: math.Cbrt(1E-99999)
 -- out/math --
 Errors:
 t3: cannot call non-function math.Pi (type float):
@@ -120,6 +126,8 @@ t78: error in call to math.Pow: exponent out of range:
     ./in.cue:84:6
 t84: error in call to math.Pow: exponent out of range:
     ./in.cue:94:6
+t86: error in call to math.Cbrt: exponent out of range:
+    ./in.cue:100:6
 
 Result:
 t2:  3
@@ -214,3 +222,9 @@ t81: 1
 t82: -1
 t83: 1
 t84: _|_ // t84: error in call to math.Pow: exponent out of range
+// A decimal base with a negative exponent gives an exact result without padding.
+// TODO: this one is padded to the 34 digits of the decimal context.
+t85: 0.1600000000000000000000000000000000
+// The root of a number near the bottom of the exponent range is well within it.
+// TODO: this one fails.
+t86: _|_ // t86: error in call to math.Cbrt: exponent out of range

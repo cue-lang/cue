@@ -39,6 +39,9 @@ p10: (0.0 * -1) / 2  @test(debugCheck, "(float){ -0.0 }")
 // deviation from the specification, which gives 0E+2: the exponent of a zero
 // carries no information, and 0.0 reads better.
 p11: 0 / 3.00  @test(debugCheck, "(float){ 0.0 }")
+// An inexact quotient has 34 digits even when rounding up carries into a new
+// digit. TODO: this one has 35 digits.
+p12: 9999999999999999999999999999999999.5 / 1.0  @test(debugCheck, "(float){ 10000000000000000000000000000000000.0 }")
 
 // A quotient is an integer only when both operands are integers and it can be
 // represented as one, which is what doc/ref/spec.md prescribes.
@@ -69,7 +72,7 @@ k16: inf / inf  @test(err, code=eval, contains="invalid operation")
     ./in.cue:12:5
     ./in.cue:12:11
 [eval] k16: failed arithmetic: invalid operation:
-    ./in.cue:63:6
+    ./in.cue:66:6
 -- out/eval/stats --
 Leaks:  0
 Freed:  7

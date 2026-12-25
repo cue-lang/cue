@@ -317,11 +317,11 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 	// Collect expected fields, let bindings, and pattern constraints from the AST.
 	// Also detect @test(checkOrder), @test(final), and non-@test attributes.
 	type expectedField struct {
-		name      string       // raw field name (for errors and checkOrder)
-		sel       cue.Selector // ready-to-use selector (encodes kind, pkg, constraint)
-		final     bool         // @test(final): resolve default before comparing
-		ignore    bool         // @test(ignore): skip eq descent; field need not exist
-		errChecks []*errArgs   // each @test(err, ...): check value is error instead of comparing
+		name      string           // raw field name (for errors and checkOrder)
+		sel       cue.Selector     // ready-to-use selector (encodes kind, pkg, constraint)
+		final     bool             // @test(final): resolve default before comparing
+		ignore    bool             // @test(ignore): skip eq descent; field need not exist
+		errChecks []parsedTestAttr // each @test(err, ...): also check the error
 		value     ast.Expr
 		attrs     []*ast.Attribute // non-@test attributes
 	}
@@ -340,8 +340,8 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 	checkOrder := false
 	allFinal := false
 	hasEmbed := false
-	hasEmbedBottom := false       // expected struct has embedded _|_ (lenient mode)
-	var embedErrChecks []*errArgs // @test(err, ...) at struct top level (applies to BaseValue)
+	hasEmbedBottom := false             // expected struct has embedded _|_ (lenient mode)
+	var embedErrChecks []parsedTestAttr // @test(err, ...) at struct top level (applies to BaseValue)
 	seenShareIDs := make(map[string]bool)
 
 	for _, d := range s.Elts {
@@ -362,7 +362,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 					// Top-level @test(err, ...) refers to the error
 					// carried by the struct's BaseValue (paired with an
 					// embedded _|_ on the same struct).
-					embedErrChecks = append(embedErrChecks, pa.errArgs)
+					embedErrChecks = append(embedErrChecks, pa)
 				}
 			}
 		case *ast.LetClause:
@@ -374,7 +374,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			var nonTestAttrs []*ast.Attribute
 			isFinal := false
 			isIgnore := false
-			var errCks []*errArgs
+			var errCks []parsedTestAttr
 			for _, a := range d.Attrs {
 				if k, _ := a.Split(); k == "test" {
 					pa, err := parseTestAttr(a)
@@ -387,7 +387,7 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 					case "ignore":
 						isIgnore = true
 					case "err":
-						errCks = append(errCks, pa.errArgs)
+						errCks = append(errCks, pa)
 					case "shareID":
 						// The first field with a given shareID name runs the eq check
 						// normally so every value-expr pair is checked at least once.
@@ -528,14 +528,6 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			return pathErr(path, "field %q not found in value", ef.name)
 		}
 
-		// @test(err): check value is an error instead of normal comparison.
-		if len(ef.errChecks) > 0 {
-			if err := c.cmpErrs(fieldPath, child, ef.errChecks); err != nil {
-				return err
-			}
-			continue
-		}
-
 		cmpChild := child
 		isFinal := ef.final || allFinal
 		if isFinal {
@@ -546,13 +538,17 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 			}
 		}
 		var cmpErr error
-		if isFinal {
+		// An expected _|_ cannot be compiled to compare it as a final value.
+		if _, isBottom := ef.value.(*ast.BottomLit); isFinal && !isBottom {
 			cmpErr = cmpFinal(fieldPath, ef.value, cmpChild)
 		} else {
 			cmpErr = c.astCmp(fieldPath, ef.value, cmpChild)
 		}
 		if cmpErr != nil {
 			return cmpErr
+		}
+		if err := c.cmpErrs(fieldPath, child, ef.errChecks); err != nil {
+			return err
 		}
 		// Check attributes: order-independent matching, supporting
 		// multiple attributes with the same key (e.g. @foo() @foo(other)).
@@ -782,30 +778,34 @@ func cmpFieldAttrs(path cue.Path, expected []*ast.Attribute, child cue.Value) er
 
 // ── error assertions ────────────────────────────────────────────────────────
 
-// cmpErrs runs [cmpCtx.cmpErr] for each of eas.
-func (c *cmpCtx) cmpErrs(path cue.Path, val cue.Value, eas []*errArgs) error {
-	for _, ea := range eas {
-		if err := c.cmpErr(path, val, ea); err != nil {
+// cmpErrs runs [cmpCtx.cmpErr] for each of pas, at the at= path if it has one.
+func (c *cmpCtx) cmpErrs(path cue.Path, val cue.Value, pas []parsedTestAttr) error {
+	for _, pa := range pas {
+		path, val, err := pa.lookupAt(path, val)
+		if err != nil {
+			err = pathErr(path, "%v", err)
+		} else {
+			err = c.cmpErr(path, val, pa.errArgs)
+		}
+		if err != nil {
+			if pa.hint != "" {
+				err = fmt.Errorf("%w (hint: %s)", err, pa.hint)
+			}
 			return err
 		}
 	}
 	return nil
 }
 
-// cmpErr checks that val is an error, optionally validating error code and
-// positions. This implements @test(err, ...) on fields within an expected struct.
+// cmpErr checks that val is an error which matches ea. This implements
+// @test(err, ...) on fields within an expected struct.
 //
 // Position specs without a file name are relative to [cmpCtx.baseLine].
 func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 	if ea.any {
 		// @test(err, any, ...): val itself need not carry the error
 		// directly; the assertion holds when any descendant matches
-		// the supplied properties (code=, contains=, args=). pos=
-		// is not supported with any= because positions describe a
-		// specific source location, not a property of the subtree.
-		if ea.posSet {
-			return pathErr(path, "@test(err, any, pos=...): pos= is not supported with any")
-		}
+		// the supplied properties (code=, contains=, args=).
 		if !findDescendantError(val, ea) {
 			return pathErr(path, "expected a descendant error matching code=%v contains=%q, none found", ea.codes, ea.contains)
 		}
@@ -814,15 +814,11 @@ func (c *cmpCtx) cmpErr(path cue.Path, val cue.Value, ea *errArgs) error {
 	if err := checkIsErr(val); err != nil {
 		return pathErr(path, "%v", err)
 	}
-	if err := ea.validateErrProperties(val); err != nil {
+	if err := ea.validateErrProperties(val, val.Path()); err != nil {
 		return pathErr(path, "%v", err)
 	}
 	if ea.posSet {
-		err := val.Err()
-		if err == nil {
-			return pathErr(path, "@test(err, pos=...): value has no error")
-		}
-		positions := cueerrors.Positions(err)
+		positions := cueerrors.Positions(valErr(val))
 		isPlaceholder := len(ea.pos) == 0
 		// pos=[] is a fill-in placeholder: update with CUE_UPDATE=1, same as
 		// the top-level @test(err, pos=[]) path in checkPositions.

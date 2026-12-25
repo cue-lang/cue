@@ -5,7 +5,7 @@
 rightArgs: 1 & "s" @test(err, args=[int])
 wrongArgs: 1 & "s" @test(err, args=[WRONG])
 -- out/run/errors.txt --
-path wrongArgs: @test(err, args=...): args: expected "WRONG" in Msg() args, got [1 "s" int string]
+path wrongArgs: @test(err): expected Msg() args to include ["WRONG"], got [1 "s" int string]
 -- out/status.txt --
 update: identical to input
 force:  identical to update

@@ -15,7 +15,6 @@ package inlinetest
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -28,78 +27,64 @@ import (
 	"cuelang.org/go/internal"
 )
 
-// stubError implements cueerrors.Error with a fixed Msg() return.
-type stubError struct {
-	format string
-	args   []any
-}
-
-func (s stubError) Position() token.Pos         { return token.NoPos }
-func (s stubError) InputPositions() []token.Pos { return nil }
-func (s stubError) Error() string               { return fmt.Sprintf(s.format, s.args...) }
-func (s stubError) Path() []string              { return nil }
-func (s stubError) Msg() (string, []any)        { return s.format, s.args }
-func TestCheckMsgArgs(t *testing.T) {
-	path := testMakePath("field")
+func TestMsgArgsMatch(t *testing.T) {
 	tests := []struct {
 		name     string
 		args     []any    // actual Msg() args
-		expected []string // expected strings passed to checkMsgArgs
-		wantFail bool
+		expected []string // expected strings passed to msgArgsMatch
+		want     bool
 	}{
 		{
 			name:     "exact match passes",
 			args:     []any{"list", "int"},
 			expected: []string{"list", "int"},
+			want:     true,
 		},
 		{
 			name:     "subset passes — one of two args",
 			args:     []any{"list", "int"},
 			expected: []string{"list"},
+			want:     true,
 		},
 		{
 			name:     "subset passes — other arg",
 			args:     []any{"list", "int"},
 			expected: []string{"int"},
+			want:     true,
 		},
 		{
 			name:     "order-independent — reversed",
 			args:     []any{"list", "int"},
 			expected: []string{"int", "list"},
+			want:     true,
 		},
 		{
 			name:     "extra actual args are allowed",
 			args:     []any{"list", "int", "extra"},
 			expected: []string{"list", "int"},
+			want:     true,
 		},
 		{
 			name:     "missing expected arg fails",
 			args:     []any{"list"},
 			expected: []string{"list", "int"},
-			wantFail: true,
 		},
 		{
 			name:     "empty expected always passes",
 			args:     []any{"list", "int"},
 			expected: nil,
+			want:     true,
 		},
 		{
 			name:     "no actual args with non-empty expected fails",
 			args:     nil,
 			expected: []string{"list"},
-			wantFail: true,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := &FailCapture{TB: t}
-			checkMsgArgs(rec, path, stubError{args: tc.args}, tc.expected, "")
-			if rec.Failed() != tc.wantFail {
-				if tc.wantFail {
-					t.Errorf("expected failure but checkMsgArgs passed")
-				} else {
-					t.Errorf("unexpected failure:\n%s", rec.Messages())
-				}
+			if got := msgArgsMatch(tc.args, tc.expected); got != tc.want {
+				t.Errorf("msgArgsMatch(%v, %q) = %v, want %v", tc.args, tc.expected, got, tc.want)
 			}
 		})
 	}
@@ -721,9 +706,9 @@ func TestHintFlag(t *testing.T) {
 			{`x: 1 @test(eq, {a: 1, @test(ignore)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(final:v3)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(shareID:todo=A)})`, true},
-			{`x: 1 @test(eq, {a: _|_ @test(err, suberr=(contains="x"))})`, false},  // should be true
-			{`x: 1 @test(eq, {a: _|_, @test(err, suberr=(contains="x"))})`, false}, // should be true
-			{`x: 1 @test(eq, {a: _|_ @test(err, incorrect)})`, false},              // should be true
+			{`x: 1 @test(eq, {a: _|_ @test(err, suberr=(contains="x"))})`, true},
+			{`x: 1 @test(eq, {a: _|_, @test(err, suberr=(contains="x"))})`, true},
+			{`x: 1 @test(eq, {a: _|_ @test(err, incorrect)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(final), @test(checkOrder)})`, false},
 			{`x: 1 @test(eq, {a: _|_ @test(err, at=b, path=a, args=[1])})`, false},
 			{`x: 1 @test(eq, {a: 1 @test(ignore), @test(final), @test(err, any)})`, false},
@@ -989,6 +974,15 @@ func TestParseErrArgs(t *testing.T) {
 			_, err := parse(body)
 			if err == nil || !strings.Contains(err.Error(), "not supported inside suberr") {
 				t.Errorf("%s: expected unsupported suberr option error, got: %v", body, err)
+			}
+		}
+	})
+
+	t.Run("any rejects options it does not check", func(t *testing.T) {
+		for _, opt := range []string{`path=a`, `pos=[]`, `suberr=(contains="x")`} {
+			_, err := parse(`err, any, code=eval, ` + opt)
+			if err == nil || !strings.Contains(err.Error(), "not supported with any") {
+				t.Errorf("%s: got error %v, want it not supported with any", opt, err)
 			}
 		}
 	})

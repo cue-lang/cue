@@ -170,7 +170,7 @@ Optional arguments:
 |----------|---------|
 | `code=<c>` | error code must match (`cycle`, `eval`, `incomplete`, …) |
 | `contains="s"` | error message must contain substring `s` |
-| `any` | at least one *descendant* has the error (requires `code=`) |
+| `any` | at least one *descendant* has the error; not with `path=`, `pos=` or `suberr=(...)` |
 | `at=<path>` | navigate to sub-path before checking error (e.g. `at=a.b`) |
 | `path=<path>` | the path the error reports as its own location (see below) |
 | `pos=[...]` | error positions must match (see below) |
@@ -198,10 +198,9 @@ Asserts the dotted CUE path the error reports via `errors.Error.Path()`.
 This is distinct from `at=`, which navigates to a sub-value before checking;
 `path=` checks what the error says about itself, wherever it was found.
 
-`CUE_UPDATE=1` writes `path=` automatically, omitting it when it would be
-redundant: when the error's path equals the annotated field's path, and when
-the `at=` value is a path-boundary suffix of the error path (`at=w.y.z.b.E`
-suppresses `path=fieldNotAllowed.t3.w.y.z.b.E`). It is also accepted inside
+The path may be relative to the annotated field, or to the value at its `at=`
+path. `CUE_UPDATE=1` writes `path=` automatically, omitting it when the error's
+path is that of the field or value itself. It is also accepted inside
 `suberr=(...)`, which is often the only way to tell sub-errors apart:
 
 ```cue
@@ -230,8 +229,9 @@ The base line depends on where the `@test` attribute sits:
 | decl attribute inside a struct | the line of the struct's opening `{` |
 | file-level decl attribute | the line where the attribute starts |
 
-A `@test(err, pos=...)` nested in a `@test(eq, {...})` body uses the base line
-of the enclosing `eq` attribute; below, `b`'s positions are relative to `s: {`:
+A `@test(err, ...)` nested in a `@test(eq, {...})` body takes any option except
+`suberr=(...)` and `incorrect`. Its `pos=` uses the base line of the enclosing
+`eq` attribute; below, `b`'s positions are relative to `s: {`:
 
 ```cue
 s: {

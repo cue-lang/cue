@@ -1459,7 +1459,7 @@ letCycleSelfKeyword: {
 	env: #E & {hosts: h1: x: "k"}
 
 	@test(eq, {
-		#E: _|_ @test(err, code=incomplete, path=letCycleSelf2.#E,
+		#E: _|_ @test(err, code=incomplete, path=letCycleSelfKeyword.#E,
 			contains="cannot range over s.hosts (incomplete type _)", pos=[4:13])
 		env: {hosts: {h1: {x: "k"}}, out: {k: "a"}}
 	})
@@ -1480,7 +1480,7 @@ letCycleSelfKeyword2: {
 	}
 
 	@test(eq, {
-		#E: _|_ @test(err, code=incomplete, path=regression_let3.#E,
+		#E: _|_ @test(err, code=incomplete, path=letCycleSelfKeyword2.#E,
 			contains="cannot range over s.hosts (incomplete)", pos=[4:13])
 		env: {
 			hosts: {h1: 1}

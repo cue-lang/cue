@@ -71,7 +71,7 @@ func (r *InlineRunner) eqFillAttr(path cue.Path, v cue.Value, pa parsedTestAttr)
 			// unversioned eq.
 			return r.eqFillAttrStr("_|_", pa)
 		}
-		return r.formatErrFillAttr(v, pa, path.String())
+		return r.formatErrFillAttr(v, pa, path)
 	}
 	return r.eqFillAttrStr(r.formatValue(v, pa.basePos), pa)
 }

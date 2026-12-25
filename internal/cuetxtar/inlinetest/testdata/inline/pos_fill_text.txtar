@@ -17,7 +17,7 @@ path space: @test(err, suberr=...): got 2 position(s), want 0; extra positions a
 path hint: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
 path hint: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
 path paren: @test(err, suberr=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...]
-path nested: a: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [test.cue:5:13 test.cue:5:17]
+path nested: a: @test(err, pos=...): got 2 position(s), want 0; extra positions are often acceptable, and after confirming they are relevant to this error you can add them to pos=[...] [test.cue:5:13 test.cue:5:17] (hint: pos=[])
 -- out/update/test.cue --
 order: 1 & 2 @test(err, suberr=(contains="values 2 and 1", pos=[0:8, 0:12]), pos=[0:8, 0:12])
 space: 1 & 2 @test(err, pos = [0:8, 0:12], suberr= ( pos= [0:8, 0:12] ))

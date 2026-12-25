@@ -310,6 +310,10 @@ func parseEqBody(body string) (ast.Expr, error) {
 			case pa.version != "":
 				// Nothing selects among the directives within a body.
 				err = fmt.Errorf("%s in @test(eq, ...) body: a version suffix has no effect there", n.Text)
+			case pa.isIncorrect:
+				err = fmt.Errorf("%s in @test(eq, ...) body: incorrect has no effect there; use it on the @test(eq, ...)", n.Text)
+			case pa.directive == "err" && pa.errArgs.suberrs != nil:
+				err = fmt.Errorf("%s in @test(eq, ...) body: suberr=(...) has no effect there", n.Text)
 			case fieldAttrs[n] && !spec.eqField:
 				err = fmt.Errorf("@test(%s) on a field of an @test(eq, ...) body has no effect", pa.directive)
 			case !fieldAttrs[n] && !spec.eqDecl:
@@ -606,6 +610,22 @@ func allowsSelector(pa parsedTestAttr) string {
 		return ""
 	}
 	return pa.arg.RawValue()
+}
+
+// lookupAt returns path and val, or those at the at= path of pa if it has one.
+func (pa parsedTestAttr) lookupAt(path cue.Path, val cue.Value) (cue.Path, cue.Value, error) {
+	if pa.at == "" {
+		return path, val, nil
+	}
+	atPath, err := parseAtPath(pa.at)
+	if err != nil {
+		return path, val, fmt.Errorf("@test(%s, at=%s): invalid path: %v", pa.directive, pa.at, err)
+	}
+	atVal := val.LookupPath(atPath)
+	if !atVal.Exists() {
+		return path, val, fmt.Errorf("@test(%s, at=%s): sub-path not found", pa.directive, pa.at)
+	}
+	return path.Append(atPath.Selectors()...), atVal, nil
 }
 
 // parseAtPath parses an at= selector string into a cue.Path.

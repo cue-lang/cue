@@ -612,17 +612,10 @@ func (r *InlineRunner) runDirective(t testing.TB, path cue.Path, val cue.Value, 
 		}
 		return
 	}
-	if pa.at != "" {
-		atPath, err := parseAtPath(pa.at)
-		if err != nil {
-			t.Errorf("path %s: @test(%s, at=%s): invalid path: %v", path, pa.directive, pa.at, err)
-			return
-		}
-		if val = val.LookupPath(atPath); !val.Exists() {
-			t.Errorf("path %s: @test(%s, at=%s): sub-path not found", path, pa.directive, pa.at)
-			return
-		}
-		path = path.Append(atPath.Selectors()...)
+	path, val, err := pa.lookupAt(path, val)
+	if err != nil {
+		t.Errorf("path %s: %v", path, err)
+		return
 	}
 	switch pa.directive {
 	case "eq":

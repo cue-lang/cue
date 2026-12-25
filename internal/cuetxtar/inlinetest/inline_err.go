@@ -19,6 +19,7 @@
 package inlinetest
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -137,24 +138,30 @@ func checkIsErr(val cue.Value) error {
 	return nil
 }
 
-// validateErrProperties checks the error properties (code, contains, …) of val
-// against ea. It assumes val is already known to be an error value (call
-// checkIsErr first). Adding a new check here automatically covers all callers:
-// runErrAssertion and cmpErr.
-//
-// Returns the first failing check's error, or nil when all pass.
-func (ea *errArgs) validateErrProperties(val cue.Value) error {
-	if len(ea.codes) > 0 {
-		gotCode := errCodeStr(val)
-		if !ea.matchesCode(gotCode) {
-			return fmt.Errorf("expected error code %v, got %q", ea.codes, gotCode)
+// validateErrProperties checks code= and the options of [errArgs.checkErr] on
+// val, which is already known to be an error; see [checkIsErr]. fieldPath is the
+// path which path= may be relative to. It returns the first mismatch, if any.
+func (ea *errArgs) validateErrProperties(val cue.Value, fieldPath cue.Path) error {
+	if gotCode := errCodeStr(val); !ea.matchesCode(gotCode) {
+		return fmt.Errorf("expected error code %v, got %q", ea.codes, gotCode)
+	}
+	return ea.checkErr(cueerrors.Promote(valErr(val), ""), fieldPath)
+}
+
+// checkErr checks contains=, path= and args= on err. Every form of @test(err)
+// does so here: on a field, within an @test(eq, ...) body, with any, and suberr=.
+func (ea *errArgs) checkErr(err cueerrors.Error, fieldPath cue.Path) error {
+	if !ea.containsMatch(err) {
+		return fmt.Errorf("expected error message to contain %q, got %q", ea.contains, err)
+	}
+	if ea.path != "" {
+		full := strings.Join(err.Path(), ".")
+		if rel := relativePathTo(full, fieldPath); ea.path != rel && ea.path != full {
+			return fmt.Errorf("expected error path %q, got %q", ea.path, cmp.Or(rel, full))
 		}
 	}
-	if ea.contains != "" {
-		msg := valErr(val).Error()
-		if !ea.containsMatch(msg, valErr(val)) {
-			return fmt.Errorf("expected error message to contain %q, got %q", ea.contains, msg)
-		}
+	if _, args := err.Msg(); !msgArgsMatch(args, ea.msgArgs) {
+		return fmt.Errorf("expected Msg() args to include %q, got %v", ea.msgArgs, args)
 	}
 	return nil
 }
@@ -177,20 +184,11 @@ func (ea *errArgs) describe() string {
 	return strings.Join(opts, " ")
 }
 
-// containsMatch reports whether ea.contains appears in the rendered error
-// message or, if err implements cueerrors.Error, in the raw Msg() format
-// string. Checking the format string allows contains= written as the
-// literal format (e.g. "conflicting values %s and %s") to match even when
-// the rendered message has the args substituted.
-func (ea *errArgs) containsMatch(msg string, err error) bool {
-	if strings.Contains(msg, ea.contains) {
-		return true
-	}
-	if ce, ok := errors.AsType[cueerrors.Error](err); ok {
-		format, _ := ce.Msg()
-		return strings.Contains(format, ea.contains)
-	}
-	return false
+// containsMatch reports whether contains= appears in the message of err, or in
+// its Msg() format string, such as "conflicting values %s and %s".
+func (ea *errArgs) containsMatch(err cueerrors.Error) bool {
+	format, _ := err.Msg()
+	return strings.Contains(err.Error(), ea.contains) || strings.Contains(format, ea.contains)
 }
 
 // parseErrArgs extracts err sub-options from an already-parsed Attr.
@@ -276,6 +274,10 @@ func parseErrArgs(a *internal.Attr) (errArgs, error) {
 		default:
 			return ea, fmt.Errorf("@test(err): unknown flag %q", kv.Key())
 		}
+	}
+	// With any, which descendant has the error is not known.
+	if ea.any && (ea.path != "" || ea.posSet || ea.suberrs != nil) {
+		return ea, fmt.Errorf("@test(err, any): path=, pos= and suberr= are not supported with any; use code=, contains= or args=")
 	}
 	return ea, nil
 }
@@ -398,17 +400,8 @@ func parseArgsList(s string) ([]string, error) {
 // A sub-error has no code= of its own, as [cueerrors.Error] does not expose
 // [cuelang.org/go/internal/core/adt.ErrorCode]; the code is checked at the
 // [cue.Value] level in [InlineRunner.runErrAssertion].
-func (r *InlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine int, fieldPath string) bool {
-	if ea.contains != "" && !ea.containsMatch(act.Error(), act) {
-		return false
-	}
-	if ea.path != "" {
-		gotPath := strings.Join(act.Path(), ".")
-		if relativePathTo(gotPath, fieldPath) != ea.path && gotPath != ea.path {
-			return false
-		}
-	}
-	if !msgArgsMatch(act, ea.msgArgs) {
+func (r *InlineRunner) matchesErrSpec(act cueerrors.Error, ea *errArgs, baseLine int, fieldPath cue.Path) bool {
+	if ea.checkErr(act, fieldPath) != nil {
 		return false
 	}
 	return len(ea.pos) == 0 || posSpecsMatch(cueerrors.Positions(act), ea.pos, baseLine, r.relFilename)
@@ -420,10 +413,6 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 	ea := pa.errArgs
 	if ea.any {
 		// @test(err, any, ...) — check that any descendant has the error.
-		if ea.posSet {
-			t.Errorf("path %s: @test(err, any, pos=...): pos= is not supported with any", path)
-			return
-		}
 		found := findDescendantError(val, ea)
 		if !found {
 			t.Errorf("path %s: expected a descendant error with code=%v, none found", path, ea.codes)
@@ -438,27 +427,12 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 		return
 	}
 	if ea.isBare() && cuetest.UpdateOrDiffGoldenFiles() {
-		r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(val, pa, path.String()) })
+		r.enqueueInlineFill(pa, func() string { return r.formatErrFillAttr(val, pa, path) })
 		return
 	}
-	// Validate error properties (code, contains, …).
-	if err := ea.validateErrProperties(val); err != nil {
+	if err := ea.validateErrProperties(val, path); err != nil {
 		t.Errorf("path %s: @test(err): %v", path, err)
 		logHint(t, pa.hint)
-	}
-	// Validate error path (cueerrors.Error.Path joined with ".", relative to the annotated field).
-	e, isCUEErr := errors.AsType[cueerrors.Error](val.Err())
-	if ea.path != "" && isCUEErr {
-		gotPath := strings.Join(e.Path(), ".")
-		gotRel := relativePathTo(gotPath, path.String())
-		if gotRel != ea.path && gotPath != ea.path {
-			t.Errorf("path %s: @test(err, path=...): expected error path %q, got %q", path, ea.path, gotRel)
-			logHint(t, pa.hint)
-		}
-	}
-	// Validate Msg() args (order-independent).
-	if len(ea.msgArgs) > 0 && isCUEErr {
-		checkMsgArgs(t, path, e, ea.msgArgs, pa.hint)
 	}
 	// Validate error positions.
 	if ea.posSet {
@@ -485,7 +459,6 @@ func (r *InlineRunner) runErrAssertion(t testing.TB, path cue.Path, val cue.Valu
 // the form "N errors in empty disjunction:" to the list; checkSubErrors
 // detects and skips this header.
 func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value, ea *errArgs, pa parsedTestAttr) {
-	fieldPath := path.String()
 	t.Helper()
 	all := cueerrors.Errors(val.Err())
 	// Skip the disjunction header entry if present.
@@ -510,7 +483,7 @@ func (r *InlineRunner) checkSubErrors(t testing.TB, path cue.Path, val cue.Value
 	// match pairs expected[i] with the first unused sub-error which spec matches.
 	match := func(i int, spec *errArgs) {
 		j := slices.IndexFunc(unused, func(act cueerrors.Error) bool {
-			return r.matchesErrSpec(act, spec, pa.basePos.Line(), fieldPath)
+			return r.matchesErrSpec(act, spec, pa.basePos.Line(), path)
 		})
 		if j >= 0 {
 			matched[i] = unused[j]
@@ -697,40 +670,15 @@ func valErr(val cue.Value) error {
 	return nil
 }
 
-// msgArgsMatch reports whether err's Msg() args include all strings in expected
-// (matched via fmt.Sprint, order-independent). Returns true when expected is empty.
-func msgArgsMatch(err error, expected []string) bool {
-	if len(expected) == 0 {
-		return true
-	}
-	e, ok := errors.AsType[cueerrors.Error](err)
-	if !ok {
-		return false
-	}
-	_, actualArgs := e.Msg()
+// msgArgsMatch reports whether the Msg() arguments of an error include all
+// strings in expected (matched via fmt.Sprint, order-independent).
+func msgArgsMatch(args []any, expected []string) bool {
 	for _, exp := range expected {
-		if !slices.ContainsFunc(actualArgs, func(a any) bool { return fmt.Sprint(a) == exp }) {
+		if !slices.ContainsFunc(args, func(a any) bool { return fmt.Sprint(a) == exp }) {
 			return false
 		}
 	}
 	return true
-}
-
-// checkMsgArgs checks that the Msg() args of e include all strings in expected
-// (matched via fmt.Sprint, order-independent).
-func checkMsgArgs(t testing.TB, path cue.Path, e cueerrors.Error, expected []string, hint string) {
-	t.Helper()
-	_, actualArgs := e.Msg()
-	for _, exp := range expected {
-		if !slices.ContainsFunc(actualArgs, func(a any) bool { return fmt.Sprint(a) == exp }) {
-			var actual []string
-			for _, a := range actualArgs {
-				actual = append(actual, fmt.Sprint(a))
-			}
-			t.Errorf("path %s: @test(err, args=...): args: expected %q in Msg() args, got %v", path, exp, actual)
-			logHint(t, hint)
-		}
-	}
 }
 
 // findDescendantError walks val looking for any descendant with an error
@@ -739,9 +687,7 @@ func checkMsgArgs(t testing.TB, path cue.Path, e cueerrors.Error, expected []str
 // function shared by runErrAssertion (top-level @test(err, any, …)) and
 // cmpErr (nested @test(err, any, …) inside @test(eq, {...}) bodies).
 func findDescendantError(val cue.Value, ea *errArgs) bool {
-	if checkIsErr(val) == nil &&
-		ea.validateErrProperties(val) == nil &&
-		msgArgsMatch(val.Err(), ea.msgArgs) {
+	if checkIsErr(val) == nil && ea.validateErrProperties(val, val.Path()) == nil {
 		return true
 	}
 	// Walk fields.
@@ -763,35 +709,25 @@ func (ea *errArgs) isBare() bool {
 		!ea.posSet && ea.suberrs == nil && ea.msgArgs == nil
 }
 
-// isRedundantPath reports whether epath is redundant given atPath.
-// When the at= flag already navigates to a sub-path, the error's own path
-// (epath) ends with that sub-path — generating path= would duplicate
-// information that at= already encodes. Returns true when atPath is non-empty
-// and is a path-boundary-aware suffix of epath:
-//
-//	isRedundantPath("a.b", "x.a.b") == true   (suffix at "." boundary)
-//	isRedundantPath("a.b", "a.b")   == true   (exact match)
-//	isRedundantPath("a.b", "xa.b")  == false  (no boundary before "a.b")
-//	isRedundantPath("", "a.b")      == false  (no at= present)
-func isRedundantPath(atPath, epath string) bool {
-	if atPath == "" || epath == "" {
-		return false
-	}
-	return epath == atPath || strings.HasSuffix(epath, "."+atPath)
-}
-
-// relativePathTo returns epath relative to fieldPath:
-//   - "" if epath == fieldPath (caller should suppress path=)
-//   - epath[len(fieldPath)+1:] if epath starts with fieldPath+"."
+// relativePathTo returns epath, an error's path joined with ".", relative to
+// fieldPath:
+//   - "" if they are the same path (caller should suppress path=)
+//   - the rest of epath if it is below fieldPath
 //   - epath unchanged otherwise (error outside the field's subtree)
-func relativePathTo(epath, fieldPath string) string {
-	if fieldPath == "" {
+func relativePathTo(epath string, fieldPath cue.Path) string {
+	// Not Path.String, which writes a list index as a[0] rather than a.0.
+	var elems []string
+	for _, sel := range fieldPath.Selectors() {
+		elems = append(elems, sel.String())
+	}
+	field := strings.Join(elems, ".")
+	if field == "" {
 		return epath
 	}
-	if epath == fieldPath {
+	if epath == field {
 		return ""
 	}
-	if rest, ok := strings.CutPrefix(epath, fieldPath+"."); ok {
+	if rest, ok := strings.CutPrefix(epath, field+"."); ok {
 		return rest
 	}
 	return epath
@@ -800,11 +736,10 @@ func relativePathTo(epath, fieldPath string) string {
 // formatErrFillAttr formats a filled @test(err, ...) attribute string for val.
 // It replaces a bare @test(err), or an @test() or @test(eq, ...) on an error.
 //
-// fieldPath is the CUE path string (dot-joined) of the field being annotated.
+// fieldPath is the path of the field being annotated.
 // The other arguments of pa, such as at= and hint=, are kept after the directive.
-// path= is suppressed when the error's own path equals fieldPath (error is at
-// the current field) or when at= is a path-boundary suffix of the error's
-// path (the at= flag already encodes that location).
+// path= is suppressed when the error's own path equals fieldPath, which includes
+// any at= path.
 //
 // Single errors produce:
 //
@@ -815,7 +750,7 @@ func relativePathTo(epath, fieldPath string) string {
 //	@test(err,
 //		suberr=(contains="...", pos=[0:5]),
 //		suberr=(contains="...", pos=[]))
-func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath string) string {
+func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, fieldPath cue.Path) string {
 	var b strings.Builder
 	b.WriteString("@test(" + pa.versioned("err") + pa.otherArgs())
 	err := valErr(val)
@@ -836,7 +771,7 @@ func (r *InlineRunner) formatErrFillAttr(val cue.Value, pa parsedTestAttr, field
 	}
 	// writeErr appends the path, contains, args and pos of one error.
 	writeErr := func(b *strings.Builder, e cueerrors.Error) {
-		if epath := strings.Join(e.Path(), "."); epath != "" && !isRedundantPath(pa.at, epath) {
+		if epath := strings.Join(e.Path(), "."); epath != "" {
 			if rel := relativePathTo(epath, fieldPath); rel != "" {
 				if internal.MaybeUnquote(rel) != rel || !isValidArg(rel) {
 					// A single quoted label, which path= would unquote,

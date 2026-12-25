@@ -14,6 +14,25 @@ atWrong: {a: {b: 1 & 2, c: 3}} @test(eq, {a: _|_ @test(err, at=c)})
 atMissing: {a: b: 1 & 2} @test(eq, {a: _|_ @test(err, at=c)})
 valueWrong: {a: 1 & 2} @test(eq, {a: 5 @test(err)})
 final: {a: 1 & 2, b: *1 | int} @test(eq, {a: _|_ @test(err, code=eval), b: 1, @test(final)})
+-- out/run/errors.txt --
+path argsWrong: a: expected Msg() args to include ["1" "3"], got [2 1] (hint: a note)
+path pathWrong: a: expected error path "args.a", got "pathWrong.a"
+path declWrong: expected error path "b", got "a"
+path atWrong: a.c: @test(err): expected error, got non-error value
+path atMissing: a: @test(err, at=c): sub-path not found
+path valueWrong: a: expected 5, got _|_ // conflicting values 2 and 1
+-- out/force/test.cue --
+args: {a: 1 & 2} @test(eq, {a: _|_ @test(err, args=[1])})
+argsWrong: {a: 1 & 2} @test(err, code=eval, path=a, contains="conflicting values %s and %s", args=[2, 1], pos=[0:16, 0:20])
+path: {a: b: 1 & 2} @test(eq, {a: _|_ @test(err, path=b)})
+pathFull: {a: 1 & 2} @test(eq, {a: _|_ @test(err, path=pathFull.a)})
+pathWrong: {a: 1 & 2} @test(err, code=eval, path=a, contains="conflicting values %s and %s", args=[2, 1], pos=[0:16, 0:20])
+decl: {a: 1 & 2} @test(eq, {_|_, a: _|_, @test(err, path=a, args=[1])})
+declWrong: {a: 1 & 2} @test(err, code=eval, path=a, contains="conflicting values %s and %s", args=[2, 1], pos=[0:16, 0:20])
+at: {a: b: 1 & 2} @test(eq, {a: _|_ @test(err, at=b, pos=[0:12, 0:16])})
+atWrong: {a: {b: 1 & 2, c: 3}} @test(err, code=eval, path=a.b, contains="conflicting values %s and %s", args=[2, 1], pos=[0:18, 0:22])
+atMissing: {a: b: 1 & 2} @test(err, code=eval, path=a.b, contains="conflicting values %s and %s", args=[2, 1], pos=[0:19, 0:23])
+valueWrong: {a: 1 & 2} @test(err, code=eval, path=a, contains="conflicting values %s and %s", args=[2, 1], pos=[0:17, 0:21])
+final: {a: 1 & 2, b: *1 | int} @test(eq, {a: _|_ @test(err, code=eval), b: 1, @test(final)})
 -- out/status.txt --
 update: identical to input
-force:  identical to update

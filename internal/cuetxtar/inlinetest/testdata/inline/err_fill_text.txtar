@@ -34,9 +34,9 @@ validator: strings.MinRunes(10) & "a, (b" @test(err, code=eval, contains="invali
 label: {"a-b": 1 & 2} @test(err, code=eval, path="\"a-b\"", contains="conflicting values %s and %s", args=[2, 1], pos=[0:16, 0:20])
 labels: {"a-b": "c)": 1 & 2} @test(err, code=eval, path="a-b"."c)", contains="conflicting values %s and %s", args=[2, 1], pos=[0:23, 0:27])
 index: [{err: 1 & 2}] @test(err, code=eval, path="0.err", contains="conflicting values %s and %s", args=[2, 1], pos=[0:15, 0:19])
-indexAt: [{a: b: 1 & 2}] @test(err, at=0.a, code=eval, path=indexAt.0.a.b, contains="conflicting values %s and %s", args=[2, 1], pos=[0:18, 0:22])
+indexAt: [{a: b: 1 & 2}] @test(err, at=0.a, code=eval, path=b, contains="conflicting values %s and %s", args=[2, 1], pos=[0:18, 0:22])
 #def: {a: 1 & 2}
-defAt: #def @test(err, at=a, code=eval, contains="conflicting values %s and %s", args=[2, 1], pos=[-1:11, -1:15])
+defAt: #def @test(err, at=a, code=eval, path=#def.a, contains="conflicting values %s and %s", args=[2, 1], pos=[-1:11, -1:15])
 nested: {a: "\(b)", b: string} @test(eq, {
 	a: _|_ @test(err, code=incomplete, contains="nested.a: invalid interpolation: non-concrete value string (type string)", pos=[0:13, 0:24])
 	b: string

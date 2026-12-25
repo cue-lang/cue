@@ -2187,6 +2187,29 @@ func bindBuiltinArgs(c *OpContext, b *Builtin, call *CallExpr) ([]Expr, bool) {
 	return bound[:n], true
 }
 
+// mergeFuncs unifies x, a function value or builtin, with y, the scalar it
+// meets. The result is nil if the two conflict like any scalars. at holds the
+// positions of both.
+func mergeFuncs(c *OpContext, x, y Value, at ...posInfo) (Value, *Bottom) {
+	switch x := x.(type) {
+	case *FuncValue:
+		switch y := y.(type) {
+		case *FuncValue:
+			return mergeFuncValues(c, y, x, at...)
+		case *Builtin:
+			return mergeBuiltinFunc(c, y, x)
+		}
+	case *Builtin:
+		switch y := y.(type) {
+		case *FuncValue:
+			return mergeBuiltinFunc(c, x, y)
+		case *Builtin:
+			return mergeBuiltins(c, x, y)
+		}
+	}
+	return nil, nil
+}
+
 // mergeBuiltinFunc unifies builtin b with the function value or type f. A
 // builtin unifies with a compatible function type, yielding the builtin
 // carrying the type as an extra [FuncType] constraint that is additionally
@@ -2195,7 +2218,7 @@ func bindBuiltinArgs(c *OpContext, b *Builtin, call *CallExpr) ([]Expr, bool) {
 // signature. A nil, nil return indicates that b and f are conflicting
 // values, to be reported like any other conflicting scalars: a builtin
 // never unifies with a proper function value.
-func mergeBuiltinFunc(c *OpContext, b *Builtin, f *FuncValue) (*Builtin, *Bottom) {
+func mergeBuiltinFunc(c *OpContext, b *Builtin, f *FuncValue) (Value, *Bottom) {
 	if !IsFuncType(f) {
 		return nil, nil
 	}
@@ -2303,7 +2326,7 @@ func checkBuiltinAdmission(c *OpContext, b *Builtin, t FuncType, types []FuncTyp
 // mergeBuiltins unifies two occurrences of the same builtin, merging their
 // recorded type constraints. It returns nil if a and b are distinct
 // builtins, which conflict like any other distinct scalars.
-func mergeBuiltins(c *OpContext, a, b *Builtin) (*Builtin, *Bottom) {
+func mergeBuiltins(c *OpContext, a, b *Builtin) (Value, *Bottom) {
 	if a.self() != b.self() {
 		return nil, nil
 	}
@@ -2352,7 +2375,7 @@ func BuiltinSubsumes(a, b *Builtin) bool {
 // conflicting partial applications, to be reported like any other
 // conflicting scalars. at gives the conjuncts in which a and b meet, whose
 // positions a conflict between two implementations reports.
-func mergeFuncValues(c *OpContext, a, b *FuncValue, at ...posInfo) (*FuncValue, *Bottom) {
+func mergeFuncValues(c *OpContext, a, b *FuncValue, at ...posInfo) (Value, *Bottom) {
 	composing := !IsFuncType(a) && !IsFuncType(b)
 	if composing && SameFunc(c, FuncType{Fn: a.Fn, Env: a.Env}, FuncType{Fn: b.Fn, Env: b.Env}) && equalFuncArgs(a.args, b.args) {
 		// VALUE & VALUE of the same function: only the recorded types need

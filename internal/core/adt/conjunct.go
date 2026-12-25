@@ -965,104 +965,29 @@ func (n *nodeContext) insertValueConjunct(env *Environment, v Value, id CloseInf
 	case *Vertex:
 	// handled above.
 
-	case *FuncValue:
+	case *FuncValue, *Builtin:
 		n.unshare()
 		n.updateCyclicStatus(id)
 
-		if y, ok := n.scalar.(*FuncValue); ok {
-			z, b := mergeFuncValues(ctx, y, x, n.scalarID, id.posInfo)
-			if b != nil {
-				if err, ok := b.Err.(*ValueError); ok {
-					err.AddPosition(y)
-					err.AddPosition(x)
-				}
-				n.addBottom(b)
-				break
-			}
-			if z == nil {
-				// Distinct partial applications conflict, like any scalars.
-				n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
-				break
-			}
-			n.scalar = z
-			break
-		}
-		if y, ok := n.scalar.(*Builtin); ok {
-			// A builtin satisfies a compatible function type.
-			z, b := mergeBuiltinFunc(ctx, y, x)
-			if b != nil {
-				if err, ok := b.Err.(*ValueError); ok {
-					err.AddPosition(y)
-					err.AddPosition(x)
-				}
-				n.addBottom(b)
-				break
-			}
-			if z == nil {
-				// A builtin conflicts with a proper function value.
-				n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
-				break
-			}
-			n.scalar = z
-			break
-		}
-		if y := n.scalar; y != nil {
-			// A function cannot unify with a scalar of any other kind.
-			n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
-			break
-		}
-		n.scalar = x
-		n.scalarID = id.posInfo
-		n.signal(scalarKnown)
-
-	case *Builtin:
-		n.unshare()
-		n.updateCyclicStatus(id)
-
-		switch y := n.scalar.(type) {
-		case *FuncValue:
-			// A builtin satisfies a compatible function type.
-			z, b := mergeBuiltinFunc(ctx, x, y)
-			if b != nil {
-				if err, ok := b.Err.(*ValueError); ok {
-					err.AddPosition(y)
-					err.AddPosition(x)
-				}
-				n.addBottom(b)
-				break
-			}
-			if z == nil {
-				// A builtin conflicts with a proper function value.
-				n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
-				break
-			}
-			n.scalar = z
-
-		case *Builtin:
-			z, b := mergeBuiltins(ctx, x, y)
-			if b != nil {
-				if err, ok := b.Err.(*ValueError); ok {
-					err.AddPosition(y)
-					err.AddPosition(x)
-				}
-				n.addBottom(b)
-				break
-			}
-			if z == nil {
-				// Two distinct builtins conflict, like any scalars.
-				n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
-				break
-			}
-			n.scalar = z
-
-		case nil:
+		y := n.scalar
+		if y == nil {
 			n.scalar = x
 			n.scalarID = id.posInfo
 			n.signal(scalarKnown)
-
-		default:
-			// A builtin cannot unify with a scalar of any other kind.
+			break
+		}
+		z, b := mergeFuncs(ctx, x, y, n.scalarID, id.posInfo)
+		switch {
+		case b != nil:
+			if err, ok := b.Err.(*ValueError); ok {
+				err.AddPosition(y)
+				err.AddPosition(x)
+			}
+			n.addBottom(b)
+		case z == nil:
 			n.reportConflict(x, y, x.Kind(), y.Kind(), n.scalarID, id.posInfo)
+		default:
+			n.scalar = z
 		}
 
 	case Value: // *NullLit, *BoolLit, *NumLit, *StringLit, *BytesLit

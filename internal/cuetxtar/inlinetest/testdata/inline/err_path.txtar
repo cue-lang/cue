@@ -5,6 +5,7 @@
 xRight: {y: int & string} @test(err, path=y)
 xAbsolute: {y: int & string} @test(err, path=xAbsolute.y)
 xWrong: {y: int & string} @test(err, path=wrong)
+xList: [{y: z: int & string}] @test(err, at=0.y, path=z)
 
 suberrRight: ({a: int & string} | {b: int & bool}) @test(err,
 	suberr=(path=a, contains="string"),
@@ -14,6 +15,7 @@ suberrWrong: ({a: int & string} | {b: int & bool}) @test(err,
 	suberr=(path=b, contains="bool"))
 -- out/run/errors.txt --
 path xWrong: @test(err, path=...): expected error path "wrong", got "y"
+path xList[0].y: @test(err, path=...): expected error path "z", got "xList.0.y.z"
 path suberrWrong: @test(err, suberr=...): no sub-error matched contains="string" path=WRONG
 -- out/status.txt --
 update: identical to input

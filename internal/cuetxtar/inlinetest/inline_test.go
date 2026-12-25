@@ -721,7 +721,11 @@ func TestHintFlag(t *testing.T) {
 			{`x: 1 @test(eq, {a: 1, @test(ignore)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(final:v3)})`, true},
 			{`x: 1 @test(eq, {a: 1 @test(shareID:todo=A)})`, true},
+			{`x: 1 @test(eq, {a: _|_ @test(err, suberr=(contains="x"))})`, false},  // should be true
+			{`x: 1 @test(eq, {a: _|_, @test(err, suberr=(contains="x"))})`, false}, // should be true
+			{`x: 1 @test(eq, {a: _|_ @test(err, incorrect)})`, false},              // should be true
 			{`x: 1 @test(eq, {a: 1 @test(final), @test(checkOrder)})`, false},
+			{`x: 1 @test(eq, {a: _|_ @test(err, at=b, path=a, args=[1])})`, false},
 			{`x: 1 @test(eq, {a: 1 @test(ignore), @test(final), @test(err, any)})`, false},
 		} {
 			_, err := parseAttr(tc.src)

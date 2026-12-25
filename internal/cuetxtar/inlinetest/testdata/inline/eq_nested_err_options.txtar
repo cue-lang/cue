@@ -1,0 +1,19 @@
+# Tests that args=, path= and at= of an @test(err) within an @test(eq, ...) body are
+# checked like those outside of one, that hint= is logged, and that the value of the
+# field is compared too.
+-- in/test.cue --
+args: {a: 1 & 2} @test(eq, {a: _|_ @test(err, args=[1])})
+argsWrong: {a: 1 & 2} @test(eq, {a: _|_ @test(err, args=[1, 3], hint="a note")})
+path: {a: b: 1 & 2} @test(eq, {a: _|_ @test(err, path=b)})
+pathFull: {a: 1 & 2} @test(eq, {a: _|_ @test(err, path=pathFull.a)})
+pathWrong: {a: 1 & 2} @test(eq, {a: _|_ @test(err, path=args.a)})
+decl: {a: 1 & 2} @test(eq, {_|_, a: _|_, @test(err, path=a, args=[1])})
+declWrong: {a: 1 & 2} @test(eq, {_|_, a: _|_, @test(err, path=b)})
+at: {a: b: 1 & 2} @test(eq, {a: _|_ @test(err, at=b, pos=[0:12, 0:16])})
+atWrong: {a: {b: 1 & 2, c: 3}} @test(eq, {a: _|_ @test(err, at=c)})
+atMissing: {a: b: 1 & 2} @test(eq, {a: _|_ @test(err, at=c)})
+valueWrong: {a: 1 & 2} @test(eq, {a: 5 @test(err)})
+final: {a: 1 & 2, b: *1 | int} @test(eq, {a: _|_ @test(err, code=eval), b: 1, @test(final)})
+-- out/status.txt --
+update: identical to input
+force:  identical to update

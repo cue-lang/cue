@@ -168,6 +168,7 @@ simpleExtra.data.t02.extra: field not allowed:
 nestedDisjStructExtra.data.t03.x: conflicting values {y:1,extra:true} and string (mismatched types struct and string):
     ./datatest/testdata.cue:20:18
     1:363
+    1:373
     1:1097
 nestedDisjStructExtra.data.t03.x: invalid value {y:1,extra:true} (does not satisfy matchN): 0 matched, expected >=1:
     1:363

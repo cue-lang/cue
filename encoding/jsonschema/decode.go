@@ -499,16 +499,10 @@ var coreTypeName = []string{
 }
 
 type constraintInfo struct {
-	// typ is an identifier for the root type, if present.
-	// This can be omitted if there are constraints.
-	typ         ast.Expr
+	// typePos is the position of the keyword which lists the type,
+	// such as "type", if any.
+	typePos     token.Pos
 	constraints []ast.Expr
-}
-
-func (c *constraintInfo) setTypeUsed(n cue.Value, t coreType, openOnlyWhenExplicit bool) {
-	c.typ = kindToAST(coreToCUE[t], openOnlyWhenExplicit)
-	setPos(c.typ, n)
-	ast.SetRelPos(c.typ, token.NoRelPos)
 }
 
 func (c *constraintInfo) add(n cue.Value, x ast.Expr) {
@@ -552,10 +546,7 @@ func (s *state) hasListPrefix() bool {
 }
 
 func (s *state) setTypeUsed(n cue.Value, t coreType) {
-	if int(t) >= len(s.types) {
-		panic(fmt.Errorf("type out of range %v/%v", int(t), len(s.types)))
-	}
-	s.types[t].setTypeUsed(n, t, s.cfg.OpenOnlyWhenExplicit)
+	s.types[t].typePos = n.Pos()
 }
 
 type state struct {
@@ -831,7 +822,12 @@ func (s *state) finalize() (e ast.Expr) {
 			case allowed:
 				npossible++
 				if s.knownTypes&k != 0 {
-					disjuncts = append(disjuncts, kindToAST(k, s.cfg.OpenOnlyWhenExplicit))
+					x := kindToAST(k, s.cfg.OpenOnlyWhenExplicit)
+					if t.typePos.IsValid() {
+						// Keep the relative position, as it decides the layout.
+						ast.SetPos(x, t.typePos.WithRel(x.Pos().RelPos()))
+					}
+					disjuncts = append(disjuncts, x)
 				}
 			}
 		}

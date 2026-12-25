@@ -636,14 +636,13 @@ func TestTypeErrorPositions(t *testing.T) {
 		data string
 		want []string
 	}{
-		// TODO: all types should report typePos.
-		{"null", `1.5`, []string{dataPos}},
-		{"boolean", `1.5`, []string{dataPos}},
-		{"string", `1.5`, []string{dataPos}},
-		{"number", `"x"`, []string{dataPos}},
+		{"null", `1.5`, []string{dataPos, typePos}},
+		{"boolean", `1.5`, []string{dataPos, typePos}},
+		{"string", `1.5`, []string{dataPos, typePos}},
+		{"number", `"x"`, []string{dataPos, typePos}},
 		{"integer", `1.5`, []string{dataPos, typePos}},
-		{"array", `1.5`, []string{dataPos}},
-		{"object", `1.5`, []string{dataPos}},
+		{"array", `1.5`, []string{dataPos, typePos}},
+		{"object", `1.5`, []string{dataPos, typePos}},
 	} {
 		t.Run(test.typ, func(t *testing.T) {
 			t.Parallel()

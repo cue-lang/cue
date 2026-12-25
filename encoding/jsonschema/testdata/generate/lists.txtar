@@ -249,10 +249,13 @@ badTupleType: {
 -- out/generate/badStringList --
 badStringList.data.stringList.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:76:21
+    1:1678
 badStringList.data.stringList.1: conflicting values 2 and string (mismatched types int and string):
     ./datatest/tests.cue:76:24
+    1:1678
 badStringList.data.stringList.2: conflicting values 3 and string (mismatched types int and string):
     ./datatest/tests.cue:76:27
+    1:1678
 -- out/generate/badTupleLength --
 badTupleLength.data.tuple: incompatible list lengths (1 and 2):
     1:1756
@@ -260,6 +263,7 @@ badTupleLength.data.tuple: incompatible list lengths (1 and 2):
 -- out/generate/badTupleType --
 badTupleType.data.tuple.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:86:16
+    1:1772
 badTupleType.data.tuple.1: conflicting values "bar" and int (mismatched types string and int):
     ./datatest/tests.cue:86:19
     1:1790
@@ -290,6 +294,7 @@ badBoundedRequiredPrefix.data.boundedRequiredPrefix: invalid value ["a",1,2] (do
 -- out/generate/badRequiredPrefixTail --
 badRequiredPrefixTail.data.requiredPrefix.2: conflicting values 2 and bool (mismatched types int and bool):
     ./datatest/tests.cue:66:33
+    1:1511
 -- out/generate/badRequiredPrefixTooShort --
 badRequiredPrefixTooShort.data.requiredPrefix: incompatible list lengths (0 and 1):
     1:1529

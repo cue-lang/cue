@@ -152,6 +152,7 @@ errEither.data.foo.either: conflicting values true and int (mismatched types boo
     1:791
 errEither.data.foo.either: conflicting values true and string (mismatched types bool and string):
     ./datatest/tests.cue:35:21
+    1:231
     1:791
 errEither.data.foo.either: invalid value true (does not satisfy matchN): 0 matched, expected >=1:
     1:202
@@ -172,4 +173,5 @@ errFooOpt.data.fooOpt: conflicting values {name:1} and null (mismatched types st
     1:836
 errFooOpt.data.fooOpt.name: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:19:22
+    1:358
     1:852

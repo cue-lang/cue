@@ -104,3 +104,4 @@ badMixedPrefix: {
 -- out/generate/badMixedPrefix --
 badMixedPrefix.data.mixed.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:21:16
+    1:338

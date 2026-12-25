@@ -39,3 +39,4 @@ errorNotNumber: {
 -- out/generate/errorNotNumber --
 errorNotNumber.data.limits.cpu: conflicting values "x" and number (mismatched types string and number):
     ./datatest/tests.cue:11:21
+    1:136

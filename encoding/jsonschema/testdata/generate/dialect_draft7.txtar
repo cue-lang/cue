@@ -96,6 +96,7 @@ errKind.data.foo.kind: conflicting values "widget" and "other":
 -- out/generate/errPairOrder --
 errPairOrder.data.foo.pair.0: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:18:20
+    1:288
     1:419
 errPairOrder.data.foo.pair.1: conflicting values "a" and int (mismatched types string and int):
     ./datatest/tests.cue:18:23

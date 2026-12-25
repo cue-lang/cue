@@ -37,3 +37,4 @@ fail1: {
 -- out/generate/fail1 --
 fail1.data.viaLet.d: conflicting values 1 and string (mismatched types int and string):
     ./datatest/tests.cue:10:6
+    1:156

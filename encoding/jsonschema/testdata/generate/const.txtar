@@ -114,6 +114,7 @@ errorNonEqualInt.data.int: invalid value 9 (out of bound ==2):
 -- out/generate/errorNonNull --
 errorNonNull.data.null: conflicting values 1 and null (mismatched types int and null):
     ./datatest/tests.cue:32:14
+    1:327
 -- out/generate/errorNonString --
 errorNonString.data.string: conflicting values "something" and "other":
     ./datatest/tests.cue:36:16

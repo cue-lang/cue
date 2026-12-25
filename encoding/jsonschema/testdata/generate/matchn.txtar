@@ -129,6 +129,7 @@ allOfNotMatch: {
 -- out/generate/oneOfMultipleMatch --
 oneOfMultipleMatch.data.oneOfTest: conflicting values 7 and string (mismatched types int and string):
     ./datatest/tests.cue:19:19
+    1:884
 oneOfMultipleMatch.data.oneOfTest: invalid value 7 (does not satisfy matchN): 2 matched, expected 1:
     1:855
     ./datatest/tests.cue:19:19

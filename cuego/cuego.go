@@ -168,10 +168,7 @@ func fromGoValue(x interface{}, nilIsNull bool) (v cue.Value, err error) {
 	mutex.Lock()
 	defer mutex.Unlock()
 	v = value.FromGoValue(runtime, x, nilIsNull)
-	if err := v.Err(); err != nil {
-		return v, err
-	}
-	return v, nil
+	return v, v.Err()
 }
 
 func fromGoType(x interface{}) cue.Value {

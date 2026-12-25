@@ -71,13 +71,7 @@ func (c *CallCtxt) invalidArgType(arg adt.Value, i int, typ string, err error) {
 	}
 	// TODO: make these permanent errors if the value did not originate from
 	// a reference.
-	if err != nil {
-		c.errf(err,
-			"cannot use %s (type %s) as %s in argument %d",
-			arg, arg.Kind(), typ, i)
-	} else {
-		c.errf(err,
-			"cannot use %s (type %s) as %s in argument %d",
-			arg, arg.Kind(), typ, i)
-	}
+	c.errf(err,
+		"cannot use %s (type %s) as %s in argument %d",
+		arg, arg.Kind(), typ, i)
 }

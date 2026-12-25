@@ -80,7 +80,7 @@ func (c *Config) anyInModule(args []string) bool {
 	files, _ := filetypes.ParseArgs(otherArgs) // errors are reported by Instances
 	for _, arg := range pkgArgs {
 		ip := ast.ParseImportPath(arg)
-		if !isLocalImport(ip.Path) {
+		if !build.IsLocalImport(ip.Path) {
 			return true
 		}
 		dir := ip.Path

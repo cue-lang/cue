@@ -15,7 +15,6 @@
 package build
 
 import (
-	"maps"
 	"slices"
 	"strconv"
 
@@ -37,17 +36,6 @@ func (e *buildError) InputPositions() []token.Pos {
 }
 
 func (inst *Instance) complete() errors.Error {
-	// TODO: handle case-insensitive collisions.
-	// dir := inst.Dir
-	// names := []string{}
-	// for _, src := range sources {
-	// 	names = append(names, src.path)
-	// }
-	// f1, f2 := str.FoldDup(names)
-	// if f1 != "" {
-	// 	return nil, fmt.Errorf("case-insensitive file name collision: %q and %q", f1, f2)
-	// }
-
 	var (
 		c        = inst.ctxt
 		imported = map[string][]token.Pos{}
@@ -86,10 +74,7 @@ func (inst *Instance) complete() errors.Error {
 		for i, path := range paths {
 			imp := c.imports[path]
 			if imp == nil {
-				pos := token.NoPos
-				if len(imported[path]) > 0 {
-					pos = imported[path][0]
-				}
+				pos := imported[path][0]
 				imp = inst.loadFunc(pos, path)
 				if imp == nil {
 					continue
@@ -112,38 +97,11 @@ func (inst *Instance) complete() errors.Error {
 	inst.ImportPaths = paths
 	inst.ImportPos = imported
 
-	// Build full dependencies
-	deps := make(map[string]*Instance)
-	var q []*Instance
-	q = append(q, inst.Imports...)
-	for i := 0; i < len(q); i++ {
-		p1 := q[i]
-		path := p1.ImportPath
-		// The same import path could produce an error or not,
-		// depending on what tries to import it.
-		// Prefer to record entries with errors, so we can report them.
-		// p0 := deps[path]
-		// if err0, err1 := lastError(p0), lastError(p1); p0 == nil || err1 != nil && (err0 == nil || len(err0.ImportStack) > len(err1.ImportStack)) {
-		// 	deps[path] = p1
-		// 	for _, p2 := range p1.Imports {
-		// 		if deps[p2.ImportPath] != p2 {
-		// 			q = append(q, p2)
-		// 		}
-		// 	}
-		// }
-		if _, ok := deps[path]; !ok {
-			deps[path] = p1
-		}
-	}
-	inst.Deps = slices.Sorted(maps.Keys(deps))
-
-	for _, dep := range inst.Deps {
-		p1 := deps[dep]
-		if p1 == nil {
-			panic("impossible: missing entry in package cache for " + dep + " imported by " + inst.ImportPath)
-		}
-		if p1.Err != nil {
-			inst.DepsErrors = append(inst.DepsErrors, p1.Err)
+	// The imports are unique and sorted by path, like paths above.
+	for _, imp := range inst.Imports {
+		inst.Deps = append(inst.Deps, imp.ImportPath)
+		if imp.Err != nil {
+			inst.DepsErrors = append(inst.DepsErrors, imp.Err)
 		}
 	}
 

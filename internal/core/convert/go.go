@@ -767,7 +767,7 @@ func astFromGoType(t reflect.Type, allowNullDefault bool, errs *[]errors.Error) 
 	if e == nil {
 		return nil
 	}
-	e = b.finalize(e, errs)
+	e = b.finalize(e)
 	// Avoid returning different AST nodes for the same type.
 	// TODO use singleflight to avoid duplicating the work?
 	e1, _ := astTypeCache.LoadOrStore(t, e)
@@ -776,39 +776,35 @@ func astFromGoType(t reflect.Type, allowNullDefault bool, errs *[]errors.Error) 
 
 // finalize wraps the top-level expression with named type definitions
 // if needed, resolves identifiers, and returns the final AST.
-func (b *typeBuilder) finalize(topExpr ast.Expr, errs *[]errors.Error) ast.Expr {
-	if len(b.named) == 0 {
-		f := &ast.File{Decls: []ast.Decl{&ast.EmbedDecl{Expr: topExpr}}}
-		astutil.Resolve(f, func(_ token.Pos, msg string, args ...interface{}) {
-			*errs = append(*errs, errors.Newf(token.NoPos, msg, args...))
-		})
-		return topExpr
+func (b *typeBuilder) finalize(topExpr ast.Expr) ast.Expr {
+	if len(b.named) > 0 {
+		// Build a struct with hidden fields for named type definitions
+		// and the top-level expression's content.
+		s := &ast.StructLit{}
+		for _, entry := range b.named {
+			s.Elts = append(s.Elts, &ast.Field{
+				Label: ast.NewIdent(entry.ident),
+				Value: entry.expr,
+			})
+		}
+		// If the top expression is itself a struct literal, merge its
+		// elements directly to avoid an unnecessary level of nesting.
+		if topStruct, ok := topExpr.(*ast.StructLit); ok {
+			s.Elts = append(s.Elts, topStruct.Elts...)
+		} else {
+			s.Elts = append(s.Elts, &ast.EmbedDecl{Expr: topExpr})
+		}
+		topExpr = s
 	}
 
-	// Build a struct with hidden fields for named type definitions
-	// and the top-level expression's content.
-	s := &ast.StructLit{}
-	for _, entry := range b.named {
-		s.Elts = append(s.Elts, &ast.Field{
-			Label: ast.NewIdent(entry.ident),
-			Value: entry.expr,
-		})
-	}
-	// If the top expression is itself a struct literal, merge its
-	// elements directly to avoid an unnecessary level of nesting.
-	if topStruct, ok := topExpr.(*ast.StructLit); ok {
-		s.Elts = append(s.Elts, topStruct.Elts...)
-	} else {
-		s.Elts = append(s.Elts, &ast.EmbedDecl{Expr: topExpr})
-	}
-
-	// Resolve using the struct as the top-level expression so that
+	// Resolve using the struct, if any, as the top-level expression so that
 	// identifiers within it can reference the struct's own fields.
-	f := &ast.File{Decls: []ast.Decl{&ast.EmbedDecl{Expr: s}}}
+	f := internal.ToFile(topExpr, true)
+	errs := b.errs // avoid moving b to the heap
 	astutil.Resolve(f, func(_ token.Pos, msg string, args ...interface{}) {
 		*errs = append(*errs, errors.Newf(token.NoPos, msg, args...))
 	})
-	return s
+	return topExpr
 }
 
 // build recursively converts a Go type to a CUE AST expression.
@@ -1023,7 +1019,7 @@ func checkPromotedRefs(t reflect.Type, fields []goStructField, f *goStructField,
 		decl = decl.Elem()
 	}
 	declFields := structFields(decl).fields
-	file := &ast.File{Decls: []ast.Decl{&ast.EmbedDecl{Expr: v}}}
+	file := internal.ToFile(v, true)
 	astutil.Resolve(file, func(token.Pos, string, ...any) {})
 	for _, id := range file.Unresolved {
 		// A reference to no field in either struct, such as int, is fine.
@@ -1094,14 +1090,7 @@ func wrapOrNull(e ast.Expr) ast.Expr {
 	case *ast.BadExpr:
 		return e
 	}
-	return makeNullable(e, true)
-}
-
-func makeNullable(e ast.Expr, nullIsDefault bool) ast.Expr {
-	var null ast.Expr = ast.NewNull()
-	if nullIsDefault {
-		null = &ast.UnaryExpr{Op: token.MUL, X: null}
-	}
+	null := &ast.UnaryExpr{Op: token.MUL, X: ast.NewNull()}
 	return ast.NewBinExpr(token.OR, null, e)
 }
 

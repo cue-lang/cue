@@ -627,15 +627,7 @@ func isEscapedLineEnd(b []byte) bool {
 }
 
 func stripCR(b []byte) []byte {
-	c := make([]byte, len(b))
-	i := 0
-	for _, ch := range b {
-		if ch != '\r' {
-			c[i] = ch
-			i++
-		}
-	}
-	return c[:i]
+	return bytes.ReplaceAll(b, []byte("\r"), nil)
 }
 
 // scanAttribute scans a full attribute of the form @foo(str). An attribute

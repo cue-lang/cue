@@ -298,7 +298,7 @@ func (l *loader) loadFunc() build.LoadFunc {
 
 func (l *loader) _loadFunc(pos token.Pos, path string) *build.Instance {
 	impPath := importPath(path)
-	if isLocalImport(path) {
+	if build.IsLocalImport(path) {
 		return l.cfg.newErrInstance(errors.Newf(pos, "relative import paths not allowed (%q)", path))
 	}
 
@@ -315,7 +315,7 @@ func (l *loader) _loadFunc(pos token.Pos, path string) *build.Instance {
 // newRelInstance returns a build instance from the given
 // relative import path.
 func (l *loader) newRelInstance(pos token.Pos, path, pkgName string) *build.Instance {
-	if !isLocalImport(path) {
+	if !build.IsLocalImport(path) {
 		panic(fmt.Errorf("non-relative import path %q passed to newRelInstance", path))
 	}
 

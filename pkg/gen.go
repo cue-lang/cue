@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"cmp"
 	_ "embed"
-	"flag"
 	"fmt"
 	goast "go/ast"
 	"go/constant"
@@ -49,7 +48,6 @@ import (
 const pkgParent = "cuelang.org/go/pkg"
 
 func main() {
-	flag.Parse()
 	log.SetFlags(log.Lshortfile)
 	log.SetOutput(os.Stdout)
 
@@ -113,63 +111,15 @@ func main() {
 	}
 }
 
-// An emitter accumulates one generated file for a standard library
-// package. The package's members are reported to it in source order,
-// followed by the package's supplemental CUE file, if it has one.
-type emitter interface {
-	// constant records an exported constant and its rendered value.
-	constant(obj *types.Const, value string)
-
-	// function records an exported function usable as a builtin.
-	function(fn *types.Func)
-
-	// supplementalCUE records the package's supplemental CUE files,
-	// maintained alongside its Go sources, as the file-level attributes
-	// they declare followed by their declarations. It is reported after
-	// the members, so that an emitter can first take from it whatever a
-	// member's own declaration needs.
-	supplementalCUE(file *ast.File) error
-
-	// close formats the accumulated file and writes it to the
-	// package's directory.
-	close() error
-}
-
-// emitters broadcasts each call to every emitter in the list.
-type emitters []emitter
-
-func (es emitters) constant(obj *types.Const, value string) {
-	for _, e := range es {
-		e.constant(obj, value)
-	}
-}
-
-func (es emitters) function(fn *types.Func) {
-	for _, e := range es {
-		e.function(fn)
-	}
-}
-
-func (es emitters) supplementalCUE(file *ast.File) error {
-	for _, e := range es {
-		if err := e.supplementalCUE(file); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (es emitters) close() error {
-	for _, e := range es {
-		if err := e.close(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // generate writes the generated pkg.go file for a package.
 func generate(pkg *packages.Package) error {
+	// TODO remove this special case. Currently the path pkg.go file
+	// cannot be generated automatically but that will be possible when
+	// we can attach arbitrary signatures to builtin functions.
+	if pkg.PkgPath == "cuelang.org/go/pkg/path" {
+		return nil
+	}
+
 	// go/packages supports multiple build systems, including some which don't keep
 	// a Go package entirely within a single directory.
 	// However, we know for certain that CUE uses modules, so it is the case here.
@@ -184,11 +134,11 @@ func generate(pkg *packages.Package) error {
 	}
 
 	// As a special case, the "tool" package cannot be imported from CUE.
-	skipRegister := cuePkg == "tool"
+	register := cuePkg != "tool"
 	params := headerParams{
 		GoPkg:    pkg.Name,
 		CUEPkg:   cuePkg,
-		Register: !skipRegister,
+		Register: register,
 	}
 
 	if doc, err := os.ReadFile(filepath.Join(pkgDir, "doc.txt")); err == nil {
@@ -210,27 +160,20 @@ func generate(pkg *packages.Package) error {
 	}
 	pure := purePackage(pkg)
 
-	var emits emitters
-	// TODO remove this special case. Currently the path pkg.go file
-	// cannot be generated automatically but that will be possible when
-	// we can attach arbitrary signatures to builtin functions.
-	if pkg.PkgPath != "cuelang.org/go/pkg/path" {
-		goEmit, err := newGoEmitter(pkgDir, pkg.PkgPath, params, !skipRegister, pure)
-		if err != nil {
-			return err
-		}
-		emits = append(emits, goEmit)
+	g, err := newGoEmitter(pkgDir, pkg.PkgPath, params, pure)
+	if err != nil {
+		return err
 	}
-	if !skipRegister {
-		emitMembers(pkg, cuePkg, emits)
+	if register {
+		emitMembers(pkg, cuePkg, g)
 
 		if sup != nil {
-			if err := emits.supplementalCUE(sup); err != nil {
+			if err := g.supplementalCUE(sup); err != nil {
 				return err
 			}
 		}
 	}
-	return emits.close()
+	return g.close()
 }
 
 var (
@@ -270,7 +213,7 @@ func purePackage(pkg *packages.Package) bool {
 
 // emitMembers feeds the package's exported constants and functions,
 // in source order, to the emitter.
-func emitMembers(pkg *packages.Package, cuePkgPath string, e emitter) {
+func emitMembers(pkg *packages.Package, cuePkgPath string, g *goEmitter) {
 	// We sort the objects by their original source code position.
 	// Otherwise, go/types defaults to sorting by name strings.
 	// We could remove this code if we were fine with sorting by name.
@@ -314,7 +257,7 @@ func emitMembers(pkg *packages.Package, cuePkgPath string, e emitter) {
 				fmt.Printf("Dropped entry %s.%s (%T: %v)\n", cuePkgPath, obj.Name(), v.Kind(), v.ExactString())
 				continue
 			}
-			e.constant(obj, value)
+			g.constant(obj, value)
 		case *types.Func:
 			sign := obj.Signature()
 			if sign.Recv() != nil {
@@ -325,7 +268,7 @@ func emitMembers(pkg *packages.Package, cuePkgPath string, e emitter) {
 				fmt.Printf("Dropped func %s.%s: must have one return value or a value and an error %v\n", cuePkgPath, obj.Name(), sign)
 				continue
 			}
-			e.function(obj)
+			g.function(obj)
 		}
 	}
 }
@@ -460,11 +403,11 @@ type goEmitter struct {
 	nonConcrete bool
 }
 
-func newGoEmitter(dir, pkgPath string, params headerParams, registered, pure bool) (*goEmitter, error) {
+func newGoEmitter(dir, pkgPath string, params headerParams, pure bool) (*goEmitter, error) {
 	g := &goEmitter{
 		dir:        dir,
 		pkgPath:    pkgPath,
-		registered: registered,
+		registered: params.Register,
 		pure:       pure,
 		w:          &bytes.Buffer{},
 		sigs:       &bytes.Buffer{},
@@ -473,7 +416,7 @@ func newGoEmitter(dir, pkgPath string, params headerParams, registered, pure boo
 	if err := header.Execute(g.w, params); err != nil {
 		return nil, err
 	}
-	if registered {
+	if g.registered {
 		fmt.Fprintf(g.w, "var p = &pkg.Package{\nNative: []*pkg.Builtin{")
 	}
 	return g, nil
@@ -487,6 +430,7 @@ func (g *goEmitter) sep() {
 	fmt.Fprint(g.w, ", ")
 }
 
+// constant emits an exported constant and its rendered value.
 func (g *goEmitter) constant(obj *types.Const, value string) {
 	g.sep()
 	fmt.Fprintf(g.w, "{\nName: %q,\n Const: %q,\n}", obj.Name(), value)

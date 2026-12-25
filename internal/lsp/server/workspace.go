@@ -19,9 +19,9 @@ import (
 )
 
 // AddFolders gets called from Initialized, and from
-// DidChangeWorkspaceFolders, to add the specified set of
-// WorkspaceFolders to the session.
-func (s *server) AddFolders(ctx context.Context, folders map[protocol.WorkspaceFolder]protocol.DocumentURI) error {
+// DidChangeWorkspaceFolders, to add the specified
+// workspace folders to the session.
+func (s *server) AddFolders(ctx context.Context, folders []protocol.DocumentURI) error {
 	if s.Options().VerboseWorkDoneProgress {
 		work := s.progress.Start(ctx, DiagnosticWorkTitle(FromInitialWorkspaceLoad), "Calculating diagnostics for initial workspace load...")
 		defer work.EndAsync(ctx, "Done.")
@@ -29,8 +29,8 @@ func (s *server) AddFolders(ctx context.Context, folders map[protocol.WorkspaceF
 
 	folderErrs := make(map[protocol.DocumentURI]error)
 
-	for folder, uri := range folders {
-		wf, err := s.workspace.EnsureFolder(uri, folder.Name, s.Options())
+	for _, uri := range folders {
+		wf, err := s.workspace.EnsureFolder(uri, s.Options())
 		if err != nil {
 			folderErrs[uri] = err
 			continue

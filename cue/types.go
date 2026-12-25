@@ -126,7 +126,7 @@ func (o *hiddenStructValue) Lookup(key string) Value {
 		}
 	}
 	if i == len {
-		x := mkErr(o.obj, 0, "field not found: %v", key)
+		x := mkErr(o.obj, adt.EvalError, "field not found: %v", key)
 		x.NotExists = true
 		// TODO: more specifically we should test whether the values that
 		// are addressable from the root of the configuration can support the
@@ -178,9 +178,7 @@ func toMarshalErr(v Value, b *adt.Bottom) error {
 }
 
 func marshalErrf(v Value, src adt.Node, code adt.ErrorCode, msg string, args ...interface{}) error {
-	arguments := append([]interface{}{code, msg}, args...)
-	b := mkErr(src, arguments...)
-	return toMarshalErr(v, b)
+	return toMarshalErr(v, mkErr(src, code, msg, args...))
 }
 
 func (e *marshalError) Error() string {
@@ -1214,7 +1212,7 @@ func (v Value) checkKind(c *lazyCtx, want adt.Kind) *adt.Bottom {
 	k := x.Kind()
 	if want != adt.BottomKind {
 		if k&want == adt.BottomKind {
-			return mkErr(x, "cannot use value %v (type %s) as %s",
+			return mkErr(x, adt.EvalError, "cannot use value %v (type %s) as %s",
 				adt.Formatter{X: x, R: c.idx}, k, want)
 		}
 		if !adt.IsConcrete(x) {
@@ -1262,7 +1260,7 @@ func (v Value) Len() Value {
 		}
 	}
 	const msg = "len not supported for type %v"
-	return remakeValue(&c, v, nil, mkErr(v.v, msg, v.Kind()))
+	return remakeValue(&c, v, nil, mkErr(v.v, adt.EvalError, msg, v.Kind()))
 
 }
 
@@ -1726,7 +1724,7 @@ func (v Value) FillPath(p Path, x interface{}) Value {
 	}
 	ctx := v.ctx()
 	if err := p.Err(); err != nil {
-		return newErrValue(v, mkErr(nil, 0, "invalid path: %v", err))
+		return newErrValue(v, mkErr(nil, adt.EvalError, "invalid path: %v", err))
 	}
 	var expr adt.Expr
 	switch x := x.(type) {
@@ -1746,7 +1744,7 @@ func (v Value) FillPath(p Path, x interface{}) Value {
 				// TODO consider relaxing this restriction, in which case we'd really
 				// want a constructor for pattern selectors too.
 				return newErrValue(v,
-					mkErr(nil, 0, "cannot use pattern selector in FillPath"),
+					mkErr(nil, adt.EvalError, "cannot use pattern selector in FillPath"),
 				)
 			}
 			expr = &adt.StructLit{Decls: []adt.Decl{

@@ -84,11 +84,11 @@ func (e *exporter) expr(env *adt.Environment, v adt.Elem) (result ast.Expr) {
 			a = append(a, conjunct{c, 0})
 		}
 
-		return e.mergeValues(adt.InvalidLabel, x, a, x.Conjuncts...)
+		return e.mergeValues(x, a)
 
 	case *adt.StructLit:
 		c := adt.MakeRootConjunct(env, x)
-		return e.mergeValues(adt.InvalidLabel, nil, []conjunct{{c: c, up: 0}}, c)
+		return e.mergeValues(nil, []conjunct{{c: c, up: 0}})
 
 	case adt.Value:
 		return e.value(x) // Use conjuncts.
@@ -103,7 +103,7 @@ func (e *exporter) expr(env *adt.Environment, v adt.Elem) (result ast.Expr) {
 // For a struct, piece out conjuncts that are already values. Those can be
 // unified. All other conjuncts are added verbatim.
 
-func (x *exporter) mergeValues(label adt.Feature, src *adt.Vertex, a []conjunct, orig ...adt.Conjunct) (expr ast.Expr) {
+func (x *exporter) mergeValues(src *adt.Vertex, a []conjunct) (expr ast.Expr) {
 
 	e := conjuncts{
 		exporter: x,
@@ -111,7 +111,7 @@ func (x *exporter) mergeValues(label adt.Feature, src *adt.Vertex, a []conjunct,
 		attrs:    []*ast.Attribute{},
 	}
 
-	s, saved := e.pushFrame(src, orig)
+	s, saved := e.pushFrame(src)
 	defer e.popFrame(saved)
 
 	e.top().mergesFiles = mergesFiles(a)
@@ -247,16 +247,11 @@ func (x *exporter) mergeValues(label adt.Feature, src *adt.Vertex, a []conjunct,
 			x.inDefinition++
 		}
 
-		a := []adt.Conjunct{}
-		for _, cc := range c {
-			a = append(a, cc.c)
-		}
-
 		d := &ast.Field{Label: label}
 
 		e.addField(f, d)
 
-		d.Value = e.mergeValues(f, field.arc, c, a...)
+		d.Value = e.mergeValues(field.arc, c)
 
 		if f.IsDef() {
 			x.inDefinition--
@@ -264,13 +259,16 @@ func (x *exporter) mergeValues(label adt.Feature, src *adt.Vertex, a []conjunct,
 
 		d.Constraint = field.arcType.Token()
 		if x.cfg.ShowDocs {
-			v := &adt.Vertex{Conjuncts: a}
+			v := &adt.Vertex{}
+			for _, cc := range c {
+				v.Conjuncts = append(v.Conjuncts, cc.c)
+			}
 			docs := extractDocs(v)
 			setComments(d, docs)
 		}
 		if x.cfg.ShowAttributes {
-			for _, c := range a {
-				d.Attrs = extractFieldAttrs(d.Attrs, c.Field())
+			for _, cc := range c {
+				d.Attrs = extractFieldAttrs(d.Attrs, cc.c.Field())
 			}
 			d.Attrs = x.exportAttrs(d.Attrs)
 		}
@@ -379,7 +377,7 @@ func (e *conjuncts) addExpr(env *adt.Environment, src *adt.Vertex, x adt.Elem, i
 
 		// Only add if it has no bulk fields or ellipsis.
 		if isComplexStruct(x) {
-			_, saved := e.pushFrame(src, nil)
+			_, saved := e.pushFrame(src)
 			// Embedding would hide the file's fields from the other files of
 			// the package; see https://cuelang.org/issue/2648.
 			_, isFile := x.Src.(*ast.File)

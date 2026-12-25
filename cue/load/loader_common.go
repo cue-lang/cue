@@ -473,13 +473,6 @@ func (fp *fileProcessor) add(root string, file *build.File, mode importMode) boo
 	return true
 }
 
-// isLocalImport reports whether the import path is
-// a local import path, like ".", "..", "./foo", or "../foo".
-func isLocalImport(path string) bool {
-	return path == "." || path == ".." ||
-		strings.HasPrefix(path, "./") || strings.HasPrefix(path, "../")
-}
-
 // warnUnmatched warns about patterns that didn't match any packages.
 func warnUnmatched(matches []*match) {
 	for _, m := range matches {
@@ -512,7 +505,7 @@ func cleanPatterns(patterns []string, os pkgpath.OS) []string {
 		if i := strings.LastIndexAny(p, "/:"); i >= 0 && p[i] == ':' {
 			p, suffix = p[:i], p[i:]
 		}
-		if !isLocalImport(p) {
+		if !build.IsLocalImport(p) {
 			if prefix, vers, ok := ast.SplitPackageVersion(p); ok {
 				p, suffix = prefix, "@"+vers+suffix
 			}

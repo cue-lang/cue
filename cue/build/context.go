@@ -29,8 +29,6 @@ type Context struct {
 	loader    LoadFunc
 	parseFunc func(str string, src interface{}, cfg parser.Config) (*ast.File, error)
 
-	initialized bool
-
 	imports map[string]*Instance
 
 	// resolved, if non-nil, holds the resolution of each file added to an
@@ -120,13 +118,6 @@ func (inst *Instance) Complete() error {
 	return nil
 }
 
-func (c *Context) init() {
-	if !c.initialized {
-		c.initialized = true
-		c.imports = map[string]*Instance{}
-	}
-}
-
 // Options:
 // - certain parse modes
 // - parallelism
@@ -137,11 +128,10 @@ func (c *Context) init() {
 //
 // All instances must be created with a context.
 func NewContext(opts ...Option) *Context {
-	c := &Context{}
+	c := &Context{imports: map[string]*Instance{}}
 	for _, o := range opts {
 		o(c)
 	}
-	c.init()
 	return c
 }
 

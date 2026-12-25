@@ -91,15 +91,8 @@ type recursive struct {
 	ast.Node
 }
 
-type info struct {
-	f       *ast.File
-	current *declsCursor
-
-	importPatch []*ast.Ident
-}
-
 type cursor struct {
-	file     *info
+	file     *declsCursor // set for the declarations of a file
 	parent   Cursor
 	node     ast.Node
 	typ      interface{} // the type of the node
@@ -116,7 +109,7 @@ func newCursor(parent Cursor, n ast.Node, typ interface{}) *cursor {
 	}
 }
 
-func fileInfo(c Cursor) (info *info) {
+func fileDecls(c Cursor) *declsCursor {
 	for ; c != nil; c = c.Parent() {
 		if i := c.self().file; i != nil {
 			return i
@@ -135,8 +128,8 @@ func (c *cursor) ClearEnclosingModified() { c.modified = false }
 // Deprecated: use [ast.NewImport] as an [ast.Ident.Node], and then
 // [Sanitize].
 func (c *cursor) Import(importPath string) *ast.Ident {
-	info := fileInfo(c)
-	if info == nil {
+	file := fileDecls(c)
+	if file == nil {
 		return nil
 	}
 
@@ -148,17 +141,12 @@ func (c *cursor) Import(importPath string) *ast.Ident {
 	hash := fnv.New32()
 	name += hex.EncodeToString(hash.Sum([]byte(importPath)))[:6]
 
-	spec := insertImport(&info.current.decls, &ast.ImportSpec{
+	spec := insertImport(&file.decls, &ast.ImportSpec{
 		Name: ast.NewIdent(name),
 		Path: ast.NewString(importPath),
 	})
 
-	ident := &ast.Ident{Node: spec} // Name is set later.
-	info.importPatch = append(info.importPatch, ident)
-
-	ident.Name = name
-
-	return ident
+	return &ast.Ident{Node: spec, Name: name}
 }
 
 func (c *cursor) Replace(n ast.Node) {
@@ -218,17 +206,6 @@ func Apply(node ast.Node, before, after func(Cursor) bool) ast.Node {
 	return node
 }
 
-// A applyVisitor's Before method is invoked for each node encountered by Walk.
-// If the result applyVisitor w is non-nil, Walk visits each of the children
-// of node with the applyVisitor w, followed by a call of w.After.
-// The Mapping method records a node which was replaced by another, so that
-// identifiers bound to the old node are bound to the new one.
-type applyVisitor interface {
-	Before(Cursor) applyVisitor
-	After(Cursor)
-	Mapping(before, after ast.Node)
-}
-
 // Helper functions for common node lists. They may be empty.
 
 type declsCursor struct {
@@ -260,13 +237,13 @@ func (c *declsCursor) Delete() {
 	c.delete = true
 }
 
-func applyDeclList(v applyVisitor, parent Cursor, list []ast.Decl) []ast.Decl {
+func applyDeclList(v *applier, parent Cursor, list []ast.Decl) []ast.Decl {
 	c := &declsCursor{
 		cursor: newCursor(parent, nil, nil),
 		decls:  make([]ast.Decl, 0, len(list)),
 	}
-	if file, ok := parent.Node().(*ast.File); ok {
-		c.cursor.file = &info{f: file, current: c}
+	if _, ok := parent.Node().(*ast.File); ok {
+		c.cursor.file = c
 	}
 	for i, x := range list {
 		c.node = x
@@ -297,34 +274,17 @@ func applyDeclList(v applyVisitor, parent Cursor, list []ast.Decl) []ast.Decl {
 		c.process = c.process[:0]
 	}
 
-	// TODO: ultimately, programmatically linked nodes have to be resolved
-	// at the end.
-	// if info := c.cursor.file; info != nil {
-	// 	done := map[*ast.ImportSpec]bool{}
-	// 	for _, ident := range info.importPatch {
-	// 		spec := ident.Node.(*ast.ImportSpec)
-	// 		if done[spec] {
-	// 			continue
-	// 		}
-	// 		done[spec] = true
-
-	// 		path, _ := strconv.Unquote(spec.Path)
-
-	// 		ident.Name =
-	// 	}
-	// }
-
 	return c.decls
 }
 
-func applyIfNotNil[N ast.NilableNode](v applyVisitor, parent Cursor, nodePtr *N) {
+func applyIfNotNil[N ast.NilableNode](v *applier, parent Cursor, nodePtr *N) {
 	var zero N // nil
 	if *nodePtr != zero {
 		apply(v, parent, nodePtr)
 	}
 }
 
-func apply[N ast.NilableNode](v applyVisitor, parent Cursor, nodePtr *N) {
+func apply[N ast.NilableNode](v *applier, parent Cursor, nodePtr *N) {
 	node := *nodePtr
 	var zero N // nil
 	if node == zero {
@@ -341,7 +301,7 @@ func apply[N ast.NilableNode](v applyVisitor, parent Cursor, nodePtr *N) {
 	}
 }
 
-func applyList[N ast.NilableNode](v applyVisitor, parent Cursor, list []N) {
+func applyList[N ast.NilableNode](v *applier, parent Cursor, list []N) {
 	c := newCursor(parent, nil, nil)
 	var zero N // nil
 	for i, node := range list {
@@ -364,12 +324,11 @@ func applyList[N ast.NilableNode](v applyVisitor, parent Cursor, list []N) {
 }
 
 // applyCursor traverses an AST in depth-first order: It starts by calling
-// v.Before(c); the cursor's node must not be nil. If the visitor w returned
-// by v.Before(c) is not nil, apply is invoked recursively with visitor
-// w for each of the non-nil children of the node, followed by a call of
-// w.After(c).
-func applyCursor(v applyVisitor, c Cursor) {
-	if v = v.Before(c); v == nil {
+// v.Before(c); the cursor's node must not be nil. If v.Before(c) returns true,
+// apply is invoked recursively for each of the non-nil children of the node,
+// followed by a call of v.After(c).
+func applyCursor(v *applier, c Cursor) {
+	if !v.Before(c) {
 		return
 	}
 
@@ -547,6 +506,8 @@ type applier struct {
 	fieldValueMap map[ast.Node]ast.Node
 }
 
+// Mapping records a node which was replaced by another, so that
+// identifiers bound to the old node are bound to the new one.
 func (f *applier) Mapping(before, after ast.Node) {
 	if f.fieldValueMap == nil {
 		f.fieldValueMap = make(map[ast.Node]ast.Node)
@@ -554,15 +515,13 @@ func (f *applier) Mapping(before, after ast.Node) {
 	f.fieldValueMap[before] = after
 }
 
-func (f *applier) Before(c Cursor) applyVisitor {
+// Before reports whether the children of the current node are to be visited.
+func (f *applier) Before(c Cursor) bool {
 	if f.stopped {
-		return nil
+		return false
 	}
 	node := c.Node()
-	if f.before == nil || (f.before(c) && node == c.Node()) {
-		return f
-	}
-	return nil
+	return f.before == nil || (f.before(c) && node == c.Node())
 }
 
 func (f *applier) After(c Cursor) {

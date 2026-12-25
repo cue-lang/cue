@@ -102,7 +102,7 @@ type server struct {
 	progress *progress.Tracker
 
 	pendingMessages []*protocol.ShowMessageParams
-	pendingFolders  map[protocol.WorkspaceFolder]protocol.DocumentURI
+	pendingFolders  []protocol.DocumentURI
 
 	// watchedGlobPatterns is the set of glob patterns that we have requested
 	// the client watch on disk. It will be updated as the set of directories
@@ -248,7 +248,7 @@ func (s *server) debugLog(msg string) {
 // eventuallyUseWorkspaceFolders records the folders that the server
 // has received as part of the initialize message. Those folders
 // aren't used until after initialization is complete.
-func (s *server) eventuallyUseWorkspaceFolders(folders map[protocol.WorkspaceFolder]protocol.DocumentURI) {
+func (s *server) eventuallyUseWorkspaceFolders(folders []protocol.DocumentURI) {
 	if s.state != serverInitializing {
 		panic("Must not be called except when server is initializing")
 	}

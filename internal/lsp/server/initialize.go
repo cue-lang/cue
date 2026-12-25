@@ -17,7 +17,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"path"
 	"strings"
 
 	"cuelang.org/go/internal/cueversion"
@@ -37,8 +36,8 @@ func isVirtualFolder(uri string) bool {
 
 // validateWorkspaceFolders parses the URIs of the given workspace folders.
 // Virtual folders are skipped with a warning; see [isVirtualFolder].
-func (s *server) validateWorkspaceFolders(ctx context.Context, folders []protocol.WorkspaceFolder) (map[protocol.WorkspaceFolder]protocol.DocumentURI, error) {
-	withParsedUri := make(map[protocol.WorkspaceFolder]protocol.DocumentURI)
+func (s *server) validateWorkspaceFolders(ctx context.Context, folders []protocol.WorkspaceFolder) ([]protocol.DocumentURI, error) {
+	var uris []protocol.DocumentURI
 	for _, folder := range folders {
 		if folder.URI == "" {
 			return nil, fmt.Errorf("empty WorkspaceFolder.URI")
@@ -54,9 +53,9 @@ func (s *server) validateWorkspaceFolders(ctx context.Context, folders []protoco
 		if err != nil {
 			return nil, fmt.Errorf("invalid WorkspaceFolder.URI: %v", err)
 		}
-		withParsedUri[folder] = uri
+		uris = append(uris, uri)
 	}
-	return withParsedUri, nil
+	return uris, nil
 }
 
 // Initialize is a request from the editor/client to initialize the
@@ -88,12 +87,7 @@ func (s *server) Initialize(ctx context.Context, params *protocol.ParamInitializ
 
 	folders := params.WorkspaceFolders
 	if len(folders) == 0 && params.RootURI != "" {
-		folder := protocol.WorkspaceFolder{URI: params.RootURI}
-		// A virtual or malformed rootUri needs no name; it is skipped or rejected below.
-		if uri, err := protocol.ParseDocumentURI(params.RootURI); err == nil {
-			folder.Name = path.Base(uri.FilePath())
-		}
-		folders = []protocol.WorkspaceFolder{folder}
+		folders = []protocol.WorkspaceFolder{{URI: params.RootURI}}
 	}
 
 	validFolders, err := s.validateWorkspaceFolders(ctx, folders)

@@ -51,9 +51,6 @@ func (e *exporter) adt(env *adt.Environment, expr adt.Elem) ast.Expr {
 
 	case *adt.StructLit:
 		// TODO: should we use pushFrame here?
-		// _, saved := e.pushFrame([]adt.Conjunct{adt.MakeConjunct(nil, x)})
-		// defer e.popFrame(saved)
-		// s := e.frame(0, false).scope
 		s := &ast.StructLit{}
 		env := e.newEnv(env)
 
@@ -537,7 +534,6 @@ func (e *exporter) decl(env *adt.Environment, d adt.Decl) ast.Decl {
 		return e.elem(env, x)
 
 	case *adt.Field:
-		e.setDocs(x)
 		f := e.getFixedField(x)
 		f.Constraint = x.ArcType.Token()
 		e.addField(x.Label, f)
@@ -552,7 +548,7 @@ func (e *exporter) decl(env *adt.Environment, d adt.Decl) ast.Decl {
 				src = top.node.Lookup(x.Label)
 			}
 			c := adt.MakeRootConjunct(env, st)
-			f.Value = e.mergeValues(adt.InvalidLabel, src, []conjunct{{c: c, up: 0}}, c)
+			f.Value = e.mergeValues(src, []conjunct{{c: c, up: 0}})
 		} else {
 			f.Value = e.expr(env, x.Value)
 		}
@@ -566,7 +562,6 @@ func (e *exporter) decl(env *adt.Environment, d adt.Decl) ast.Decl {
 		return nil
 
 	case *adt.BulkOptionalField:
-		e.setDocs(x)
 		// set bulk in frame.
 		frame := e.frame(0, false)
 
@@ -599,7 +594,6 @@ func (e *exporter) decl(env *adt.Environment, d adt.Decl) ast.Decl {
 		return f
 
 	case *adt.DynamicField:
-		e.setDocs(x)
 		srcKey := x.Key
 
 		f := &ast.Field{Constraint: x.ArcType.Token()}
@@ -695,7 +689,7 @@ func (e *exporter) comprehension(env *adt.Environment, comp *adt.Comprehension) 
 		switch x := y.(type) {
 		case *adt.ForClause:
 			src := e.innerExpr(env, x.Src)
-			_, saved := e.pushFrame(empty, nil)
+			_, saved := e.pushFrame(empty)
 			defer e.popFrame(saved)
 			env = e.newEnv(env)
 			clause := &ast.ForClause{Value: e.clauseVar(x.Value), Source: src}
@@ -716,7 +710,7 @@ func (e *exporter) comprehension(env *adt.Environment, comp *adt.Comprehension) 
 
 		case *adt.LetClause:
 			expr := e.innerExpr(env, x.Expr)
-			_, saved := e.pushFrame(empty, nil)
+			_, saved := e.pushFrame(empty)
 			defer e.popFrame(saved)
 			env = e.newEnv(env)
 			clause := &ast.LetClause{
@@ -731,7 +725,7 @@ func (e *exporter) comprehension(env *adt.Environment, comp *adt.Comprehension) 
 			if x.Label != adt.InvalidLabel {
 				// Assignment form: try x = expr
 				clause.Expr = e.innerExpr(env, x.Expr)
-				_, saved := e.pushFrame(empty, nil)
+				_, saved := e.pushFrame(empty)
 				defer e.popFrame(saved)
 				env = e.newEnv(env)
 				clause.Ident = e.clauseVar(x.Label)

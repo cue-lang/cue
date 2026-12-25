@@ -186,39 +186,10 @@ type bottomer interface {
 	Bottom() *adt.Bottom
 }
 
-func mkErr(src adt.Node, args ...interface{}) *adt.Bottom {
-	var e *adt.Bottom
-	var code adt.ErrorCode = -1
-outer:
-	for i, a := range args {
-		switch x := a.(type) {
-		case adt.ErrorCode:
-			code = x
-		case *adt.Bottom:
-			e = adt.CombineErrors(nil, e, x)
-		case []*adt.Bottom:
-			for _, b := range x {
-				e = adt.CombineErrors(nil, e, b)
-			}
-		case errors.Error:
-			e = adt.CombineErrors(nil, e, &adt.Bottom{Err: x})
-		case adt.Expr:
-		case string:
-			args := args[i+1:]
-			// Do not expand message so that errors can be localized.
-			pos := adt.Pos(src)
-			if code < 0 {
-				code = 0
-			}
-			e = adt.CombineErrors(nil, e, &adt.Bottom{
-				Code: code,
-				Err:  errors.Newf(pos, x, args...),
-			})
-			break outer
-		}
+// mkErr returns a bottom value for a message formatted at the position of src.
+func mkErr(src adt.Node, code adt.ErrorCode, format string, args ...any) *adt.Bottom {
+	return &adt.Bottom{
+		Code: code,
+		Err:  errors.Newf(adt.Pos(src), format, args...),
 	}
-	if code >= 0 {
-		e.Code = code
-	}
-	return e
 }

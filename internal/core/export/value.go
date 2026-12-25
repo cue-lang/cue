@@ -62,7 +62,7 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 		attrs = e.exportAttrs(vertexDeclAttrs(n, e.ownExperiments))
 	}
 
-	s, saved := e.pushFrame(n, n.Conjuncts)
+	s, saved := e.pushFrame(n)
 	e.top().upCount++
 	defer func() {
 		e.top().upCount--

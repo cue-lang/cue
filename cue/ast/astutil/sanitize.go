@@ -270,16 +270,6 @@ func (z *sanitizer) addName(name string, e entry) {
 	}
 }
 
-func (z *sanitizer) addRename(base string, n ast.Node) (alt string, new bool) {
-	if name, ok := z.altMap[n]; ok {
-		return name, false
-	}
-
-	name := z.uniqueName(base)
-	z.altMap[n] = name
-	return name, true
-}
-
 func (z *sanitizer) unshadow(parent ast.Node, base string, link ast.Node) string {
 	name, ok := z.altMap[link]
 	if !ok {
@@ -550,7 +540,6 @@ func (z *sanitizer) handleIdent(s *scope, n *ast.Ident) bool {
 	}
 
 	var name string
-	// var isNew bool
 	switch x := e.link.(type) {
 	case *ast.Field: // referring to regular field.
 		name, ok = z.altMap[x]
@@ -569,11 +558,9 @@ func (z *sanitizer) handleIdent(s *scope, n *ast.Ident) bool {
 			name = z.aliasName(s, parent, y.Ident, y)
 
 		case *ast.Ident:
-			var isNew bool
-			name, isNew = z.addRename(y.Name, x)
-			if isNew {
-				z.bindField(x, y, name)
-			}
+			name = z.uniqueName(y.Name)
+			z.altMap[x] = name
+			z.bindField(x, y, name)
 
 		default:
 			// This is an illegal reference.

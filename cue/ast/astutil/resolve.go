@@ -19,7 +19,6 @@ package astutil
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/token"
@@ -359,16 +358,7 @@ func newScope(outer *scope, node ast.Node, decls []ast.Decl) *scope {
 }
 
 func newFuncScope(outer *scope, fn *ast.Func) *scope {
-	s := outer.allocScope()
-	s.outer = outer
-	s.node = fn
-	s.inField = false
-	s.signature = outer.signature
-	s.identFn = outer.identFn
-	s.nameFn = outer.nameFn
-	s.errFn = outer.errFn
-	s.conflictFn = outer.conflictFn
-	s.unresolved = outer.unresolved
+	s := newScope(outer, fn, nil)
 
 	insertParam := func(name string, p *ast.FuncParam) {
 		if name == "" || name == "_" {
@@ -858,21 +848,4 @@ func scopeClauses(s *scope, clauses []ast.Clause) *scope {
 		}
 	}
 	return s
-}
-
-// Debugging support
-func (s *scope) String() string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "scope %p {", s)
-	if s != nil && len(s.declared)+len(s.shadowed) > 0 {
-		fmt.Fprintln(&b)
-		for _, name := range s.declared {
-			fmt.Fprintf(&b, "\t%v\n", name)
-		}
-		for _, sh := range s.shadowed {
-			fmt.Fprintf(&b, "\t%v\n", sh.name)
-		}
-	}
-	fmt.Fprintf(&b, "}\n")
-	return b.String()
 }

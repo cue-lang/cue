@@ -129,12 +129,10 @@ func (w *Workspace) debugLogf(format string, args ...any) {
 }
 
 // EnsureFolder ensures that the folder at dir is a [WorkspaceFolder]
-// within this workspace. The name is for display purposes only and
-// does not have any semantics attached to it. This method is
-// idempotent: if the workspace already includes a workspace folder at
-// dir, then this method returns that existing folder. A new folder starts
-// with the options opts.
-func (w *Workspace) EnsureFolder(dir protocol.DocumentURI, name string, opts *settings.Options) (*WorkspaceFolder, error) {
+// within this workspace. This method is idempotent: if the workspace
+// already includes a workspace folder at dir, then this method returns
+// that existing folder. A new folder starts with the options opts.
+func (w *Workspace) EnsureFolder(dir protocol.DocumentURI, opts *settings.Options) (*WorkspaceFolder, error) {
 	inode1, err := os.Stat(dir.FilePath())
 	if err != nil {
 		return nil, err
@@ -152,7 +150,7 @@ func (w *Workspace) EnsureFolder(dir protocol.DocumentURI, name string, opts *se
 		}
 	}
 
-	folder, err := NewWorkspaceFolder(dir, name, opts)
+	folder, err := NewWorkspaceFolder(dir, opts)
 	if err != nil {
 		return nil, err
 	}

@@ -227,7 +227,7 @@ func (l *loader) importPathsQuiet(patterns []string) []*match {
 		}
 
 		if strings.Contains(a, "...") {
-			if isLocalImport(a) {
+			if build.IsLocalImport(a) {
 				out = append(out, l.matchPackagesInFS(orig, a, pkgName))
 			} else {
 				// TODO: patterns with a non-relative prefix, such as a
@@ -238,7 +238,7 @@ func (l *loader) importPathsQuiet(patterns []string) []*match {
 		}
 
 		var p *build.Instance
-		if isLocalImport(a) {
+		if build.IsLocalImport(a) {
 			if pkgName == "" && l.cfg.Package == "" {
 				// Neither an explicit qualifier nor Config.Package was
 				// given. Choose the package to load following the same
@@ -311,7 +311,7 @@ func appendExpandedPackageArg(c *Config, pkgPaths []resolvedPackageArg, p string
 		// qualifier from the cleaned path.
 		ip.Qualifier = ast.ParseImportPath(ip.Path).Qualifier
 	}
-	isLocal := isLocalImport(ip.Path)
+	isLocal := build.IsLocalImport(ip.Path)
 	// Note that when c.Module is empty, c.ModuleRoot is sometimes,
 	// but not always, the same as c.Dir. Specifically it might point
 	// to the directory containing a cue.mod directory even if that

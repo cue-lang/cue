@@ -21,22 +21,13 @@ import (
 )
 
 func (x *Runtime) StoreType(t reflect.Type, v *adt.Vertex) {
-	x.index.StoreType(t, v)
+	x.index.typeCache.Store(t, v)
 }
 
 func (x *Runtime) LoadType(t reflect.Type) (*adt.Vertex, bool) {
-	v, ok := x.index.LoadType(t)
+	v, ok := x.index.typeCache.Load(t)
 	if !ok {
 		return nil, false
 	}
 	return v.(*adt.Vertex), true
-}
-
-func (x *index) StoreType(t reflect.Type, v *adt.Vertex) {
-	x.typeCache.Store(t, v)
-}
-
-func (x *index) LoadType(t reflect.Type) (v interface{}, ok bool) {
-	v, ok = x.typeCache.Load(t)
-	return v, ok
 }

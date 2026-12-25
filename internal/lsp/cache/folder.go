@@ -27,14 +27,12 @@ import (
 // editor/client.
 type WorkspaceFolder struct {
 	dir     protocol.DocumentURI
-	name    string // decorative name for UI; not necessarily unique
 	options *settings.Options
 }
 
-// NewWorkspaceFolder creates a new workspace folder. The name is
-// entirely decorative and does not have any semantics attached to it.
-// The folder uses opts until [WorkspaceFolder.UpdateOptions] is called.
-func NewWorkspaceFolder(dir protocol.DocumentURI, name string, opts *settings.Options) (*WorkspaceFolder, error) {
+// NewWorkspaceFolder creates a new workspace folder. The folder
+// uses opts until [WorkspaceFolder.UpdateOptions] is called.
+func NewWorkspaceFolder(dir protocol.DocumentURI, opts *settings.Options) (*WorkspaceFolder, error) {
 	dirPath := dir.FilePath()
 	err := checkPathValid(dirPath)
 	if err != nil {
@@ -43,7 +41,6 @@ func NewWorkspaceFolder(dir protocol.DocumentURI, name string, opts *settings.Op
 
 	return &WorkspaceFolder{
 		dir:     dir,
-		name:    name,
 		options: opts,
 	}, nil
 }

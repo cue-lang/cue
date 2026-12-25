@@ -992,8 +992,6 @@ type frame struct {
 
 	scope *ast.StructLit
 
-	docSources []adt.Conjunct
-
 	// For resolving pattern constraints  fields labels
 	field     *ast.Field
 	labelExpr ast.Expr
@@ -1047,14 +1045,13 @@ func (e *exporter) addEmbed(x ast.Expr) {
 	frame.scope.Elts = append(frame.scope.Elts, x)
 }
 
-func (e *exporter) pushFrame(src *adt.Vertex, conjuncts []adt.Conjunct) (s *ast.StructLit, saved []*frame) {
+func (e *exporter) pushFrame(src *adt.Vertex) (s *ast.StructLit, saved []*frame) {
 	saved = e.stack
 	s = &ast.StructLit{}
 	f := &frame{
-		node:       src,
-		scope:      s,
-		fields:     map[adt.Feature]entry{},
-		docSources: conjuncts,
+		node:   src,
+		scope:  s,
+		fields: map[adt.Feature]entry{},
 	}
 	e.stack = append(e.stack, f)
 	return s, saved
@@ -1127,8 +1124,4 @@ func (e *exporter) frame(upCount int32, needField bool) *frame {
 	}
 
 	return &frame{}
-}
-
-func (e *exporter) setDocs(x adt.Node) {
-	e.top().docSources = []adt.Conjunct{adt.MakeRootConjunct(nil, x)}
 }

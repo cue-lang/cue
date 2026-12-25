@@ -1245,8 +1245,6 @@ func (x *SliceExpr) evaluate(c *OpContext, state Flags) Value {
 		condition: fieldSetKnown,
 		mode:      yield,
 	})
-	const as = "slice index"
-
 	switch v := v.(type) {
 	case nil:
 		c.addErrf(IncompleteError, c.pos(), "non-concrete slice subject %s", x.X)
@@ -1256,29 +1254,9 @@ func (x *SliceExpr) evaluate(c *OpContext, state Flags) Value {
 			break
 		}
 
-		var (
-			lo = uint64(0)
-			hi = uint64(len(v.Arcs))
-		)
-		if x.Lo != nil {
-			lo = c.uint64(c.value(x.Lo, Flags{
-				status:    partial,
-				condition: scalarKnown,
-				mode:      yield,
-			}), as)
-		}
-		if x.Hi != nil {
-			hi = c.uint64(c.value(x.Hi, Flags{
-				status:    partial,
-				condition: scalarKnown,
-				mode:      yield,
-			}), as)
-			if hi > uint64(len(v.Arcs)) {
-				return c.NewErrf("index %d out of range", hi)
-			}
-		}
-		if lo > hi {
-			return c.NewErrf("invalid slice index: %d > %d", lo, hi)
+		lo, hi, b := x.bounds(c, len(v.Arcs))
+		if b != nil {
+			return b
 		}
 
 		// Build the result from a list literal of the elements, as a builtin
@@ -1307,29 +1285,9 @@ func (x *SliceExpr) evaluate(c *OpContext, state Flags) Value {
 		return n
 
 	case *Bytes:
-		var (
-			lo = uint64(0)
-			hi = uint64(len(v.B))
-		)
-		if x.Lo != nil {
-			lo = c.uint64(c.value(x.Lo, Flags{
-				status:    partial,
-				condition: scalarKnown,
-				mode:      yield,
-			}), as)
-		}
-		if x.Hi != nil {
-			hi = c.uint64(c.value(x.Hi, Flags{
-				status:    partial,
-				condition: scalarKnown,
-				mode:      yield,
-			}), as)
-			if hi > uint64(len(v.B)) {
-				return c.NewErrf("index %d out of range", hi)
-			}
-		}
-		if lo > hi {
-			return c.NewErrf("invalid slice index: %d > %d", lo, hi)
+		lo, hi, b := x.bounds(c, len(v.B))
+		if b != nil {
+			return b
 		}
 		return c.newBytes(v.B[lo:hi])
 	}
@@ -1338,6 +1296,30 @@ func (x *SliceExpr) evaluate(c *OpContext, state Flags) Value {
 		return v
 	}
 	return c.NewErrf("cannot slice %v (type %s)", v, v.Kind())
+}
+
+// bounds evaluates the bounds of x for an operand of length n.
+func (x *SliceExpr) bounds(c *OpContext, n int) (lo, hi uint64, _ *Bottom) {
+	const as = "slice index"
+	flags := Flags{
+		status:    partial,
+		condition: scalarKnown,
+		mode:      yield,
+	}
+	hi = uint64(n)
+	if x.Lo != nil {
+		lo = c.uint64(c.value(x.Lo, flags), as)
+	}
+	if x.Hi != nil {
+		hi = c.uint64(c.value(x.Hi, flags), as)
+		if hi > uint64(n) {
+			return 0, 0, c.NewErrf("index %d out of range", hi)
+		}
+	}
+	if lo > hi {
+		return 0, 0, c.NewErrf("invalid slice index: %d > %d", lo, hi)
+	}
+	return lo, hi, nil
 }
 
 // An Interpolation is a string interpolation.

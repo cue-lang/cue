@@ -418,12 +418,12 @@ func (n *nodeContext) scheduleStruct(env *Environment,
 			}
 
 			fc := MakeConjunct(childEnv, x, ci)
-			n.insertArc(x.Label, x.ArcType, fc, ci, true)
+			n.insertArc(x.Label, x.ArcType, fc, ci)
 
 		case *LetField:
 			ci := n.ctx.subField(ci)
 			lc := MakeConjunct(childEnv, x, ci)
-			n.insertArc(x.Label, ArcMember, lc, ci, true)
+			n.insertArc(x.Label, ArcMember, lc, ci)
 
 		case *Comprehension:
 			ci := n.injectEmbedNode(x, ci)
@@ -781,7 +781,7 @@ func (n *nodeContext) insertValueConjunct(env *Environment, v Value, id CloseInf
 				}
 				// TODO(errors): report error when this is a regular field.
 				c := MakeConjunct(nil, a, id)
-				n.insertArc(a.Label, a.ArcType, c, id, true)
+				n.insertArc(a.Label, a.ArcType, c, id)
 			}
 			n.node.Structs = append(n.node.Structs, x.Structs...)
 			if x.isData {

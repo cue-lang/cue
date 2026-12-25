@@ -319,24 +319,18 @@ func allowedInClosed(f Feature) bool {
 }
 
 // insertConjunct inserts conjunct c into v.
-func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode ArcType, check, checkClosed bool) (pos int, added bool) {
+func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode ArcType) (added bool) {
 	n := v.getBareState(ctx)
 	if n == nil {
-		return 0, false
+		return false
 	}
 
 	n.markNonCyclic(id)
 
 	v.updateArcType(mode)
 
-	var c2 Conjunct
-	pos = -1
-	if check {
-		pos, c2 = findConjunct(ctx, v.Conjuncts, c)
-
-	}
+	pos, c2 := findConjunct(ctx, v.Conjuncts, c)
 	if pos == -1 {
-		pos = len(v.Conjuncts)
 		v.addConjunctUnchecked(c)
 		added = true
 	} else if srcRef := c2.CloseInfo.defID; srcRef != 0 {
@@ -379,7 +373,7 @@ func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode A
 	return
 }
 
-func (n *nodeContext) insertArc(f Feature, mode ArcType, c Conjunct, id CloseInfo, check bool) *Vertex {
+func (n *nodeContext) insertArc(f Feature, mode ArcType, c Conjunct, id CloseInfo) {
 	n.assertInitialized()
 
 	if n == nil {
@@ -417,45 +411,26 @@ func (n *nodeContext) insertArc(f Feature, mode ArcType, c Conjunct, id CloseInf
 		// comprehensions are implemented more simply, this should be more
 		// feasible, and it would remove the need for MultiLet and for
 		// [OpContext.letCache].
-		return v
+		return
 	}
 
 	defer n.ctx.PopArc(n.ctx.PushArc(v))
 
-	_, added := v.insertConjunct(n.ctx, c, id, mode, check, true)
-	if !added {
-		return v
+	if !v.insertConjunct(n.ctx, c, id, mode) {
+		return
 	}
-	if !insertedArc {
-		// The arc already existed (e.g., pre-created by pushDownDeps). If a
-		// new conjunct was successfully added, still apply pattern constraints:
-		// the arc may have been created before the pattern constraint task ran.
-		if pcs := n.node.PatternConstraints; pcs != nil {
-			for i := range pcs.Pairs {
-				pc := &pcs.Pairs[i]
-				if matchPattern(n.ctx, pc.Pattern, f) {
-					for _, c := range pc.Constraint.Conjuncts {
-						n.addConstraint(v, mode, c, check)
-					}
-				}
-			}
-		}
-		return v
-	}
-
-	// Match and insert patterns.
+	// Match and insert patterns, also if the arc already existed: it may have
+	// been created before the pattern constraint task ran, as pushDownDeps does.
 	if pcs := n.node.PatternConstraints; pcs != nil {
 		for i := range pcs.Pairs {
 			pc := &pcs.Pairs[i]
 			if matchPattern(n.ctx, pc.Pattern, f) {
 				for _, c := range pc.Constraint.Conjuncts {
-					n.addConstraint(v, mode, c, check)
+					n.addConstraint(v, mode, c)
 				}
 			}
 		}
 	}
-
-	return v
 }
 
 // addConstraint adds a constraint to arc of n.
@@ -469,7 +444,7 @@ func (n *nodeContext) insertArc(f Feature, mode ArcType, c Conjunct, id CloseInf
 //	B: test.A & {}  // B.name should be "A", not "B".
 //
 // The arc must be the node arc to which the conjunct is added.
-func (n *nodeContext) addConstraint(arc *Vertex, mode ArcType, c Conjunct, check bool) {
+func (n *nodeContext) addConstraint(arc *Vertex, mode ArcType, c Conjunct) {
 	n.assertInitialized()
 
 	// TODO(perf): avoid cloning the Environment, if:
@@ -482,7 +457,7 @@ func (n *nodeContext) addConstraint(arc *Vertex, mode ArcType, c Conjunct, check
 	bulkEnv.DynamicLabel = f
 	c.Env = &bulkEnv
 
-	arc.insertConjunct(n.ctx, c, c.CloseInfo, mode, check, false)
+	arc.insertConjunct(n.ctx, c, c.CloseInfo, mode)
 }
 
 // completePatternValue evaluates any vertices held by a pattern value before
@@ -534,16 +509,10 @@ func (n *nodeContext) insertPattern(pattern Value, c Conjunct) {
 			}
 			if matchPattern(n.ctx, pattern, a.Label) {
 				// TODO: is it necessary to check for uniqueness here?
-				n.addConstraint(a, a.ArcType, c, true)
+				n.addConstraint(a, a.ArcType, c)
 			}
 		}
 	}
-
-	if n.node.HasEllipsis {
-		return
-	}
-
-	// TODO: we could still try to accumulate patterns.
 }
 
 func (ctx *OpContext) addPositions(c Conjunct) {

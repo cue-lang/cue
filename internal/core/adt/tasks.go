@@ -280,7 +280,7 @@ func processDynamic(ctx *OpContext, t *task, mode runMode) *Bottom {
 	}
 
 	c := MakeConjunct(env, field, ci)
-	n.insertArc(f, field.ArcType, c, ci, true)
+	n.insertArc(f, field.ArcType, c, ci)
 	return nil
 }
 
@@ -375,7 +375,7 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 				next++
 				// id.setOptional(t.node)
 				c := MakeConjunct(e, x.Value, id)
-				n.insertArc(label, ArcMember, c, id, true)
+				n.insertArc(label, ArcMember, c, id)
 			})
 			hasComprehension = true
 			if err != nil {
@@ -389,7 +389,7 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 				n.addErr(err)
 				next++
 				conj := MakeConjunct(t.env, x.Fallback, id)
-				n.insertArc(label, ArcMember, conj, id, true)
+				n.insertArc(label, ArcMember, conj, id)
 			}
 			index = next
 
@@ -431,7 +431,7 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 			n.addErr(err)
 			index++
 			c := MakeConjunct(t.env, x, id)
-			n.insertArc(label, ArcMember, c, id, true)
+			n.insertArc(label, ArcMember, c, id)
 		}
 	}
 
@@ -511,11 +511,11 @@ func processListVertex(c *OpContext, t *task, mode runMode) *Bottom {
 	for _, a := range elems {
 		if a.Conjuncts == nil {
 			c := MakeRootConjunct(nil, a)
-			n.insertArc(a.Label, ArcMember, c, CloseInfo{}, true)
+			n.insertArc(a.Label, ArcMember, c, CloseInfo{})
 			continue
 		}
 		for _, c := range a.Conjuncts {
-			n.insertArc(a.Label, ArcMember, c, t.id, true)
+			n.insertArc(a.Label, ArcMember, c, t.id)
 		}
 	}
 

@@ -1607,7 +1607,7 @@ func (v *Vertex) MatchAndInsert(ctx *OpContext, arc *Vertex) {
 					}
 					c.Env = &env
 
-					arc.insertConjunct(ctx, c, c.CloseInfo, ArcMember, true, false)
+					arc.insertConjunct(ctx, c, c.CloseInfo, ArcMember)
 				}
 			}
 		}
@@ -1617,7 +1617,7 @@ func (v *Vertex) MatchAndInsert(ctx *OpContext, arc *Vertex) {
 		// TODO: consider adding an Ellipsis field to the Constraints struct
 		// to record the original position of the ellipsis.
 		c := MakeRootConjunct(nil, &Top{})
-		arc.insertConjunct(ctx, c, c.CloseInfo, ArcOptional, false, false)
+		arc.insertConjunct(ctx, c, c.CloseInfo, ArcOptional)
 	}
 }
 func (v *Vertex) IsList() bool {

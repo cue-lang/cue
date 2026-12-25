@@ -625,3 +625,46 @@ func TestExtractCRDsInvalidTargetLanguageVersion(t *testing.T) {
 	})
 	qt.Assert(t, qt.ErrorMatches(err, `invalid CRDConfig\.TargetLanguageVersion value "0\.18\.0": not a semantic version`))
 }
+
+// TestTypeErrorPositions checks that a value of the wrong type is reported
+// with the position of the "type" keyword as well as its own.
+func TestTypeErrorPositions(t *testing.T) {
+	t.Parallel()
+	const dataPos, typePos = "data.json:1:7", "schema.json:4:3"
+	for _, test := range []struct {
+		typ  string
+		data string
+		want []string
+	}{
+		// TODO: all types should report typePos.
+		{"null", `1.5`, []string{dataPos}},
+		{"boolean", `1.5`, []string{dataPos}},
+		{"string", `1.5`, []string{dataPos}},
+		{"number", `"x"`, []string{dataPos}},
+		{"integer", `1.5`, []string{dataPos, typePos}},
+		{"array", `1.5`, []string{dataPos}},
+		{"object", `1.5`, []string{dataPos}},
+	} {
+		t.Run(test.typ, func(t *testing.T) {
+			t.Parallel()
+			ctx := cuecontext.New()
+			schema := ctx.CompileString(fmt.Sprintf(`{
+	"type": "object",
+	"properties": {"a": {
+		"type": %q
+	}}
+}`, test.typ), cue.Filename("schema.json"))
+			f, err := jsonschema.Extract(schema, &jsonschema.Config{})
+			qt.Assert(t, qt.IsNil(err))
+
+			data := ctx.CompileString(`{"a": `+test.data+`}`, cue.Filename("data.json"))
+			err = ctx.BuildFile(f).Unify(data).Validate()
+			var got []string
+			for _, pos := range errors.Positions(err) {
+				got = append(got, pos.String())
+			}
+			slices.Sort(got)
+			qt.Assert(t, qt.DeepEquals(got, test.want))
+		})
+	}
+}

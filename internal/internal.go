@@ -49,61 +49,26 @@ func (c Context) WithPrecision(p uint32) Context {
 	return c
 }
 
-var bigIntTen = apd.NewBigInt(10)
-
-// reduceToIdeal trims the trailing zeros of an exact result d, but stops at
-// the ideal exponent rather than removing all of them.
-//
-// apd pads the result of a division to the full precision of the context,
-// which says nothing about the operation: dividing 6.00 by 3 yields
-// 2.000000000000000000000000000000000. The General Decimal Arithmetic
-// specification instead defines an ideal exponent per operation, and reduces
-// an exact result towards it, which is what gives 2.00 here. apd implements
-// that rule for addition, subtraction and multiplication, but not for
-// division.
-//
-// The specification reduces an exact result only, so an inexact one keeps
-// every digit of the precision, and stops reducing once the coefficient fits
-// the precision, so that an exact quotient never exceeds it either.
-func (c Context) reduceToIdeal(d *apd.Decimal, res apd.Condition, ideal int32) {
-	if d.Form != apd.Finite || res.Inexact() {
-		return
-	}
-	// Reduce clears the sign of a zero, which the specification keeps.
-	neg := d.Negative
-	d.Reduce(d)
-	d.Negative = neg
-	// Reduce removes every trailing zero, which may take the exponent past the
-	// ideal one; put back the zeros the operation implies, as far as the
-	// precision allows.
-	n := d.Exponent - ideal
-	if c.Precision != 0 {
-		n = min(n, int32(c.Precision)-int32(d.NumDigits()))
-	}
-	if n <= 0 {
-		return
-	}
-	var scale apd.BigInt
-	scale.Exp(bigIntTen, apd.NewBigInt(int64(n)), nil)
-	d.Coeff.Mul(&d.Coeff, &scale)
-	d.Exponent -= n
-}
-
+// Quo mirrors upstream, but never gives a zero quotient a positive exponent,
+// nor the minimum one when dividing by infinity: the exponent of a zero carries
+// no information, and 0.0 reads better than 0E+2 for 0 / 3.00.
 func (c Context) Quo(d, x, y *apd.Decimal) (apd.Condition, error) {
-	// The ideal exponent of a quotient is the dividend's less the divisor's.
-	// Read it before the call, as d may alias x or y.
-	ideal := x.Exponent - y.Exponent
+	// Read the exponents before the call, as d may alias x or y.
+	zeroExp := min(x.Exponent-y.Exponent, 0)
 	res, err := c.Context.Quo(d, x, y)
-	if err != nil {
-		// A failed division leaves d holding no result of its own.
-		return res, err
+	if err == nil && d.IsZero() {
+		d.Exponent = zeroExp
 	}
-	c.reduceToIdeal(d, res, ideal)
-	return res, nil
+	return res, err
 }
 
 // BaseContext is used as CUE's default context for arbitrary-precision decimals.
-var BaseContext = Context{*apd.BaseContext.WithPrecision(34)}
+// Exact quotients take their ideal exponent, so that 6.00 / 3 is 2.00.
+var BaseContext = func() Context {
+	c := apd.BaseContext.WithPrecision(34)
+	c.IdealExponent = true
+	return Context{*c}
+}()
 
 // ExactContext is like [BaseContext] but never rounds, as apd treats a
 // precision of zero as unlimited.
@@ -112,7 +77,7 @@ var BaseContext = Context{*apd.BaseContext.WithPrecision(34)}
 // doc/ref/spec.md requires: rounding an integer would silently drop its
 // low-order digits, and an implementation must report an error rather than
 // round when it cannot represent an integer precisely.
-var ExactContext = Context{apd.BaseContext}
+var ExactContext = BaseContext.WithPrecision(0)
 
 // EvaluatorVersion is declared here so it can be used everywhere without import cycles,
 // but the canonical documentation lives at [cuelang.org/go/cue/cuecontext.EvalVersion].

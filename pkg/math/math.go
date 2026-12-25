@@ -24,7 +24,6 @@ package math
 
 import (
 	"math"
-	"math/bits"
 
 	"github.com/cockroachdb/apd/v3"
 
@@ -493,32 +492,22 @@ func Pow(x, y *internal.Decimal) (*internal.Decimal, error) {
 		// Pow(x, ±0) = 1 for any x, but apd rejects Pow(0, 0).
 		return apd.New(1, 0), nil
 	}
-	// apd rounds a power to the context precision even when it is an integer,
-	// so compute a power of a non-zero integer x by an integer y exactly.
-	var b, frac, e internal.Decimal
-	x.Modf(&b, &frac)
-	n, err := e.Abs(y).Int64()
-	if err != nil || x.Form != apd.Finite || x.IsZero() || !frac.IsZero() {
-		var d internal.Decimal
-		_, err := internal.BaseContext.Pow(&d, x, y)
-		return &d, err
+	d := new(internal.Decimal)
+	var base, xfrac, yfrac internal.Decimal
+	x.Modf(&base, &xfrac)
+	y.Modf(nil, &yfrac)
+	// Compute a power of a non-zero integer by an integer exactly,
+	// as rounding it to the context precision would yield a wrong integer.
+	if x.Form != apd.Finite || y.Form != apd.Finite ||
+		x.IsZero() || !xfrac.IsZero() || !yfrac.IsZero() {
+		_, err := internal.BaseContext.Pow(d, x, y)
+		return d, err
 	}
-	// Square and multiply top-down; a product out of range fails promptly.
-	// TODO: use ExactContext.Pow once it honors a precision of zero;
-	// see https://github.com/cockroachdb/apd/issues/161.
-	d := apd.New(1, 0)
-	for i := bits.Len64(uint64(n)) - 1; i >= 0; i-- {
-		if _, err := internal.ExactContext.Mul(d, d, d); err != nil {
-			return d, err
-		}
-		if n&(1<<i) != 0 {
-			if _, err := internal.ExactContext.Mul(d, d, &b); err != nil {
-				return d, err
-			}
-		}
-	}
-	if y.Negative {
-		// Divide like the / operator, which does not pad an exact quotient.
+	// apd is only exact for a non-negative exponent,
+	// so divide by the positive power for a negative one.
+	var exp internal.Decimal
+	_, err := internal.ExactContext.Pow(d, &base, exp.Abs(y))
+	if err == nil && y.Negative {
 		_, err = internal.BaseContext.Quo(d, apd.New(1, 0), d)
 	}
 	return d, err

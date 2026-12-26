@@ -38,12 +38,6 @@ import (
 // A more general approach may be fuzzing, which would find more bugs and work
 // for any decoder, although it may be slow as we need to involve the evaluator.
 
-// Decoder decodes the documents of a YAML stream into CUE expressions.
-type Decoder interface {
-	// Decode consumes a YAML value and returns it as a CUE syntax tree node.
-	Decode() (ast.Expr, error)
-}
-
 // decoder converts YAML documents to CUE syntax tree nodes using the
 // goccy/go-yaml tokenizer and parser.
 //
@@ -53,6 +47,8 @@ type Decoder interface {
 // preceding a syntax error are decoded successfully, and the error is
 // only reported once the failing document is reached.
 type decoder struct {
+	yamlbase.Positions
+
 	// segments holds one token slice per YAML document, split on
 	// document markers. See splitDocuments.
 	segments []ytoken.Tokens
@@ -89,10 +85,6 @@ type decoder struct {
 	// mapping a handle such as "!e!" to its prefix.
 	tagHandles map[string]string
 
-	src      []byte
-	tokFile  *token.File
-	tokLines []int
-
 	// pendingHeadComments collects the head (preceding) comments
 	// from the YAML nodes we are extracting.
 	// We can't add comments to a CUE syntax tree node until we've created it,
@@ -107,38 +99,13 @@ type decoder struct {
 	// which also matches YAML's define-before-use semantics.
 	anchors map[string]yast.Node
 
-	// extractingAliases ensures we don't loop forever when expanding YAML anchors.
+	// extractingAliases holds the names of the aliases being expanded, so that
+	// we don't loop forever when expanding YAML anchors, and so that we only
+	// count the nodes they produce towards [decoder.aliasNodes].
 	extractingAliases map[string]bool
-
-	// aliasDepth is positive while we are expanding an alias, so that we
-	// only count the nodes it produces towards [decoder.aliasNodes].
-	aliasDepth int
 
 	// aliasNodes counts the nodes produced by alias expansion. See [yamlbase.MaxAliasNodes].
 	aliasNodes int
-
-	// lastOffset is byte offset from the last yaml node position that
-	// we decoded, used for working out relative positions such as
-	// token.NewSection. This offset can only increase, moving forward
-	// in the file. A value of -1 means no position has been recorded
-	// yet.
-	lastOffset int
-
-	// forceNewline ensures that the next position will be on a new line.
-	forceNewline bool
-
-	// forceInline ensures that the next position will be on the same
-	// line, overriding both forceNewline and the line-delta
-	// heuristic. Set for the first field of a single-line flow-style
-	// mapping `{a: 1, b: 2}`, whose first field sits on a different
-	// source line than the preceding sibling but must render inline.
-	forceInline bool
-
-	// scopeEnd is the byte offset (exclusive) bounding the current
-	// node's extent in the source. Used to compute Rbrace positions
-	// for struct literals: the Rbrace is placed at offset scopeEnd-1
-	// (typically the \n ending the last line before the next content).
-	scopeEnd int
 
 	// colCache memoizes the last rune-column to byte-offset
 	// conversion by [decoder.lineColOffset]. goccy columns count
@@ -155,20 +122,12 @@ type decoder struct {
 // The filename is used for position information in CUE syntax tree nodes
 // as well as any errors encountered while decoding YAML.
 func NewDecoder(filename string, b []byte) *decoder {
-	// Note that we add an extra byte to the file size as some positions
-	// may point just past the end of the input in edge cases.
-	tokFile := token.NewFile(filename, 0, len(b)+1)
-	lines := yamlbase.LineStarts(b, false)
-	tokFile.SetLines(lines)
-	lines = append(lines, len(b))
-	tokens := normalizeMergeKeys(fixCommentCRLFLines(ylexer.Tokenize(string(b)), b, lines))
+	p := yamlbase.NewPositions(filename, b, false)
+	tokens := normalizeMergeKeys(fixCommentCRLFLines(ylexer.Tokenize(string(b)), b, p.Lines))
 	return &decoder{
-		src:        b,
-		tokFile:    tokFile,
-		tokLines:   lines,
-		segments:   splitDocuments(tokens),
-		lastOffset: -1,
-		scopeEnd:   len(b),
+		Positions:         p,
+		segments:          splitDocuments(tokens),
+		extractingAliases: make(map[string]bool),
 	}
 }
 
@@ -568,7 +527,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 			if !d.yamlNonEmpty {
 				// If the input is empty, we produce `*null | _` followed by EOF.
 				// Attach positions which at least point to the filename.
-				return yamlbase.EmptyExpr(d.tokFile.Pos(0, token.NoRelPos)), nil
+				return yamlbase.EmptyExpr(d.File.Pos(0, token.NoRelPos)), nil
 			}
 			return nil, io.EOF
 		}
@@ -577,7 +536,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 		// %TAG directives apply only to the single document that follows
 		// them, and segments are split per document.
 		d.tagHandles = nil
-		d.dropOffset = len(d.src)
+		d.dropOffset = len(d.Src)
 		d.halfKey = nil
 		file, err := parseTokens(seg)
 		if err != nil {
@@ -628,7 +587,7 @@ func (e *posError) Error() string {
 // tokenError returns an error with the given message about tk,
 // which may be nil.
 func (d *decoder) tokenError(tk *ytoken.Token, msg string) error {
-	err := &posError{msg: msg, pos: d.tokFile.Pos(d.tokenOffset(tk), token.NoRelPos)}
+	err := &posError{msg: msg, pos: d.File.Pos(d.tokenOffset(tk), token.NoRelPos)}
 	if tk != nil && tk.Position != nil {
 		err.line = tk.Position.Line
 	}
@@ -654,7 +613,7 @@ func (d *decoder) nullExpr(doc *yast.DocumentNode) ast.Expr {
 	if doc.Start != nil {
 		offset = d.tokenOffset(doc.Start)
 	}
-	return d.nullLit(d.pos(offset))
+	return d.nullLit(d.Pos(offset))
 }
 
 // directive records the tag shorthands declared by a %TAG directive.
@@ -699,21 +658,7 @@ func validTagHandle(s string) bool {
 
 // Unmarshal parses a single YAML value to a CUE expression.
 func Unmarshal(filename string, data []byte) (ast.Expr, error) {
-	d := NewDecoder(filename, data)
-	n, err := d.Decode()
-	if err != nil {
-		return nil, err
-	}
-	// TODO(mvdan): decoding the entire next value is unnecessary;
-	// consider either a "More" or "Done" method to tell if we are at EOF,
-	// or splitting the Decode method into two variants.
-	// This should use proper error values with positions as well.
-	if n2, err := d.Decode(); err == nil {
-		return nil, fmt.Errorf("%s: expected a single YAML document", n2.Pos())
-	} else if err != io.EOF {
-		return nil, fmt.Errorf("expected a single YAML document: %v", err)
-	}
-	return n, nil
+	return yamlbase.Unmarshal(NewDecoder(filename, data))
 }
 
 // registerAnchor records value as the content anchored by n, to be
@@ -729,7 +674,7 @@ func (d *decoder) registerAnchor(n *yast.AnchorNode, value yast.Node) {
 func (d *decoder) extract(yn yast.Node) (ast.Expr, error) {
 	// Reject documents whose aliases expand into too large a tree; nodes
 	// outside an alias map one-to-one to the input, so are not counted.
-	if d.aliasDepth > 0 {
+	if len(d.extractingAliases) > 0 {
 		d.aliasNodes++
 		if d.aliasNodes > yamlbase.MaxAliasNodes {
 			return nil, d.posErrorf(yn, "aliases expand to more than %d nodes", yamlbase.MaxAliasNodes)
@@ -760,21 +705,21 @@ func (d *decoder) extract(yn yast.Node) (ast.Expr, error) {
 	case *yast.StringNode:
 		expr, err = d.scalarString(n)
 	case *yast.LiteralNode:
-		expr = d.quotedString(d.pos(d.nodeOffset(n)), n.Value.Value)
+		expr = d.quotedString(d.Pos(d.nodeOffset(n)), n.Value.Value)
 	case *yast.IntegerNode:
 		expr, err = d.integer(n)
 	case *yast.FloatNode:
 		expr, err = d.float(n)
 	case *yast.BoolNode:
 		lit := ast.NewBool(n.Value)
-		lit.ValuePos = d.pos(d.nodeOffset(n))
+		lit.ValuePos = d.Pos(d.nodeOffset(n))
 		expr = lit
 	case *yast.NullNode:
-		expr = d.nullLit(d.pos(d.nodeOffset(n)))
+		expr = d.nullLit(d.Pos(d.nodeOffset(n)))
 	case *yast.InfinityNode:
-		expr = yamlbase.MakeNum(d.pos(d.nodeOffset(n)), infString(n), token.FLOAT)
+		expr = yamlbase.MakeNum(d.Pos(d.nodeOffset(n)), infString(n), token.FLOAT)
 	case *yast.NanNode:
-		expr = yamlbase.MakeNum(d.pos(d.nodeOffset(n)), "NaN", token.FLOAT)
+		expr = yamlbase.MakeNum(d.Pos(d.nodeOffset(n)), "NaN", token.FLOAT)
 	case *yast.AliasNode:
 		expr, err = d.alias(n)
 	default:
@@ -819,7 +764,7 @@ func (d *decoder) splitCommentRuns(cg *yast.CommentGroupNode) []commentRun {
 		// The token value carries the comment text without the leading
 		// "#". The position points at the "#".
 		cmt := &ast.Comment{
-			Slash: d.tokFile.Pos(d.tokenOffset(tk), token.NoRelPos),
+			Slash: d.File.Pos(d.tokenOffset(tk), token.NoRelPos),
 			Text:  "//" + tk.Value,
 		}
 		if len(cur.comments) > 0 && line == cur.endLine+1 {
@@ -895,11 +840,11 @@ func (d *decoder) addPendingRun(run commentRun) {
 // least one blank line from content earlier in the file.
 func (d *decoder) runStartsSection(run commentRun) bool {
 	lineIdx := run.startLine - 2 // 0-indexed line above the run
-	if lineIdx < 0 || lineIdx >= len(d.tokLines)-1 || !d.isBlankLine(lineIdx) {
+	if lineIdx < 0 || lineIdx >= len(d.Lines)-1 || !d.IsBlankLine(lineIdx) {
 		return false
 	}
 	for ; lineIdx >= 0; lineIdx-- {
-		if !d.isBlankLine(lineIdx) {
+		if !d.IsBlankLine(lineIdx) {
 			return true
 		}
 	}
@@ -931,7 +876,7 @@ func (d *decoder) posErrorf(yn yast.Node, format string, args ...any) error {
 	return &posError{
 		msg:  fmt.Sprintf(format, args...),
 		line: goccyLine(yn),
-		pos:  d.tokFile.Pos(d.nodeOffset(yn), token.NoRelPos),
+		pos:  d.File.Pos(d.nodeOffset(yn), token.NoRelPos),
 	}
 }
 
@@ -962,129 +907,28 @@ func (d *decoder) lineColOffset(line, col int) int {
 	if line < 1 {
 		return 0
 	}
-	if line > len(d.tokLines) {
-		return len(d.src)
+	if line > len(d.Lines) {
+		return len(d.Src)
 	}
-	offset := d.tokLines[line-1]
+	offset := d.Lines[line-1]
 	c := 1
 	// Resume from the cached conversion when moving forward on the same line.
 	if d.colCache.line == line && col >= d.colCache.column {
 		offset, c = d.colCache.offset, d.colCache.column
 	}
-	for ; c < col && offset < len(d.src); c++ {
-		_, size := utf8.DecodeRune(d.src[offset:])
+	for ; c < col && offset < len(d.Src); c++ {
+		_, size := utf8.DecodeRune(d.Src[offset:])
 		offset += size
 	}
 	d.colCache.line, d.colCache.column, d.colCache.offset = line, col, offset
 	return offset
 }
 
-// offsetLine returns a 1-indexed line number for the given byte
-// offset.
-func (d *decoder) offsetLine(offset int) int {
-	// Line n, counting from 1, starts at d.tokLines[n-1], so the
-	// number of line starts at or before the offset is its line
-	// number.
-	line, _ := slices.BinarySearch(d.tokLines, offset+1)
-	return line
-}
-
-// pos converts a byte offset to a cue/ast position.
-// Note that this method uses and updates the last offset in lastOffset,
-// so it should be called with increasing offsets.
-func (d *decoder) pos(offset int) token.Pos {
-	pos := d.tokFile.Pos(offset, token.NoRelPos)
-
-	if d.forceInline {
-		d.forceInline = false
-		d.forceNewline = false
-		pos = pos.WithRel(token.Blank)
-	} else if d.forceNewline {
-		d.forceNewline = false
-		pos = pos.WithRel(token.Newline)
-	} else if d.lastOffset >= 0 {
-		lastLine := d.offsetLine(d.lastOffset)
-		curLine := d.offsetLine(offset)
-		switch {
-		case curLine-lastLine >= 2:
-			pos = pos.WithRel(token.NewSection)
-		case curLine-lastLine == 1:
-			pos = pos.WithRel(token.Newline)
-		case offset-d.lastOffset > 0:
-			pos = pos.WithRel(token.Blank)
-		default:
-			pos = pos.WithRel(token.NoSpace)
-		}
-		// If for any reason the offset is before the last offset, give
-		// up and return an empty position.
-		//
-		// TODO(mvdan): when does this happen? Can we get rid of
-		// those edge cases and this bit of logic?
-		if offset < d.lastOffset {
-			return token.NoPos
-		}
-	}
-	d.lastOffset = offset
-	return pos
-}
-
-// isBlankLine returns true if the 0-indexed line contains only
-// whitespace.
-func (d *decoder) isBlankLine(lineIdx int) bool {
-	start := d.tokLines[lineIdx]
-	end := d.tokLines[lineIdx+1]
-	for i := start; i < end; i++ {
-		switch d.src[i] {
-		case ' ', '\t', '\n', '\r':
-		default:
-			return false
-		}
-	}
-	return true
-}
-
-// isCommentLine returns true if the 0-indexed line is a comment-only
-// line (optional leading whitespace followed by '#').
-func (d *decoder) isCommentLine(lineIdx int) bool {
-	start := d.tokLines[lineIdx]
-	end := d.tokLines[lineIdx+1]
-	for i := start; i < end; i++ {
-		switch c := d.src[i]; c {
-		case ' ', '\t':
-		default:
-			return c == '#'
-		}
-	}
-	return false
-}
-
 // lineIsContent reports whether the 1-indexed line exists and holds
 // content: it is neither blank nor a comment-only line.
 func (d *decoder) lineIsContent(line int) bool {
 	idx := line - 1
-	return idx >= 0 && idx < len(d.tokLines)-1 && !d.isBlankLine(idx) && !d.isCommentLine(idx)
-}
-
-// scopeEndBefore computes the scope end before the YAML node starting at
-// the given 1-indexed line, excluding the node's head comments and their
-// surrounding blank lines from the scope. This ensures that comments
-// belonging to the next sibling are not consumed by the current node's
-// scope.
-func (d *decoder) scopeEndBefore(keyLine int, hasHeadComments bool) int {
-	end := d.tokLines[keyLine-1]
-	if !hasHeadComments {
-		return end
-	}
-	// Walk backwards from the line before the node, skipping blank lines
-	// and then comment lines that belong to the node's head comments.
-	lineIdx := keyLine - 2 // 0-indexed line just before the node
-	for lineIdx >= 0 && d.isBlankLine(lineIdx) {
-		lineIdx--
-	}
-	for lineIdx >= 0 && d.isCommentLine(lineIdx) {
-		lineIdx--
-	}
-	return d.tokLines[lineIdx+1]
+	return idx >= 0 && idx < len(d.Lines)-1 && !d.IsBlankLine(idx) && !d.IsCommentLine(idx)
 }
 
 // blockEnd returns the offset of the closing brace or bracket of a
@@ -1108,13 +952,13 @@ func (d *decoder) blockEnd(firstOffset, scopeEnd int) int {
 	if !d.lenient {
 		return scopeEnd - 1
 	}
-	indent := firstOffset - d.tokLines[d.offsetLine(firstOffset)-1]
-	for i := d.offsetLine(scopeEnd-1) - 1; ; i-- {
-		start := d.tokLines[i]
-		line := bytes.TrimRight(d.src[start:d.tokLines[i+1]], "\r\n")
+	indent := firstOffset - d.Lines[d.OffsetLine(firstOffset)-1]
+	for i := d.OffsetLine(scopeEnd-1) - 1; ; i-- {
+		start := d.Lines[i]
+		line := bytes.TrimRight(d.Src[start:d.Lines[i+1]], "\r\n")
 		lineIndent := len(line) - len(bytes.TrimLeft(line, " "))
 		halfKey := d.halfKey != nil && d.halfKey.Line == i+1
-		if !d.isBlankLine(i) && start+lineIndent < d.dropOffset && !halfKey {
+		if !d.IsBlankLine(i) && start+lineIndent < d.dropOffset && !halfKey {
 			return start + len(line) - 1
 		}
 		if lineIndent >= indent {
@@ -1179,9 +1023,8 @@ func (d *decoder) nodeHasHeadComments(yn yast.Node) bool {
 
 // adjustAnchoredStart moves the opening brace or bracket position of a
 // block-style collection to just past its anchor, matching the greedy
-// position choice made for anchorless block collections: past the
-// anchor name, stop right after the first newline, or at the first
-// non-whitespace, whichever is sooner.
+// position choice made for anchorless block collections.
+// See [yamlbase.Positions.SkipAnchor].
 func (d *decoder) adjustAnchoredStart(n *yast.AnchorNode, expr ast.Expr) {
 	switch inner := n.Value.(type) {
 	case *yast.MappingNode:
@@ -1196,27 +1039,12 @@ func (d *decoder) adjustAnchoredStart(n *yast.AnchorNode, expr ast.Expr) {
 	default:
 		return
 	}
-	offset := d.nodeOffset(n) // at the '&'
-	offset += 1 + len(n.Name.GetToken().Value)
-	newlineSeen := false
-loop:
-	for ; offset < len(d.src); offset++ {
-		if newlineSeen {
-			break
-		}
-		switch d.src[offset] {
-		case ' ', '\t':
-		case '\n', '\r':
-			newlineSeen = true
-		default:
-			break loop // stop at the first non-whitespace
-		}
-	}
+	offset := d.SkipAnchor(d.nodeOffset(n), n.Name.GetToken().Value)
 	switch e := expr.(type) {
 	case *ast.StructLit:
-		e.Lbrace = d.tokFile.Pos(offset, token.Blank)
+		e.Lbrace = d.File.Pos(offset, token.Blank)
 	case *ast.ListLit:
-		e.Lbrack = d.tokFile.Pos(offset, token.Blank)
+		e.Lbrack = d.File.Pos(offset, token.Blank)
 	}
 }
 
@@ -1233,7 +1061,7 @@ func valueLine(yn yast.Node) int {
 }
 
 func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end *ytoken.Token) (ast.Expr, error) {
-	parentScopeEnd := d.scopeEnd // save before insertMap modifies it
+	parentScopeEnd := d.ScopeEnd // save before insertMap modifies it
 	var lbraceOffset int
 	var nodeLine int
 	switch {
@@ -1249,7 +1077,7 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 	strct := &ast.StructLit{
 		// Braces are a CUE concept with no YAML counterpart in
 		// block-style mappings, so this position is our best guess.
-		Lbrace: d.tokFile.Pos(lbraceOffset, token.Blank),
+		Lbrace: d.File.Pos(lbraceOffset, token.Blank),
 	}
 
 	multiline := false
@@ -1259,15 +1087,15 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 
 	// A single-line flow-style mapping `{a: 1, b: 2}` is inline: its
 	// braces are Blank and its fields stay on one line. Force the
-	// first field inline so neither a pending forceNewline (set by an
+	// first field inline so neither a pending ForceNewline (set by an
 	// enclosing block sequence per element) nor the line-delta
 	// heuristic (the map sits on a different source line than the
 	// preceding sibling) leaks onto it and forces the map open; the
 	// remaining fields are already on the same line. A multiline flow
-	// mapping still breaks its fields: insertMap re-arms forceNewline
+	// mapping still breaks its fields: insertMap re-arms ForceNewline
 	// per field below.
 	if flow && !multiline {
-		d.forceInline = true
+		d.ForceInline = true
 	}
 
 	if err := d.insertMap(values, strct, multiline, false, parentScopeEnd, nil); err != nil {
@@ -1277,17 +1105,17 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 	switch {
 	case flow && end != nil:
 		rbraceOffset := d.tokenOffset(end)
-		// Update lastOffset past the '}' so that a parent flow
+		// Update LastOffset past the '}' so that a parent flow
 		// collection's positions stay monotonic.
-		d.lastOffset = rbraceOffset + 1
-		strct.Rbrace = d.tokFile.Pos(rbraceOffset, token.Blank)
+		d.LastOffset = rbraceOffset + 1
+		strct.Rbrace = d.File.Pos(rbraceOffset, token.Blank)
 	case len(values) > 0:
 		// In block-style, there are no explicit braces, so we have to guess.
 		rel := token.Blank
 		if multiline {
 			rel = token.Newline
 		}
-		strct.Rbrace = d.tokFile.Pos(d.blockEnd(lbraceOffset, parentScopeEnd), rel)
+		strct.Rbrace = d.File.Pos(d.blockEnd(lbraceOffset, parentScopeEnd), rel)
 	default:
 		strct.Rbrace = strct.Lbrace
 	}
@@ -1311,7 +1139,7 @@ func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit, m
 outer:
 	for i, mv := range values {
 		if multiline {
-			d.forceNewline = true
+			d.ForceNewline = true
 		}
 		keyLine := goccyLine(mv.Key)
 		prevRuns, headRuns := d.entryRuns(mv.GetComment(), keyLine)
@@ -1328,15 +1156,7 @@ outer:
 
 		if _, ok := mv.Key.(*yast.MergeKeyNode); ok {
 			mergeValues = true
-			// The anchor content named by `<<: *name` typically sits
-			// earlier in the source, where pos() would refuse to move
-			// back to and produce invalid positions. Reset the position
-			// tracking around the expansion, like alias() does.
-			savedLastOffset := d.lastOffset
-			d.lastOffset = -1
-			err := d.merge(mv.Value, m, multiline, ownKeys)
-			d.lastOffset = savedLastOffset
-			if err != nil {
+			if err := d.merge(mv.Value, m, multiline, ownKeys); err != nil {
 				return err
 			}
 			continue
@@ -1381,9 +1201,9 @@ outer:
 		// Set the scope end for the value we're about to extract.
 		if i+1 < len(values) {
 			next := values[i+1]
-			d.scopeEnd = d.scopeEndBefore(goccyLine(next.Key), d.entryHasHeadComments(next))
+			d.ScopeEnd = d.ScopeEndBefore(goccyLine(next.Key), d.entryHasHeadComments(next))
 		} else {
-			d.scopeEnd = parentScopeEnd
+			d.ScopeEnd = parentScopeEnd
 		}
 
 		if mergeValues {
@@ -1451,50 +1271,38 @@ func appendDocComments(n ast.Node, comments []*ast.Comment) {
 }
 
 func (d *decoder) merge(yn yast.Node, m *ast.StructLit, multiline bool, ownKeys map[string]bool) error {
+	// Each merged mapping may be anywhere in the source, as `<<: *name`
+	// typically refers to an earlier anchor. Reset the position tracking
+	// around it, as Pos refuses to move back, giving invalid positions.
+	defer func(saved int) { d.LastOffset = saved }(d.LastOffset)
+	d.LastOffset = -1
+
 	if anchor, ok := yn.(*yast.AnchorNode); ok {
 		d.registerAnchor(anchor, anchor.Value)
 		yn = anchor.Value
 	}
 	switch n := yn.(type) {
 	case *yast.MappingNode:
-		return d.insertMap(n.Values, m, multiline, true, d.scopeEnd, ownKeys)
+		return d.insertMap(n.Values, m, multiline, true, d.ScopeEnd, ownKeys)
 	case *yast.MappingValueNode:
-		return d.insertMap([]*yast.MappingValueNode{n}, m, multiline, true, d.scopeEnd, ownKeys)
+		return d.insertMap([]*yast.MappingValueNode{n}, m, multiline, true, d.ScopeEnd, ownKeys)
 	case *yast.AliasNode:
-		// aliasTarget guards against a merge key referencing its own
-		// mapping; mark the anchor as being expanded, like alias()
-		// does for value aliases.
+		// Like for value aliases, this guards against a merge key referencing
+		// its own mapping, and counts the merged nodes towards the
+		// alias-expansion budget: `<<: [*a, *a, ...]` nested many levels
+		// deep would otherwise blow up exponentially.
 		target, err := d.aliasTarget(n)
 		if err != nil {
 			return err
 		}
 		name := n.Value.GetToken().Value
-		if d.extractingAliases == nil {
-			d.extractingAliases = make(map[string]bool)
-		}
 		d.extractingAliases[name] = true
-		// Count the merged nodes towards the alias-expansion budget, as
-		// alias() does, so that a merge key referencing an alias cannot
-		// expand without bound: `<<: [*a, *a, ...]` nested many levels
-		// deep would otherwise blow up exponentially.
-		d.aliasDepth++
-		err = d.merge(target, m, multiline, ownKeys)
-		d.aliasDepth--
-		delete(d.extractingAliases, name)
-		return err
+		defer delete(d.extractingAliases, name)
+		return d.merge(target, m, multiline, ownKeys)
 	case *yast.SequenceNode:
 		// Step backwards as earlier nodes take precedence.
 		for i := len(n.Values) - 1; i >= 0; i-- {
-			// Each merged mapping's anchor content may sit anywhere in
-			// the source, so reset the position tracking around each
-			// element too, not just around the sequence as a whole;
-			// otherwise an earlier element following a later one in the
-			// source would produce invalid positions.
-			savedLastOffset := d.lastOffset
-			d.lastOffset = -1
-			err := d.merge(n.Values[i], m, multiline, ownKeys)
-			d.lastOffset = savedLastOffset
-			if err != nil {
+			if err := d.merge(n.Values[i], m, multiline, ownKeys); err != nil {
 				return err
 			}
 		}
@@ -1521,7 +1329,7 @@ func (d *decoder) aliasTarget(yn *yast.AliasNode) (yast.Node, error) {
 }
 
 func (d *decoder) label(yn yast.MapKeyNode) (ast.Label, error) {
-	pos := d.pos(d.nodeOffset(yn))
+	pos := d.Pos(d.nodeOffset(yn))
 
 	var value string
 	numeric := false
@@ -1640,7 +1448,7 @@ func shortTag(yn yast.Node) string {
 }
 
 func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
-	parentScopeEnd := d.scopeEnd // save before the loop modifies it
+	parentScopeEnd := d.ScopeEnd // save before the loop modifies it
 	flow := yn.IsFlowStyle
 	var lbrackOffset int
 	if flow && yn.Start != nil {
@@ -1651,15 +1459,15 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 	list := &ast.ListLit{
 		// Like struct braces, brackets are a CUE concept with no YAML
 		// counterpart in block-style sequences.
-		Lbrack: d.tokFile.Pos(lbrackOffset, token.Blank),
+		Lbrack: d.File.Pos(lbrackOffset, token.Blank),
 	}
 
 	// Unlike mappings which use d.label for keys, sequences extract
-	// elements directly. Advance lastOffset so that element relative
+	// elements directly. Advance LastOffset so that element relative
 	// positions are computed against the sequence node, not whatever
 	// came before it.
-	if lbrackOffset >= d.lastOffset {
-		d.lastOffset = lbrackOffset
+	if lbrackOffset >= d.LastOffset {
+		d.LastOffset = lbrackOffset
 	}
 
 	multiline := false
@@ -1670,7 +1478,7 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 	// If a list is empty, or ends with a struct, the closing `]` is on the same line.
 	closeSameLine := true
 	for i, c := range yn.Values {
-		d.forceNewline = multiline
+		d.ForceNewline = multiline
 		// Comments between block sequence elements attach to the
 		// sequence entry rather than to the element node.
 		var entry, nextEntry *yast.SequenceEntryNode
@@ -1688,9 +1496,9 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 			next := yn.Values[i+1]
 			hasHead := d.nodeHasHeadComments(next) ||
 				(nextEntry != nil && nextEntry.HeadComment != nil)
-			d.scopeEnd = d.scopeEndBefore(goccyLine(next), hasHead)
+			d.ScopeEnd = d.ScopeEndBefore(goccyLine(next), hasHead)
 		} else {
-			d.scopeEnd = parentScopeEnd
+			d.ScopeEnd = parentScopeEnd
 		}
 		elem, err := d.extract(c)
 		if err != nil {
@@ -1711,17 +1519,17 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 	switch {
 	case flow && yn.End != nil:
 		rbrackOffset := d.tokenOffset(yn.End)
-		// Update lastOffset past the ']' so that a parent flow
+		// Update LastOffset past the ']' so that a parent flow
 		// collection's positions stay monotonic.
-		d.lastOffset = rbrackOffset + 1
-		list.Rbrack = d.tokFile.Pos(rbrackOffset, token.Blank)
+		d.LastOffset = rbrackOffset + 1
+		list.Rbrack = d.File.Pos(rbrackOffset, token.Blank)
 	case len(yn.Values) > 0:
 		// In block-style, there are no explicit brackets, so we have to guess.
 		rel := token.Blank
 		if multiline && !closeSameLine {
 			rel = token.Newline
 		}
-		list.Rbrack = d.tokFile.Pos(d.blockEnd(lbrackOffset, parentScopeEnd), rel)
+		list.Rbrack = d.File.Pos(d.blockEnd(lbrackOffset, parentScopeEnd), rel)
 	default:
 		list.Rbrack = list.Lbrack
 	}
@@ -1807,7 +1615,7 @@ func numberKind(s string) token.Token {
 // infinities with unusual casing, or exponents without a decimal
 // point, are decoded as numbers; see [numberKind].
 func (d *decoder) scalarString(n *yast.StringNode) (ast.Expr, error) {
-	pos := d.pos(d.nodeOffset(n))
+	pos := d.Pos(d.nodeOffset(n))
 	value := n.Value
 	if n.GetToken().Type == ytoken.StringType { // a plain, unquoted scalar
 		if num, ok := yamlbase.SpecialFloats[value]; ok {
@@ -1824,7 +1632,7 @@ func (d *decoder) scalarString(n *yast.StringNode) (ast.Expr, error) {
 }
 
 func (d *decoder) integer(n *yast.IntegerNode) (ast.Expr, error) {
-	pos := d.pos(d.nodeOffset(n))
+	pos := d.Pos(d.nodeOffset(n))
 	expr, err := yamlbase.IntExpr(pos, n.GetToken().Value)
 	if err != nil {
 		return nil, d.posErrorf(n, "%v", err)
@@ -1833,7 +1641,7 @@ func (d *decoder) integer(n *yast.IntegerNode) (ast.Expr, error) {
 }
 
 func (d *decoder) float(n *yast.FloatNode) (ast.Expr, error) {
-	pos := d.pos(d.nodeOffset(n))
+	pos := d.Pos(d.nodeOffset(n))
 	expr, err := yamlbase.FloatExpr(pos, n.GetToken().Value, false)
 	if err != nil {
 		return nil, d.posErrorf(n, "%v", err)
@@ -1896,11 +1704,11 @@ func (d *decoder) tagged(n *yast.TagNode) (ast.Expr, error) {
 		return d.extract(inner)
 
 	case "!!str":
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		return d.quotedString(pos, nodeStringValue(inner)), nil
 
 	case "!!timestamp":
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		return &ast.BasicLit{
 			ValuePos: pos,
 			Kind:     token.STRING,
@@ -1908,7 +1716,7 @@ func (d *decoder) tagged(n *yast.TagNode) (ast.Expr, error) {
 		}, nil
 
 	case "!!binary":
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		// Note that base64 decoding skips newlines, which occur in
 		// !!binary block scalars.
 		data, err := base64.StdEncoding.DecodeString(nodeStringValue(inner))
@@ -1922,7 +1730,7 @@ func (d *decoder) tagged(n *yast.TagNode) (ast.Expr, error) {
 		}, nil
 
 	case "!!bool":
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		t := false
 		switch nodeStringValue(inner) {
 		case "true", "True", "TRUE":
@@ -1933,7 +1741,7 @@ func (d *decoder) tagged(n *yast.TagNode) (ast.Expr, error) {
 		return lit, nil
 
 	case "!!int":
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		expr, err := yamlbase.IntExpr(pos, nodeStringValue(inner))
 		if err != nil {
 			return nil, d.posErrorf(n, "%v", err)
@@ -1946,7 +1754,7 @@ func (d *decoder) tagged(n *yast.TagNode) (ast.Expr, error) {
 			// The tag is redundant; decode like the plain scalars.
 			return d.extract(inner)
 		}
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		expr, err := yamlbase.FloatExpr(pos, nodeStringValue(inner), true)
 		if err != nil {
 			return nil, d.posErrorf(n, "%v", err)
@@ -1954,7 +1762,7 @@ func (d *decoder) tagged(n *yast.TagNode) (ast.Expr, error) {
 		return expr, nil
 
 	case "!!null":
-		pos := d.pos(d.nodeOffset(inner))
+		pos := d.Pos(d.nodeOffset(inner))
 		return d.nullLit(pos), nil
 
 	case "!!seq", "!!map":
@@ -1996,45 +1804,11 @@ func (d *decoder) alias(yn *yast.AliasNode) (ast.Expr, error) {
 		return nil, err
 	}
 	name := yn.Value.GetToken().Value
-	if d.extractingAliases == nil {
-		d.extractingAliases = make(map[string]bool)
-	}
 	d.extractingAliases[name] = true
+	defer delete(d.extractingAliases, name)
 
-	// Save and reset decoder state so the alias extraction doesn't
-	// interfere with the outer position tracking. The aliased node
-	// may be earlier in the source (the common case: define then use),
-	// which would leave lastOffset pointing past the aliased content.
-	savedLastOffset := d.lastOffset
-	savedForceNewline := d.forceNewline
-	savedScopeEnd := d.scopeEnd
-	d.lastOffset = -1 // no position yet, so pos() produces valid positions for the alias's children
-	d.forceNewline = false
-
-	d.aliasDepth++
-	node, err := d.extract(target)
-	d.aliasDepth--
-
-	d.lastOffset = savedLastOffset
-	d.forceNewline = savedForceNewline
-	d.scopeEnd = savedScopeEnd
-	delete(d.extractingAliases, name)
-	if err != nil {
-		return nil, err
-	}
-
-	// For container types, override brace/bracket positions to reflect
-	// the alias reference site (*name), not the anchor definition site.
-	// The alias is where this value logically appears in the document.
-	aliasStart := d.nodeOffset(yn)
-	aliasEnd := aliasStart + len(name) // *<name>: 1 + len(name) - 1
-	switch n := node.(type) {
-	case *ast.StructLit:
-		n.Lbrace = d.tokFile.Pos(aliasStart, token.Blank)
-		n.Rbrace = d.tokFile.Pos(aliasEnd, token.Blank)
-	case *ast.ListLit:
-		n.Lbrack = d.tokFile.Pos(aliasStart, token.Blank)
-		n.Rbrack = d.tokFile.Pos(aliasEnd, token.Blank)
-	}
-	return node, nil
+	start := d.nodeOffset(yn)
+	return d.AtAlias(start, start+len(name), func() (ast.Expr, error) {
+		return d.extract(target)
+	})
 }

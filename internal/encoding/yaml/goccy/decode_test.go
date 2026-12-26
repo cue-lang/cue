@@ -36,6 +36,7 @@ import (
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/encoding/yaml/goccy"
+	"cuelang.org/go/internal/encoding/yaml/yamlbase"
 )
 
 var unmarshalTests = []struct {
@@ -866,7 +867,7 @@ func cueStr(node ast.Node) string {
 	return strings.TrimSpace(string(b))
 }
 
-func newDecoder(t *testing.T, data string) goccy.Decoder {
+func newDecoder(t *testing.T, data string) yamlbase.Decoder {
 	t.Helper()
 	t.Logf("  yaml:\n%s", data)
 	return goccy.NewDecoder("test.yaml", []byte(data))

@@ -292,11 +292,11 @@ func LabelStr(l ast.Label) string {
 	return ""
 }
 
-// LineStarts returns the start offset of each line in src, for
+// lineStarts returns the start offset of each line in src, for
 // [token.File.SetLines]. Lines end at LF, CR, or CRLF, and with
 // yaml11Breaks also at NEL, LS, or PS, so that a decoder can count
 // lines as its parser does.
-func LineStarts(src []byte, yaml11Breaks bool) []int {
+func lineStarts(src []byte, yaml11Breaks bool) []int {
 	var lines []int
 	next := 0 // the start of the line to add, or -1
 	for i := 0; i < len(src); {

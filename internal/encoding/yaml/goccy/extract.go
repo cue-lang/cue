@@ -59,7 +59,7 @@ func ExtractLenient(filename string, b []byte) (*ast.File, error) {
 	for _, err := range d.errs {
 		perr, ok := err.(*posError)
 		if !ok {
-			perr = &posError{msg: err.Error(), pos: d.tokFile.Pos(0, token.NoRelPos)}
+			perr = &posError{msg: err.Error(), pos: d.File.Pos(0, token.NoRelPos)}
 		}
 		errs = errors.Append(errs, errors.Newf(perr.pos, "%s", perr.msg))
 	}

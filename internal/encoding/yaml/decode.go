@@ -8,7 +8,6 @@ import (
 	"io"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,13 +31,12 @@ import (
 // although it may be slow as we need to involve the evaluator.
 
 // Decoder is a temporary interface compatible with both the old and new yaml decoders.
-type Decoder interface {
-	// Decode consumes a YAML value and returns it as a CUE syntax tree node.
-	Decode() (ast.Expr, error)
-}
+type Decoder = yamlbase.Decoder
 
 // decoder wraps a [yaml.Decoder] to extract CUE syntax tree nodes.
 type decoder struct {
+	yamlbase.Positions
+
 	yamlDecoder yaml.Decoder
 
 	// yamlNonEmpty is true once yamlDecoder tells us the input YAML wasn't empty.
@@ -47,10 +45,6 @@ type decoder struct {
 
 	// decodeErr is returned by any further calls to Decode when not nil.
 	decodeErr error
-
-	src      []byte
-	tokFile  *token.File
-	tokLines []int
 
 	// pendingHeadComments collects the head (preceding) comments
 	// from the YAML nodes we are extracting.
@@ -65,29 +59,6 @@ type decoder struct {
 
 	// aliasNodes counts the nodes produced by alias expansion. See [yamlbase.MaxAliasNodes].
 	aliasNodes int
-
-	// lastOffset is byte offset from the last yaml.Node position that
-	// we decoded, used for working out relative positions such as
-	// token.NewSection. This offset can only increase, moving forward
-	// in the file. A value of -1 means no position has been recorded
-	// yet.
-	lastOffset int
-
-	// forceNewline ensures that the next position will be on a new line.
-	forceNewline bool
-
-	// forceInline ensures that the next position will be on the same
-	// line, overriding both forceNewline and the line-delta
-	// heuristic. Set for the first field of a single-line flow-style
-	// mapping `{a: 1, b: 2}`, whose first field sits on a different
-	// source line than the preceding sibling but must render inline.
-	forceInline bool
-
-	// scopeEnd is the byte offset (exclusive) bounding the current
-	// node's extent in the source. Used to compute Rbrace positions
-	// for struct literals: the Rbrace is placed at offset scopeEnd-1
-	// (typically the \n ending the last line before the next content).
-	scopeEnd int
 }
 
 // TODO(mvdan): this can be io.Reader really, except that token.Pos is offset-based,
@@ -109,21 +80,9 @@ func NewDecoder(filename string, b []byte) Decoder {
 
 // newDecoder creates a decoder for YAML values to extract CUE syntax tree nodes.
 func newDecoder(filename string, b []byte) *decoder {
-	// Note that yaml.v3 can insert a null node just past the end of the input
-	// in some edge cases, so we pretend that there's an extra newline
-	// so that we don't panic when handling such a position.
-	tokFile := token.NewFile(filename, 0, len(b)+1)
-	lines := yamlbase.LineStarts(b, true)
-	tokFile.SetLines(lines)
 	return &decoder{
-		src:         b,
-		tokFile:     tokFile,
-		tokLines:    append(lines, len(b)),
+		Positions:   yamlbase.NewPositions(filename, b, true),
 		yamlDecoder: *yaml.NewDecoder(bytes.NewReader(b)),
-		lastOffset:  -1,
-		// TODO: for a streaming decoder we'll need to remove this
-		// dependency on knowing the length of the input ahead of time.
-		scopeEnd: len(b),
 	}
 }
 
@@ -146,7 +105,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 			// with a null scalar value inside instead.
 			if !d.yamlNonEmpty {
 				// Attach positions which at least point to the filename.
-				return yamlbase.EmptyExpr(d.tokFile.Pos(0, token.NoRelPos)), nil
+				return yamlbase.EmptyExpr(d.File.Pos(0, token.NoRelPos)), nil
 			}
 			// If the input wasn't empty, we already decoded some CUE syntax nodes,
 			// so here we should just return io.EOF to stop.
@@ -159,10 +118,10 @@ func (d *decoder) Decode() (ast.Expr, error) {
 		e := err.Error()
 		if s, ok := strings.CutPrefix(e, "yaml: line "); ok {
 			// From "yaml: line 3: some issue" to "foo.yaml:3: some issue".
-			e = d.tokFile.Name() + ":" + s
+			e = d.File.Name() + ":" + s
 		} else if s, ok := strings.CutPrefix(e, "yaml:"); ok {
 			// From "yaml: some issue" to "foo.yaml: some issue".
-			e = d.tokFile.Name() + ":" + s
+			e = d.File.Name() + ":" + s
 		} else {
 			return nil, err
 		}
@@ -177,21 +136,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 
 // Unmarshal parses a single YAML value to a CUE expression.
 func Unmarshal(filename string, data []byte) (ast.Expr, error) {
-	d := NewDecoder(filename, data)
-	n, err := d.Decode()
-	if err != nil {
-		return nil, err
-	}
-	// TODO(mvdan): decoding the entire next value is unnecessary;
-	// consider either a "More" or "Done" method to tell if we are at EOF,
-	// or splitting the Decode method into two variants.
-	// This should use proper error values with positions as well.
-	if n2, err := d.Decode(); err == nil {
-		return nil, fmt.Errorf("%s: expected a single YAML document", n2.Pos())
-	} else if err != io.EOF {
-		return nil, fmt.Errorf("expected a single YAML document: %v", err)
-	}
-	return n, nil
+	return yamlbase.Unmarshal(NewDecoder(filename, data))
 }
 
 // countAliasNode rejects documents whose aliases expand into too large a
@@ -266,7 +211,7 @@ func (d *decoder) addHeadCommentsToPending(yn *yaml.Node) {
 	// This will be wrong in some cases, moving empty lines, but is better than nothing.
 	if len(d.pendingHeadComments) == 0 && len(comments) > 0 {
 		c := comments[0]
-		if d.lastOffset >= 0 && (yn.Line-len(comments))-d.offsetLine(d.lastOffset) >= 2 {
+		if d.LastOffset >= 0 && (yn.Line-len(comments))-d.OffsetLine(d.LastOffset) >= 2 {
 			c.Slash = c.Slash.WithRel(token.NewSection)
 		}
 	}
@@ -315,21 +260,13 @@ func (d *decoder) addCommentsToNode(n ast.Node, yn *yaml.Node, linePos int8) {
 
 func (d *decoder) posErrorf(yn *yaml.Node, format string, args ...any) error {
 	// TODO(mvdan): use columns as well; for now they are left out to avoid test churn
-	// return fmt.Errorf(d.pos(n).String()+" "+format, args...)
-	return fmt.Errorf(d.tokFile.Name()+":"+strconv.Itoa(yn.Line)+": "+format, args...)
+	// return fmt.Errorf(d.Pos(n).String()+" "+format, args...)
+	return fmt.Errorf(d.File.Name()+":"+strconv.Itoa(yn.Line)+": "+format, args...)
 }
 
 // yamlOffset converts a YAML node's line and column to a byte offset.
 func (d *decoder) yamlOffset(yn *yaml.Node) int {
-	return d.tokLines[yn.Line-1] + (yn.Column - 1)
-}
-
-// offsetLine returns a 1-indexed line number for the given byte
-// offset.
-func (d *decoder) offsetLine(offset int) int {
-	return sort.Search(len(d.tokLines), func(i int) bool {
-		return d.tokLines[i] > offset
-	})
+	return d.Lines[yn.Line-1] + (yn.Column - 1)
 }
 
 // contentOffset returns the byte offset where a node's content
@@ -344,93 +281,37 @@ func (d *decoder) contentOffset(yn *yaml.Node, open byte) int {
 	}
 
 	if yn.Style&yaml.FlowStyle != 0 {
-		for offset < len(d.src) && d.src[offset] != open {
+		for offset < len(d.Src) && d.Src[offset] != open {
 			offset++
 		}
 		return offset
 	}
 
-	// For block style, we want to be as greedy as possible. So once
-	// we're past the anchor, we want to stop right after the first
-	// newline, or at the first non-whitespace, whichever is sooner.
-	offset += 1 + len(yn.Anchor) // skip '&' and anchor name
-	newlineSeen := false
-	for ; offset < len(d.src); offset++ {
-		if newlineSeen {
-			return offset
-		}
-		switch d.src[offset] {
-		case ' ', '\t':
-		case '\n', '\r':
-			newlineSeen = true
-		default:
-			return offset
-		}
-	}
-	return offset
-}
-
-// pos converts a byte offset to a cue/ast position.
-// Note that this method uses and updates the last offset in lastOffset,
-// so it should be called with increasing offsets.
-func (d *decoder) pos(offset int) token.Pos {
-	pos := d.tokFile.Pos(offset, token.NoRelPos)
-
-	if d.forceInline {
-		d.forceInline = false
-		d.forceNewline = false
-		pos = pos.WithRel(token.Blank)
-	} else if d.forceNewline {
-		d.forceNewline = false
-		pos = pos.WithRel(token.Newline)
-	} else if d.lastOffset >= 0 {
-		lastLine := d.offsetLine(d.lastOffset)
-		curLine := d.offsetLine(offset)
-		switch {
-		case curLine-lastLine >= 2:
-			pos = pos.WithRel(token.NewSection)
-		case curLine-lastLine == 1:
-			pos = pos.WithRel(token.Newline)
-		case offset-d.lastOffset > 0:
-			pos = pos.WithRel(token.Blank)
-		default:
-			pos = pos.WithRel(token.NoSpace)
-		}
-		// If for any reason the offset is before the last offset, give
-		// up and return an empty position.
-		//
-		// TODO(mvdan): Brought over from the old decoder; when does this happen?
-		// Can we get rid of those edge cases and this bit of logic?
-		if offset < d.lastOffset {
-			return token.NoPos
-		}
-	}
-	d.lastOffset = offset
-	return pos
+	return d.SkipAnchor(offset, yn.Anchor)
 }
 
 // findClosing scans forward from start in the source bytes to find
 // the first occurrence of close (typically '}' or ']') that is not
 // inside a quoted string or comment. It returns the byte offset.
 func (d *decoder) findClosing(start int, close byte) int {
-	for i := start; i < len(d.src); i++ {
-		switch d.src[i] {
+	for i := start; i < len(d.Src); i++ {
+		switch d.Src[i] {
 		case close:
 			return i
 		case '"':
 			// Skip double-quoted string.
-			for i++; i < len(d.src); i++ {
-				if d.src[i] == '\\' {
+			for i++; i < len(d.Src); i++ {
+				if d.Src[i] == '\\' {
 					i++ // skip escaped character
-				} else if d.src[i] == '"' {
+				} else if d.Src[i] == '"' {
 					break
 				}
 			}
 		case '\'':
 			// Skip single-quoted string.
-			for i++; i < len(d.src); i++ {
-				if d.src[i] == '\'' {
-					if i+1 < len(d.src) && d.src[i+1] == '\'' {
+			for i++; i < len(d.Src); i++ {
+				if d.Src[i] == '\'' {
+					if i+1 < len(d.Src) && d.Src[i+1] == '\'' {
 						i++ // skip '' escape
 					} else {
 						break
@@ -441,66 +322,13 @@ func (d *decoder) findClosing(start int, close byte) int {
 			// Skip comment to end of line. In YAML flow context, #
 			// starts a comment when preceded by whitespace (or at the
 			// start of the scan region).
-			if i == start || d.src[i-1] == ' ' || d.src[i-1] == '\t' {
-				for i++; i < len(d.src) && d.src[i] != '\n'; i++ {
+			if i == start || d.Src[i-1] == ' ' || d.Src[i-1] == '\t' {
+				for i++; i < len(d.Src) && d.Src[i] != '\n'; i++ {
 				}
 			}
 		}
 	}
-	return len(d.src) // shouldn't happen with valid YAML
-}
-
-// isBlankLine returns true if the 0-indexed line contains only
-// whitespace.
-func (d *decoder) isBlankLine(lineIdx int) bool {
-	start := d.tokLines[lineIdx]
-	end := d.tokLines[lineIdx+1]
-	for i := start; i < end; i++ {
-		switch d.src[i] {
-		case ' ', '\t', '\n', '\r':
-		default:
-			return false
-		}
-	}
-	return true
-}
-
-// isCommentLine returns true if the 0-indexed line is a comment-only
-// line (optional leading whitespace followed by '#').
-func (d *decoder) isCommentLine(lineIdx int) bool {
-	start := d.tokLines[lineIdx]
-	end := d.tokLines[lineIdx+1]
-	for i := start; i < end; i++ {
-		switch c := d.src[i]; c {
-		case ' ', '\t':
-		default:
-			return c == '#'
-		}
-	}
-	return false
-}
-
-// scopeEndBefore computes the scope end before the given YAML node,
-// excluding any head comments and their surrounding blank lines from
-// the scope. This ensures that comments belonging to the next sibling
-// are not consumed by the current node's scope.
-func (d *decoder) scopeEndBefore(yn *yaml.Node) int {
-	end := d.tokLines[yn.Line-1]
-	if yn.HeadComment == "" {
-		return end
-	}
-	// Walk backwards from the line before yn, skipping blank lines and
-	// then comment lines that belong to yn's head comments.
-	lineIdx := yn.Line - 2 // 0-indexed line just before yn
-	// Skip blank lines between comment and node.
-	for lineIdx >= 0 && d.isBlankLine(lineIdx) {
-		lineIdx--
-	}
-	// Skip comment lines.
-	for lineIdx >= 0 && d.isCommentLine(lineIdx) {
-		lineIdx--
-	}
-	return d.tokLines[lineIdx+1]
+	return len(d.Src) // shouldn't happen with valid YAML
 }
 
 func (d *decoder) document(yn *yaml.Node) (ast.Expr, error) {
@@ -511,21 +339,21 @@ func (d *decoder) document(yn *yaml.Node) (ast.Expr, error) {
 }
 
 func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
-	parentScopeEnd := d.scopeEnd // save before the loop modifies it
+	parentScopeEnd := d.ScopeEnd // save before the loop modifies it
 	list := &ast.ListLit{
 		// Compute the bracket position directly without the side
-		// effects of d.pos. Like struct braces, brackets are a CUE
+		// effects of d.Pos. Like struct braces, brackets are a CUE
 		// concept with no YAML counterpart in block-style sequences.
 		// Use contentOffset to skip past any anchor prefix.
-		Lbrack: d.tokFile.Pos(d.contentOffset(yn, '['), token.Blank),
+		Lbrack: d.File.Pos(d.contentOffset(yn, '['), token.Blank),
 	}
 
 	// Unlike mappings which use d.label for keys, sequences extract
-	// elements directly. Advance lastOffset so that element relative
+	// elements directly. Advance LastOffset so that element relative
 	// positions are computed against the sequence node, not whatever
 	// came before it.
-	if ynOffset := d.yamlOffset(yn); ynOffset >= d.lastOffset {
-		d.lastOffset = ynOffset
+	if ynOffset := d.yamlOffset(yn); ynOffset >= d.LastOffset {
+		d.LastOffset = ynOffset
 	}
 
 	multiline := false
@@ -536,12 +364,12 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 	// If a list is empty, or ends with a struct, the closing `]` is on the same line.
 	closeSameLine := true
 	for i, c := range yn.Content {
-		d.forceNewline = multiline
+		d.ForceNewline = multiline
 		// Set the scope end for the element we're about to extract.
 		if i+1 < len(yn.Content) {
-			d.scopeEnd = d.scopeEndBefore(yn.Content[i+1])
+			d.ScopeEnd = d.ScopeEndBefore(yn.Content[i+1].Line, yn.Content[i+1].HeadComment != "")
 		} else {
-			d.scopeEnd = parentScopeEnd
+			d.ScopeEnd = parentScopeEnd
 		}
 		elem, err := d.extract(c)
 		if err != nil {
@@ -554,15 +382,15 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 
 	if yn.Style&yaml.FlowStyle != 0 {
 		// Flow-style sequence: find the actual ']' in the source.
-		start := d.lastOffset
+		start := d.LastOffset
 		if len(yn.Content) == 0 {
 			start = list.Lbrack.Offset() + 1
 		}
 		rbrackOff := d.findClosing(start, ']')
-		// Update lastOffset past the ']' so that any parent flow
+		// Update LastOffset past the ']' so that any parent flow
 		// mapping's scan starts after this one's closing brace.
-		d.lastOffset = rbrackOff + 1
-		list.Rbrack = d.tokFile.Pos(rbrackOff, token.Blank)
+		d.LastOffset = rbrackOff + 1
+		list.Rbrack = d.File.Pos(rbrackOff, token.Blank)
 
 	} else if len(yn.Content) > 0 {
 		// In block-style, there are no explicit brackets, so we have to
@@ -574,7 +402,7 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 		if multiline && !closeSameLine {
 			rel = token.Newline
 		}
-		list.Rbrack = d.tokFile.Pos(parentScopeEnd-1, rel)
+		list.Rbrack = d.File.Pos(parentScopeEnd-1, rel)
 
 	} else {
 		list.Rbrack = list.Lbrack
@@ -583,9 +411,9 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 }
 
 func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
-	parentScopeEnd := d.scopeEnd // save before insertMap modifies it
+	parentScopeEnd := d.ScopeEnd // save before insertMap modifies it
 	strct := &ast.StructLit{
-		Lbrace: d.tokFile.Pos(d.contentOffset(yn, '{'), token.Blank),
+		Lbrace: d.File.Pos(d.contentOffset(yn, '{'), token.Blank),
 	}
 	multiline := false
 	if len(yn.Content) > 0 {
@@ -594,15 +422,15 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 
 	// A single-line flow-style mapping `{a: 1, b: 2}` is inline: its
 	// braces are Blank and its fields stay on one line. Force the
-	// first field inline so neither a pending forceNewline (set by an
+	// first field inline so neither a pending ForceNewline (set by an
 	// enclosing block sequence per element) nor the line-delta
 	// heuristic (the map sits on a different source line than the
 	// preceding sibling) leaks onto it and forces the map open; the
 	// remaining fields are already on the same line. A multiline flow
-	// mapping still breaks its fields: insertMap re-arms forceNewline
+	// mapping still breaks its fields: insertMap re-arms ForceNewline
 	// per field below.
 	if yn.Style&yaml.FlowStyle != 0 && !multiline {
-		d.forceInline = true
+		d.ForceInline = true
 	}
 
 	if err := d.insertMap(yn, strct, multiline, false); err != nil {
@@ -613,13 +441,13 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 		// Flow-style mapping: find the actual '}' in the source.
 		// Start scanning from the last decoded position (which is
 		// past all children due to chaining), or from the '{' if empty.
-		start := d.lastOffset
+		start := d.LastOffset
 		if len(yn.Content) == 0 {
 			start = strct.Lbrace.Offset() + 1
 		}
 		rbraceOff := d.findClosing(start, '}')
-		d.lastOffset = rbraceOff + 1
-		strct.Rbrace = d.tokFile.Pos(rbraceOff, token.Blank)
+		d.LastOffset = rbraceOff + 1
+		strct.Rbrace = d.File.Pos(rbraceOff, token.Blank)
 
 	} else if len(yn.Content) > 0 {
 		// In block-style, there are no explicit braces, so we have to
@@ -631,7 +459,7 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 		if multiline {
 			rel = token.Newline
 		}
-		strct.Rbrace = d.tokFile.Pos(parentScopeEnd-1, rel)
+		strct.Rbrace = d.File.Pos(parentScopeEnd-1, rel)
 
 	} else {
 		strct.Rbrace = strct.Lbrace
@@ -640,12 +468,12 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 }
 
 func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit, multiline, mergeValues bool) error {
-	parentScopeEnd := d.scopeEnd
+	parentScopeEnd := d.ScopeEnd
 	l := len(yn.Content)
 outer:
 	for i := 0; i < l; i += 2 {
 		if multiline {
-			d.forceNewline = true
+			d.ForceNewline = true
 		}
 		yk, yv := yn.Content[i], yn.Content[i+1]
 		d.addHeadCommentsToPending(yk)
@@ -667,9 +495,9 @@ outer:
 
 		// Set the scope end for the value we're about to extract.
 		if i+2 < l {
-			d.scopeEnd = d.scopeEndBefore(yn.Content[i+2])
+			d.ScopeEnd = d.ScopeEndBefore(yn.Content[i+2].Line, yn.Content[i+2].HeadComment != "")
 		} else {
-			d.scopeEnd = parentScopeEnd
+			d.ScopeEnd = parentScopeEnd
 		}
 
 		if mergeValues {
@@ -726,7 +554,7 @@ func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit, multiline bool) error {
 }
 
 func (d *decoder) label(yn *yaml.Node) (ast.Label, error) {
-	pos := d.pos(d.yamlOffset(yn))
+	pos := d.Pos(d.yamlOffset(yn))
 
 	var expr ast.Expr
 	var err error
@@ -836,7 +664,7 @@ func scalarTag(yn *yaml.Node) string {
 func (d *decoder) scalar(yn *yaml.Node) (ast.Expr, error) {
 	tag := scalarTag(yn)
 	tagged := yn.Style&yaml.TaggedStyle != 0
-	pos := d.pos(d.yamlOffset(yn))
+	pos := d.Pos(d.yamlOffset(yn))
 	switch tag {
 	// TODO: use parse literal or parse expression instead.
 	case timestampTag:
@@ -923,40 +751,10 @@ func (d *decoder) alias(yn *yaml.Node) (ast.Expr, error) {
 	}
 	defer delete(d.extractingAliases, yn)
 
-	// Save and reset decoder state so the alias extraction doesn't
-	// interfere with the outer position tracking. The aliased node
-	// may be earlier in the source (the common case: define then use),
-	// which would leave lastOffset pointing past the aliased content
-	// and cause findClosing to find the wrong closing delimiter.
-	savedLastOffset := d.lastOffset
-	savedForceNewline := d.forceNewline
-	savedScopeEnd := d.scopeEnd
-	d.lastOffset = -1 // no position yet, so pos() produces valid positions for the alias's children
-	d.forceNewline = false
-
-	node, err := d.extract(yn.Alias)
-
-	d.lastOffset = savedLastOffset
-	d.forceNewline = savedForceNewline
-	d.scopeEnd = savedScopeEnd
-	if err != nil {
-		return nil, err
-	}
-
-	// For container types, override brace/bracket positions to reflect
-	// the alias reference site (*name), not the anchor definition site.
-	// The alias is where this value logically appears in the document.
-	aliasStart := d.yamlOffset(yn)
-	aliasEnd := aliasStart + len(yn.Value) // *<name>: 1 + len(name) - 1
-	switch n := node.(type) {
-	case *ast.StructLit:
-		n.Lbrace = d.tokFile.Pos(aliasStart, token.Blank)
-		n.Rbrace = d.tokFile.Pos(aliasEnd, token.Blank)
-	case *ast.ListLit:
-		n.Lbrack = d.tokFile.Pos(aliasStart, token.Blank)
-		n.Rbrack = d.tokFile.Pos(aliasEnd, token.Blank)
-	}
-	return node, nil
+	start := d.yamlOffset(yn)
+	return d.AtAlias(start, start+len(yn.Value), func() (ast.Expr, error) {
+		return d.extract(yn.Alias)
+	})
 }
 
 func isMerge(yn *yaml.Node) bool {

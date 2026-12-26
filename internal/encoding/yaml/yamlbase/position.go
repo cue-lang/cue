@@ -1,0 +1,219 @@
+// Copyright 2026 The CUE Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package yamlbase
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"slices"
+
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/token"
+)
+
+// Positions tracks the source positions given to the CUE syntax tree nodes
+// decoded from a YAML input.
+type Positions struct {
+	Src  []byte
+	File *token.File
+	// Lines holds the offset of the start of each line,
+	// followed by the length of Src.
+	Lines []int
+
+	// LastOffset is the byte offset of the last position given out by
+	// [Positions.Pos], used for working out relative positions such as
+	// [token.NewSection]. This offset can only increase, moving forward
+	// in the file. A value of -1 means no position has been recorded
+	// yet.
+	LastOffset int
+
+	// ForceNewline ensures that the next position will be on a new line.
+	ForceNewline bool
+
+	// ForceInline ensures that the next position will be on the same
+	// line, overriding both ForceNewline and the line-delta
+	// heuristic. Set for the first field of a single-line flow-style
+	// mapping `{a: 1, b: 2}`, whose first field sits on a different
+	// source line than the preceding sibling but must render inline.
+	ForceInline bool
+
+	// ScopeEnd is the byte offset (exclusive) bounding the current
+	// node's extent in the source. Used to compute Rbrace positions
+	// for struct literals: the Rbrace is placed at offset ScopeEnd-1
+	// (typically the \n ending the last line before the next content).
+	ScopeEnd int
+}
+
+// NewPositions returns the state to decode src from its start.
+// See [lineStarts] for yaml11Breaks.
+func NewPositions(filename string, src []byte, yaml11Breaks bool) Positions {
+	file := token.NewFile(filename, 0, len(src))
+	lines := lineStarts(src, yaml11Breaks)
+	file.SetLines(lines)
+	return Positions{
+		Src:        src,
+		File:       file,
+		Lines:      append(lines, len(src)),
+		LastOffset: -1,
+		ScopeEnd:   len(src),
+	}
+}
+
+// OffsetLine returns a 1-indexed line number for the given byte offset.
+func (p *Positions) OffsetLine(offset int) int {
+	// The number of line starts at or before the offset is its line number.
+	line, _ := slices.BinarySearch(p.Lines, offset+1)
+	return line
+}
+
+// Pos converts a byte offset to a cue/ast position.
+// Note that this method uses and updates LastOffset,
+// so it should be called with increasing offsets.
+func (p *Positions) Pos(offset int) token.Pos {
+	pos := p.File.Pos(offset, token.NoRelPos)
+
+	if p.ForceInline {
+		p.ForceInline = false
+		p.ForceNewline = false
+		pos = pos.WithRel(token.Blank)
+	} else if p.ForceNewline {
+		p.ForceNewline = false
+		pos = pos.WithRel(token.Newline)
+	} else if p.LastOffset >= 0 {
+		// The offset may go backwards when merging an alias, as its fields
+		// come from where its anchor is, and with goccy at a key which
+		// has an anchor or tag, or is an alias.
+		if offset < p.LastOffset {
+			return token.NoPos
+		}
+		switch lines := p.OffsetLine(offset) - p.OffsetLine(p.LastOffset); {
+		case lines >= 2:
+			pos = pos.WithRel(token.NewSection)
+		case lines == 1:
+			pos = pos.WithRel(token.Newline)
+		case offset > p.LastOffset:
+			pos = pos.WithRel(token.Blank)
+		default:
+			pos = pos.WithRel(token.NoSpace)
+		}
+	}
+	p.LastOffset = offset
+	return pos
+}
+
+// IsBlankLine reports whether the 0-indexed line contains only whitespace.
+func (p *Positions) IsBlankLine(lineIdx int) bool {
+	return len(bytes.Trim(p.Src[p.Lines[lineIdx]:p.Lines[lineIdx+1]], " \t\r\n")) == 0
+}
+
+// IsCommentLine reports whether the 0-indexed line is a comment-only
+// line (optional leading whitespace followed by '#').
+func (p *Positions) IsCommentLine(lineIdx int) bool {
+	line := p.Src[p.Lines[lineIdx]:p.Lines[lineIdx+1]]
+	return bytes.HasPrefix(bytes.TrimLeft(line, " \t"), []byte("#"))
+}
+
+// ScopeEndBefore computes the scope end before the YAML node starting at
+// the given 1-indexed line, excluding the node's head comments and their
+// surrounding blank lines from the scope. This ensures that comments
+// belonging to the next sibling are not consumed by the current node's
+// scope.
+func (p *Positions) ScopeEndBefore(line int, hasHeadComments bool) int {
+	if !hasHeadComments {
+		return p.Lines[line-1]
+	}
+	// Walk backwards from the line before the node, skipping blank lines
+	// and then comment lines that belong to the node's head comments.
+	lineIdx := line - 2 // 0-indexed line just before the node
+	for lineIdx >= 0 && p.IsBlankLine(lineIdx) {
+		lineIdx--
+	}
+	for lineIdx >= 0 && p.IsCommentLine(lineIdx) {
+		lineIdx--
+	}
+	return p.Lines[lineIdx+1]
+}
+
+// SkipAnchor returns the offset where the block-style collection after the
+// anchor at the given offset starts. We want to be as greedy as possible,
+// so stop right after the first newline past the anchor, or at the first
+// non-whitespace, whichever is sooner.
+func (p *Positions) SkipAnchor(offset int, name string) int {
+	offset += 1 + len(name) // skip '&' and anchor name
+	for ; offset < len(p.Src); offset++ {
+		switch p.Src[offset] {
+		case ' ', '\t':
+		case '\n', '\r':
+			return offset + 1
+		default:
+			return offset
+		}
+	}
+	return offset
+}
+
+// AtAlias calls extract to expand the alias spanning the given offsets.
+//
+// The position state is saved and reset for the call. The aliased node may be
+// earlier in the source (the common case: define then use), which would leave
+// LastOffset pointing past the aliased content.
+func (p *Positions) AtAlias(start, end int, extract func() (ast.Expr, error)) (ast.Expr, error) {
+	lastOffset, forceNewline, scopeEnd := p.LastOffset, p.ForceNewline, p.ScopeEnd
+	p.LastOffset = -1 // no position yet, so Pos produces valid positions for the alias's children
+	p.ForceNewline = false
+	node, err := extract()
+	p.LastOffset, p.ForceNewline, p.ScopeEnd = lastOffset, forceNewline, scopeEnd
+	if err != nil {
+		return nil, err
+	}
+
+	// For container types, override brace/bracket positions to reflect
+	// the alias reference site (*name), not the anchor definition site.
+	// The alias is where this value logically appears in the document.
+	switch n := node.(type) {
+	case *ast.StructLit:
+		n.Lbrace = p.File.Pos(start, token.Blank)
+		n.Rbrace = p.File.Pos(end, token.Blank)
+	case *ast.ListLit:
+		n.Lbrack = p.File.Pos(start, token.Blank)
+		n.Rbrack = p.File.Pos(end, token.Blank)
+	}
+	return node, nil
+}
+
+// Decoder decodes the documents of a YAML stream into CUE expressions.
+type Decoder interface {
+	// Decode consumes a YAML value and returns it as a CUE syntax tree node.
+	Decode() (ast.Expr, error)
+}
+
+// Unmarshal decodes the only YAML value in d.
+func Unmarshal(d Decoder) (ast.Expr, error) {
+	n, err := d.Decode()
+	if err != nil {
+		return nil, err
+	}
+	// TODO(mvdan): decoding the entire next value is unnecessary;
+	// consider either a "More" or "Done" method to tell if we are at EOF,
+	// or splitting the Decode method into two variants.
+	// This should use proper error values with positions as well.
+	if n2, err := d.Decode(); err == nil {
+		return nil, fmt.Errorf("%s: expected a single YAML document", n2.Pos())
+	} else if err != io.EOF {
+		return nil, fmt.Errorf("expected a single YAML document: %v", err)
+	}
+	return n, nil
+}

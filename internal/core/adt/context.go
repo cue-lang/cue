@@ -1838,7 +1838,9 @@ func (c *OpContext) processRef(v *Vertex) {
 	defer n.retainProcess().releaseProcess()
 
 	// A lookup counts as new structure. See the comment in Section
-	// "Lookups in inline cycles" in cycle.go.
+	// "Lookups in inline cycles" in cycle.go. This excludes cyclic conjuncts,
+	// even for lets, as each expansion of a cycle can create a new let vertex,
+	// so the cycle would never be detected.
 	if !c.ci.IsCyclic() {
 		n.hasNonCycle = true
 	}

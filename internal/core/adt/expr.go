@@ -1109,14 +1109,6 @@ func (x *LetReference) resolve(ctx *OpContext, state Flags) *Vertex {
 		// placeholder.
 		entry = letCacheEntry{v: n, fromRecompute: entry.v != nil}
 		ctx.letCache[envCacheKey{e.key(ctx), key}] = entry
-		// TODO(mem): enable again once we implement memory management.
-		// nc := n.getState(ctx)
-		// TODO: we do not allow the first cycle to be skipped. Doing so can
-		// lead to hanging evaluation, as the structural cycle detection is
-		// not entirely complete. We should revisit this once it is.
-		// nc.hasNonCycle = true
-		// Allow a first cycle to be skipped.
-		// nc.free()
 	}
 	return entry.v
 }

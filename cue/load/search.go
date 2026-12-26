@@ -549,10 +549,6 @@ func appendExpandedWildcardPackagePath(pkgPaths []resolvedPackageArg, origp stri
 				ip.Path = "./" + ip.Path
 			}
 		}
-		if ip == prevImportPath {
-			// TODO(rog): this isn't sufficient for full deduplication: we can get an alternation of different
-			// package names within the same directory. We'll need to maintain a map.
-		}
 		if pkgQual == "" {
 			// Note: we can look at the previous item only rather than maintaining a map
 			// because modimports.AllModuleFiles guarantees that files in the same

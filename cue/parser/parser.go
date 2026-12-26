@@ -610,12 +610,7 @@ func (p *parser) atComma(context string, follow ...token.Token) bool {
 	if p.tok == token.EOF || slices.Contains(follow, p.tok) {
 		return false
 	}
-	// TODO: find a way to detect crossing lines now we don't have a semi.
-	if p.lit == "\n" {
-		p.errf(p.pos, "missing ',' before newline")
-	} else {
-		p.errf(p.pos, "missing ',' in %s", context)
-	}
+	p.errf(p.pos, "missing ',' in %s", context)
 	return true // "insert" comma and continue
 }
 

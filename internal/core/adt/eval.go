@@ -610,13 +610,6 @@ func reuse[S ~[]E, E any](s S) S {
 	return s[:0]
 }
 
-//lint:ignore U1000 kept for when freeing is reintroduced; see Vertex.unify
-func (n *nodeContext) free() {
-	if n.refCount--; n.refCount == 0 {
-		n.ctx.freeNodeContext(n)
-	}
-}
-
 // freeNodeContext unconditionally adds a nodeContext to the free pool. The
 // status should only be called for nodes with status finalized. Non-rooted
 // vertex values, however, the status may be different. But also unprocessed

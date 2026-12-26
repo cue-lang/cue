@@ -238,10 +238,6 @@ func (v *Vertex) unifyState(c *OpContext, n *nodeContext, flags Flags, foreign b
 	mode := flags.mode
 	checkTypos := flags.checkTypos
 
-	// TODO(perf): reintroduce freeing once we have the lifetime under control.
-	// Right now this is not managed anyway, so we prevent bugs by disabling it.
-	// defer n.free()
-
 	// Typically a node processes all conjuncts before processing its fields.
 	// So this condition is very likely to trigger. If for some reason the
 	// parent has not been processed yet, we could attempt to process more

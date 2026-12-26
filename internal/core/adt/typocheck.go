@@ -1466,7 +1466,7 @@ func (n *nodeContext) ellipsisOpensAll() bool {
 func (n *nodeContext) settleOpenness(peek bool) {
 	v := n.node
 	closed := v.ClosedRecursive || v.ClosedNonRecursive
-	if !closed || (!v.HasEllipsis && !n.underOpened()) {
+	if !closed || (!v.HasEllipsis && (v.holdsNoMembers() || !n.underOpened())) {
 		return
 	}
 	var open bool
@@ -1481,6 +1481,14 @@ func (n *nodeContext) settleOpenness(peek bool) {
 	case open:
 		v.Opened = true
 	}
+}
+
+// holdsNoMembers reports whether v is a scalar or an error without any arcs,
+// and which no struct was unified into. [Vertex.Accept] admits no regular
+// field or element for it, and subsumption does not take it for a closed
+// struct, whatever [Vertex.Opened] says.
+func (v *Vertex) holdsNoMembers() bool {
+	return len(v.Arcs) == 0 && len(v.Structs) == 0 && v.Kind()&CompositeKind == 0
 }
 
 // underOpened reports whether a reference opened with the postfix ...

@@ -95,7 +95,11 @@ func (s *Extractor) parse(filename string, src interface{}) (p *protoConverter, 
 			p.protoPkg = x.Name
 		case *proto.Option:
 			if x.Name == "go_package" {
-				str, err := strconv.Unquote(x.Constant.SourceRepresentation())
+				// Protobuf strings can use either kind of quotes,
+				// but Go only allows a single character in single quotes.
+				lit := x.Constant
+				lit.QuoteRune = '"'
+				str, err := strconv.Unquote(lit.SourceRepresentation())
 				if err != nil {
 					p.failf(x.Position, "unquoting package field: %v", err)
 				}

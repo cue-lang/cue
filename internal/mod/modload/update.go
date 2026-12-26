@@ -11,13 +11,13 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync/atomic"
+
+	"golang.org/x/sync/errgroup"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/internal/mod/modpkgload"
 	"cuelang.org/go/internal/mod/modrequirements"
 	"cuelang.org/go/internal/mod/semver"
-	"cuelang.org/go/internal/par"
 	"cuelang.org/go/mod/modfile"
 	"cuelang.org/go/mod/modregistry"
 	"cuelang.org/go/mod/module"
@@ -275,30 +275,23 @@ func resolveModuleVersion(ctx context.Context, reg Registry, rs *modrequirements
 // resolveUpdateVersions resolves a set of version strings as accepted by [UpdateVersions]
 // into the actual module versions they represent.
 func resolveUpdateVersions(ctx context.Context, reg Registry, rs *modrequirements.Requirements, mainModuleVersion module.Version, versions []string) ([]module.Version, error) {
-	work := par.NewQueue(runtime.GOMAXPROCS(0))
+	var work errgroup.Group
+	work.SetLimit(runtime.GOMAXPROCS(0))
 	mversions := make([]module.Version, len(versions))
-	var queryErr atomic.Pointer[error]
-	setError := func(err error) {
-		queryErr.CompareAndSwap(nil, &err)
-	}
 	for i, v := range versions {
 		if mv, err := module.ParseVersion(v); err == nil {
 			// It's already canonical: nothing more to do.
 			mversions[i] = mv
 			continue
 		}
-		work.Add(func() {
-			mv, err := resolveModuleVersion(ctx, reg, rs, v)
-			if err != nil {
-				setError(err)
-			} else {
-				mversions[i] = mv
-			}
+		work.Go(func() error {
+			var err error
+			mversions[i], err = resolveModuleVersion(ctx, reg, rs, v)
+			return err
 		})
 	}
-	<-work.Idle()
-	if errPtr := queryErr.Load(); errPtr != nil {
-		return nil, *errPtr
+	if err := work.Wait(); err != nil {
+		return nil, err
 	}
 	for _, v := range mversions {
 		if v.Path() == mainModuleVersion.Path() {

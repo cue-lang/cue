@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"golang.org/x/sync/errgroup"
+
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/internal/mod/mvs"
 	"cuelang.org/go/internal/mod/semver"
@@ -321,36 +323,34 @@ func (rs *Requirements) DependencyDefaultMajorVersion(ctx context.Context, m mod
 // readModGraph does not attempt to diagnose or update inconsistent roots.
 func (rs *Requirements) readModGraph(ctx context.Context) (*ModuleGraph, error) {
 	var (
-		mu       sync.Mutex // guards mg.g and hasError during loading
-		hasError bool
-		mg       = &ModuleGraph{
+		mu sync.Mutex // guards mg.g during loading
+		mg = &ModuleGraph{
 			g: mvs.NewGraph(versionOps{}, cmpVersion, []module.Version{rs.mainModuleVersion}),
 		}
 	)
 
 	mg.g.Require(rs.mainModuleVersion, rs.rootModules)
 
-	loadQueue := par.NewQueue(runtime.GOMAXPROCS(0))
+	var work errgroup.Group
+	work.SetLimit(runtime.GOMAXPROCS(0))
 	// The root modules are sorted, so any duplicates are adjacent.
 	for _, m := range slices.Compact(slices.Clone(rs.rootModules)) {
 		if m.IsLocal() || m.Version() == "none" {
 			continue
 		}
-		loadQueue.Add(func() {
+		work.Go(func() error {
 			summary, err := rs.cueModSummary(ctx, m)
-
+			if err != nil {
+				return err
+			}
 			mu.Lock()
 			defer mu.Unlock()
-			if err != nil {
-				hasError = true // findError will report it later
-				return
-			}
 			mg.g.Require(m, summary.require)
+			return nil
 		})
 	}
-	<-loadQueue.Idle()
-
-	if hasError {
+	if work.Wait() != nil {
+		// findError reports the error along with how its module is required.
 		return mg, mg.findError(&rs.modSummaryCache)
 	}
 	return mg, nil

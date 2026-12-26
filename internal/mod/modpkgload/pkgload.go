@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"cuelang.org/go/cue/ast"
@@ -102,7 +103,8 @@ type Packages struct {
 	pkgCache             par.Cache[string, *Package]
 	pkgs                 []*Package
 	rootPkgs             []*Package
-	work                 *par.Queue
+	work                 sync.WaitGroup // for each package being loaded
+	workSem              chan struct{}  // limits how many are loaded at once
 	requirements         *modrequirements.Requirements
 	registry             Registry
 	replacements         *Replacements
@@ -256,7 +258,7 @@ func LoadPackages(
 		requirements:         rs,
 		registry:             reg,
 		replacements:         replacements,
-		work:                 par.NewQueue(runtime.GOMAXPROCS(0)),
+		workSem:              make(chan struct{}, runtime.GOMAXPROCS(0)),
 	}
 	inRoots := map[*Package]bool{}
 	pkgs.rootPkgs = make([]*Package, 0, len(rootPkgPaths))
@@ -268,7 +270,7 @@ func LoadPackages(
 			inRoots[root] = true
 		}
 	}
-	<-pkgs.work.Idle()
+	pkgs.work.Wait()
 	pkgs.buildStacks()
 	pkgs.addCanonicalPaths()
 	return pkgs
@@ -344,7 +346,11 @@ func (pkgs *Packages) addPkg(ctx context.Context, pkgPath string, flags Flags) *
 		}
 		pkgs.applyPkgFlags(pkg, flags)
 
-		pkgs.work.Add(func() { pkgs.load(ctx, pkg) })
+		pkgs.work.Go(func() {
+			pkgs.workSem <- struct{}{}
+			defer func() { <-pkgs.workSem }()
+			pkgs.load(ctx, pkg)
+		})
 		return pkg
 	})
 

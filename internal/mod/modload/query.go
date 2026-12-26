@@ -7,11 +7,12 @@ import (
 	"runtime"
 	"sync"
 
+	"golang.org/x/sync/errgroup"
+
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/internal/mod/modpkgload"
 	"cuelang.org/go/internal/mod/modrequirements"
 	"cuelang.org/go/internal/mod/semver"
-	"cuelang.org/go/internal/par"
 	"cuelang.org/go/mod/module"
 )
 
@@ -87,31 +88,29 @@ func (ld *loader) queryLatestModules(ctx context.Context, pkgPath string, rs *mo
 		}
 		return module.Version{}, nil
 	}
-	work := par.NewQueue(runtime.GOMAXPROCS(0))
+	var work errgroup.Group
+	work.SetLimit(runtime.GOMAXPROCS(0))
 	var (
 		mu         sync.Mutex
 		candidates []module.Version
-		queryErr   error
 	)
 	logf("initial module path %q", parts.Path)
 	for prefix := parts.Path; prefix != "."; prefix = path.Dir(prefix) {
-		work.Add(func() {
+		work.Go(func() error {
 			v, err := latestModuleForPrefix(prefix)
-			mu.Lock()
-			defer mu.Unlock()
 			if err != nil {
-				if queryErr == nil {
-					queryErr = err
-				}
-				return
+				return err
 			}
 			if v.IsValid() {
+				mu.Lock()
 				candidates = append(candidates, v)
+				mu.Unlock()
 			}
+			return nil
 		})
 	}
-	<-work.Idle()
-	return candidates, parts.Version == "", queryErr
+	err := work.Wait()
+	return candidates, parts.Version == "", err
 }
 
 // LatestVersion returns the latest of any of the given versions,

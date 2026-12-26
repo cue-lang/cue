@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/sync/errgroup"
+
 	"cuelang.org/go/internal/buildattr"
 	"cuelang.org/go/internal/mod/modimports"
 	"cuelang.org/go/internal/mod/modpkgload"
@@ -956,11 +958,12 @@ func (ld *loader) updateRoots(ctx context.Context, rs *modrequirements.Requireme
 func (ld *loader) resolveMissingImports(ctx context.Context, pkgs *modpkgload.Packages, rs *modrequirements.Requirements) (modAddedBy map[module.Version]*modpkgload.Package, defaultMajorVersions map[string]string) {
 	type pkgMod struct {
 		pkg          *modpkgload.Package
-		needsDefault *bool
-		mods         *[]module.Version
+		needsDefault bool
+		mods         []module.Version
 	}
-	var pkgMods []pkgMod
-	work := par.NewQueue(runtime.GOMAXPROCS(0))
+	var pkgMods []*pkgMod
+	var work errgroup.Group
+	work.SetLimit(runtime.GOMAXPROCS(0))
 	for _, pkg := range pkgs.All() {
 		if pkg.Error() == nil {
 			continue
@@ -970,11 +973,11 @@ func (ld *loader) resolveMissingImports(ctx context.Context, pkgs *modpkgload.Pa
 			continue
 		}
 		logf("querying %q", pkg.ImportPath())
-		var mods []module.Version // updated asynchronously.
-		var needsDefault bool
-		work.Add(func() {
+		pm := &pkgMod{pkg: pkg} // the other fields are set asynchronously
+		pkgMods = append(pkgMods, pm)
+		work.Go(func() error {
 			var err error
-			mods, needsDefault, err = ld.queryImport(ctx, pkg.ImportPath(), rs)
+			pm.mods, pm.needsDefault, err = ld.queryImport(ctx, pkg.ImportPath(), rs)
 			if err != nil {
 				// pkg.err was already non-nil, so we can reasonably attribute the error
 				// for pkg to either the original error or the one returned by
@@ -994,23 +997,21 @@ func (ld *loader) resolveMissingImports(ctx context.Context, pkgs *modpkgload.Pa
 			// or by a transitive dependency of mod itself, or — less likely — the
 			// package may be rejected by an AllowPackage hook or rendered ambiguous
 			// by some other newly-added or newly-upgraded dependency.
+			return nil
 		})
-
-		pkgMods = append(pkgMods, pkgMod{pkg: pkg, mods: &mods, needsDefault: &needsDefault})
 	}
-	<-work.Idle()
+	work.Wait() // errors are recorded in each package
 
 	modAddedBy = map[module.Version]*modpkgload.Package{}
 	defaultMajorVersions = maps.Clone(rs.DefaultMajorVersions())
 	for _, pm := range pkgMods {
-		pkg, mods, needsDefault := pm.pkg, *pm.mods, *pm.needsDefault
-		for _, mod := range mods {
+		for _, mod := range pm.mods {
 			// TODO support logging progress messages like this but without printing to stderr?
-			logf("cue: found potential %s in %v", pkg.ImportPath(), mod)
+			logf("cue: found potential %s in %v", pm.pkg.ImportPath(), mod)
 			if modAddedBy[mod] == nil {
-				modAddedBy[mod] = pkg
+				modAddedBy[mod] = pm.pkg
 			}
-			if needsDefault {
+			if pm.needsDefault {
 				defaultMajorVersions[mod.BasePath()] = semver.Major(mod.Version())
 			}
 		}

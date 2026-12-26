@@ -147,12 +147,10 @@ func (entry *overlayDirEntry) Type() iofs.FileMode { return iofs.ModeDir }
 // Info implements [iofs.DirEntry]
 func (entry *overlayDirEntry) Info() (iofs.FileInfo, error) { return entry, nil }
 
-func (entry *overlayDirEntry) open() *overlayDir {
-	return &overlayDir{entry: entry}
-}
-
 var _ iofs.ReadDirFile = (*overlayDir)(nil)
 
+// overlayDir is an open directory, holding the entries
+// which are left to read.
 type overlayDir struct {
 	entry   *overlayDirEntry
 	entries []iofs.DirEntry
@@ -169,35 +167,15 @@ func (dir *overlayDir) Close() error { return nil }
 
 // ReadDir implements [iofs.ReadDirFile]
 func (dir *overlayDir) ReadDir(n int) ([]iofs.DirEntry, error) {
-	// NB [iofs.ReadDirFile] does not require any sorting of entries.
-	if dir.entries == nil {
-		dirEntries := dir.entry.entries
-		entries := make([]iofs.DirEntry, 0, len(dirEntries))
-		// loop is necessary because we're changing type
-		for _, entry := range dirEntries {
-			entries = append(entries, entry)
-		}
-		dir.entries = entries
-	}
-
-	entries := dir.entries
-	entriesLen := len(entries)
-	switch {
-	case n <= 0: // read everything, even if it's nothing
-		dir.entries = entries[entriesLen:]
-		return entries, nil
-
-	case entriesLen == 0: // nothing to read
+	if n <= 0 {
+		n = len(dir.entries)
+	} else if len(dir.entries) == 0 {
 		return nil, io.EOF
-
-	case n >= entriesLen: // read everything left over
-		dir.entries = entries[entriesLen:]
-		return entries, nil
-
-	default: // read only n items
-		dir.entries = entries[n:]
-		return entries[:n], nil
 	}
+	n = min(n, len(dir.entries))
+	entries := dir.entries[:n:n]
+	dir.entries = dir.entries[n:]
+	return entries, nil
 }
 
 // OverlayFS extends [CUECacheFS] with an overlay facility. As with
@@ -567,27 +545,11 @@ func (fs *rootedOverlayFS) Open(name string) (iofs.File, error) {
 		return entry.open(), nil
 
 	case *overlayDirEntry:
-		// The overlay is a dir. If the underlying delegatefs exists and is
-		// also a dir, then we combine the two. Otherwise, the overlay
-		// wins.
-		delegateHandle, err := fs.delegatefs.Open(name)
-		if err == nil {
-			st, err := delegateHandle.Stat()
-			if err == nil && st.IsDir() {
-				return &combinedDir{
-					overlayHandle:  entry.open(),
-					delegateHandle: delegateHandle.(iofs.ReadDirFile),
-				}, nil
-			}
-			delegateHandle.Close()
-			if err != nil {
-				return nil, err
-			}
-		} else if !isNotDir(err) {
-			// something's really bad with the delegate.
+		entries, err := fs.readDir(name, entry)
+		if err != nil {
 			return nil, err
 		}
-		return entry.open(), nil
+		return &overlayDir{entry: entry, entries: entries}, nil
 
 	default:
 		panic("Unexpected entry type")
@@ -637,12 +599,7 @@ func (fs *rootedOverlayFS) IsDirWithCUEFiles(path string) (bool, error) {
 		return false, nil
 	}
 
-	overlayEntries, err := dir.open().ReadDir(0)
-	if err != nil {
-		return false, err
-	}
-
-	for _, entry := range overlayEntries {
+	for _, entry := range dir.entries {
 		if file, isFile := entry.(*overlayFileEntry); isFile && hasCUESyntax(file.buildFile) {
 			return true, nil
 		}
@@ -669,73 +626,33 @@ func (fs *rootedOverlayFS) ReadDir(name string) ([]iofs.DirEntry, error) {
 	if !isDir {
 		return nil, iofs.ErrInvalid
 	}
-
-	// [iofs.ReadDirFS] requires that we sort the directory entries.
-	overlayEntries, err := dir.open().ReadDir(0)
-	if err != nil {
-		return nil, err
-	}
-
-	delegateEntries, err := fs.delegatefs.ReadDir(name)
-	if isNotDir(err) {
-		// There is no dir in the delegate, so the overlay wins. Empty
-		// out delegateEntries just to be sure.
-		delegateEntries = nil
-	} else if err != nil {
-		return nil, err
-	}
-
-	// delegateEntries will already be sorted. We need to sort the
-	// overlayEntries, and then we can merge them both together.
-	slices.SortFunc(
-		overlayEntries,
-		func(a, b iofs.DirEntry) int { return cmp.Compare(a.Name(), b.Name()) })
-
-	// overlayEntries is the 1st arg because if names match, we want
-	// the overlay entry to win.
-	return mergeSort(overlayEntries, delegateEntries), nil
+	return fs.readDir(name, dir)
 }
 
-// mergeSort merges as and bs into a single slice sorted by name,
-// discarding elements of bs when they're duplicated in as.
-//
-// Invariant: as and bs must both be sorted by Name,
-// ascending. Individually, as and bs must not contain duplicates.
-func mergeSort(as, bs []iofs.DirEntry) []iofs.DirEntry {
-	if len(as) == 0 {
-		return bs
-	}
-	if len(bs) == 0 {
-		return as
+// readDir merges the entries of dir, the overlay directory at name,
+// with those of the same directory in the delegate, if any.
+func (fs *rootedOverlayFS) readDir(name string, dir *overlayDirEntry) ([]iofs.DirEntry, error) {
+	entries := make([]iofs.DirEntry, 0, len(dir.entries))
+	for _, entry := range dir.entries {
+		entries = append(entries, entry)
 	}
 
-	out := make([]iofs.DirEntry, 0, len(as)+len(bs))
-	for {
-		aElem, bElem := as[0], bs[0]
-		switch cmp.Compare(aElem.Name(), bElem.Name()) {
-		case 0:
-			bs = bs[1:]
-			if len(bs) == 0 {
-				return append(out, as...)
-			}
-			fallthrough
-
-		case -1:
-			out = append(out, aElem)
-			as = as[1:]
-
-			if len(as) == 0 {
-				return append(out, bs...)
-			}
-
-		case 1:
-			out = append(out, bElem)
-			bs = bs[1:]
-			if len(bs) == 0 {
-				return append(out, as...)
-			}
-		}
+	// If there is no dir in the delegate, the overlay wins.
+	delegateEntries, err := fs.delegatefs.ReadDir(name)
+	if err == nil {
+		entries = append(entries, delegateEntries...)
+	} else if !isNotDir(err) {
+		return nil, err
 	}
+
+	// The overlay entries come first, so a stable sort lets
+	// them win over delegate entries with the same name.
+	slices.SortStableFunc(entries, func(a, b iofs.DirEntry) int {
+		return cmp.Compare(a.Name(), b.Name())
+	})
+	return slices.CompactFunc(entries, func(a, b iofs.DirEntry) bool {
+		return a.Name() == b.Name()
+	}), nil
 }
 
 // ReadFile implements [iofs.ReadFileFS]
@@ -774,121 +691,4 @@ func (fs *rootedOverlayFS) Stat(name string) (iofs.FileInfo, error) {
 	}
 
 	return entry.Info()
-}
-
-type combinedDir struct {
-	overlayHandle  *overlayDir
-	delegateHandle iofs.ReadDirFile
-
-	overlayEntryNames map[string]struct{}
-}
-
-var _ iofs.ReadDirFile = (*combinedDir)(nil)
-
-// Stat implements [iofs.File]
-func (dir *combinedDir) Stat() (iofs.FileInfo, error) {
-	return dir.overlayHandle.entry, nil
-}
-
-// Read implements [iofs.File]
-func (dir *combinedDir) Read(buf []byte) (int, error) { return 0, errors.ErrUnsupported }
-
-// Close implements [iofs.File]
-func (dir *combinedDir) Close() error {
-	var errDelegate, errOverlay error
-	if delegateHandle := dir.delegateHandle; delegateHandle != nil {
-		dir.delegateHandle = nil
-		errDelegate = delegateHandle.Close()
-	}
-	if overlayHandle := dir.overlayHandle; overlayHandle != nil {
-		dir.overlayHandle = nil
-		errOverlay = overlayHandle.Close()
-	}
-	if errDelegate != nil {
-		return errDelegate
-	}
-	return errOverlay
-}
-
-// ReadDir implements [iofs.ReadDirFile]
-func (dir *combinedDir) ReadDir(n int) ([]iofs.DirEntry, error) {
-	overlayHandle := dir.overlayHandle
-	delegateHandle := dir.delegateHandle
-
-	if overlayHandle == nil || delegateHandle == nil {
-		return nil, iofs.ErrClosed
-	}
-	// NB [iofs.ReadDirFile] does not require the results to be sorted in any way.
-	overlayEntryNames := dir.overlayEntryNames
-	if overlayEntryNames == nil {
-		overlayEntryNames = make(map[string]struct{})
-		dir.overlayEntryNames = overlayEntryNames
-	}
-
-	if n <= 0 { // read everything
-		overlayEntries, err := overlayHandle.ReadDir(0)
-		if err != nil {
-			return nil, err
-		}
-
-		delegateEntries, err := delegateHandle.ReadDir(0)
-		if err != nil {
-			return nil, err
-		}
-
-		// If we have a collision we want the overlay to win.
-		for _, entry := range overlayEntries {
-			overlayEntryNames[entry.Name()] = struct{}{}
-		}
-
-		entries := overlayEntries
-		for _, entry := range delegateEntries {
-			if _, overlayExists := overlayEntryNames[entry.Name()]; !overlayExists {
-				entries = append(entries, entry)
-			}
-		}
-
-		return entries, nil
-	}
-
-	// No need to do sorting here, so just use up the overlay first,
-	// and then switch to the delegate. This way, we can be sure to never
-	// emit a delegate entry with a name that matches an overlay entry.
-	overlayEntries, err := overlayHandle.ReadDir(n)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	for _, entry := range overlayEntries {
-		overlayEntryNames[entry.Name()] = struct{}{}
-	}
-
-	entries := overlayEntries
-
-	for remaining := n - len(entries); remaining > 0; remaining = n - len(entries) {
-		// we ran out of overlay entries so we now use the underlying
-		// delegate, but we need to be careful to filter entries, hence the
-		// loop.
-
-		delegateEntries, err := delegateHandle.ReadDir(remaining)
-		isEOF := errors.Is(err, io.EOF)
-		if err != nil && !isEOF {
-			return nil, err
-		}
-
-		for _, entry := range delegateEntries {
-			if _, overlayExists := overlayEntryNames[entry.Name()]; !overlayExists {
-				entries = append(entries, entry)
-			}
-		}
-
-		if isEOF {
-			break
-		}
-	}
-
-	if len(entries) == 0 {
-		return nil, io.EOF
-	}
-
-	return entries, nil
 }

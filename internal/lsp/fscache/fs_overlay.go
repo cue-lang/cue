@@ -296,6 +296,19 @@ func (fs *OverlayFS) getEntryLocked(components []string, entryName string) (dirE
 	return entry, nil
 }
 
+// dirEntries returns the entries of dir, in no particular order.
+//
+//   - fs.mu will be taken (and released) in read-mode.
+func (fs *OverlayFS) dirEntries(dir *overlayDirEntry) []iofs.DirEntry {
+	fs.mu.RLock()
+	defer fs.mu.RUnlock()
+	entries := make([]iofs.DirEntry, 0, len(dir.entries))
+	for _, entry := range dir.entries {
+		entries = append(entries, entry)
+	}
+	return entries
+}
+
 // ReadFile searches the overlays for the uri. If found, and is a
 // file, the overlay is returned. If the uri is found in the overlays
 // and is a directory, the error is [iofs.PathError]. If the uri is
@@ -599,7 +612,7 @@ func (fs *rootedOverlayFS) IsDirWithCUEFiles(path string) (bool, error) {
 		return false, nil
 	}
 
-	for _, entry := range dir.entries {
+	for _, entry := range fs.overlayfs.dirEntries(dir) {
 		if file, isFile := entry.(*overlayFileEntry); isFile && hasCUESyntax(file.buildFile) {
 			return true, nil
 		}
@@ -632,10 +645,7 @@ func (fs *rootedOverlayFS) ReadDir(name string) ([]iofs.DirEntry, error) {
 // readDir merges the entries of dir, the overlay directory at name,
 // with those of the same directory in the delegate, if any.
 func (fs *rootedOverlayFS) readDir(name string, dir *overlayDirEntry) ([]iofs.DirEntry, error) {
-	entries := make([]iofs.DirEntry, 0, len(dir.entries))
-	for _, entry := range dir.entries {
-		entries = append(entries, entry)
-	}
+	entries := fs.overlayfs.dirEntries(dir)
 
 	// If there is no dir in the delegate, the overlay wins.
 	delegateEntries, err := fs.delegatefs.ReadDir(name)

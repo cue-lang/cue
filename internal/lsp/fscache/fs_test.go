@@ -1,6 +1,7 @@
 package fscache_test
 
 import (
+	"fmt"
 	iofs "io/fs"
 	"os"
 	"path"
@@ -9,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -191,6 +193,42 @@ func TestOverlayFS(t *testing.T) {
 	qt.Assert(t, qt.IsNil(isDirWithCUEFiles("arble.cue/sub")))     // below an on-disk file
 	// An overlay dir below an on-disk file, holding only a dir.
 	qt.Assert(t, qt.IsNil(isDirWithCUEFiles("foo/baz.cue/deep")))
+}
+
+// TestOverlayFSConcurrentUpdate checks that a directory
+// can be listed while files are being added to it.
+func TestOverlayFSConcurrentUpdate(t *testing.T) {
+	dir := t.TempDir()
+	overlayfs := fscache.NewOverlayFS(fscache.NewCUECachedFS())
+	addFile := func(i int) error {
+		return overlayfs.Update(func(txn *fscache.UpdateTxn) error {
+			// Not CUE files, so that IsDirWithCUEFiles looks at them all.
+			uri := protocol.URIFromPath(filepath.Join(dir, "sub", fmt.Sprintf("%d.txt", i)))
+			_, err := txn.Set(uri, nil, time.Now(), 0)
+			return err
+		})
+	}
+	const files = 100
+	qt.Assert(t, qt.IsNil(addFile(0)))
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range files {
+			qt.Check(t, qt.IsNil(addFile(i)))
+		}
+	})
+	fsys := overlayfs.IoFS(dir)
+	for range files {
+		_, err := iofs.ReadDir(fsys, "sub")
+		qt.Check(t, qt.IsNil(err))
+		_, err = fsys.IsDirWithCUEFiles("sub")
+		qt.Check(t, qt.IsNil(err))
+	}
+	wg.Wait()
+
+	entries, err := iofs.ReadDir(fsys, "sub")
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.HasLen(entries, files))
 }
 
 func TestReadCUEPartialYAML(t *testing.T) {

@@ -16,9 +16,6 @@
 // parser. It's kept separate because it's technically bad practice to
 // define regular fields as part of a schema, and by defining it this
 // way, the pure schema can be read independently as such.
-//
-// TODO work out a nice way of doing this such that we don't have to
-// mirror the fields in #file that mention #registry
 #registry: {
 	pathEncoding: *"path" | _
 }

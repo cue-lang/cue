@@ -351,7 +351,6 @@ func NewDecoder(ctx *cue.Context, f *build.File, cfg *Config) *Decoder {
 
 	var r io.Reader
 	if f.Source == nil && f.Filename == "-" {
-		// TODO: should we allow this?
 		r = cfg.Stdin
 		i.size = -1
 	} else {

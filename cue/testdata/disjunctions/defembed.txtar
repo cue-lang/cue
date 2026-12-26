@@ -1,6 +1,4 @@
 Interaction between defaults, embedding and disjunctions.
-
-// TODO: at the moment, using a default will select it.
 -- in.cue --
 x: {
 	// All of these resolve to *2 | 3

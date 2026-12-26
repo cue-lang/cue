@@ -130,7 +130,6 @@ func tidy(ctx context.Context, fsys fs.FS, modRoot string, reg Registry, opts *T
 	if err != nil {
 		return nil, err
 	}
-	// TODO check that module path is well formed etc
 	mainModuleVersion, err := module.NewVersion(baseMF.QualifiedModule(), "")
 	if err != nil {
 		return nil, fmt.Errorf("cue.mod/module.cue: invalid module path: %v", err)

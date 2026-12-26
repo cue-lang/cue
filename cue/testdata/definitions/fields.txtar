@@ -308,7 +308,6 @@ validator: open: {
 			#x: trailingComma?: "all"
 		}
 		data: {
-			// TODO: why is the matchN dropped here?
 			trailingComma: "all"
 			#x: trailingComma?: "all"
 		}
@@ -426,4 +425,4 @@ NumCloseIDs: 121
 [eval] err.t8.V.c.e: field not allowed:
     ./in.cue:285:10
 [eval] validator.keepClosed.x.c: field not allowed:
-    ./validators.cue:36:5
+    ./validators.cue:35:5

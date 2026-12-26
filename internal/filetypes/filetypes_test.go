@@ -307,7 +307,6 @@ func TestFromFile(t *testing.T) {
 }
 
 func TestParseFile(t *testing.T) {
-	// TODO(errors): wrong path?
 	testCases := []struct {
 		in   string
 		mode Mode

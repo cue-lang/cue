@@ -90,7 +90,6 @@ func (e *exporter) adt(env *adt.Environment, expr adt.Elem) ast.Expr {
 
 		return s
 
-	// TODO: why does LabelReference not implement resolve?
 	case *adt.LabelReference:
 		// get potential label from Source. Otherwise use X.
 		v, ok := e.ctx.Evaluate(env, x)

@@ -4,7 +4,7 @@ b: 1 != null    @test(eq, true)
 c: true == null @test(eq, false)
 d: null != {}   @test(eq, true)
 e: null == []   @test(eq, false)
-f: 0 == 0.0     @test(eq, true) // types are unified first TODO: make this consistent
+f: 0 == 0.0     @test(eq, true)
 -- out/eval/stats --
 Leaks:  0
 Freed:  9

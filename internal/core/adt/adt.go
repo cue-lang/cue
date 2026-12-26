@@ -23,15 +23,6 @@ import (
 
 func Resolve(ctx *OpContext, c Conjunct) *Vertex {
 	env := c.Env
-	// TODO: also allow resolution in parent scopes. The following will set up
-	// the environments. But the compiler also needs to resolve accordingly.
-	//
-	// // Set up environments for parent scopes, if any.
-	// root := env
-	// for p := scope; p != nil; p = p.Parent {
-	// 	root.Up = &Environment{Vertex: p.Parent}
-	// 	root = root.Up
-	// }
 
 	var v Value
 

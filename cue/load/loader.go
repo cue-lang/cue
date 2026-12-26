@@ -77,7 +77,6 @@ func (l *loader) errPkgf(importPos []token.Pos, format string, args ...interface
 // cueFilesPackage creates a package for building a collection of CUE files
 // (typically named on the command line).
 func (l *loader) cueFilesPackage(files []*build.File) *build.Instance {
-	// ModInit() // TODO: support modules
 	pkg := l.cfg.Context.NewInstance(l.cfg.Dir, nil)
 
 	fp := newFileProcessor(l.cfg, pkg, l.tagger)
@@ -89,7 +88,6 @@ func (l *loader) cueFilesPackage(files []*build.File) *build.Instance {
 		fp.add(l.cfg.Dir, bf, allowAnonymous|allowExcludedFiles)
 	}
 
-	// TODO: ModImportFromFiles(files)
 	pkg.Dir = l.cfg.Dir
 	// Files named explicitly on the command line still belong to the enclosing
 	// module, so record its identity just as a directory load does. This lets
@@ -110,13 +108,6 @@ func (l *loader) cueFilesPackage(files []*build.File) *build.Instance {
 			pkg.ReportError(err)
 		}
 	}
-	// TODO: Support module importing.
-	// if ModDirImportPath != nil {
-	// 	// Use the effective import path of the directory
-	// 	// for deciding visibility during pkg.load.
-	// 	bp.ImportPath = ModDirImportPath(dir)
-	// }
-
 	pkg.User = true
 	l.addFiles(pkg)
 	l.setCanonicalImportPath(pkg)

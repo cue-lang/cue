@@ -333,11 +333,6 @@ func defaultMap(p token.Pos, a []string) ([]ast.Label, error) {
 	if len(a) == 0 {
 		return nil, nil
 	}
-	// TODO: technically, references could reference a
-	// non-definition. We disallow this case for the standard
-	// JSON Schema interpretation. We could detect cases that
-	// are not definitions and then resolve those as literal
-	// values.
 	if len(a) != 2 || (a[0] != "definitions" && a[0] != "$defs") {
 		// It's an internal reference (or a nested definition reference).
 		// Fall back to defining it in the internal namespace.

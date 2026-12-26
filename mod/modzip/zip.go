@@ -513,7 +513,6 @@ func CheckZip(m module.Version, r io.ReaderAt, zipSize int64) (*zip.Reader, *zip
 		if isDir {
 			continue
 		}
-		// TODO check for case-equivalent names too
 		sz := int64(zf.UncompressedSize64)
 		if sz >= 0 && MaxZipFile-size >= sz {
 			size += sz

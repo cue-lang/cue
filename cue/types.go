@@ -1204,7 +1204,6 @@ func (v Value) checkKind(c *lazyCtx, want adt.Kind) *adt.Bottom {
 	if v.v == nil {
 		return errNotExists
 	}
-	// TODO: use checkKind
 	x := v.eval(c)
 	if b, ok := x.(*adt.Bottom); ok {
 		return b
@@ -1360,10 +1359,6 @@ func (v hiddenValue) Reader() (io.Reader, error) {
 	}
 	return nil, v.toErr(v.checkKind(&c, adt.StringKind|adt.BytesKind))
 }
-
-// TODO: distinguish between optional, hidden, etc. Probably the best approach
-// is to mark options in context and have a single function for creating
-// a structVal.
 
 // structValData returns a structValue or an error if v is not a struct.
 func (v Value) structValData(c *lazyCtx) (structValue, *adt.Bottom) {
@@ -1671,18 +1666,6 @@ func (v hiddenValue) LookupField(name string) (FieldInfo, error) {
 	}
 	return f, err
 }
-
-// TODO: expose this API?
-//
-// // EvalExpr evaluates an expression within the scope of v, which must be
-// // a struct.
-// //
-// // Expressions may refer to builtin packages if they can be uniquely identified.
-// func (v Value) EvalExpr(expr ast.Expr) Value {
-// 	ctx := v.ctx()
-// 	result := evalExpr(ctx, v.eval(ctx), expr)
-// 	return newValueRoot(ctx, result)
-// }
 
 // Fill creates a new value by unifying v with the value of x at the given path.
 //
@@ -2427,7 +2410,6 @@ func (v Value) walk(c *lazyCtx, before func(Value) bool, after func(Value)) {
 // The files of a package are reported as a single file would be;
 // use [Value.BuildInstance] to get each file.
 func (v Value) Expr() (Op, []Value) {
-	// TODO: return v if this is complete? Yes for now
 	if v.v == nil {
 		return NoOp, nil
 	}

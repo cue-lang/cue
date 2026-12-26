@@ -1,7 +1,4 @@
 ! exec cue eval .
-# TODO this error message could use improvement:
-# - the "error response: 404 Not Found: " part is redundant
-# - the module path is also repeated redundantly.
 cmp stderr expect-stderr
 
 -- expect-stderr --

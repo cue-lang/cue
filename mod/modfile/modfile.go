@@ -78,8 +78,6 @@ func Format(f *File) ([]byte, error) {
 		f1.Deps = nil
 		f = &f1
 	}
-	// TODO this could be better:
-	// - it should omit the outer braces
 	v := cuecontext.New().Encode(f)
 	if err := v.Validate(cue.Concrete(true)); err != nil {
 		return nil, err

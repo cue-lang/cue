@@ -21,8 +21,6 @@ import (
 	"cuelang.org/go/internal/tdtest"
 )
 
-// TODO: write a proper test
-
 // NOTE: for debugging purposes. Do not remove.
 func TestX(t *testing.T) {
 	t.Skip()

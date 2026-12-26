@@ -151,7 +151,6 @@ func (c *OpContext) StringLabel(s string) Feature {
 func MakeStringLabel(r StringIndexer, s string) Feature {
 	i := r.StringToIndex(s)
 
-	// TODO: set position if it exists.
 	f, err := MakeLabel(nil, i, StringLabel)
 	if err != nil {
 		panic("out of free string slots")

@@ -24,9 +24,6 @@ t: #C
 #C: {
 	if true {
 		p: _
-// Comparing to string is not an error. But for legacy reasons we want to still
-// support this. We intend to have more clean and precise behavior with the
-// builtins isdefined, isvalid, and isconcrete.
 	}
 }
 t: p: "foo"

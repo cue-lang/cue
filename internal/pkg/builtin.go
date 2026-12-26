@@ -245,7 +245,6 @@ func processErr(ctx *adt.OpContext, errVal any, ret adt.Expr) adt.Expr {
 
 		ret = &adt.Bottom{Err: err}
 	case error:
-		// TODO: store the underlying error explicitly
 		ret = &adt.Bottom{Err: errors.Promote(err, "")}
 	case string, fmt.Stringer:
 		// A string or a stringer likely used as a panic value.

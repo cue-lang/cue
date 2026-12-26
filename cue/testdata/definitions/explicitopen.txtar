@@ -143,7 +143,7 @@ NewOpen2: #A... @test(shareID=AOpen2)
 
 useOld1: {
 	t1: err: Old1 & {c: 3} @test(err, code=eval, contains="field not allowed", pos=[0:19])
-	t2: err: {Old1, c: 3} @test(err, code=eval, contains="field not allowed", pos=[0:18]) // TODO
+	t2: err: {Old1, c: 3} @test(err, code=eval, contains="field not allowed", pos=[0:18])
 	t3: ok:  {Old1..., c: 3} @test(eq, {a: 1, b: 1, c: 3})
 }
 

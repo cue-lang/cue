@@ -41,14 +41,6 @@ import (
 // causes the struct to be closed. At this point, it is important to know that
 // `b` originated from an embedding, as otherwise `e` may not be allowed.
 
-// TODO(perf):
-// - less nodes
-// - disable StructInfo nodes that can no longer pass a feature
-// - sort StructInfos active ones first.
-
-// TODO(errors): return a dedicated ConflictError that can track original
-// positions on demand.
-
 // IsRecursivelyClosed returns true if this value is either a definition or unified
 // with a definition.
 func (v *Vertex) IsRecursivelyClosed() bool {

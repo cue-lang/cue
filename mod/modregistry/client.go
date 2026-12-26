@@ -538,7 +538,6 @@ func checkModFile(m module.Version, f *zip.File) ([]byte, *modfile.File, error) 
 		return nil, nil, err
 	}
 	defer r.Close()
-	// TODO check max size?
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, nil, err

@@ -184,7 +184,6 @@ func processResolver(ctx *OpContext, t *task, mode runMode) *Bottom {
 		return nil
 	}
 
-	// TODO: consider moving this to within if arc.nonRooted below.
 	if b, ok := arc.DerefDisjunct().BaseValue.(*Bottom); ok && b.Code == StructuralCycleError {
 		// TODO: ensure better positioning information.
 		ctx.AddBottom(b)
@@ -394,9 +393,6 @@ func processListLit(c *OpContext, t *task, mode runMode) *Bottom {
 			index = next
 
 		case *Ellipsis:
-			// TODO(openlist): this will work once we have the same closedness
-			// semantics for lists as for structs.
-			// t.id.cc.isTotal = true
 			if j != len(l.Elems)-1 {
 				n.addErr(c.Newf("ellipsis must be last element in list"))
 				return nil

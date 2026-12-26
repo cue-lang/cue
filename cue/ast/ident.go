@@ -127,7 +127,6 @@ func LabelName(l Label) (name string, isIdent bool, err error) {
 
 		default:
 			// TODO: allow numbers to be fields
-			// This includes interpolation and template labels.
 			return "", false, errors.Wrapf(ErrIsExpression, l.Pos(),
 				"cannot use numbers as fields")
 		}

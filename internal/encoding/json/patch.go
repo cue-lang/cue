@@ -97,8 +97,6 @@ func PatchExpr(n ast.Node, patchPos func(n ast.Node)) {
 				break // should not happen: implies invalid JSON
 			}
 
-			// TODO(legacy): remove checking for '_' prefix once hidden
-			// fields are removed.
 			if ast.StringLabelNeedsQuoting(u) {
 				break // keep string
 			}

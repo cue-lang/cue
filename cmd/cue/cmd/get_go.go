@@ -56,10 +56,7 @@ import (
 
 // TODO:
 // Document:
-// - Use ast package.
 // - how to deal with "oneOf" or sum types?
-// - generate cue files for cue field tags?
-// - cue go get or cue get go
 // - include generation report in doc_gen.cue or report.txt.
 //   Possible enums:
 //   package foo
@@ -1499,10 +1496,6 @@ func (e *extractor) makeType2(typ types.Type, kind fieldKind, attrs fieldAttribu
 			//
 			// The jsonv2 codec drops time.Duration instead, as encoding/json/v2
 			// has no default representation for it; see https://go.dev/issue/71631.
-			//
-			// TODO(mvdan): once encoding/json/v2 chooses a representation,
-			// could we generate types like 'int | *time.Duration'
-			// and constants like '300 | *"300ns"' to support both at the same time?
 			return cueast.NewPredeclared("int")
 
 		case pkg.Path() == "math/big" && obj.Name() == "Int":

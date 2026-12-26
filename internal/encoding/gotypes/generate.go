@@ -428,7 +428,6 @@ func (g *generator) emitType(val cue.Value, optionalStg optionalStrategy) (typeF
 			g.def.printf("map[string]any")
 			break
 		}
-		// TODO: treat a single embedding like `{[string]: int}` like we would `[string]: int`
 		g.def.printf("struct {\n")
 		iter, err := val.Fields(cue.Definitions(true), cue.Optional(true))
 		if err != nil {
@@ -695,8 +694,6 @@ func goNameFromPath(path cue.Path, defsOnly bool) string {
 
 // goValueAttr is like [cue.Value.Attribute] with the string parameter "go",
 // but it supports [cue.DeclAttr] attributes as well and not just [cue.FieldAttr].
-//
-// TODO: surely this is a shortcoming of the method above?
 func goValueAttr(val cue.Value) cue.Attribute {
 	attrs := val.Attributes(cue.ValueAttr)
 	for _, attr := range attrs {
@@ -744,7 +741,6 @@ func (g *generator) emitTypeReference(val cue.Value) (bool, typeFacts, error) {
 	}
 	// Go has no notion of qualified import paths; if a CUE file imports
 	// "foo.com/bar:qualified", we import just "foo.com/bar" on the Go side.
-	// TODO: deal with multiple packages existing in the same directory.
 	unqualifiedPath := ast.ParseImportPath(inst.ImportPath).Unqualified().String()
 
 	// As a special case, some CUE standard library types are allowed as references

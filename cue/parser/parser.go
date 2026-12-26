@@ -1390,8 +1390,6 @@ func (p *parser) parseStructBody() []ast.Decl {
 // Should we now disallow keywords as identifiers? If not, we need to
 // return a list of discovered labels as the alternative.
 func (p *parser) parseComprehensionClauses() (clauses []ast.Clause, c *commentState) {
-	// TODO: reuse Template spec, which is possible if it doesn't check the
-	// first is an identifier.
 	first := true
 	for {
 		switch p.tok {
@@ -2752,7 +2750,6 @@ func (p *parser) parseFile() *ast.File {
 
 		if expOK && p.cfg.Mode&ImportsOnly == 0 {
 			// rest of package decls
-			// TODO: loop and allow multiple expressions.
 			if list := p.parseFieldList(); decls == nil {
 				decls = list // with no preamble, use the list as is
 			} else {

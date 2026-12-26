@@ -61,9 +61,6 @@ func (v *Vertex) getBareState(c *OpContext) *nodeContext {
 		v.state.initBare()
 	}
 
-	// TODO: see if we can get rid of ref counting: the recursive nature of
-	// the evaluator should make this unnecessary.
-
 	return v.state
 }
 
@@ -482,19 +479,6 @@ func (v *Vertex) unifyState(c *OpContext, n *nodeContext, flags Flags, foreign b
 		return n.meets(needs)
 	}
 
-	// TODO: adding this is wrong, but it should not cause the snippet below
-	// to hang. Investigate.
-	// v.Closed = v.cc.isClosed
-	//
-	// This hangs:
-	// issue1940: {
-	// 	#T: ["a", #T] | ["c", #T] | ["d", [...#T]]
-	// 	#A: t: #T
-	// 	#B: x: #A
-	// 	#C: #B
-	// 	#C: x: #A
-	// }
-
 	// validationCompleted
 	// The next piece of code used to address the following case
 	// (order matters)
@@ -847,8 +831,6 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 		failed = failed || n.failsDisjunct(a)
 	}
 
-	// TODO: perhaps this code can go once we have builtins for comparing to
-	// bottom.
 	for _, c := range n.postChecks {
 		ctx := n.ctx
 		// Replay the check in the cycle context of the original evaluation;
@@ -1086,7 +1068,6 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		case ignore, attemptOnly:
 			// TODO(cycle): ideally, we should be able to require that the
 			// arcType be known at this point, but that does not seem to work.
-			// Revisit once we have the structural cycle detection in place.
 
 			if arc.ArcType == ArcPending {
 				// In ignore mode (used for comprehension clause evaluation),
@@ -1216,15 +1197,6 @@ func (v *Vertex) lookup(c *OpContext, pos token.Pos, f Feature, flags Flags) *Ve
 		return arcReturn
 
 	case ArcOptional:
-		// Technically, this failure also applies to required fields. We assume
-		// however, that if a reference field that is made regular will already
-		// result in an error, so that piling up another error is not strictly
-		// necessary. Note that the spec allows for eliding an error if it is
-		// guaranteed another error is generated elsewhere. This does not
-		// properly cover the case where a reference is made directly within the
-		// definition, but this is fine for the purpose it serves.
-		// TODO(refRequired): revisit whether referencing required fields should
-		// fail.
 		b := c.newFieldError(IncompleteError, v, pos, "cannot reference optional field: %s", f, false, 0)
 		c.AddBottom(b)
 		// TODO: yield failure
@@ -1278,7 +1250,6 @@ func (v *Vertex) accept(ctx *OpContext, f Feature) bool {
 		return false
 	}
 
-	// TODO: perhaps use matchPattern again if we have an allowed.
 	if matchPattern(ctx, pc.Allowed, f) {
 		return true
 	}

@@ -14,11 +14,6 @@
 
 package adt
 
-// TODO:
-//   - result should be nodeContext: this allows optionals info to be extracted
-//     and computed.
-//
-
 import (
 	"slices"
 
@@ -27,15 +22,6 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/layer"
 )
-
-// TODO TODO TODO TODO TODO TODO  TODO TODO TODO  TODO TODO TODO  TODO TODO TODO
-//
-// - Reuse work from previous cycles. For instance, if we can guarantee that a
-//   value is always correct for partial results, we can just process the arcs
-//   going from Partial to Finalized, without having to reevaluate the value.
-//
-// - Test closedness far more thoroughly.
-//
 
 func (c *OpContext) Stats() *stats.Counts {
 	return &c.stats

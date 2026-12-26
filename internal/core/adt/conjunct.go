@@ -385,7 +385,6 @@ func (n *nodeContext) scheduleStruct(env *Environment,
 			break
 		}
 	}
-	// TODO: do we still need to AddStruct?
 	n.node.AddStruct(s, compID, ci.FromDef)
 
 	hasEmbed := s.hasEmbed()

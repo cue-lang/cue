@@ -63,8 +63,6 @@ func parseFunc(sig string) (*ast.Func, error) {
 	}
 	f, ok := expr.(*ast.Func)
 	if !ok {
-		// TODO: once we have position information, make this
-		// error more user-friendly by returning the position.
 		return nil, errors.New("not a function")
 	}
 	if f.Ret == nil {
@@ -75,8 +73,6 @@ func parseFunc(sig string) (*ast.Func, error) {
 		case *ast.Ident, *ast.SelectorExpr:
 			continue
 		default:
-			// TODO: once we have position information, make this
-			// error more user-friendly by returning the position.
 			return nil, errors.Newf(token.NoPos, "expected identifier, found %T", arg)
 		}
 	}

@@ -1244,7 +1244,6 @@ func resolveDefault(v Value) (result Value, unresolved *Disjunction) {
 		return v, nil
 
 	case *Vertex:
-		// TODO: return vertex if not disjunction.
 		switch t := x.BaseValue.(type) {
 		case *Disjunction:
 			d = t
@@ -1638,8 +1637,6 @@ func (c *OpContext) evalStateRef(v Expr, state Flags) (result Value, ci CloseInf
 		// DerefValue seems to work too.
 		arc = arc.DerefNonShared()
 
-		// TODO: is this indirect necessary?
-		// arc = arc.Indirect()
 		if s := arc.getState(c); s != nil {
 			c.ci, _ = s.detectCycle(arc, nil, x, c.ci)
 

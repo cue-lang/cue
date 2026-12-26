@@ -411,8 +411,6 @@ func (s *scope) mustBeUnique(n, link ast.Node) bool {
 		return true
 	}
 	switch n.(type) {
-	// TODO: add *ast.ImportSpec when some implementations are moved over to
-	// Sanitize.
 	case *ast.ImportSpec, *ast.LetClause, *ast.TryClause, *ast.Alias, *ast.Field:
 		return true
 	}

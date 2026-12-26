@@ -141,7 +141,7 @@ NewOpen2: #A...
 
 useOld1: {
 	t1: err: Old1 & {c: 3}
-	t2: err: {Old1, c: 3} // TODO
+	t2: err: {Old1, c: 3}
 	t3: ok:  {Old1..., c: 3}
 }
 

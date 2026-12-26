@@ -252,8 +252,6 @@ fieldName
 αβ
 ```
 
-<!-- TODO: Allow Unicode identifiers TR 32 http://unicode.org/reports/tr31/ -->
-
 Some identifiers are [predeclared](#predeclared-identifiers).
 
 
@@ -1312,15 +1310,6 @@ the label within a label sequence.
 field sequences has no impact on semantics.
 -->
 
-<!--TODO: first implementation round will not yet have expression labels
-
-An ExpressionLabel sets a collection of optional fields to a field value.
-By default it defines this value for all possible string labels.
-An optional expression limits this to the set of optional fields which
-labels match the expression.
--->
-
-
 <!-- NOTE: if we allow ...Expr, as in list, it would mean something different. -->
 
 
@@ -2141,19 +2130,6 @@ a.d: reference "s" not found:
 If an expression may result in a value associated with a default value
 as described in [default values](#default-values), the field binds to this
 value-default pair.
-
-
-<!-- TODO: disallow creating identifiers starting with __
-...and reserve them for builtin values.
-
-The issue is with code generation. As no guarantee can be given that
-a predeclared identifier is not overridden in one of the enclosing scopes,
-code will have to handle detecting such cases and renaming them.
-An alternative is to have the predeclared identifiers be aliases for namesake
-equivalents starting with a double underscore (e.g. string -> __string),
-allowing generated code (normal code would keep using `string`) to refer
-to these directly.
--->
 
 
 ### Let declarations

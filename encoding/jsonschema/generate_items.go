@@ -31,9 +31,6 @@ import (
 	"cuelang.org/go/internal/anyunique"
 )
 
-// TODO use a defined order when keywords are marshaled
-// so that we always put $schema at the start, for example.
-
 // item represents a JSON Schema constraint or structure that can be
 // converted to an AST representation for serialization.
 type item interface {

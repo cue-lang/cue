@@ -624,10 +624,6 @@ func (e *exporter) structComposite(v *adt.Vertex, attrs []*ast.Attribute) ast.Ex
 		if arc.ArcType == adt.ArcOptional && !p.ShowOptional {
 			continue
 		}
-		// TODO: report an error for required fields in Final mode?
-		// This package typically does not create errors that did not result
-		// from evaluation already.
-
 		f.Constraint = arc.ArcType.Token()
 
 		// Errors created while exporting a structure-shared arc report

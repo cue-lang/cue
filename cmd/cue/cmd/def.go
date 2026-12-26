@@ -51,7 +51,6 @@ The --expression flag is used to only print parts of a configuration.
 	cmd.Flags().Bool(string(flagInlineImports), false,
 		"expand references to non-core imports")
 
-	// TODO: Option to include comments in output.
 	return cmd
 }
 

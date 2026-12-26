@@ -63,7 +63,6 @@ func FromGoValue(ctx *adt.OpContext, x any, nilIsTop bool) adt.Value {
 	if v == nil {
 		return ctx.AddErrf("unsupported Go type (%T)", x)
 	}
-	// TODO: return Value
 	return v
 }
 

@@ -133,7 +133,6 @@ func TestValidate(t *testing.T) {
 		x: y
 		`,
 	}, {
-		// TODO: different error position
 		name: "disallow cycle",
 		cfg:  &adt.ValidateConfig{DisallowCycles: true},
 		in: `
@@ -146,7 +145,6 @@ func TestValidate(t *testing.T) {
 				x: cycle with field: y:
 				    test:3:6`,
 	}, {
-		// TODO: different error position
 		name: "disallow cycle next to a list cycle",
 		cfg:  &adt.ValidateConfig{DisallowCycles: true},
 		in: `

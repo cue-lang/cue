@@ -83,9 +83,6 @@ func newVetCmd(c *Command) *cobra.Command {
 // - Data files: compare each data instance against a single package.
 //
 // It is invalid to have data files with other than exactly one package.
-//
-// TODO: allow unrooted schema, such as JSON schema to compare against
-// other values.
 func doVet(cmd *Command, args []string) error {
 	b, err := parseArgs(cmd, args, &config{
 		noMerge: true,
@@ -107,7 +104,6 @@ func doVet(cmd *Command, args []string) error {
 	defer iter.close()
 	for iter.scan() {
 		v := iter.value()
-		// TODO: use ImportPath or some other sanitized path.
 
 		concrete := true
 		hasFlag := false

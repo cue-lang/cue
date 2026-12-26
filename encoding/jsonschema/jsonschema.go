@@ -285,7 +285,6 @@ type Config struct {
 	Base *ast.File
 
 	// TODO: configurability to make it compatible with OpenAPI, such as
-	// - locations of definitions: #/components/schemas, for instance.
 	// - selection and definition of formats
 	// - documentation hooks.
 

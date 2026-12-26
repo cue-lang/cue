@@ -136,8 +136,6 @@ language: version: "v0.8.0"
 package main
 "example.com@v0": "v0.1.2"
 
-// TODO: import without a major version should
-// the major version from the module.cue file.
 main: "main"
 "example.com@v0": "v0.0.1"
 

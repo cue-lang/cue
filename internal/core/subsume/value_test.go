@@ -341,8 +341,6 @@ func TestValues(t *testing.T) {
 			in:  `a: {s: { a:1} }, b: { s: { a:1, b:2 }}`,
 			err: "",
 		},
-		// TODO: allow subsumption of unevaluated values?
-		// ref not yet evaluated and not structurally equivalent
 		{
 			in:  `a: {}, b: {} & c, c: {}`,
 			err: "",

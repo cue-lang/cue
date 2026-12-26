@@ -414,7 +414,6 @@ func (e *conjuncts) addExpr(env *adt.Environment, src *adt.Vertex, x adt.Elem, i
 			case *adt.Field:
 				label = f.Label
 				t = f.ArcType
-				// TODO: mark optional here, if needed.
 			case *adt.LetField:
 				continue
 			case *adt.Ellipsis:

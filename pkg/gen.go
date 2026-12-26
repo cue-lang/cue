@@ -245,7 +245,6 @@ func emitMembers(pkg *packages.Package, cuePkgPath string, g *goEmitter) {
 			var value string
 			switch v := obj.Val(); v.Kind() {
 			case constant.Bool, constant.Int, constant.String:
-				// TODO: convert octal numbers
 				value = v.ExactString()
 			case constant.Float:
 				var rat big.Rat
@@ -672,7 +671,6 @@ func (g *goEmitter) adtResultKind(typ types.Type) string {
 // as accepted for a parameter. See [goEmitter.adtResultKind] for a
 // result.
 func (g *goEmitter) adtKind(typ types.Type) string {
-	// TODO: detect list and structs types for return values.
 	switch typ := typ.(type) {
 	case *types.Slice:
 		if typ.Elem() == typeByte {

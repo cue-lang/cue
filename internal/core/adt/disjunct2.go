@@ -433,8 +433,6 @@ func (n *nodeContext) processDisjunctions() *Bottom {
 		// TODO: do we unwind only at the end or also intermittently?
 		switch len(results) {
 		case 0:
-			// TODO: now we have disjunct counters, do we plug holes at all?
-
 			// Empty intermediate result. Further processing will not result in
 			// any new result, so we can terminate here.
 			// TODO(errors): investigate remaining disjunctions for errors.
@@ -548,7 +546,6 @@ func (n *nodeContext) crossProduct(dst, cross []*nodeContext, dn *envDisjunct, e
 		ID := n.nextCrossProduct(i, len(cross), p)
 
 		// TODO: use a partial unify instead
-		// p.completeNodeConjuncts()
 		initArcs(n.ctx, p.node)
 
 		for j := range errs {

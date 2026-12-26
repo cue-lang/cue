@@ -424,8 +424,6 @@ issue3832: {
 			pass:   "never"
 		} | {
 			invoke!: _
-			// TODO: here, the let from _subject.out gets converted to a
-			// permanent error,instead of incomplete.
 			pass:    (_subject & {in: invoke}).out
 		}
 		results: _assert.pass
@@ -1149,7 +1147,7 @@ embed.boundAndTypo.typoInEmptyDisjunction.err: field not allowed:
     ./issue3832.cue:12:24
     ./issue3832.cue:11:16
 [incomplete] issue3832.#T.results: unresolved disjunction {pass:"never",check!:_} | {pass:{let self#2=_|_(issue3832.#T._assert.pass.self: undefined field: self),outFirstName:_|_(issue3832.#T._assert.pass.outFirstName: undefined field: firstName)},invoke!:_} (type struct):
-    ./issue3832.cue:25:12
+    ./issue3832.cue:23:12
 [incomplete] issue3832._subject.out.outFirstName: undefined field: firstName:
     ./issue3832.cue:12:24
     ./issue3832.cue:11:16

@@ -354,7 +354,6 @@ func (b *Extractor) getInst(p *protoConverter) *build.Instance {
 		err := errors.Newf(token.NoPos,
 			"no package clause for proto package %q in file %s", p.id, p.file.Filename)
 		b.errs = errors.Append(b.errs, err)
-		// TODO: find an alternative. Is proto package good enough?
 		return nil
 	}
 

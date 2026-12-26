@@ -142,10 +142,6 @@ package adt
 //    V_y [ V_def(#A)[ r2 ] ]
 //
 
-// TODO(perf):
-// - the data structures could probably be collapsed with Conjunct. and the
-//   Vertex inserted into the Conjuncts could be a special ConjunctGroup.
-
 // arcIndexThreshold is the number of arcs from which a node indexes its arcs
 // by label rather than scanning them. Below it the scan costs no more than
 // building and using the map, and the vast majority of vertices stay well
@@ -353,11 +349,6 @@ func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode A
 	}
 
 	for _, rec := range n.notify {
-		// TODO(evalv3): currently we get pending arcs here for some tests.
-		// That seems fine. But consider this again when most of evalv3 work
-		// is done. See test "pending.cue" in comprehensions/nested2.txtar
-		// It seems that only let arcs can be pending, though.
-
 		// TODO: we should probably only notify a conjunct once the root of the
 		// conjunct group is completed. This will make it easier to "stitch" the
 		// conjunct trees together, as its correctness will be guaranteed.

@@ -156,7 +156,6 @@ func runModUpload(cmd *Command, args []string) error {
 		if semver.Compare(mf.Language.Version, "v0.9.0-alpha.2") < 0 {
 			mf.Source = &modfile.Source{Kind: "self"}
 		} else {
-			// TODO print filename relative to current directory
 			return fmt.Errorf("publishing a module requires declaring which of its files to include; see the --source flag in 'cue help mod edit'")
 		}
 	}

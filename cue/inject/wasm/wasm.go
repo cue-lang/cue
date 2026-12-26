@@ -88,8 +88,6 @@ func (c *wasmInjector) InjectedValue(attr *coreruntime.ExternAttr, scope *adt.Ve
 	if err != nil {
 		return nil, errors.Promote(err, "invalid attribute")
 	}
-	// TODO: once we have position information, make this
-	// error more user-friendly by returning the position.
 	if !strings.HasSuffix(baseFile, "wasm") {
 		return nil, errors.Newf(token.NoPos, "load %q: invalid file name", baseFile)
 	}

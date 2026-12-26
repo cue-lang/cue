@@ -258,7 +258,6 @@ func TestEncodeType(t *testing.T) {
 		x:    cue.Value{},
 		out:  `_`,
 	}, {
-		// TODO this looks like a shortcoming of EncodeType.
 		name: "map",
 		x:    map[string]int{},
 		out:  `*null|{[string]: int&>=-9223372036854775808&<=9223372036854775807}`,

@@ -278,23 +278,6 @@ type Num struct {
 	X   apd.Decimal // Is integer if the apd.Decimal is an integer.
 }
 
-// TODO: do we need this?
-// func NewNumFromString(src ast.Node, s string) Value {
-// 	n := &Num{Src: src, K: IntKind}
-// 	if strings.ContainsAny(s, "eE.") {
-// 		n.K = FloatKind
-// 	}
-// 	_, _, err := n.X.SetString(s)
-// 	if err != nil {
-// 		pos := token.NoPos
-// 		if src != nil {
-// 			pos = src.Pos()
-// 		}
-// 		return &Bottom{Err: errors.Newf(pos, "invalid number: %v", err)}
-// 	}
-// 	return n
-// }
-
 func (x *Num) Source() ast.Node { return x.Src }
 func (x *Num) Kind() Kind       { return x.K }
 
@@ -820,8 +803,6 @@ type LabelReference struct {
 	Src     *ast.Ident
 	UpCount int32
 }
-
-// TODO: should this implement resolver at all?
 
 func (x *LabelReference) Source() ast.Node {
 	if x.Src == nil {
@@ -3288,7 +3269,6 @@ const (
 // its type, and its clones keep its identity: compare builtins with
 // [sameBuiltin], not ==.
 type Builtin struct {
-	// TODO:  make these values for better type checking.
 	Params []Param
 	Result Kind
 

@@ -333,8 +333,6 @@ issue3832: {
 			pass:   "never"
 		} | {
 			invoke!: _
-			// TODO: here, the let from _subject.out gets converted to a
-			// permanent error,instead of incomplete.
 			pass:    (_subject & {in: invoke}).out
 		}
 		results: _assert.pass

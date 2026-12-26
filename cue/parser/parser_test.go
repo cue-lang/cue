@@ -566,7 +566,6 @@ cannot import package as definition identifier`,
 			a: {b: {c: d}}
 			c: a
 			d: a.b
-			// e: a."b" // TODO: is an error
 			e: a.b.c
 			"f": f,
 			[X=_]: X

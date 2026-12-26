@@ -644,11 +644,6 @@ const (
 	// ArcNotPresent indicates that this arc is not present and, unlike
 	// ArcPending, needs no further processing.
 	ArcNotPresent
-
-	// TODO: define a type for optional arcs. This will be needed for pulling
-	// in optional fields into the Vertex, which, in turn, is needed for
-	// structure sharing, among other things.
-	// We could also define types for required fields and potentially lets.
 )
 
 // ConstraintFromToken converts a given AST constraint token to the
@@ -734,9 +729,6 @@ const (
 
 	// partial indicates that the result was only partially evaluated. It will
 	// need to be fully evaluated to get a complete result.
-	//
-	// TODO: this currently requires a renewed computation. Cache the
-	// nodeContext to allow reusing the computations done so far.
 	partial
 
 	// conjuncts is the state reached when all conjuncts have been evaluated,
@@ -1762,7 +1754,6 @@ func (v *Vertex) hasConjunct(c Conjunct) (added bool) {
 // NOTE: the CloseInfo of the conjuncts is not compared.
 func findConjunct(ctx *OpContext, cs []Conjunct, c Conjunct) (int, Conjunct) {
 	for i, x := range cs {
-		// TODO: disregard certain fields from comparison (e.g. Refs)?
 		if x.x == c.x && x.Env.Equal(ctx, c.Env) {
 			return i, x
 		}

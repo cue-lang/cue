@@ -302,8 +302,6 @@ func (c *compiler) compileFiles(a []*ast.File) *adt.Vertex { // Or value?
 	c.fileScope = map[adt.Feature]bool{}
 	c.upCountOffset = 1
 
-	// TODO(resolve): this is also done in the runtime package, do we need both?
-
 	// Populate file scope to handle unresolved references.
 	// Excluded from cross-file resolution are:
 	// - import specs
@@ -329,7 +327,6 @@ func (c *compiler) compileFiles(a []*ast.File) *adt.Vertex { // Or value?
 		}
 	}
 
-	// TODO: set doc.
 	res := &adt.Vertex{}
 
 	// env := &adt.Environment{Vertex: nil} // runtime: c.runtime
@@ -1623,8 +1620,6 @@ func (c *compiler) addDisjunctionElem(d *adt.DisjunctionExpr, n ast.Expr, mark b
 	}
 	d.Values = append(d.Values, adt.Disjunct{Val: c.expr(n), Default: mark})
 }
-
-// TODO(perf): validate that regexps are cached at the right time.
 
 func (c *compiler) parse(l *ast.BasicLit) (n adt.Expr) {
 	s := l.Value

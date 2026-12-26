@@ -828,10 +828,6 @@ type optionParser struct {
 }
 
 func (p *optionParser) parse(options []*proto.Option) {
-
-	// TODO: handle options
-	// - translate options to tags
-	// - interpret CUE options.
 	for _, o := range options {
 		switch o.Name {
 		case "(cue.opt).required":

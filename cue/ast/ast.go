@@ -360,9 +360,6 @@ func (d *Field) End() token.Pos {
 	return d.Value.End()
 }
 
-// TODO: make Alias a type of Field. This is possible now we have different
-// separator types.
-
 // An Alias binds another field to the alias name in the current struct.
 type Alias struct {
 	Ident *Ident    // field name, always an Ident
@@ -568,10 +565,6 @@ func NewBool(b bool) *BasicLit {
 	}
 	return x
 }
-
-// TODO:
-// - use CUE-specific quoting (hoist functionality in export)
-// - NewBytes
 
 // An Interpolation node represents a string or bytes interpolation.
 type Interpolation struct {

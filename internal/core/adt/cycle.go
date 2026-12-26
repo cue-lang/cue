@@ -894,9 +894,6 @@ func (n *nodeContext) reportCycleError() {
 
 // makeAnonymousConjunct creates a conjunct that tracks self-references when
 // evaluating an expression.
-//
-// Example:
-// TODO:
 func makeAnonymousConjunct(env *Environment, x Expr, refs *RefNode) Conjunct {
 	return Conjunct{
 		env, x, CloseInfo{Refs: refs},

@@ -503,7 +503,6 @@ func (l *loader) absDirFromImportPath1(pos token.Pos, p importPath) (absDir stri
 	// Extract the package name.
 	parts := ast.ParseImportPath(string(p))
 	unqualified := parts.Unqualified().String()
-	// TODO predicate registry-aware lookup on module.cue-declared CUE version?
 
 	// Note: use the canonical form of the import path because
 	// that's the form passed to [modpkgload.LoadPackages]
@@ -511,7 +510,6 @@ func (l *loader) absDirFromImportPath1(pos token.Pos, p importPath) (absDir stri
 	pkg := l.pkgs.Pkg(parts.Canonical().String())
 	// TODO(mvdan): using "unqualified" for the errors below doesn't seem right,
 	// should we not be using either the original path or the canonical path?
-	// The unqualified import path should only be used for filepath.FromSlash further below.
 	if pkg == nil {
 		return failf("no dependency found for package %q%s", unqualified, l.cfg.localModuleHint(string(p)))
 	}

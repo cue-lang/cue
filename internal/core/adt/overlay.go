@@ -38,7 +38,6 @@ import (
 //       ->   nodeContext (d2)    |
 //            - overlays --------/
 //
-// TODO: implement dereferencing
 // TODO(perf): implement copy on write: instead of copying the entire tree, we
 // could get by with only copying arcs that are modified in the copy.
 
@@ -137,9 +136,6 @@ func (m *vertexMap) origs() iter.Seq[*Vertex] {
 // overlayFrame is used to store overlay information in the OpContext. This
 // is used for dynamic resolution of vertices, which prevents data structures
 // from having to be copied in the overlay.
-//
-// TODO(perf): right now this is only used for resolving vertices in
-// comprehensions. We could also use this for resolving environments, though.
 //
 // NOTE: using a stack globally in OpContext is not very principled, as we
 // may be evaluating nested evaluations of different disjunctions. However,

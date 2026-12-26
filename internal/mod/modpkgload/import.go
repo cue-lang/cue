@@ -54,8 +54,6 @@ func (pkgs *Packages) importFromModules(ctx context.Context, pkgPath string, def
 	if filepath.IsAbs(pkgPathOnly) || path.IsAbs(pkgPathOnly) {
 		return failf("%q is not a package path", pkgPath)
 	}
-	// TODO check that the path isn't relative.
-	// TODO check it's not a meta package name, such as "all".
 
 	// Before any further lookup, check that the path is valid.
 	if err := module.CheckImportPath(pkgPath); err != nil {

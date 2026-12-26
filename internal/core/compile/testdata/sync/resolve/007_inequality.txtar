@@ -4,7 +4,7 @@ b: 1 != null
 c: true == null
 d: null != {}
 e: null == []
-f: 0 == 0.0 // types are unified first TODO: make this consistent
+f: 0 == 0.0
 -- out/compile --
 --- in.cue
 {

@@ -219,7 +219,7 @@ func TestValueType(t *testing.T) {
 		kind:           cue.BottomKind,
 		incompleteKind: cue.BottomKind,
 		concrete:       true,
-	}, { // TODO: should be error{
+	}, {
 		value: `v: (b)
 			b: bool`,
 		kind:           cue.BottomKind,
@@ -1334,7 +1334,6 @@ func goValue(v cue.Value) interface{} {
 	return x
 }
 
-// TODO: Exporting of Vertex as Conjunct
 func TestFill(t *testing.T) {
 	ctx := cuecontext.New()
 
@@ -4048,7 +4047,6 @@ func TestEquals(t *testing.T) {
 	}
 }
 
-// TODO: options: disallow cycles.
 func TestValidate(t *testing.T) {
 	type valueFunc = func(ctx *cue.Context, v cue.Value) cue.Value
 	at := func(path string) valueFunc {
@@ -4488,7 +4486,6 @@ func cmpError(a, b error) bool {
 	return a.Error() == b.Error()
 }
 
-// TODO: duplicate docs.
 func TestValueDoc(t *testing.T) {
 	const config = `
 	// foobar defines at least foo.
@@ -4993,8 +4990,8 @@ func TestReferencePath(t *testing.T) {
 		want: "v.w.a.b.c",
 	}, {
 		input: `
+		v: w: x: X
 		("\(y)")~(X): 1
-		v: w: x: X // TODO: Move up for crash
 		y: "foo"`,
 		path: "v.w.x",
 		want: "foo",
@@ -5464,8 +5461,6 @@ func TestPathCorrection(t *testing.T) {
 		},
 		want: "a",
 	}, {
-
-		// TODO: embedding: have field operators.
 		input: `
 			a: {
 				{x: c}
@@ -5479,8 +5474,6 @@ func TestPathCorrection(t *testing.T) {
 		},
 		want: "a.c",
 	}, {
-
-		// TODO: implement proper Elem()
 		input: `
 			a: b: [...T]
 			a: b: [...T]
@@ -5590,8 +5583,6 @@ func TestPathCorrection(t *testing.T) {
 			return v
 		},
 	}, {
-
-		// TODO: record additionalItems in list
 		input: `
 			package foo
 
@@ -5705,65 +5696,6 @@ func TestPathCorrection(t *testing.T) {
 	}
 }
 
-// func TestReferences(t *testing.T) {
-// 	config1 := `
-// 	a: {
-// 		b: 3
-// 	}
-// 	c: {
-// 		d: a.b
-// 		e: c.d
-// 		f: a
-// 	}
-// 	`
-// 	config2 := `
-// 	a: { c: 3 }
-// 	b: { c: int, d: 4 }
-// 	r: (a & b).c
-// 	c: {args: s1 + s2}.args
-// 	s1: string
-// 	s2: string
-// 	d: ({arg: b}).arg.c
-// 	e: f.arg.c
-// 	f: {arg: b}
-// 	`
-// 	testCases := []struct {
-// 		config string
-// 		in     string
-// 		out    string
-// 	}{
-// 		{config1, "c.d", "a.b"},
-// 		{config1, "c.e", "c.d"},
-// 		{config1, "c.f", "a"},
-
-// 		{config2, "r", "a.c b.c"},
-// 		{config2, "c", "s1 s2"},
-// 		// {config2, "d", "b.c"}, // TODO: make this work as well.
-// 		{config2, "e", "f.arg.c"}, // TODO: should also report b.c.
-// 	}
-// 	for _, tc := range testCases {
-// 		t.Run(tc.in, func(t *testing.T) {
-// 			ctx, st := compileFile(t, tc.config)
-// 			v := newValueRoot(ctx, st)
-// 			for _, k := range strings.Split(tc.in, ".") {
-// 				obj, err := v.structValFull(ctx)
-// 				if err != nil {
-// 					t.Fatal(err)
-// 				}
-// 				v = obj.Lookup(k)
-// 			}
-// 			got := []string{}
-// 			for _, r := range v.References() {
-// 				got = append(got, strings.Join(r, "."))
-// 			}
-// 			want := strings.Split(tc.out, " ")
-// 			if !reflect.DeepEqual(got, want) {
-// 				t.Errorf("got %v; want %v", got, want)
-// 			}
-// 		})
-// 	}
-// }
-
 // checkErr checks that err contains str, or is nil when str is empty,
 // and reports whether err is nil and no error was expected.
 func checkErr(t *testing.T, err error, str, name string) bool {
@@ -5871,7 +5803,7 @@ package lib
 		input: "v: !a, a: bool",
 		want:  `!(.(〈〉 "a"))`,
 	}, {
-		input: "v: !a, a: 3", // TODO: Should still look up.
+		input: "v: !a, a: 3",
 		want:  `!(.(〈〉 "a"))`,
 	}, {
 		input: "v: 1 | 2 | 3 | *4",

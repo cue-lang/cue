@@ -1094,7 +1094,7 @@ type task struct {
 	// The node from which this conjunct originates.
 	node *nodeContext
 
-	run *runner // TODO: use struct to make debugging easier?
+	run *runner
 
 	// The Conjunct processed by this task.
 	env *Environment

@@ -786,7 +786,6 @@ func TestConvertType(t *testing.T) {
 			D big.Int
 			F *big.Float
 		}{},
-		// TODO: indicate that B is explicitly an int only.
 		want: `(struct){
   A: (int){ &(>=0, <100, int) }
   B: (int){ &(>=0, int) }
@@ -864,7 +863,6 @@ func TestConvertType(t *testing.T) {
 			B int8 `cue:"C-A,opt"`
 			C int8 `cue:"A+B"`
 		}{},
-		// TODO: should B be marked as optional?
 		want: "(struct){\n  A: (_|_){\n    // [incomplete] A: non-concrete value int8 in operand to -:\n    //     <field:>:1:1\n    // A: cannot reference optional field: B:\n    //     <field:>:1:3\n  }\n  B?: (_|_){\n    // [incomplete] B: non-concrete value int8 in operand to -:\n    //     <field:>:1:1\n  }\n  C: (_|_){\n    // [incomplete] C: non-concrete value int8 in operand to +:\n    //     <field:>:1:1\n    // C: cannot reference optional field: B:\n    //     <field:>:1:3\n  }\n}",
 	}, {
 		goTyp: struct {

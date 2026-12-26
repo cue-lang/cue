@@ -17,7 +17,6 @@ package jsonschema
 import (
 	"cmp"
 	"fmt"
-	"hash/maphash"
 	"iter"
 	"maps"
 	"regexp"
@@ -30,7 +29,6 @@ import (
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/encoding/json"
-	"cuelang.org/go/internal/anyhash"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/value"
 )
@@ -355,7 +353,8 @@ func newGenerator(cfg *GenerateConfig) (*generator, error) {
 	return &generator{
 		cfg:     cfg,
 		dialect: d,
-		defs:    anyhash.NewMap[*CUERef, internItem](cueRefHasher{}),
+		refs:    make(map[refPath]*CUERef),
+		defs:    make(map[*CUERef]internItem),
 		unique:  newUniqueItems(),
 
 		describing:   make(map[any]bool),
@@ -376,10 +375,10 @@ func (g *generator) buildRoot(v cue.Value) internItem {
 // there are no references.
 func (g *generator) assignNames(roots ...internItem) ([]*CUERef, error) {
 	g.pruneDefs(roots)
-	if g.defs.Len() == 0 {
+	if len(g.defs) == 0 {
 		return nil, nil
 	}
-	defKeys := slices.Collect(g.defs.Keys())
+	defKeys := slices.Collect(maps.Keys(g.defs))
 	slices.SortFunc(defKeys, func(k1, k2 *CUERef) int {
 		return k1.Path.Compare(k2.Path)
 	})
@@ -409,7 +408,7 @@ func (g *generator) pruneDefs(roots []internItem) {
 		}
 		return true
 	}, roots...)
-	g.defs.DeleteFunc(func(k *CUERef, _ internItem) bool {
+	maps.DeleteFunc(g.defs, func(k *CUERef, _ internItem) bool {
 		return !needed[k]
 	})
 }
@@ -428,7 +427,7 @@ func (g *generator) walkItems(f func(internItem) bool, roots ...internItem) {
 			return it
 		}
 		if k, ok := it.Value().(*CUERef); ok {
-			visit(g.defs.At(k), u)
+			visit(g.defs[k], u)
 			return it
 		}
 		return u.apply(it, visit)
@@ -464,7 +463,7 @@ func (g *generator) renderRoot(rootItem internItem, v cue.Value) (*ast.StructLit
 
 // renderDef optimizes and renders a single shared definition.
 func (g *generator) renderDef(k *CUERef) ast.Expr {
-	def := optimize(g.defs.At(k), g.unique)
+	def := optimize(g.defs[k], g.unique)
 	return def.Value().generate(g)
 }
 
@@ -610,9 +609,12 @@ type generator struct {
 	// err holds any errors accumulated during translation.
 	err errors.Error
 
+	// refs holds the only [CUERef] used for each value referred to.
+	refs map[refPath]*CUERef
+
 	// defs holds any definitions made during the course of generation,
-	// indexed by the CUE reference package/path.
-	defs *anyhash.Map[*CUERef, internItem]
+	// indexed by the references in refs.
+	defs map[*CUERef]internItem
 
 	// unique ensures that all items are comparable with
 	// simple equality.
@@ -733,45 +735,40 @@ func (g *generator) makeItem0(v cue.Value, mode closedMode) item {
 			}
 		}
 		v = v1
-		ref := &CUERef{
-			Inst: pkg,
-			Path: path,
-		}
-		if actualRef, _, ok := g.defs.Get2(ref); ok {
-			if g.redirectFrom != nil && mode != open {
-				if (cueRefHasher{}).Equal(ref, g.redirectFrom) {
-					return g.redirectTo
-				}
-				if !isDefinition(path) && !g.inliningNonDef {
-					g.inliningNonDef = true
-					result := g.makeItem0(v, mode)
-					g.inliningNonDef = false
-					return result
+		refKey := makeRefPath(pkg, path)
+		ref, ok := g.refs[refKey]
+		if !ok {
+			ref = &CUERef{
+				Inst: pkg,
+				Path: path,
+			}
+			g.refs[refKey] = ref // Prevent infinite loops on cycles.
+			defMode := open
+			if isDefinition(path) {
+				defMode = closedRecursively
+			}
+			defItem := g.makeDefItem(v, defMode)
+			if defMode != open {
+				if innerRef, ok := defItem.Value().(*CUERef); ok && !isDefinition(innerRef.Path) {
+					savedFrom, savedTo := g.redirectFrom, g.redirectTo
+					g.redirectFrom = innerRef
+					g.redirectTo = ref
+					defItem = g.makeDefItem(innerRef.Inst.LookupPath(innerRef.Path), defMode)
+					g.redirectFrom, g.redirectTo = savedFrom, savedTo
 				}
 			}
-			return actualRef
+			g.defs[ref] = defItem
 		}
-		g.defs.Set(ref, internItem{}) // Prevent infinite loops on cycles.
-		defMode := open
-		if isDefinition(path) {
-			defMode = closedRecursively
-		}
-		defItem := g.makeDefItem(v, defMode)
-		if defMode != open {
-			if innerRef, ok := defItem.Value().(*CUERef); ok && !isDefinition(innerRef.Path) {
-				savedFrom, savedTo := g.redirectFrom, g.redirectTo
-				g.redirectFrom = innerRef
-				g.redirectTo = ref
-				defItem = g.makeDefItem(innerRef.Inst.LookupPath(innerRef.Path), defMode)
-				g.redirectFrom, g.redirectTo = savedFrom, savedTo
+		if g.redirectFrom != nil && mode != open {
+			if ref == g.redirectFrom {
+				return g.redirectTo
 			}
-		}
-		g.defs.Set(ref, defItem)
-		if g.redirectFrom != nil && mode != open && !isDefinition(path) && !g.inliningNonDef {
-			g.inliningNonDef = true
-			result := g.makeItem0(v, mode)
-			g.inliningNonDef = false
-			return result
+			if !isDefinition(path) && !g.inliningNonDef {
+				g.inliningNonDef = true
+				result := g.makeItem0(v, mode)
+				g.inliningNonDef = false
+				return result
+			}
 		}
 		return ref
 	case cue.AndOp:
@@ -1573,7 +1570,7 @@ func (g *generator) makeStructItem(v cue.Value, mode closedMode) item {
 		inline := pkg.Exists() && mode != open && !isDefinition(path) && v.Kind() == cue.StructKind
 		var inlined refPath
 		if inline {
-			inlined = refPath{refRoot(pkg), path.String()}
+			inlined = makeRefPath(pkg, path)
 			if g.describing[inlined] {
 				// The field refers back to itself, so it cannot be
 				// inlined in full: leave this level open.
@@ -2669,7 +2666,18 @@ func DefaultDescription(v cue.Value) string {
 // refPath identifies the value which a reference points to.
 type refPath struct {
 	inst *adt.Vertex // as returned by [refRoot]
-	path string
+	path string      // the selectors, with the packages of hidden ones
+}
+
+func makeRefPath(inst cue.Value, path cue.Path) refPath {
+	var b strings.Builder
+	for _, sel := range path.Selectors() {
+		b.WriteString(sel.String())
+		b.WriteByte(' ')
+		b.WriteString(sel.PkgPath())
+		b.WriteByte('\n')
+	}
+	return refPath{refRoot(inst), b.String()}
 }
 
 // refRoot identifies a root which [cue.Value.ReferencePath] reports. An
@@ -2677,23 +2685,6 @@ type refPath struct {
 func refRoot(inst cue.Value) *adt.Vertex {
 	v := value.Vertex(inst)
 	return cmp.Or(v.ImportTemplate(), v)
-}
-
-// cueRefHasher implements [anyunique.Hasher] for the [CUERef] type.
-//
-// The [CUERef.Name] field is not included in the hash or equality
-// because it's set after the map is populated.
-type cueRefHasher struct{}
-
-func (cueRefHasher) Hash(h *maphash.Hash, r *CUERef) {
-	maphash.WriteComparable(h, refRoot(r.Inst))
-	// TODO consider adding a Hash method to cue.Path to avoid the
-	// allocation from String.
-	h.WriteString(r.Path.String())
-}
-
-func (cueRefHasher) Equal(x, y *CUERef) bool {
-	return refRoot(x.Inst) == refRoot(y.Inst) && x.Path.Compare(y.Path) == 0
 }
 
 // mapSlice returns a slice of f(x) for each x in xs.

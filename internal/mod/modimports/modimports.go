@@ -58,16 +58,19 @@ func AllImports(modFilesIter iter.Seq2[ModuleFile, error]) ([]string, error) {
 	return slices.Sorted(maps.Keys(pkgPaths)), nil
 }
 
-// PackageFiles returns an iterator that produces all the CUE files
-// inside the package with the given name at the given location.
-// If pkgQualifier is "*", files from all packages in the directory will be produced.
+// InstanceFiles returns an iterator that produces all the CUE files in the
+// instance of the package with the given name at the given directory:
+// the package's files in that directory and, if there are any,
+// in its parent directories up to the module root.
+// The parents of a directory inside cue.mod are not included.
+// If pkgQualifier is "*", it does so for every package in the directory,
+// and also produces the directory's files without a package name.
+//
+// See https://cuelang.org/docs/concept/modules-packages-instances/#instances.
 //
 // The iterator will yield an error if an I/O error is encountered
 // when accessing the fsys.
-//
-// TODO(mvdan): this should now be called InstanceFiles, to follow the naming from
-// https://cuelang.org/docs/concept/modules-packages-instances/#instances.
-func PackageFiles(fsys fs.FS, dir string, pkgQualifier string) iter.Seq2[ModuleFile, error] {
+func InstanceFiles(fsys fs.FS, dir string, pkgQualifier string) iter.Seq2[ModuleFile, error] {
 	return func(yield func(ModuleFile, error) bool) {
 		// Start at the target directory, but also include package files
 		// from packages with the same name(s) in parent directories.

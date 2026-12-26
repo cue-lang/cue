@@ -391,7 +391,7 @@ func appendExpandedUnqualifiedPackagePath(pkgPaths []resolvedPackageArg, origp s
 	if !info.IsDir() {
 		return nil, fmt.Errorf("%s is a file and not a package directory", origp)
 	}
-	iter := modimports.PackageFiles(mainModRoot.FS, dir, "*")
+	iter := modimports.InstanceFiles(mainModRoot.FS, dir, "*")
 
 	// 1. if pkgQual is "*", it appends all the packages present in the package directory.
 	if pkgQual == "*" {

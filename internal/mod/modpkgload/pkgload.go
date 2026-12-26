@@ -399,7 +399,7 @@ func (pkgs *Packages) load(ctx context.Context, pkg *Package) {
 		// a single valid CUE file in the package directory.
 		// Otherwise we would have to iterate twice, causing twice as many io/fs operations.
 		pkgFileIter := func(yield func(modimports.ModuleFile, error) bool) {
-			modimports.PackageFiles(loc.FS, loc.Dir, pkgQual)(func(mf modimports.ModuleFile, err error) bool {
+			modimports.InstanceFiles(loc.FS, loc.Dir, pkgQual)(func(mf modimports.ModuleFile, err error) bool {
 				if err != nil {
 					return yield(mf, err)
 				}

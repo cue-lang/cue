@@ -61,7 +61,7 @@ func TestAllPackageFiles(t *testing.T) {
 	}
 }
 
-func TestPackageFiles(t *testing.T) {
+func TestInstanceFiles(t *testing.T) {
 	dirContents := txtar.Parse([]byte(`
 -- x1.cue --
 package x
@@ -104,7 +104,7 @@ import (
 `))
 	tfs, err := txtar.FS(dirContents)
 	qt.Assert(t, qt.IsNil(err))
-	imps, err := AllImports(PackageFiles(tfs, ".", "*"))
+	imps, err := AllImports(InstanceFiles(tfs, ".", "*"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.DeepEquals(imps, []string{
 		"bar.com/baz",
@@ -113,21 +113,21 @@ import (
 		"something.that.is/imported/by/nopkg",
 		"something.that.is/imported/by/y",
 	}))
-	imps, err = AllImports(PackageFiles(tfs, ".", "x"))
+	imps, err = AllImports(InstanceFiles(tfs, ".", "x"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.DeepEquals(imps, []string{
 		"bar.com/baz",
 		"foo",
 		"something.else:other",
 	}))
-	imps, err = AllImports(PackageFiles(tfs, "foo", "*"))
+	imps, err = AllImports(InstanceFiles(tfs, "foo", "*"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.DeepEquals(imps, []string{"other"}))
-	imps, err = AllImports(PackageFiles(tfs, "sub", "x"))
+	imps, err = AllImports(InstanceFiles(tfs, "sub", "x"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.DeepEquals(imps, []string{"bar.com/baz", "foo", "imported-from-sub.com/foo", "something.else:other"}))
 	// A one-letter directory also includes package files from its parent.
-	imps, err = AllImports(PackageFiles(tfs, "s", "x"))
+	imps, err = AllImports(InstanceFiles(tfs, "s", "x"))
 	qt.Assert(t, qt.IsNil(err))
 	qt.Assert(t, qt.DeepEquals(imps, []string{"bar.com/baz", "foo", "imported-from-s.com/foo", "something.else:other"}))
 }

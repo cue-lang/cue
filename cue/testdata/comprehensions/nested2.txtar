@@ -559,16 +559,6 @@ issue3990: {
 [incomplete] issue3990._Deployment._names: undefined field: volumes:
     ./issue3990.cue:25:21
     ./issue3990.cue:22:2
--- out/todo.txt --
-v3 uses structure sharing (~) for several fields in issue3940 and issue3990,
-showing them as shared references rather than expanded inline values.
-In particular issue3940.reduced1/2/let show y: ~(X), issue3990 shows _imports
-elements as shared references.
-
-issue3940.reduced1/2: With pushdown, `objects` resolves to `{}` instead of
-an "undefined field: objects" error. The comprehension cycle is handled by
-dependency tracking rather than field pushdown, so the inner for-clause
-yields zero values and `objects` remains an empty struct.
 -- out/eval/stats --
 Leaks:  101
 Freed:  308

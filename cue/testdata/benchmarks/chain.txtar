@@ -1009,7 +1009,3 @@ Retain: 0
 Unifications: 1001
 Conjuncts:    1001
 Disjuncts:    0
--- out/todo.txt --
-v2 required O(n^2) conjuncts for a chain of n fields (500501 for n=1000), while
-v3 requires only O(n) conjuncts (1001 for n=1000). The old stats.txt recorded the
-v2 numbers before the performance fix.

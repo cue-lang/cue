@@ -151,5 +151,3 @@ Conjuncts:    97
 Disjuncts:    4
 
 NumCloseIDs: 27
--- out/todo.txt --
-related: v3 uses structure sharing (~) for related.foo.fooData.total.tags and related.foo.shared.all_total, v2 expands them.

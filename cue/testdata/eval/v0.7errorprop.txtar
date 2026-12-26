@@ -22,6 +22,5 @@ Disjuncts:    0
 
 NumCloseIDs: 1
 -- out/todo.txt --
-v2 reports additional error positions (in.cue:1:4 and in.cue:3:5) for the "field
-not allowed" error on a.c. v3 only reports the direct field definition position
-(in.cue:2:4).
+a.c: the error should also have the positions in.cue:1:4 and in.cue:6:5, of the
+reference to the struct which disallows the field and of the struct itself.

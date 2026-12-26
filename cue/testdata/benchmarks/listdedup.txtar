@@ -120,9 +120,6 @@ C: #steps: #Script & {mount: [B]}
 	    }) }
 	}
 	""")
--- out/todo.txt --
-v2 expanded #Task and A into 3-disjunct forms with independent copies of #Script;
-v3 uses structure sharing (#steps: ~(#Script)) and reduces to 2 disjuncts.
 -- out/eval/stats --
 Leaks:  0
 Freed:  89

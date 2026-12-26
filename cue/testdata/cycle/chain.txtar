@@ -495,10 +495,6 @@ issue2052: full: {
 		}
 	})
 }
--- out/todo.txt --
-chain.t2.p2 produces an incomplete error in v2 (cycle error referencing X)
-but succeeds in v3. issue2052.reduced.t1 and t2 show structure sharing
-(funcs."0" shared with A) in v3 where v2 expanded the struct.
 -- out/eval/stats --
 Leaks:  5
 Freed:  3048

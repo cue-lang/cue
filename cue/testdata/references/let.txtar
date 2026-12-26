@@ -147,10 +147,6 @@ multiLetBuiltin: {
 [incomplete] incompleteLet.x: undefined field: max:
     ./in.cue:64:11
     list:2:1
--- out/todo.txt --
-v2 reports a cycle error for issue1116.b (let List = #a before #a is defined):
-  issue1116.b: let List#11 = (_|_){ // [incomplete] cycle error referencing #a }
-v3 resolves this correctly using structure sharing: let List#11 = ~(issue1116.b.#a)
 -- out/eval/stats --
 Leaks:  4
 Freed:  101

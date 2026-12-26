@@ -117,11 +117,6 @@ full: {
 		ports: []
 	})
 }
--- out/todo.txt --
-full.k.n.n1._cs.l: v3 uses structure sharing (~(full._cl.l)) where v2 expands
-the full _ports struct inline.
-reduced.let Z: v3 shows a multi-comprehension (let Z#3multi) where v2 shows a
-concrete list.
 -- out/eval/stats --
 Leaks:  18
 Freed:  53

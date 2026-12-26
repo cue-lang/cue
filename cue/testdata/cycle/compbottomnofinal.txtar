@@ -305,11 +305,6 @@ large.p1b.#X: cyclic reference to field port:
 [cycle] large.p1b.X: undefined field: port:
     ./in.cue:189:33
     ./in.cue:191:3
--- out/todo.txt --
-minimal.a/b: pushdown reports cycle error (matching v2) instead of incomplete (v3).
-small.p1: pushdown resolves #Y to {port: ""} (matching v2); #X still has cycle error.
-medium.p1: pushdown resolves #Y and #X; Y gets cycle error.
-large.p1: pushdown resolves #Y, #X, X; Y gets cycle error. Ordering sensitive.
 -- out/eval/stats --
 Leaks:  13
 Freed:  26

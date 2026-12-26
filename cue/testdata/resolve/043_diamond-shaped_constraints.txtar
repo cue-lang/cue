@@ -16,8 +16,6 @@ T: S & {// S == { A: { a:1 }, B: { a:1, b:2 } }
 		d: 4 // Combines constraints S.A, S.B, T.A, and T.B // S.B & A
 	}
 } @test(eq, {A: {c: 3, a: 1}, B: {d: 4, b: 2, c: 3, a: 1}})
--- out/todo.txt --
-Reordering
 -- out/eval/stats --
 Leaks:  0
 Freed:  16

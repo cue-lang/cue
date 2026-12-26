@@ -243,6 +243,3 @@ Conjuncts:    131
 Disjuncts:    6
 
 NumCloseIDs: 15
--- out/todo.txt --
-v3 uses structure sharing (~) for nested _json fields, v2 expands them; field ordering also differs.
-#PatientViewSection: v3 uses ~(#PvSection), v2 expands it.

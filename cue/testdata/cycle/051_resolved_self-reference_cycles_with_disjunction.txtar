@@ -142,9 +142,6 @@ xf3: cycle with field: xf2:
     ./in.cue:63:6
 [incomplete] z3: unresolved disjunction 11 | 13 (type int):
     ./in.cue:67:5
--- out/todo.txt --
-xb* and xf* cycles: v2 evaluator reports incomplete errors for the unresolved
-disjunction, while v3 correctly identifies and reports cycle errors.
 -- out/eval/stats --
 Leaks:  3
 Freed:  49

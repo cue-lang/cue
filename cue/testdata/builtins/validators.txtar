@@ -511,8 +511,6 @@ issue3474.topValidator.failType.A: invalid value {C:1} (does not satisfy matchN)
 [eval] issue4115.struct2.d: conflicting values 2 and string (mismatched types int and string):
     ./issue4115.cue:23:22
     ./issue4115.cue:24:37
--- out/todo.txt --
-issue3474.topValidator.failType.A: v2 reports "conflicting values >10 and {C:1}" (number and struct order), v3 reports "{C:1} and >10" (struct and number order).
 -- out/eval/stats --
 Leaks:  32
 Freed:  320

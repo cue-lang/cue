@@ -20,9 +20,6 @@ foo: [{type: "float"}] & [...#Value]
     ./in.cue:11:14
     ./in.cue:12:14
     ./in.cue:13:14
--- out/todo.txt --
-v2 reported an additional "2 errors in empty disjunction" wrapper error at foo.0;
-v3 only reports the direct conflicting values error at foo.0.type.
 -- out/eval/stats --
 Leaks:  0
 Freed:  11

@@ -17,9 +17,6 @@ sameValues: CmustBeA: {
 	}
 	C: A @test(eq, {x: [string]}) @test(shareID=CA)
 }
--- out/todo.txt --
-v2 expanded S and C into independent copies; v3 uses structure sharing
-(S: ~(sameValues.SmustBeF.F), C: ~(sameValues.CmustBeA.A)).
 -- out/eval/stats --
 Leaks:  2
 Freed:  15

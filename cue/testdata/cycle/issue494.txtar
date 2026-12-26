@@ -34,9 +34,6 @@ g: ben:             [{}, {}] @test(err, code=eval, contains="incompatible list l
     ./in.cue:21:21
 [eval] g.ben: incompatible list lengths (1 and 2):
     ./in.cue:24:21
--- out/todo.txt --
-v2 expands `d` into an independent struct; v3 shares the same vertex as `#d` (d: ~(#d)).
-v2 includes extra sub-fields pos values in f.ben and g.ben error output.
 -- out/eval/stats --
 Leaks:  0
 Freed:  36

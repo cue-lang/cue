@@ -168,9 +168,6 @@ select.indirect.#Job.req: field is required but not present:
     ./select.cue:13:8
     ./select.cue:13:19
     ./select.cue:17:2
--- out/todo.txt --
-issue1708.k30: evaluates to 30 in v2 but errors (incomplete: undefined field: out) in v3.
-issue1708 error positions differ between v2 and v3.
 -- out/eval/stats --
 Leaks:  1
 Freed:  228

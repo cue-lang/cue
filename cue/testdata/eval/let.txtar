@@ -283,5 +283,3 @@ Disjuncts:    12
 Notifications: 3
 
 NumCloseIDs: 112
--- out/todo.txt --
-v3 reports extra position info for indirectReference errors and shows letClauseReferencesInert with an unresolved let expression (let Y#1Cmulti = 〈1;X〉) rather than v2's concrete let Y#1C = 2.

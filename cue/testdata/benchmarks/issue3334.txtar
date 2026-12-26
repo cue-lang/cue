@@ -249,10 +249,6 @@ Schema: {
 	example?: null | _
 	nullable?: bool
 })
--- out/todo.txt --
-v2 collapses `not?` fields within nested Schema structs to `(null){ null }`,
-while v3 expands them to the full `null | Schema` disjunction. This affects
-all `not?` occurrences inside `x.properties.*` and their nested structures.
 -- out/eval/stats --
 Leaks:  715
 Freed:  69

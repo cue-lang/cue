@@ -222,9 +222,6 @@ reducedB: {
 		#Out: *{minFoo: int, nullFoo: null} | *{minBar: int, nullFoo: null} | {minFoo: int, nullBar: null} | {minBar: int, nullBar: null}
 	})
 }
--- out/todo.txt --
-full: evalv2 produced errors ("empty disjunction") for full.Bar.resource.spec
-and reduced.Bar.out.minBar; evalv3 evaluates both correctly without errors.
 -- out/eval/stats --
 Leaks:  114
 Freed:  1100

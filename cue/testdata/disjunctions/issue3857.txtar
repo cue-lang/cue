@@ -87,13 +87,6 @@ issue3851: t2: {
 		}
 	})
 }
--- out/todo.txt --
-issue3851.t1.out.one.disj: evalv3 gives _ (top) while evalv2 gives
-*(string){ "default" } | (_){ _ } because in v3 the pattern constraint
-[string]: #Config applies to "one" but the additional disj: _ | #Top
-(where #Top = _) unifies the default away.
-issue3851.t2.env1.conf.one.disj: similar difference; v3 gives more disjuncts
-than v2 due to structural sharing differences.
 -- out/eval/stats --
 Leaks:  2
 Freed:  74

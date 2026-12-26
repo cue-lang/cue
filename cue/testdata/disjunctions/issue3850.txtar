@@ -95,9 +95,6 @@ issue3875: reduced: {
 		S: {}
 	})
 }
--- out/todo.txt --
-issue3850.p2p.out.reg: evalv3 uses structure sharing (~) for reg=>#def,
-while evalv2 expands it to a concrete struct.
 -- out/eval/stats --
 Leaks:  22
 Freed:  120

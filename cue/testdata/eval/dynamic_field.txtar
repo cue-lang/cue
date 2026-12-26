@@ -145,6 +145,3 @@ Conjuncts:    76
 Disjuncts:    0
 
 NumCloseIDs: 4
--- out/todo.txt --
-c: v3 uses structure sharing (~(bar)), v2 expands it.
-noCycleError: v3 adds extra error message about key value; v2 only reports invalid interpolation.

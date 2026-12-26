@@ -78,4 +78,4 @@ Disjuncts:    8
 
 NumCloseIDs: 92
 -- out/todo.txt --
-let unique_combinations: not marked as multi in v3. Seems benign, but should be fixed.
+let unique_combinations: not marked as multi. Seems benign, but should be fixed.

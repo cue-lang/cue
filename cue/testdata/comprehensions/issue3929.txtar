@@ -193,20 +193,6 @@ full: {
 	// @test(closed, at=full.objects.cronjob.foobar)
 
 }
--- out/todo.txt --
-reduced.#def3._in: v3 shows ~(reduced.#Input) (structure sharing) where v2
-expands the full struct.
-full._#cronjob, full._#pod, full._#container: v3 uses structure sharing for
-_config fields where v2 expands them.
-reduced.out.def2._in.age, reduced.out.def2.def3: pushdown resolves the
-comprehension condition "if name != _|_" when name is concrete ("foobar"),
-correctly collapsing age from "one" | "two" to "one". Previously this was
-left unresolved.
-full.objects.cronjob.foobar...imagePullPolicy: pushdown resolves the
-comprehension condition "if image != _|_" when image is "foobar:latest",
-correctly applying the default *"Always". Previously left without a default.
-full.cronjob.foobar.imagePullPolicy: same as above — default now propagates
-to the cronjob field itself.
 -- out/eval/stats --
 Leaks:  1
 Freed:  161

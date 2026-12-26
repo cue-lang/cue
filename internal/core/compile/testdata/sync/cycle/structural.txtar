@@ -387,9 +387,7 @@ listOptOK: {
 	a: list & {head: 3, tail: head: 2}
 }
 
-// The cyclic definitions below used to work OK on old versions of evalv2,
-// and broke around the release of CUE v0.6.0. evalv3 fixes this again.
-// It should succeed, given that the optional field breaks the cycle.
+// This should succeed, given that the optional field breaks the cycle.
 issue2545: {
 	#A: {
 		B?: #B

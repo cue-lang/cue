@@ -119,5 +119,3 @@ ConjunctInfos:       87
 MaxConjunctInfos:    6
 MaxReqSets:          11
 MaxRedirect:         2
--- out/todo.txt --
-Reordering of fields between v2 and v3.

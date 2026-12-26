@@ -71,10 +71,3 @@ ConjunctInfos:       647
 MaxConjunctInfos:    7
 MaxReqSets:          9
 MaxRedirect:         6
--- out/todo.txt --
-New algorithm is better at trimming recursive disjunctions.
-Note that the old closedness implementation of V3 was able to reduce this to
-445 unification ops. This could be due to the fact that the old closedness could
-in some cases eliminate earlier than with a flat structure. So this may not be
-attainable with the current implementation.
-TODO(perf): investigate nonetheless.

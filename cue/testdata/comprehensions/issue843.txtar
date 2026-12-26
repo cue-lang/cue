@@ -66,10 +66,6 @@ import "list"
 	from: #c1
 	@test(eq, {do: "f2", from: {_, #c: []}})
 }
--- out/todo.txt --
-Field ordering differs between v2 and v3 in #d1.#c.0 and #d2.#c.0:
-v3 puts `as` before `do`, while v2 puts `do` before `as`.
-In #o and #f2, v3 shows `from: ~(#c1)` (structure sharing) while v2 expands it inline.
 -- out/eval/stats --
 Leaks:  9
 Freed:  57

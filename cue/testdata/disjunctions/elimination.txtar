@@ -1397,5 +1397,3 @@ Disjuncts:    1343
 Notifications: 12
 
 NumCloseIDs: 222
--- out/todo.txt --
-issue2685: only evaluated by v3 evaluator.

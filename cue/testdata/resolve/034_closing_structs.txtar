@@ -44,5 +44,3 @@ Conjuncts:    125
 Disjuncts:    0
 
 NumCloseIDs: 38
--- out/todo.txt --
-ctct: v2 evaluator expands ctct to a full struct; v3 shares the vertex with ct.

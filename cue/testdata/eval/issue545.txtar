@@ -85,5 +85,3 @@ Disjuncts:    16
 Notifications: 3
 
 NumCloseIDs: 22
--- out/todo.txt --
-Reordering of fields in t1.foo and t1.bar between v2 and v3 (source field order differs).

@@ -56,8 +56,6 @@ n1.max: cycle with field: min:
 [incomplete] s3: error in call to strings.ContainsAny: non-concrete value string:
     ./in.cue:18:5
     ./in.cue:20:6
--- out/todo.txt --
-n1.min and n1.max: v2 reports "cycle error" without position details; v3 reports the full cycle with positions.
 -- out/eval/stats --
 Leaks:  0
 Freed:  17

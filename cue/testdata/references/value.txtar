@@ -30,9 +30,6 @@ cycleErr: {
     ./err.cue:5:15
 [cycle] valueCycle.b: cycle with field: X:
     ./in.cue:11:35
--- out/todo.txt --
-v2 does not include cycleErr (no @experiment(structcmp) support).
-v2 cycle error message: "[cycle] cycle error" vs v3 "cycle with field: X".
 -- out/eval/stats --
 Leaks:  0
 Freed:  23

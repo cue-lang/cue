@@ -200,5 +200,3 @@ Conjuncts:    402
 Disjuncts:    80
 
 NumCloseIDs: 96
--- out/todo.txt --
-v3 reports a cycle error for issue3967.error.nested.out (undefined field: kind) and issue3967.error.local.out.oneOrTwo (circular dependency), whereas v2 reported incomplete/cycle errors differently and resolved some fields that v3 does not.

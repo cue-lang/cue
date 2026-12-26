@@ -68,11 +68,6 @@ ts: {
 	args=[119, float, int, float],
 	pos=[-55:12, -24:12, -11:7, -10:19],
 )
--- out/todo.txt --
-v2 showed ts.#tasks.t1 as successful (with concrete timeSpan values start=-5.2,
-duration=4.2, end=-1.0), while v3 propagates the t2 error to t1 as well. v2
-also reported different source positions for the error (./main.cue:17:12 and
-./main.cue:35:6 instead of ./main.cue:37:12).
 -- out/errors.txt --
 [incomplete] #TimeSpan.start: non-concrete value end for bound <=:
     ./main.cue:12:11

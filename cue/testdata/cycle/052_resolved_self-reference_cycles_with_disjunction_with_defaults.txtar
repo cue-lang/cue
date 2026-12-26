@@ -84,9 +84,6 @@ xb3: cycle with field: xb2:
 [eval] xe3: conflicting values 7 and 6:
     ./in.cue:46:6
     ./in.cue:46:10
--- out/todo.txt --
-xb* cycles: v2 evaluator resolves xb1=8, xb2=8, xb3=*(6|9), xb4=10; v3
-correctly identifies cycle errors in xb1-xb4.
 -- out/eval/stats --
 Leaks:  2
 Freed:  42

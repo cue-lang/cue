@@ -41,8 +41,6 @@ jobs3: fooTest1: name: "badName" // faulty
 [eval] jobs3.fooTest1: field not allowed:
     ./in.cue:24:8
     ./in.cue:25:8
--- out/todo.txt --
-v2 reports additional error positions for jobs1.foo1 and jobs3.fooTest1 (extra positions for pattern/optional constraints); v3 only reports the direct definition position.
 -- out/eval/stats --
 Leaks:  0
 Freed:  19

@@ -174,12 +174,6 @@ issue3737.reduced2.#TimeSpan.end: cycle with field: start:
     ./issue3737.cue:38:19
 issue3737.reduced2.#TimeSpan.end: cycle with field: duration:
     ./issue3737.cue:38:27
--- out/todo.txt --
-oneway.t1.b: success (<1) in v2 but cycle error in v3.
-issue3669.out.one: success (-1) in v2 but cycle error in v3.
-d/e: cycle error in v2 but success (1 and *(2)|0) in v3.
-issue3737.reduced1.x: a before b in v2, b before a in v3.
-issue3737.reduced2.x/y: field ordering differs between v2 and v3.
 -- out/eval/stats --
 Leaks:  5
 Freed:  54

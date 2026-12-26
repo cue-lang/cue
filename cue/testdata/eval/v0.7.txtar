@@ -352,5 +352,3 @@ Disjuncts:    10
 Notifications: 10
 
 NumCloseIDs: 86
--- out/todo.txt --
-v3 uses structure sharing (~) for dynamic.t2.ok.foo/\#X and mutual.t4.ok's y.c fields. v3 reports fewer error positions for definition.t0.err and definition.t1.err (missing some context positions).

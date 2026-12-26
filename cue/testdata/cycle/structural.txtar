@@ -508,9 +508,7 @@ listOptOK: {
 	})
 }
 
-// The cyclic definitions below used to work OK on old versions of evalv2,
-// and broke around the release of CUE v0.6.0. evalv3 fixes this again.
-// It should succeed, given that the optional field breaks the cycle.
+// This should succeed, given that the optional field breaks the cycle.
 issue2545: {
 	#A: {
 		B?: #B
@@ -519,7 +517,7 @@ issue2545: {
 		A: #A
 	}
 	@test(err, code=structural_cycle,
-		hint="the comment says this should succeed since the optional field breaks the cycle, but it still errors in both v2 and v3")
+		hint="the comment says this should succeed since the optional field breaks the cycle, but it still errors")
 	@test(eq:todo, {
 		#A: {B?: _ @test(ignore)}
 		#B: {A: {B?: _|_}}
@@ -890,104 +888,60 @@ resolveToAncestor: {
 [structural_cycle] e2.a.c: structural cycle
 [structural_cycle] e2.b.c: structural cycle
 [eval] e3.a: conflicting values [a] and {c:a} (mismatched types list and struct):
-    ./in.cue:550:5
-    ./in.cue:551:5
+    ./in.cue:548:5
+    ./in.cue:549:5
 [eval] e3.b: conflicting values [b] and {c:b} (mismatched types list and struct):
-    ./in.cue:553:5
-    ./in.cue:554:5
+    ./in.cue:551:5
+    ./in.cue:552:5
 [eval] e4.a.0: 2 errors in empty disjunction:
 e4.a.0: conflicting values [{c:1}] and {} (mismatched types list and struct):
-    ./in.cue:558:10
-    ./in.cue:559:6
+    ./in.cue:556:10
+    ./in.cue:557:6
 e4.a.0.0: conflicting values {c:1} and [{c:1}] (mismatched types struct and list):
-    ./in.cue:558:6
-    ./in.cue:559:6
-    ./in.cue:559:7
+    ./in.cue:556:6
+    ./in.cue:557:6
+    ./in.cue:557:7
 [eval] e4.b.0: 2 errors in empty disjunction:
 e4.b.0: conflicting values [{c:1}] and {} (mismatched types list and struct):
-    ./in.cue:561:6
-    ./in.cue:562:10
+    ./in.cue:559:6
+    ./in.cue:560:10
 e4.b.0.0: conflicting values {c:1} and [{c:1}] (mismatched types struct and list):
-    ./in.cue:561:6
-    ./in.cue:561:7
-    ./in.cue:562:6
+    ./in.cue:559:6
+    ./in.cue:559:7
+    ./in.cue:560:6
 [eval] nestedList.v1e.y.0: 4 errors in empty disjunction:
 nestedList.v1e.y.0: conflicting values [[2],1] and int (mismatched types list and int):
-    ./in.cue:580:11
-    ./in.cue:581:6
-    ./in.cue:581:11
+    ./in.cue:578:11
+    ./in.cue:579:6
+    ./in.cue:579:11
 nestedList.v1e.y.0.0: 2 errors in empty disjunction:
 nestedList.v1e.y.0.0: conflicting values [2] and int (mismatched types list and int):
-    ./in.cue:580:7
-    ./in.cue:580:11
-    ./in.cue:581:6
-    ./in.cue:581:12
+    ./in.cue:578:7
+    ./in.cue:578:11
+    ./in.cue:579:6
+    ./in.cue:579:12
 nestedList.v1e.y.0.0: incompatible list lengths (1 and 2):
-    ./in.cue:580:6
-    ./in.cue:581:12
+    ./in.cue:578:6
+    ./in.cue:579:12
 [eval] nestedList.v2e.y.0: 4 errors in empty disjunction:
 nestedList.v2e.y.0: conflicting values [[2],1] and int (mismatched types list and int):
-    ./in.cue:590:6
-    ./in.cue:590:11
-    ./in.cue:591:11
+    ./in.cue:588:6
+    ./in.cue:588:11
+    ./in.cue:589:11
 nestedList.v2e.y.0.0: 2 errors in empty disjunction:
 nestedList.v2e.y.0.0: conflicting values [2] and int (mismatched types list and int):
-    ./in.cue:590:6
-    ./in.cue:590:12
-    ./in.cue:591:7
-    ./in.cue:591:11
+    ./in.cue:588:6
+    ./in.cue:588:12
+    ./in.cue:589:7
+    ./in.cue:589:11
 nestedList.v2e.y.0.0: incompatible list lengths (1 and 2):
-    ./in.cue:591:6
-    ./in.cue:590:12
+    ./in.cue:589:6
+    ./in.cue:588:12
 [structural_cycle] z1.z.g: structural cycle
 [structural_cycle] z1.z.g: structural cycle
 [incomplete] crossRefNoCycle.t5.T.y: undefined field: x:
-    ./in.cue:778:8
-    ./in.cue:776:2
--- out/todo.txt --
-Structural cycles are reported in all chains compared to old implementation.
-
-b4.b: In evalv3 the structural error is converted to an eval error (conflicting values),
-   which is correct. evalv2 did not report this error.
-
-b6.b.a.0.0: evalv2 reports an additional structural cycle error here, evalv3 does not.
-
-b7.b.0.0: evalv3 correctly reports an eval error (conflicting values); the structural
-   cycle is nested one too deep before detection in evalv2.
-
-b10.c.d: evalv3 allows b: string in the position, which is correct.
-
-d1: evalv3 reports the error at d1.r, evalv2 at d1.a.b.c.d.t.
-
-d2: evalv2 additionally reports d2.r.c.d.t as structural cycle.
-
-d3: evalv3 reports at d3.x.indirect, evalv2 at d3.x.a.b.c.
-
-e3: evalv2 additionally reports e3.a.c and e3.b.c as structural cycles.
-
-e4: evalv2 reports 4 errors in empty disjunction; evalv3 reports 2.
-
-fieldsSumInfinite.issue3310: evalv3 correctly spots a structural cycle;
-   evalv2 computes an incorrect result without erroring.
-
-issue2545: the source comment says the optional field should break the cycle and
-   this should succeed. Both v2 and v3 report a structural cycle; this is an open bug.
-
-nestedList.v1e/v2e: evalv2/evalv3 differ in error message details for empty disjunction.
-
-resolveToAncestor.t1.X: evalv2 reports both a and b as cyclic; evalv3 only reports b.
-
-shortPathFail.comprehension: evalv2 shows a disjunction in tail; evalv3 shows null.
-
-shortPathFail.elipsis.t1: evalv2 shows a disjunction in #Foo.ref; evalv3 shows null.
-
-withLetFail: evalv2 attributes error to _schema_1, evalv3 to schema.next.
-
-z1.z: evalv2 reports z1.z.f.h and z1.z.g.h; evalv3 reports z1.z.g.
-
-b12: evalv3 shows a tail disjunction in the innermost list1 node; evalv2 shows null.
-
-n4: field ordering differs between evalv2 and evalv3.
+    ./in.cue:776:8
+    ./in.cue:774:2
 -- out/eval/stats --
 Leaks:  16
 Freed:  778

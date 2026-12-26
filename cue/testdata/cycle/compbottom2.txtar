@@ -19,7 +19,8 @@ self: {
 				b: 1
 			}
 			b: int
-			@test(eq, {b: 1})
+			@test(eq, {b: 1}, incorrect)
+			@test(err:todo, code=incomplete|cycle)
 		}
 	}
 
@@ -34,8 +35,7 @@ self: {
 		}
 	}
 
-	// This is an incomplete error, as it may succeed when the user
-	// explicitly specifies a value for a.b.
+	// The guard is false, as a.b is not concrete, so a.b remains int.
 	// The predicate builtins would give:
 	//     if isConcrete(a.b)  -->> evaluate to false, a.b remains int
 	//     if exists(a.b)      -->> evaluate to true as a.b is int, result is 1
@@ -401,7 +401,7 @@ issue3838: {
 [cycle] self.fail.a: cyclic reference to field b:
     ./in.cue:6:9
 [cycle] self.isConcreteFail.t2.a: circular dependency in evaluation of conditionals: a.b changed after evaluation:
-    ./in.cue:27:7
+    ./in.cue:28:7
 [cycle] issue3836.hidden._Value: circular dependency in evaluation of conditionals: (foo|bar) changed after evaluation:
     ./issue3836.cue:9:7
 [cycle] issue3836.exposed: circular dependency in evaluation of conditionals: (foo|bar) changed after evaluation:
@@ -440,9 +440,6 @@ issue3838: {
     ./nestedchain.cue:4:9
 [cycle] nestedChain.doubleAddfail: cyclic reference to field x:
     ./nestedchain.cue:27:9
--- out/todo.txt --
-self.fail.a: different error code in v2 (cycle) and v3 (incomplete).
-self.isConcreteFail.t1.a: error in v2 (cycle) but success (b: 1) in v3.
 -- out/eval/stats --
 Leaks:  26
 Freed:  184

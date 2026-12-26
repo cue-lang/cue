@@ -200,10 +200,6 @@ structEmbed: struct: {
     ./selfnew.cue:25:5
     ./selfnew.cue:24:5
     ./selfnew.cue:25:9
--- out/todo.txt --
-listConcat.error1/error2.a: v2 shows list elements inside structural cycle error, v3 shows proper error message.
-selfEmbed.ok2.a and ok6.a: v2 expands a as independent struct, v3 uses structure sharing ~(x).
-issue4125: not present in v2 (feature added later), only evaluated in v3.
 -- out/eval/stats --
 Leaks:  13
 Freed:  132

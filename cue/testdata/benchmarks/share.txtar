@@ -15,7 +15,3 @@ Retain: 0
 Unifications: 34
 Conjuncts:    34
 Disjuncts:    0
--- out/todo.txt --
-v2 expanded all shared references exponentially (7^4 = 2401 list elements for f,
-resulting in ~3726 lines of output), while v3 uses structure sharing (~(g), ~(h),
-~(i)) to represent the same value compactly (29 lines).

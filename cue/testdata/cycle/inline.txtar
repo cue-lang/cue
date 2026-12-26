@@ -357,13 +357,6 @@ issue3731: fullB: {
     ./x.cue:31:8
     ./x.cue:30:8
     ./x.cue:35:17
--- out/todo.txt --
-inline.acrossFields.fail1: v2 had structural cycle error, v3 succeeds with incomplete errors on k10/k20/k30.
-inline.medium.f2: different structural cycle error position in v2 (x.cue:15:9) vs v3 (x.cue:12:24).
-issue3731.reduced.root.others.0: v2 shows (struct), v3 shows (#struct).
-issue3731.expanded.root.others: v2 expanded list, v3 uses structure sharing ~(_others.output).
-issue3731.full.#AccountConfig.workspaces: v2 expands fields, v3 uses structure sharing ~(#Workspace).
-issue3731.full.tree.env1.region1.*: siblings/workspaces field ordering differs between v2 and v3.
 -- out/eval/stats --
 Leaks:  69
 Freed:  354

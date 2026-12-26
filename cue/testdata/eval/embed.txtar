@@ -209,6 +209,3 @@ Conjuncts:    189
 Disjuncts:    6
 
 NumCloseIDs: 43
--- out/todo.txt --
-fieldNotAllowed: v3 correctly enforces closedness for cases that evalv2 missed.
-fieldNotAllowed.t1.addTwo.objs.extra: v3 reports error; evalv2 did not.

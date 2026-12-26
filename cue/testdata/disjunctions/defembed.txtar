@@ -67,5 +67,3 @@ Conjuncts:    192
 Disjuncts:    130
 
 NumCloseIDs: 16
--- out/todo.txt --
-Reordering: v3 reorders y1-y4 to put m4 first.

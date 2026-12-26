@@ -42,14 +42,14 @@ letCycleFail: t1: {
 letCycleFail: t2A: {
 	a: {
 		let X = a
-		if X == _|_ { }
+		if X == _|_ { detected: true }
 		x: y: ""
 	}
 }
 letCycleFail: t2B: {
 	a: {
 		let X = a
-		if !isValid(X) { }
+		if !isValid(X) { detected: true }
 		x: y: ""
 	}
 }
@@ -89,6 +89,8 @@ structCycle: {
 	c: a
 }
 
+// Unlike in closeCycle and structCycle, embedding c adds no field, so this is
+// a reference cycle rather than a structural one, and it succeeds.
 embedCycle: {
 	a: b
 	b: close({c})
@@ -169,7 +171,9 @@ issue3978B: {
     t2A: {
       a: {
         let X#4 = 〈1;a〉
-        if (〈0;let X#4〉 == _|_(explicit error (_|_ literal) in source)) {}
+        if (〈0;let X#4〉 == _|_(explicit error (_|_ literal) in source)) {
+          detected: true
+        }
         x: {
           y: ""
         }
@@ -180,7 +184,9 @@ issue3978B: {
     t2B: {
       a: {
         let X#5 = 〈1;a〉
-        if !isValid(〈0;let X#5〉) {}
+        if !isValid(〈0;let X#5〉) {
+          detected: true
+        }
         x: {
           y: ""
         }

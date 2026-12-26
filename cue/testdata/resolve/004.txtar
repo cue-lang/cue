@@ -13,5 +13,3 @@ Retain: 0
 Unifications: 4
 Conjuncts:    7
 Disjuncts:    0
--- out/todo.txt --
-b: v2 evaluator expands b to a full struct; v3 shares the vertex with a.

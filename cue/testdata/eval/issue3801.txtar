@@ -187,5 +187,3 @@ Conjuncts:    327
 Disjuncts:    14
 
 NumCloseIDs: 77
--- out/todo.txt --
-v3 differences in error messages and closedness for nonRooted.reduced.out (#struct vs struct).

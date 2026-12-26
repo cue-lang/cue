@@ -29,5 +29,3 @@ Conjuncts:    38
 Disjuncts:    8
 
 NumCloseIDs: 11
--- out/todo.txt --
-Missing error positions and reorderings.

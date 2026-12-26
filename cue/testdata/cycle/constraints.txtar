@@ -297,13 +297,6 @@ issue3509: {
 [structural_cycle] brokenRing.t1.p1.T.b: structural cycle
 [structural_cycle] brokenRing.t1.p2.D.a: structural cycle
 [structural_cycle] cyclicRing.t1.T.b: structural cycle
--- out/todo.txt --
-v2/v3 differences: structural cycle detection depth differs slightly, resulting in
-different error path locations (e.g. noCancelSelfInvoke.t1.x.c.b.b in v3 vs
-noCancelSelfInvoke.t1.x.c.b.b.b in v2). Structure sharing in v3 means some fields
-appear as ~(...) references rather than expanded structs (cyclicRing.t1.D.a,
-selfTriggerCycle.t1.a, brokenRing.t1.p1.D.a?, brokenRing.t1.p2.T.b). v2 additionally
-reports cyclicRing.t1.D.a.b as structural cycle.
 -- out/eval/stats --
 Leaks:  4
 Freed:  191

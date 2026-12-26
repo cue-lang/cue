@@ -99,12 +99,6 @@
     ./in.cue:5:28
     ./in.cue:14:1
     ./in.cue:15:1
--- out/todo.txt --
-v2 additionally reports errors for #Configure.service.description.role and
-#DoDeploy.deployment.description.service.description.role (both "undefined field: role"),
-while v3 only reports #RelabelService.out.labstr: undefined field: label.
-v3 uses structure sharing (~) for several fields, showing them as shared references
-rather than expanded inline values.
 -- out/eval/stats --
 Leaks:  14
 Freed:  67

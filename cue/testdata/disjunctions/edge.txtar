@@ -39,7 +39,8 @@ cyclicalInsertInDisjunction: {
 		x: c.e
 		c: d: x
 		c: {d: 1, e: 2} | {d: 2, e: 2}
-		@test(eq, {x: 2, c: {d: 2, e: 2}})
+		@test(eq, {x: 2, c: {d: 2, e: 2}}, incorrect)
+		@test(err:todo, at=x, code=incomplete)
 	}
 	err2: {
 		// This is a more obviously erroneous variant of err1. The div in x
@@ -71,7 +72,7 @@ cyclicalInsertInDisjunction: {
 		err1: {x: 2, c: {d: 2, e: 2}}
 		err2: {x: 1, c: {d: 1, e: 2}}
 		err3: {
-			x: _|_ @test(err, code=incomplete, contains="unresolved disjunction {d:1,e:2} | {d:2,e:3} (type struct)", pos=[53:6])
+			x: _|_ @test(err, code=incomplete, contains="unresolved disjunction {d:1,e:2} | {d:2,e:3} (type struct)", pos=[54:6])
 			c: {d: 1, e: 2} | {d: 2, e: 3}
 		}
 	})
@@ -84,7 +85,8 @@ preseveBottomSemantics: ok: {
 	// However, we could consider simplifying in this case to `a: _` if we can
 	// come up with a good general mechanism for subsumption.
 	#x: {#x | {}}
-	@test(eq, {#x: {}})
+	@test(eq, {#x: {}}, incorrect)
+	@test(eq:todo, {#x: _ | {}})
 }
 
 eliminateOpenVariant: ok: {
@@ -204,19 +206,19 @@ selfRef: {
 }
 -- out/errors.txt --
 [incomplete] cyclicalInsertInDisjunction.err3.x: unresolved disjunction {d:1,e:2} | {d:2,e:3} (type struct):
-    ./in.cue:54:6
+    ./in.cue:55:6
 [incomplete] issue4251_notC.#NotC._must: non-concrete value string in operand to !=:
-    ./in.cue:105:17
-    ./in.cue:102:9
-    ./in.cue:104:3
+    ./in.cue:107:17
+    ./in.cue:104:9
+    ./in.cue:106:3
 [incomplete] issue4251_notB.#NotB._must: non-concrete value string in operand to !=:
-    ./in.cue:117:17
-    ./in.cue:114:9
-    ./in.cue:116:3
+    ./in.cue:119:17
+    ./in.cue:116:9
+    ./in.cue:118:3
 [incomplete] issue4251_notB_reversed.#NotB._must: non-concrete value string in operand to !=:
-    ./in.cue:128:17
-    ./in.cue:125:9
-    ./in.cue:127:3
+    ./in.cue:130:17
+    ./in.cue:127:9
+    ./in.cue:129:3
 -- out/eval/stats --
 Leaks:  28
 Freed:  235
@@ -230,7 +232,3 @@ Disjuncts:    74
 Notifications: 9
 
 NumCloseIDs: 42
--- out/todo.txt --
-issue4251_notC, issue4251_notB, issue4251_notB_reversed: these are only evaluated correctly by v3.
-cyclicalInsertInDisjunction.err1: should be an error for both evaluators but both produce concrete values.
-preseveBottomSemantics: both evaluators are incorrect; result should be _ or _|{}.

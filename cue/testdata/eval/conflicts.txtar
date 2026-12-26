@@ -53,5 +53,3 @@ Conjuncts:    23
 Disjuncts:    0
 
 NumCloseIDs: 4
--- out/todo.txt --
-v3 reports the argument order differently (string/int vs int/string in v2) and includes an additional error position (5:5) for the assignment in t0.v.

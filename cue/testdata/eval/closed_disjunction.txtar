@@ -34,5 +34,3 @@ Conjuncts:    39
 Disjuncts:    12
 
 NumCloseIDs: 8
--- out/todo.txt --
-v3 drops e? from b's error result and only shows the two sub-errors without extra positions; v2 showed e? and more error positions including compile-time locations.

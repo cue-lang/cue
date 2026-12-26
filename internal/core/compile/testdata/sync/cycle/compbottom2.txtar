@@ -30,8 +30,7 @@ self: {
 		}
 	}
 
-	// This is an incomplete error, as it may succeed when the user
-	// explicitly specifies a value for a.b.
+	// The guard is false, as a.b is not concrete, so a.b remains int.
 	// The predicate builtins would give:
 	//     if isConcrete(a.b)  -->> evaluate to false, a.b remains int
 	//     if exists(a.b)      -->> evaluate to true as a.b is int, result is 1

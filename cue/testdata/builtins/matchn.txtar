@@ -855,9 +855,3 @@ kindConflict.list.v: invalid value {x:5} (does not satisfy matchN): 0 matched, e
     ./kindconflict.cue:33:6
     ./kindconflict.cue:34:24
     ./kindconflict.cue:34:33
--- out/todo.txt --
-v2/v3 differences:
-- explicitClose.err1, openArguments.err2, closedByDefinition.err5: argument order in conflicting values error differs between v2 and v3
-- explicitClose.err1.out.a.baz: v2 reports extra position info that v3 does not
-- issue3389.x: position differences
-- issue3694: position differences (2-line comment at top of file shifts line numbers)

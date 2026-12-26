@@ -155,6 +155,3 @@ Disjuncts:    0
 Notifications: 1
 
 NumCloseIDs: 28
--- out/todo.txt --
-v3 uses structure sharing (~) for t1.params, t2.out, t2.let X; v2 expands them.
-#Cluster.objects and clusters.foo.objects: v3 uses ~(), v2 expands.

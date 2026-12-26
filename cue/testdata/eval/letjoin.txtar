@@ -197,5 +197,3 @@ Conjuncts:    326
 Disjuncts:    32
 
 NumCloseIDs: 87
--- out/todo.txt --
-v3 uses structure sharing (~) for let bindings in t2's x1/x2/xy. v2 incorrectly showed conflicting values errors for issue3590's let Items; v3 correctly handles chained let bindings in for comprehensions.

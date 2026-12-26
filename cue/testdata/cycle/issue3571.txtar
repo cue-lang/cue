@@ -69,10 +69,3 @@ Disjuncts:    0
 Notifications: 1
 
 NumCloseIDs: 12
--- out/todo.txt --
-v2 expands all structure-shared fields inline (no ~() references), while v3
-uses structure sharing (~(path) notation) for fields that share the same
-underlying vertex. Specifically, in `simplified`, v2 expands `in` and `x`
-with their full #T contents, while v3 represents them as ~(simplified.#T).
-Similarly in `issue3571.a`, v2 expands `in` and `#in` fully, while v3 uses
-shared references like ~(issue3571.a.in.g.#in) and ~(issue3571.a.#in.g.#in).

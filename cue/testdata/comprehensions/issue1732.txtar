@@ -224,10 +224,8 @@ foo: {
 [incomplete] #Flux.auth0: incomplete bool: bool:
     ./in.cue:60:12
 -- out/todo.txt --
-#Flux.charts.foo.global.auth0.enabled: missing error in v3.
+#Flux.charts.foo.global.auth0.enabled: missing error.
 The error messages should say which expression was incomplete!!!
-v3 shows structure sharing (~(...)) for several definition references
-where v2 expanded them out.
 -- out/eval/stats --
 Leaks:  9
 Freed:  90

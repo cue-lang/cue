@@ -40,12 +40,10 @@ t: p: "foo"
 [eval] #V1.x.f2: field not allowed:
     ./variant1.cue:3:5
 -- out/todo.txt --
-Missing positions
-Reordering
-z.x.f2: v2 reports additional positions ./in.cue:2:2, ./in.cue:5:12,
-./in.cue:11:4, ./in.cue:14:3 that v3 does not.
-#V1.x.f2: v2 reports additional position ./variant1.cue:2:11 that v3 does not;
-v3 shows f2 before f1 in result.
+z.x.f2: the error should also have the positions in.cue:5:12 and in.cue:11:4, of
+the struct which disallows the field and of the reference to it.
+#V1.x.f2: the error should also have the position variant1.cue:2:11, of the
+struct which disallows the field.
 -- out/eval/stats --
 Leaks:  0
 Freed:  28

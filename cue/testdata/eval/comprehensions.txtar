@@ -162,6 +162,3 @@ Conjuncts:    136
 Disjuncts:    0
 
 NumCloseIDs: 48
--- out/todo.txt --
-A.X.files: v3 correctly resolves to "dfoo" (strings.Join(["dfoo"], "\n")); annotated at top level.
-issue3691.structuralCycle: v3 has different structural cycle representation in error output.

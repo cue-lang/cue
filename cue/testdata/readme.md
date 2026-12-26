@@ -471,7 +471,7 @@ output; does not affect pass/fail behavior.
 
 ```cue
 a: c: 1 @test(err, code=eval, contains="field not allowed",
-    hint="v3 only reports the direct definition position; see out/todo.txt")
+    hint="only reports the position of the field; see out/todo.txt")
 ```
 
 Accepted by any directive. The text is logged as an extra note when the

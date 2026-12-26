@@ -104,5 +104,3 @@ Disjuncts:    10
 Notifications: 2
 
 NumCloseIDs: 13
--- out/todo.txt --
-issue3905.full: v2 evaluates as non-closed struct, v3 as closed (#struct).

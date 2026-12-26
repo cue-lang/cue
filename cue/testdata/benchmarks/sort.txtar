@@ -12,10 +12,6 @@ out: list.Sort(list.FlattenN(_c, 4), {x: _, y: _, less: x.name < y.name})
 
 @test(eq, at=out.0, {name: 0})
 @test(eq, at=out.899, {name: 9})
--- out/todo.txt --
-v2 expanded _b and _c elements into independent copies of the sublists;
-v3 uses structure sharing (_b elements: ~(_a), _c elements: ~(_b)).
-NOTE: this sharing is tested explicitly in share.txtar.
 -- out/eval/stats --
 Leaks:  0
 Freed:  947

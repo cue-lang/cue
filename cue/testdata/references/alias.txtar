@@ -46,7 +46,6 @@ b5: X5.foo + 10 @test(eq, 11)
 dyn2: {foo: 100}  @test(eq, {foo: 100, name: "dyn2", val: 100})
 
 // Pattern constraint with postfix alias - scoped to value only
-// The field alias should create a recursive reference
 pattern: {
 	[string]~(LabelAlias,_): {
 		labelRef: LabelAlias
@@ -68,16 +67,6 @@ pattern2: {
 		bar: {data: 2, labelVal: "bar", fieldVal: 2}
 	})
 }
-
-// Pattern constraint - field alias creates recursive reference
-// TODO: fix this. Note that this is also broken with old aliases.
-// pattern3recursive: {
-// 	[string]~(_, FieldAlias): {
-// 		// FieldAlias refers to this field, creating recursion
-// 		recursive: FieldAlias
-// 	}
-// 	foo: {}
-// }
 
 // Nested structs with postfix aliases
 nested~X7: {
@@ -214,9 +203,9 @@ deep: {
 usedef: X21.field  @test(eq, 42)
 -- out/errors.txt --
 [incomplete] test1: cannot reference optional field: constrained:
-    ./in.cue:120:8
+    ./in.cue:109:8
 [incomplete] opt.b: cannot reference optional field: opt:
-    ./in.cue:131:5
+    ./in.cue:120:5
 -- out/eval/stats --
 Leaks:  0
 Freed:  113

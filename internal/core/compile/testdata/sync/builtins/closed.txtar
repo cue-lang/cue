@@ -270,6 +270,14 @@ issue4589: {
 	}
 }
 
+// `f & close(f)` allows the fields which match a pattern of f.
+closedPattern: {
+	f: {[=~"^a"]: int}
+	g: f & close(f)
+	allowed: g & {a: 1}
+	disallowed: g & {b: 1}
+}
+
 // A field may close the value it also unifies with, through any number of
 // fields, in any order.
 chained: {
@@ -323,9 +331,6 @@ nestedWithSelfReference: t1: {
 	_schema: close({
 		foo?: _schema
 	})
-	// TODO(inline): make work for hidden fields.
-	// @test(err, at=_schema.foo, code=structural_cycle)
-	// @test(shareID=S, at=x.foo.foo)
 
 	x: {_schema}
 	x: foo: disallowed: 5
@@ -334,8 +339,6 @@ nestedWithSelfReference: t2: {
 	_schema: close({
 		foo?: _schema
 	})
-	// TODO(inline): make work for hidden fields.
-	// @test(err, at=foo, code=structural_cycle)
 	x: {{_schema}}
 	x: foo: disallowed: 5
 }
@@ -1124,6 +1127,18 @@ issue1206: elimination: {
         z: 1
       })
     }
+  }
+  closedPattern: {
+    f: {
+      [=~"^a"]: int
+    }
+    g: (〈0;f〉 & close(〈0;f〉))
+    allowed: (〈0;g〉 & {
+      a: 1
+    })
+    disallowed: (〈0;g〉 & {
+      b: 1
+    })
   }
   chained: {
     f0: (〈0;f1〉 & close(〈0;f1〉))

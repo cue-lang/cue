@@ -324,6 +324,14 @@ issue4589: {
 	}
 }
 
+// `f & close(f)` allows the fields which match a pattern of f.
+closedPattern: {
+	f: {[=~"^a"]: int}
+	g: f & close(f)
+	allowed: g & {a: 1} @test(eq, {a: 1})
+	disallowed: g & {b: 1} @test(err, at=b, code=eval, contains="field not allowed", pos=[0:19])
+}
+
 // A field may close the value it also unifies with, through any number of
 // fields, in any order.
 chained: {
@@ -387,10 +395,7 @@ unified: t2: {
 nestedWithSelfReference: t1: {
 	_schema: close({
 		foo?: _schema
-	}) @test(shareID=S)
-	// TODO(inline): make work for hidden fields.
-	// @test(err, at=_schema.foo, code=structural_cycle)
-	// @test(shareID=S, at=x.foo.foo)
+	}) @test(eq, {foo?: _|_ @test(err, code=structural_cycle)})
 
 	x: {_schema}
 	x: foo: disallowed: 5 @test(err, code=eval, contains="field not allowed", pos=[0:10])
@@ -398,9 +403,7 @@ nestedWithSelfReference: t1: {
 nestedWithSelfReference: t2: {
 	_schema: close({
 		foo?: _schema
-	})
-	// TODO(inline): make work for hidden fields.
-	// @test(err, at=foo, code=structural_cycle)
+	}) @test(eq, {foo?: _|_ @test(err, code=structural_cycle)})
 	x: {{_schema}}
 	x: foo: disallowed: 5 @test(err, code=eval, contains="field not allowed", pos=[0:10])
 }
@@ -444,18 +447,18 @@ issue1206: elimination: {
 
 -- out/eval/stats --
 Leaks:  3
-Freed:  933
-Reused: 739
-Allocs: 197
+Freed:  943
+Reused: 748
+Allocs: 198
 Retain: 0
 
-Unifications: 710
-Conjuncts:    1428
+Unifications: 720
+Conjuncts:    1452
 Disjuncts:    80
 
-NumCloseIDs: 390
+NumCloseIDs: 398
 
-ConjunctInfos:       852
+ConjunctInfos:       868
 MaxConjunctInfos:    9
 MaxReqSets:          36
 MaxRedirect:         36
@@ -470,10 +473,10 @@ MaxRedirect:         36
     ./embed.cue:34:10
 [structural_cycle] nestedWithSelfReference.t1._schema.foo: structural cycle
 [eval] nestedWithSelfReference.t1.x.foo.disallowed: field not allowed:
-    ./embed.cue:45:10
+    ./embed.cue:42:10
 [structural_cycle] nestedWithSelfReference.t2._schema.foo: structural cycle
 [eval] nestedWithSelfReference.t2.x.foo.disallowed: field not allowed:
-    ./embed.cue:54:10
+    ./embed.cue:49:10
 [eval] b.x: field not allowed:
     ./in.cue:5:9
 [eval] embeddedDisjunction.t2.d: field not allowed:
@@ -550,3 +553,5 @@ scalar.denied.b: field not allowed:
     ./in.cue:311:23
 [eval] issue4589.closeDef.definition.a.z: field not allowed:
     ./in.cue:317:24
+[eval] closedPattern.disallowed.b: field not allowed:
+    ./in.cue:331:19

@@ -13,14 +13,23 @@ language: version: "v0.17.0"
 #C: {
 	#A & #B
 	{[=~"^Q*$"]: int}
-} @test(allows, moo) @test(allows, Qoo) @test(allows=false, string)
-// TODO: What should this be? @test(allows=false, zoo)
+} @test(allows, moo) @test(allows=false, string) @test(allows, Qoo, incorrect) @test(allows:todo=false, Qoo) @test(allows, zoo, incorrect) @test(allows:todo=false, zoo)
 c: #C & {QQ: 3} @test(eq, {QQ: 3})
+// The patterns of #A and #B must both match, or else the one of #C itself.
+c1: #C & {Qoo: 3} @test(err, code=eval, at=Qoo, contains="field not allowed", pos=[-8:2, 0:11])
+c2: #C & {zoo: 3} @test(err, code=eval, at=zoo, contains="field not allowed", pos=[-9:2, 0:11])
 #D: {
 	#A
 	#B
 }
 d: #D & {aaa: 4} @test(eq, {aaa: 4})
+-- out/errors.txt --
+[eval] c1.Qoo: field not allowed:
+    ./in.cue:5:2
+    ./in.cue:13:11
+[eval] c2.zoo: field not allowed:
+    ./in.cue:5:2
+    ./in.cue:14:11
 -- out/eval/stats --
 Leaks:  0
 Freed:  9

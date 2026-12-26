@@ -3,7 +3,7 @@
 -- in.cue --
 p: [string]~(ID,_): {name: ID}
 p: q:               _
-"foo=bar"~(A): "str"  // TODO(inline): make this work @test(eq, at="foo=bar", "str")
+"foo=bar"~(A): "str"
 a:             A
 bb~(B):        4
 b1:         B

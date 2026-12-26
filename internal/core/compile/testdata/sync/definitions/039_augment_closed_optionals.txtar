@@ -14,8 +14,10 @@ language: version: "v0.17.0"
 	#A & #B
 	{[=~"^Q*$"]: int}
 }
-// TODO: What should this be? @test(allows=false, zoo)
 c: #C & {QQ: 3}
+// The patterns of #A and #B must both match, or else the one of #C itself.
+c1: #C & {Qoo: 3}
+c2: #C & {zoo: 3}
 #D: {
 	#A
 	#B
@@ -38,6 +40,12 @@ d: #D & {aaa: 4}
   }
   c: (〈0;#C〉 & {
     QQ: 3
+  })
+  c1: (〈0;#C〉 & {
+    Qoo: 3
+  })
+  c2: (〈0;#C〉 & {
+    zoo: 3
   })
   #D: {
     〈1;#A〉

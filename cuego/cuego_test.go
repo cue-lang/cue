@@ -12,12 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package cuego
+package cuego_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
+
+	"cuelang.org/go/cuego"
 )
 
 type Sum struct {
@@ -58,13 +62,15 @@ func TestValidate(t *testing.T) {
 	}, {
 		name:  "*Sum: nil value",
 		value: (*Sum)(nil),
-		// }, {
-		// // TODO: figure out whether this constraint should constrain it
-		// // to a struct or not.
-		// name:        "*Sum: nil disallowed by constraint",
-		// value:       (*Sum)(nil),
-		// constraints: "!=null",
-		// err:         fail,
+	}, {
+		name:        "*Sum: nil disallowed by constraint",
+		value:       (*Sum)(nil),
+		constraints: "!=null",
+		err:         fail,
+	}, {
+		name:        "*Sum: non-nil value with nil disallowed",
+		value:       &Sum{A: 1, B: 4, C: 5},
+		constraints: "!=null",
 	}, {
 		// Not a typical constraint, but it is possible.
 		name:        "string list",
@@ -89,7 +95,7 @@ func TestValidate(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := &Context{}
+			c := &cuego.Context{}
 			if tc.constraints != "" {
 				err := c.Constrain(tc.value, tc.constraints)
 				checkErr(t, err, tc.constrainErr)
@@ -103,14 +109,8 @@ func TestValidate(t *testing.T) {
 	}
 
 	// A nil value has no type to validate against, which is an error.
-	// The package's mutex is not left locked either way,
-	// as that would block every later call.
 	t.Run("nil", func(t *testing.T) {
-		checkErr(t, Validate(nil), fail)
-		if !mutex.TryLock() {
-			t.Error("Validate(nil) left the mutex locked")
-		}
-		mutex.Unlock() // let the calls which follow proceed
+		checkErr(t, cuego.Validate(nil), fail)
 	})
 }
 
@@ -119,7 +119,7 @@ func TestValidate(t *testing.T) {
 // The race is timing-dependent, so try a number of fresh contexts.
 func TestConstrainConcurrent(t *testing.T) {
 	for range 200 {
-		c := &Context{}
+		c := &cuego.Context{}
 		var wg sync.WaitGroup
 		for range 4 {
 			wg.Go(func() {
@@ -138,6 +138,45 @@ func TestConstrainConcurrent(t *testing.T) {
 			t.Fatal("constraints are not applied after concurrent use")
 		}
 	}
+}
+
+// TestConstrainConcurrentAll checks that concurrent calls to Constrain
+// for the same type all take effect.
+func TestConstrainConcurrentAll(t *testing.T) {
+	for range 100 {
+		c := &cuego.Context{}
+		var wg sync.WaitGroup
+		for i := range 4 {
+			wg.Go(func() {
+				if err := c.Constrain(map[string]int{}, fmt.Sprintf(`{k%d?: <10}`, i)); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		for i := range 4 {
+			if err := c.Validate(map[string]int{fmt.Sprintf("k%d", i): 20}); err == nil {
+				t.Fatalf("constraint %d is not applied", i)
+			}
+		}
+	}
+}
+
+// selfValidating validates itself when marshaled, as part of being validated.
+type selfValidating struct{ A int }
+
+func (s selfValidating) MarshalJSON() ([]byte, error) {
+	type plain selfValidating
+	if err := cuego.Validate(plain(s)); err != nil {
+		return nil, err
+	}
+	return json.Marshal(plain(s))
+}
+
+// TestValidateReentrant checks that a type can use this package
+// as part of its own conversion to CUE.
+func TestValidateReentrant(t *testing.T) {
+	checkErr(t, cuego.Validate(selfValidating{A: 1}), "")
 }
 
 func TestUpdate(t *testing.T) {
@@ -201,7 +240,7 @@ func TestUpdate(t *testing.T) {
 	}}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := &Context{}
+			c := &cuego.Context{}
 			if tc.constraints != "" {
 				err := c.Constrain(tc.value, tc.constraints)
 				if err != nil {

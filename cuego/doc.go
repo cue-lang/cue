@@ -57,6 +57,5 @@ package cuego
 // The first goal of this package is to get the semantics right. After that,
 // there are a lot of performance gains to be made:
 // - cache the type info extracted during value (as opposed to type) conversion
-// - remove the usage of mutex for value conversions
 // - avoid the JSON round trip for Decode, as used in Complete
 // - generate native code for validating and updating

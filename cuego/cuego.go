@@ -111,15 +111,15 @@ func (c *Context) Complete(x interface{}) error {
 
 func (c *Context) load(x interface{}) cue.Value {
 	t := reflect.TypeOf(x)
-	if value, ok := c.typeCache.Load(t); ok {
-		return value.(cue.Value)
+	if v, ok := c.typeCache.Load(t); ok {
+		return v.(cue.Value)
 	}
 
 	// The work may be done more than once, which is harmless.
 	// Do not overwrite an entry stored in the meantime,
 	// as it may hold constraints set by [Context.Constrain].
-	value, _ := c.typeCache.LoadOrStore(t, fromGoType(x))
-	return value.(cue.Value)
+	v, _ := c.typeCache.LoadOrStore(t, value.FromGoType(runtime, x))
+	return v.(cue.Value)
 }
 
 // TODO: should we require that Constrain be defined on exported,
@@ -128,11 +128,6 @@ func (c *Context) load(x interface{}) cue.Value {
 // Constrain associates the given CUE constraints with the type of x or reports
 // an error if the constraints are invalid or not compatible with x.
 func (c *Context) Constrain(x interface{}, constraints string) error {
-	c.load(x) // Ensure fromGoType is called outside of lock.
-
-	mutex.Lock()
-	defer mutex.Unlock()
-
 	expr, err := parser.ParseExpr(fmt.Sprintf("<%T>", x), constraints)
 	if err != nil {
 		return err
@@ -143,39 +138,24 @@ func (c *Context) Constrain(x interface{}, constraints string) error {
 		return err
 	}
 
-	typ := c.load(x)
-	v = typ.Unify(v)
-
-	if err := v.Validate(); err != nil {
-		return err
-	}
-
 	t := reflect.TypeOf(x)
-	c.typeCache.Store(t, v)
-	return nil
+	for {
+		old := c.load(x)
+		unified := old.Unify(v)
+		if err := unified.Validate(); err != nil {
+			return err
+		}
+		// Try again if another call added constraints in the meantime.
+		if c.typeCache.CompareAndSwap(t, old, unified) {
+			return nil
+		}
+	}
 }
 
-var (
-	mutex   sync.Mutex
-	runtime = cuecontext.New()
-)
+var runtime = cuecontext.New()
 
 // fromGoValue converts a Go value to CUE
 func fromGoValue(x interface{}, nilIsNull bool) (v cue.Value, err error) {
-	// TODO: remove the need to have a lock here. We could use a new index (new
-	// Instance) here as any previously unrecognized field can never match an
-	// existing one and can only be merged.
-	mutex.Lock()
-	defer mutex.Unlock()
 	v = value.FromGoValue(runtime, x, nilIsNull)
 	return v, v.Err()
-}
-
-func fromGoType(x interface{}) cue.Value {
-	// TODO: remove the need to have a lock here. We could use a new index (new
-	// Instance) here as any previously unrecognized field can never match an
-	// existing one and can only be merged.
-	mutex.Lock()
-	defer mutex.Unlock()
-	return value.FromGoType(runtime, x)
 }

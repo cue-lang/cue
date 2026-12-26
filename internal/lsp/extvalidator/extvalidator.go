@@ -142,9 +142,9 @@ type ResponseHandler interface {
 }
 
 type validation struct {
-	handler       ResponseHandler
-	versionedURIs map[protocol.DocumentURI]int32
-	requestId     string
+	handler   ResponseHandler
+	sentFiles map[string]protocol.DocumentURI // see [addFS]
+	requestId string
 }
 
 // StartValidation creates and sends a validation request to the
@@ -169,7 +169,7 @@ func (v *Validator) StartValidation(handler ResponseHandler) error {
 	// TODO: switch to sending diffs.
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
-	versionedURIs, err := addFS(w, v.mgr.fs, v.rootURI, trackedFiles)
+	sentFiles, err := addFS(w, v.mgr.fs, v.rootURI, trackedFiles)
 	if err != nil {
 		return err
 	}
@@ -184,9 +184,9 @@ func (v *Validator) StartValidation(handler ResponseHandler) error {
 
 	oldValidation := v.cur
 	v.cur = &validation{
-		handler:       handler,
-		versionedURIs: versionedURIs,
-		requestId:     requestId,
+		handler:   handler,
+		sentFiles: sentFiles,
+		requestId: requestId,
 	}
 	v.mu.Unlock()
 
@@ -310,18 +310,12 @@ func (v *Validator) evalResult(msg *extproto.EvalResultMsg) error {
 
 	v.conn.debugLogf("extValidator: recevied validation result; id %s", validation.requestId)
 
-	versionedURIs := validation.versionedURIs
-
-	rootURI := v.rootURI + "/"
 	for i := range msg.Errors {
 		err := &msg.Errors[i]
 		coords := err.Coordinates[:0]
 		for _, coord := range err.Coordinates {
-			// TODO: coord.Path really needs to turn into a proper
-			// URI. Currently it could have raw spaces in it etc which
-			// would be problematic.
-			uri := rootURI + protocol.DocumentURI(coord.Path)
-			if _, found := versionedURIs[uri]; !found {
+			uri, found := validation.sentFiles[coord.Path]
+			if !found {
 				continue
 			}
 			coord.Path = string(uri)
@@ -352,23 +346,24 @@ func (v *Validator) evalFinished(msg *extproto.EvalFinishedMsg) error {
 }
 
 // addFS adds the trackedFiles to the supplied [zip.Writer]. trackedFiles must
-// be /-separated paths, relative to rootURI.
-func addFS(w *zip.Writer, fs *fscache.OverlayFS, rootURI protocol.DocumentURI, trackedFiles []string) (map[protocol.DocumentURI]int32, error) {
+// be /-separated paths, relative to rootURI. The result maps each of
+// them to the file's URI.
+func addFS(w *zip.Writer, fs *fscache.OverlayFS, rootURI protocol.DocumentURI, trackedFiles []string) (map[string]protocol.DocumentURI, error) {
 	rootFilePath := rootURI.FilePath()
 
-	versionedURIs := make(map[protocol.DocumentURI]int32)
+	sentFiles := make(map[string]protocol.DocumentURI)
 
 	for _, name := range trackedFiles {
-		uri := protocol.URIFromPath(filepath.Join(rootFilePath, filepath.FromSlash(name)))
-		if _, found := versionedURIs[uri]; found {
+		if _, found := sentFiles[name]; found {
 			continue
 		}
 
+		uri := protocol.URIFromPath(filepath.Join(rootFilePath, filepath.FromSlash(name)))
 		fh, err := fs.ReadFile(uri)
 		if err != nil {
 			return nil, err
 		}
-		versionedURIs[uri] = fh.Version()
+		sentFiles[name] = uri
 		h := &zip.FileHeader{
 			Name:               name,
 			UncompressedSize64: uint64(len(fh.Content())),
@@ -386,5 +381,5 @@ func addFS(w *zip.Writer, fs *fscache.OverlayFS, rootURI protocol.DocumentURI, t
 		}
 	}
 
-	return versionedURIs, nil
+	return sentFiles, nil
 }

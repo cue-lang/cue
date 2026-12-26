@@ -49,7 +49,7 @@ func TestEvalResultCoordinates(t *testing.T) {
 
 	rootURI := protocol.URIFromPath(dir)
 	fs := fscache.NewOverlayFS(fscache.NewCUECachedFS())
-	versionedURIs, err := addFS(zip.NewWriter(io.Discard), fs, rootURI, files)
+	sentFiles, err := addFS(zip.NewWriter(io.Discard), fs, rootURI, files)
 	qt.Assert(t, qt.IsNil(err))
 
 	var recorder resultRecorder
@@ -57,9 +57,9 @@ func TestEvalResultCoordinates(t *testing.T) {
 		rootURI: rootURI,
 		conn:    &conn{debugLog: func(string) {}},
 		cur: &validation{
-			handler:       &recorder,
-			versionedURIs: versionedURIs,
-			requestId:     "1",
+			handler:   &recorder,
+			sentFiles: sentFiles,
+			requestId: "1",
 		},
 	}
 	msg := &extproto.EvalResultMsg{
@@ -75,9 +75,9 @@ func TestEvalResultCoordinates(t *testing.T) {
 	for _, coord := range recorder.msg.Errors[0].Coordinates {
 		got = append(got, coord.Path)
 	}
-	// The path which needs escaping in a URI is wrongly dropped.
 	qt.Assert(t, qt.DeepEquals(got, []string{
 		string(rootURI) + "/plain.cue",
 		string(rootURI) + "/sub/plain.cue",
+		string(rootURI) + "/sub%20dir/100%25%20%231.cue",
 	}))
 }

@@ -26,6 +26,17 @@ exec cue get crd --group nonexistent.com sample-crd.yaml
 ! exec cue get crd example.com
 stderr 'unknown file extension \.com'
 
+# Test CRDs whose names place files outside of the output directory,
+# or replace the module file
+cd output
+exec cue get crd ../escape-singular.yaml
+exists ../escaped.cue
+exec cue get crd ../escape-version.yaml
+exists ../escaped/foo.cue
+exec cue get crd ../overwrite-module.yaml
+grep '^package cue\.mod$' cue.mod/module.cue
+cd ..
+
 -- sample-crd.yaml --
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
@@ -54,6 +65,66 @@ spec:
     singular: foo
     kind: Foo
 
+-- escape-singular.yaml --
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+spec:
+  group: example.com
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+  scope: Namespaced
+  names:
+    plural: foos
+    singular: ../../escaped
+    kind: Foo
+-- escape-version.yaml --
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+spec:
+  group: example.com
+  versions:
+  - name: ../escaped
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+  scope: Namespaced
+  names:
+    plural: foos
+    singular: foo
+    kind: Foo
+-- overwrite-module.yaml --
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+spec:
+  group: example.com
+  versions:
+  - name: cue.mod
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+  scope: Namespaced
+  names:
+    plural: foos
+    singular: module
+    kind: Foo
+-- output/cue.mod/module.cue --
+module: "test.example"
+language: version: "v0.16.0"
 -- invalid.yaml --
 a: [
 -- non-crd.yaml --

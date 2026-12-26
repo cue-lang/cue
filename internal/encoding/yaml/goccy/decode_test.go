@@ -836,6 +836,11 @@ a:
 		"base: {\n\tx: 1\n}\nout: {x: 1}",
 	},
 
+	// A string may end in a later line, right before a comment.
+	{
+		"a: \"x\n  y\n  z\"\n# c\nb: 1",
+		"a: \"x y z\"\n// c\nb: 1",
+	},
 	// CRLF line breaks.
 	{
 		"a: 1\r\n# c\r\nb: 2\r\n",
@@ -856,6 +861,80 @@ a:
 	{
 		"{a: \"x\r\n\r\n y\"}",
 		"a: \"\"\"\n\tx\n\ty\n\t\"\"\"",
+	},
+	// TODO: where the merged fields come from should not affect the layout.
+	{
+		"base: &b\n  x: 1\nout: {<<: *b, y: 2}",
+		"base: {\n\tx: 1\n}\nout: {x: 1, y: 2}",
+	},
+	{
+		"base: &b\n  x: 1\nout:\n  <<: *b\n  # doc\n  y: 2",
+		"base: {\n\tx: 1\n}\nout: {\n\tx: 1\n\t// doc\n\ty: 2\n}",
+	},
+	{
+		"base: &b\n  x: 1\n\n  z: 2\nout: {y: 3, <<: *b}",
+		"base: {\n\tx: 1\n\tz: 2\n}\nout: {\n\ty: 3\n\tx: 1\n\n\tz: 2\n}",
+	},
+	{
+		"base: &b\n  x: 1\n\n  z: 2\nout:\n  <<: *b",
+		"base: {\n\tx: 1\n\tz: 2\n}\nout: {\n\tx: 1\n\n\tz: 2\n}",
+	},
+	{
+		"p: &p {p: 1}\nq: &q {q: 1}\nout:\n  <<:\n    - *p\n    - *q\n  # doc\n  y: 2",
+		"p: {p: 1}\nq: {q: 1}\nout: {\n\tq: 1\n\tp: 1\n\t// doc\n\ty: 2\n}",
+	},
+	{
+		"b: &b\n  x: 1\n  <<: {}\nout: {k: {<<: *b}, y: 2}",
+		"b: {\n\tx: 1\n}\nout: {k: {x: 1}, y: 2}",
+	},
+	{
+		"out:\n  <<:\n    x: 1\n    z: 2\n  # doc\n  y: 3",
+		"out: {\n\tx: 1\n\tz: 2\n\t// doc\n\ty: 3\n}",
+	},
+	{
+		"base: &b {x: 1, y: 2}\nout:\n  <<: *b",
+		"base: {x: 1, y: 2}\nout:  {x: 1, y: 2}",
+	},
+	// TODO: merged fields which need multiple lines should not be squeezed into one.
+	{
+		"base: &b\n  x:\n    - 1\n    - 2\nout: {<<: *b, y: 2}",
+		"base: {\n\tx: [\n\t\t1,\n\t\t2,\n\t]\n}\nout: {\n\tx: [\n\t\t1,\n\t\t2,\n\t], y: 2\n}",
+	},
+	{
+		"base: &b\n  x: |-\n    a\n    b\nout: {w: 0, <<: *b, y: 2}",
+		"base: {\n\tx: \"\"\"\n\t\ta\n\t\tb\n\t\t\"\"\"\n}\nout: {w: 0, x: \"\"\"\n\ta\n\tb\n\t\"\"\", y: 2}",
+	},
+	// TODO: the same should apply to any other fields in a single line.
+	{
+		`p: {q: "x\ny", r: 1}`,
+		"p: {q: \"\"\"\n\tx\n\ty\n\t\"\"\", r: 1}",
+	},
+	// TODO: a single field which needs multiple lines should start its own.
+	{
+		"- run: |-\n    x\n    y",
+		"[{run: \"\"\"\n\tx\n\ty\n\t\"\"\"}]",
+	},
+	{
+		"- a: 1 # line",
+		"[{a: 1 // line\n}]",
+	},
+	{
+		"base: &b [\n1]\nout: {x: *b, y: 2}",
+		"base: [\n\t1,\n]\nout: {\n\tx: [\n\t\t1,\n\t], y: 2\n}",
+	},
+	// TODO: an alias in a list should start a new line like any other element.
+	{
+		"- &x 1\n- *x\n- 2",
+		"[\n\t1, 1,\n\t2,\n]",
+	},
+	// TODO: an empty flow mapping should not affect the layout of what follows it.
+	{
+		"a: &a {<<: {}}\nb: *a",
+		"a: {}\nb: {}",
+	},
+	{
+		"- {}\n- 1\n- {<<: {}}\n- 2",
+		"[{}, 1, {}, 2,\n]",
 	},
 }
 
@@ -1358,6 +1437,21 @@ x:
 			},
 		},
 		{
+			name: "MergedMapping",
+			// TODO: the merged mapping should not end before it starts.
+			yaml: `
+a: 1
+<<:
+  x:
+    y: 1
+b: 2
+`[1:],
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 27}, // top-level: last \n in file
+				{LbraceOffset: 18, RbraceOffset: 4}, // x's struct
+			},
+		},
+		{
 			name: "FlowMapping",
 			yaml: `{a: 1, b: 2}`,
 			want: []structInfo{
@@ -1464,6 +1558,42 @@ e: 3
 			},
 		},
 		{
+			name: "FlowStyleSinglePair",
+			// TODO: a mapping without braces should end at its last value.
+			yaml: `{x: [a: 1, b]}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 13},
+				{LbraceOffset: 5, RbraceOffset: 0},
+			},
+		},
+		{
+			name: "FlowStyleSinglePairLast",
+			// TODO: a mapping without braces should end at its last value.
+			yaml: "x: [b, a: 1]\n",
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 12},
+				{LbraceOffset: 7, RbraceOffset: 12},
+			},
+		},
+		{
+			name: "FlowStyleLastValueAlias",
+			// The value before an alias may be a string.
+			yaml: `{x: &x 1, y: {z: ["]}", *x]}}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 28},
+				{LbraceOffset: 13, RbraceOffset: 27},
+			},
+		},
+		{
+			name: "FlowStyleMergedMapping",
+			// The brace closing a merged mapping is not that of its parent.
+			yaml: `{a: {<<: {r: it's, s: 5}}, end: 4}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 33},
+				{LbraceOffset: 4, RbraceOffset: 24},
+			},
+		},
+		{
 			name: "FlowStyleLastValueContainsClosingBrace",
 			// The last value is a quoted string containing '}', which
 			// findClosing must skip over to find the real '}'.
@@ -1527,6 +1657,15 @@ x:
 			want: []structInfo{
 				{LbraceOffset: 5, RbraceOffset: 20},  // x's struct: \n of the key "  b"
 				{LbraceOffset: 12, RbraceOffset: 15}, // y's struct: last char of "    a: 1"
+			},
+		},
+		{
+			name:    "LenientNothingLeft",
+			lenient: true,
+			yaml:    "a: \nb \n:",
+			// TODO: a's struct should end where it starts.
+			want: []structInfo{
+				{LbraceOffset: 5, RbraceOffset: 2},
 			},
 		},
 	}

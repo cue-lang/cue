@@ -760,6 +760,17 @@ a:
 		"\xff\xfea\x00:\x00 \x00\x2e\x0d\x0a\x00",
 		"a: \"\u0d2e\"",
 	},
+	// UTF-16-LE with LS, moving "b: {}" to a line past those in the source.
+	{
+		"\xff\xfea\x00:\x00 \x00{\x00}\x00\x28\x20b\x00:\x00 \x00{\x00}\x00",
+		"a: {}\nb: {}",
+	},
+	// TODO: a string may end in a later line, right before a comment,
+	// which should not add an empty line.
+	{
+		"a: \"x\n  y\n  z\"\n# c\nb: 1",
+		"a: \"x y z\"\n\n// c\nb: 1",
+	},
 	// CRLF line breaks.
 	{
 		"a: 1\r\n# c\r\nb: 2\r\n",
@@ -849,6 +860,76 @@ a:
 		"a: &a [{x: 1}, {x: 2, y: 2}]\nb: {<<: *a}",
 		"a: [{x: 1}, {x: 2, y: 2}]\nb: {x: 1, y: 2}",
 	},
+	// TODO: where the merged fields come from should not affect the layout.
+	{
+		"base: &b\n  x: 1\nout: {<<: *b, y: 2}",
+		"base: {\n\tx: 1\n}\nout: {\n\tx: 1\n\ty: 2\n}",
+	},
+	{
+		"base: &b\n  x: 1\nout:\n  <<: *b\n  # doc\n  y: 2",
+		"base: {\n\tx: 1\n}\nout: {\n\tx: 1\n\n\t// doc\n\ty: 2\n}",
+	},
+	{
+		"base: &b\n  x: 1\n\n  z: 2\nout: {y: 3, <<: *b}",
+		"base: {\n\tx: 1\n\tz: 2\n}\nout: {y: 3, x: 1, z: 2}",
+	},
+	{
+		"base: &b\n  x: 1\n\n  z: 2\nout:\n  <<: *b",
+		"base: {\n\tx: 1\n\tz: 2\n}\nout: {\n\tx: 1\n\tz: 2\n}",
+	},
+	{
+		"p: &p {p: 1}\nq: &q {q: 1}\nout:\n  <<:\n    - *p\n    - *q\n  # doc\n  y: 2",
+		"p: {p: 1}\nq: {q: 1}\nout: {\n\tq: 1\n\tp: 1\n\n\t// doc\n\ty: 2\n}",
+	},
+	{
+		"b: &b\n  x: 1\n  <<: {}\nout: {k: {<<: *b}, y: 2}",
+		"b: {\n\tx: 1\n}\nout: {\n\tk: {x: 1}\n\ty: 2\n}",
+	},
+	{
+		"out:\n  <<:\n    x: 1\n    z: 2\n  # doc\n  y: 3",
+		"out: {\n\tx: 1\n\tz: 2\n\t// doc\n\ty: 3\n}",
+	},
+	{
+		"base: &b {x: 1, y: 2}\nout:\n  <<: *b",
+		"base: {x: 1, y: 2}\nout: {\n\tx: 1\n\ty: 2\n}",
+	},
+	// TODO: merged fields which need multiple lines should not be squeezed into one.
+	{
+		"base: &b\n  x:\n    - 1\n    - 2\nout: {<<: *b, y: 2}",
+		"base: {\n\tx: [\n\t\t1,\n\t\t2,\n\t]\n}\nout: {\n\tx: [\n\t\t1,\n\t\t2,\n\t]\n\ty: 2\n}",
+	},
+	{
+		"base: &b\n  x: |-\n    a\n    b\nout: {w: 0, <<: *b, y: 2}",
+		"base: {\n\tx: \"\"\"\n\t\ta\n\t\tb\n\t\t\"\"\"\n}\nout: {w: 0, x: \"\"\"\n\ta\n\tb\n\t\"\"\", y: 2}",
+	},
+	// TODO: the same should apply to any other fields in a single line.
+	{
+		`p: {q: "x\ny", r: 1}`,
+		"p: {q: \"\"\"\n\tx\n\ty\n\t\"\"\", r: 1}",
+	},
+	// TODO: a single field which needs multiple lines should start its own.
+	{
+		"- run: |-\n    x\n    y",
+		"[{run: \"\"\"\n\tx\n\ty\n\t\"\"\"}]",
+	},
+	{
+		"- a: 1 # line",
+		"[{a: 1 // line\n}]",
+	},
+	{
+		"base: &b [\n1]\nout: {x: *b, y: 2}",
+		"base: [\n\t1,\n]\nout: {\n\tx: [\n\t\t1,\n\t], y: 2\n}",
+	},
+	// TODO: an alias in a list should start a new line like any other element.
+	{
+		"- &x 1\n- *x\n- 2",
+		"[\n\t1, 1,\n\t2,\n]",
+	},
+	// TODO: an empty flow mapping should not affect the layout of what follows it.
+	{
+		"- {}\n- 1\n- {<<: {}}\n- 2",
+		"[{}, 1, {}, 2,\n]",
+	},
 }
 
 type M map[interface{}]interface{}
@@ -886,6 +967,79 @@ func TestUnmarshal(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPositions checks the source positions of nodes after characters which take
+// multiple bytes, and of fields expanded from merge keys, whose anchor content
+// sits earlier in the source.
+func TestPositions(t *testing.T) {
+	data := `é: "x"
+flow: {"éé": "a}", in: "y"}
+base: &b {p: 1}
+out: {<<: [*b, {q: 3}], after: 2}
+last: {in2: {<<: {r: it's, s: 5}}, end: 4}
+`
+	expr, err := callUnmarshal(t, data)
+	qt.Assert(t, qt.IsNil(err))
+
+	// TODO: columns after non-ASCII characters are wrong. A merge key may
+	// leave fields without a position.
+	//
+	// Columns count bytes. A label or value which appears twice
+	// is recorded once, at its last position.
+	positions := make(map[string]string)
+	ast.Walk(expr, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.Ident:
+			positions[n.Name] = n.Pos().String()
+		case *ast.BasicLit:
+			positions[n.Value] = n.Pos().String()
+		}
+		return true
+	}, nil)
+	qt.Assert(t, qt.DeepEquals(positions, map[string]string{
+		"é":      "test.yaml:1:1",
+		`"x"`:    "test.yaml:1:4",
+		"flow":   "test.yaml:2:1",
+		"éé":     "test.yaml:2:8",
+		`"a}"`:   "test.yaml:2:14",
+		"in":     "test.yaml:2:20",
+		`"y"`:    "test.yaml:2:24",
+		"base":   "test.yaml:3:1",
+		"p":      "-",
+		"1":      "-",
+		"out":    "test.yaml:4:1",
+		"q":      "test.yaml:4:17",
+		"3":      "test.yaml:4:20",
+		"after":  "test.yaml:4:25",
+		"2":      "test.yaml:4:32",
+		"last":   "test.yaml:5:1",
+		"in2":    "test.yaml:5:8",
+		"r":      "test.yaml:5:19",
+		`"it's"`: "test.yaml:5:22",
+		"s":      "test.yaml:5:28",
+		"5":      "test.yaml:5:31",
+		"end":    "test.yaml:5:36",
+		"4":      "test.yaml:5:41",
+	}))
+}
+
+// TestAliasMergingEmpty checks an aliased mapping which only merges
+// an empty one, so there are no fields to take a position from.
+func TestAliasMergingEmpty(t *testing.T) {
+	// TODO: this should not panic.
+	qt.Assert(t, qt.PanicMatches(func() {
+		callUnmarshal(t, "a: &a {<<: {}}\nb: *a")
+	}, `.*index out of range.*`))
+}
+
+// TestUTF16Breaks checks line breaks whose bytes in UTF-16 are not those of UTF-8.
+func TestUTF16Breaks(t *testing.T) {
+	// TODO: this should not panic.
+	qt.Assert(t, qt.PanicMatches(func() {
+		// Two LS, and then "a: 1" and "b: 2" in a line each.
+		callUnmarshal(t, "\xff\xfe\x28\x20\x28\x20a\x00:\x00 \x001\x00\n\x00b\x00:\x00 \x002\x00")
+	}, `.*index out of range.*`))
 }
 
 // For debug purposes: do not delete.
@@ -1216,6 +1370,21 @@ x:
 			},
 		},
 		{
+			name: "MergedMapping",
+			// TODO: the merged mapping should not end before it starts.
+			yaml: `
+a: 1
+<<:
+  x:
+    y: 1
+b: 2
+`[1:],
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 27}, // top-level: last \n in file
+				{LbraceOffset: 18, RbraceOffset: 4}, // x's struct
+			},
+		},
+		{
 			name: "FlowMapping",
 			yaml: `{a: 1, b: 2}`,
 			want: []structInfo{
@@ -1330,6 +1499,109 @@ e: 3
 				{LbraceOffset: 0, RbraceOffset: 26}, // outer
 				{LbraceOffset: 4, RbraceOffset: 25}, // a's value
 				{LbraceOffset: 8, RbraceOffset: 24}, // b's value
+			},
+		},
+		{
+			name: "FlowStyleLastValueContainsQuote",
+			// TODO: a quote inside a plain scalar should not open a string.
+			yaml: `{a: {r: it's}, end: "x"}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 24},
+				{LbraceOffset: 4, RbraceOffset: 24},
+			},
+		},
+		{
+			name: "FlowStyleLastValueTagged",
+			// A tag or anchor may precede a string.
+			yaml: `{a: {r: !!str "}"}, b: {r: &x '}'}}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 34},
+				{LbraceOffset: 4, RbraceOffset: 17},
+				{LbraceOffset: 23, RbraceOffset: 33},
+			},
+		},
+		{
+			name: "FlowStyleLastValueVerbatimTag",
+			yaml: `{a: {b: !<tag:yaml.org,2002:str> "x}y"}}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 39},
+				{LbraceOffset: 4, RbraceOffset: 38},
+			},
+		},
+		{
+			name: "FlowStyleLastValueCommentAfterTag",
+			yaml: `{a: {b: !!str # }
+"x}y"}}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 24},
+				{LbraceOffset: 4, RbraceOffset: 23},
+			},
+		},
+		{
+			name: "FlowStyleClosingBraceInComment",
+			// TODO: a comment may start its line, or follow a comma.
+			yaml: `{a: {b: 1
+# }
+}, c: {d: 2,# }
+}}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 30},
+				{LbraceOffset: 4, RbraceOffset: 12},
+				{LbraceOffset: 20, RbraceOffset: 28},
+			},
+		},
+		{
+			name: "FlowStyleCommentAfterBracket",
+			// TODO: a comment may follow the opening bracket.
+			yaml: `{a: &x 1, b: [# ]}
+*x]}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 17},
+			},
+		},
+		{
+			name: "FlowStyleSinglePair",
+			// TODO: a mapping without braces should end at its last value.
+			yaml: `{x: [a: 1, b]}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 14},
+				{LbraceOffset: 5, RbraceOffset: 13},
+			},
+		},
+		{
+			name: "FlowStyleSinglePairLast",
+			// TODO: a mapping without braces should end at its last value.
+			yaml: "x: [b, a: 1]\n",
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 12},
+				{LbraceOffset: 7, RbraceOffset: 13},
+			},
+		},
+		{
+			name: "FlowStyleLastValueAlias",
+			// The value before an alias may be a string.
+			yaml: `{x: &x 1, y: {z: ["]}", *x]}}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 28},
+				{LbraceOffset: 13, RbraceOffset: 27},
+			},
+		},
+		{
+			name: "FlowStyleMergedMapping",
+			// TODO: the brace closing a merged mapping is not that of its parent.
+			yaml: `{a: {<<: {r: it's, s: 5}}, end: 4}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 33},
+				{LbraceOffset: 4, RbraceOffset: 23},
+			},
+		},
+		{
+			name: "FlowStyleCommentAfterString",
+			// TODO: a comment may follow a string.
+			yaml: `{a: "x"# }
+}`,
+			want: []structInfo{
+				{LbraceOffset: 0, RbraceOffset: 9},
 			},
 		},
 		{

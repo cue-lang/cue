@@ -593,47 +593,36 @@ func parseTypeExpr(fset *gotoken.FileSet, src string) (goast.Expr, map[string]st
 	importedByName := make(map[string]string)
 
 	var scan goscanner.Scanner
-	scan.Init(fset.AddFile("", fset.Base(), len(src)), []byte(src), nil, 0)
-	lastStringLit := ""
+	file := fset.AddFile("", fset.Base(), len(src))
+	scan.Init(file, []byte(src), nil, 0)
+	copied := 0 // src[:copied] is already in goSrc
+	lastStringLit, lastStringOffset := "", 0
 	for {
-		_, tok, lit := scan.Scan()
+		pos, tok, lit := scan.Scan()
 		if tok == gotoken.EOF {
 			break
 		}
-		if lastStringLit != "" {
-			if tok == gotoken.PERIOD {
-				imp, err := strconv.Unquote(lastStringLit)
-				if err != nil {
-					panic(err) // should never happen
-				}
-				// We assume the package name is the last path component.
-				// TODO: consider how we might support renaming imports,
-				// so that importing both foo.com/x and bar.com/x is possible.
-				_, impName, _ := cutLast(imp, "/")
-				importedByName[impName] = imp
-				goSrc.WriteString(impName)
-			} else {
-				goSrc.WriteString(lastStringLit)
+		if tok == gotoken.PERIOD && lastStringLit != "" {
+			imp, err := strconv.Unquote(lastStringLit)
+			if err != nil {
+				panic(err) // should never happen
 			}
-			lastStringLit = ""
+			// We assume the package name is the last path component.
+			// TODO: consider how we might support renaming imports,
+			// so that importing both foo.com/x and bar.com/x is possible.
+			_, impName, _ := cutLast(imp, "/")
+			importedByName[impName] = imp
+			goSrc.WriteString(src[copied:lastStringOffset])
+			goSrc.WriteString(impName)
+			copied = file.Offset(pos)
 		}
-		switch tok {
-		case gotoken.STRING:
-			lastStringLit = lit
-		case gotoken.IDENT, gotoken.INT, gotoken.FLOAT, gotoken.IMAG, gotoken.CHAR:
-			goSrc.WriteString(lit)
-		case gotoken.SEMICOLON:
-			// TODO: How can we support multi-line types such as structs?
-			// Note that EOF inserts a semicolon, which breaks goparser.ParseExpr.
-			if lit == "\n" {
-				break // inserted semicolon at EOF
-			}
-			fallthrough
-		default:
-			goSrc.WriteString(tok.String())
+		lastStringLit = ""
+		if tok == gotoken.STRING {
+			lastStringLit, lastStringOffset = lit, file.Offset(pos)
 		}
 	}
-	expr, err := goparser.ParseExpr(goSrc.String())
+	goSrc.WriteString(src[copied:])
+	expr, err := goparser.ParseExprFrom(fset, "", goSrc.String(), 0)
 	return expr, importedByName, err
 }
 

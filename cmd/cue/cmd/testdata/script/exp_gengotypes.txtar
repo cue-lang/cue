@@ -247,11 +247,11 @@ fail.both."44_GraphNode".types.GraphNode.edges: conflicting values {} and [...#g
 fail.both.notList: conflicting values [1,2,3] and {doc?:_} (mismatched types list and struct):
     ./cuetest/all.cue:5:24
     ./cuetest/fail_check.cue:7:17
-    ./root/root.cue:128:8
+    ./root/root.cue:127:8
 fail.both.notString: conflicting values "not_a_struct" and {doc?:_} (mismatched types string and struct):
     ./cuetest/all.cue:4:24
     ./cuetest/fail_check.cue:7:17
-    ./root/root.cue:128:8
+    ./root/root.cue:127:8
 fail.cue."11_Int8".types.Int8: invalid value 99999 (out of bound <=127):
     ./cuetest/all.cue:61:30
 fail.cue."12_Int8".types.Int8: invalid value -99999 (out of bound >=-128):
@@ -309,7 +309,7 @@ fail.cue.isNotEqual.mustEqual2: conflicting values 8 and 99:
     ./cuetest/all.cue:11:52
     ./cuetest/fail_check.cue:7:17
     ./root/root.cue:9:8
-    ./root/root.cue:107:15
+    ./root/root.cue:106:15
 fail.cue."18_IntListClosed2".types.IntListClosed2: incompatible list lengths (2 and 4):
     ./cuetest/all.cue:69:38
     ./root/types.cue:29:19
@@ -535,11 +535,10 @@ _#overridenNeverGenerate: string
 	attrTypeCompat?:  _#overridenNeverGenerate @go(,"go/token".Token)
 	attrTypeNested?:  {one?: two?: three?: int} @go(,type=map[any]any)
 	attrTypeComplex?: _#overridenNeverGenerate @go(,type=*[]*"go/constant".Kind)
-	// See the TODO around semicolons being inserted on newlines.
-	// attrTypeStruct?:  _#overridenNeverGenerate @go(,type=struct{
-	// 	AttrTypeStructOne int
-	// 	AttrTypeStructTwo string
-	// })
+	attrTypeStruct?:  _#overridenNeverGenerate @go(,type=struct{
+		AttrTypeStructOne int
+		AttrTypeStructTwo string
+	})
 
 	attrIgnoreNeverGenerate?: int @go(-)
 
@@ -928,6 +927,11 @@ type Root struct {
 	AttrTypeNested map[any]any `json:"attrTypeNested,omitzero"`
 
 	AttrTypeComplex *[]*constant.Kind `json:"attrTypeComplex,omitzero"`
+
+	AttrTypeStruct struct {
+		AttrTypeStructOne int
+		AttrTypeStructTwo string
+	} `json:"attrTypeStruct,omitzero"`
 
 	// doc is a great field.
 	//

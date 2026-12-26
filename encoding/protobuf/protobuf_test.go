@@ -45,6 +45,9 @@ func TestExtractDefinitions(t *testing.T) {
 		"other/well_known_types.proto",
 		"other/struct_no_wrappers.proto",
 		"other/no_number_value.proto",
+		"other/predeclared_names.proto",
+		"other/option_quoting.proto",
+		"other/single_quoted_package.proto",
 	}
 	for _, file := range testCases {
 		t.Run(file, func(t *testing.T) {

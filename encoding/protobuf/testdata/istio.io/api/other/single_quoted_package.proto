@@ -1,0 +1,11 @@
+syntax = 'proto3';
+
+package singlequotedpackage;
+
+// Protobuf strings can use either kind of quotes,
+// but this one is wrongly rejected.
+option go_package = 'acme.test/single/quoted;quotedpkg';
+
+message Foo {
+    string a = 1;
+}

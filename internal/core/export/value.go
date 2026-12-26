@@ -23,9 +23,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/ast/astutil"
 	"cuelang.org/go/cue/errors"
-	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/literal"
-	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/compile"
@@ -466,16 +464,13 @@ func (e *exporter) withFuncTypes(x ast.Expr, types []adt.FuncType) ast.Expr {
 }
 
 // funcSrc returns the syntax with which to render a function literal in
-// exported output. The compiled literal's source carries resolution links
-// into the input syntax tree: the references its expressions capture point
-// at nodes that do not occur in the output file, so sanitization would
-// treat them as shadowed and rewrite them through top-level lets — lets
-// that dangle whenever the captured field is not itself a top-level field.
-// The literal is therefore re-parsed from its formatted source, anchoring
-// its references lexically at the position where the literal is emitted,
-// which is where equivalent struct-embedded references resolve. Only
-// import references keep their binding, matched by name after local
-// resolution, so that sanitization re-adds the corresponding import specs.
+// exported output: a clone, as finalize edits the output in place, resolved
+// on its own. The references which its expressions capture would otherwise
+// lead to nodes of the input that do not occur in the output, and
+// sanitization would treat them as shadowed and rename them. They resolve
+// lexically at the position where the literal is emitted instead, which is
+// where equivalent struct-embedded references resolve. Only references to
+// imports are kept, so that sanitization adds the corresponding specs.
 //
 // Note that a function literal emitted in a structural position different
 // from its source — for example when a subtree is exported self-contained —
@@ -485,74 +480,18 @@ func (e *exporter) funcSrc(src *ast.Func) ast.Expr {
 	if src == nil {
 		return ast.NewIdent("_")
 	}
-	if expr := reparseFunc(src); expr != nil {
-		return expr
-	}
-	// The source is cloned, as finalize edits the output in place.
-	return ast.Clone(src)
-}
-
-// reparseFunc returns the function literal src re-parsed from its formatted
-// source, with its import references bound as in src, or nil on failure.
-func reparseFunc(src *ast.Func) ast.Expr {
-	// Collect the import bindings of the original literal by name.
-	var imports map[string]*ast.ImportSpec
-	ast.Walk(src, func(n ast.Node) bool {
+	fn := ast.Clone(src)
+	ast.Walk(fn, func(n ast.Node) bool {
 		if x, ok := n.(*ast.Ident); ok {
-			if spec, ok := x.Node.(*ast.ImportSpec); ok {
-				if imports == nil {
-					imports = map[string]*ast.ImportSpec{}
-				}
-				imports[x.Name] = spec
+			if _, ok := x.Node.(*ast.ImportSpec); !ok {
+				x.Node, x.Scope = nil, nil
 			}
 		}
 		return true
 	}, nil)
-
-	b, err := format.Node(src)
-	if err != nil {
-		return nil
-	}
-	// The re-parse must have the functions experiment active: without it,
-	// the expression after the colon of a literal written without "->" is
-	// read as a return type, in which parameter references are rejected.
-	// ParseExpr offers no way to enable an experiment, so the literal is
-	// parsed as the sole embedding of a synthetic file carrying the
-	// experiment attribute.
-	f, err := parser.ParseFile("",
-		fmt.Sprintf("@experiment(functions)\n\n%s", b),
-		parser.ParseComments)
-	if err != nil {
-		return nil
-	}
-	// ParseFile resolves the copy internally, binding parameters and other
-	// local declarations within the literal; what remains unresolved is
-	// either an import reference, restored below, or a capture that must
-	// resolve lexically in the output.
-	var expr ast.Expr
-	for _, d := range f.Decls {
-		if embed, ok := d.(*ast.EmbedDecl); ok {
-			expr = embed.Expr
-			break
-		}
-	}
-	if expr == nil {
-		return nil
-	}
-	// The blank line following the attribute leaves the literal positioned
-	// at a section start, which would render it on its own line.
-	ast.SetRelPos(expr, token.NoRelPos)
-	if imports != nil {
-		ast.Walk(expr, func(n ast.Node) bool {
-			if x, ok := n.(*ast.Ident); ok && x.Node == nil {
-				if spec, ok := imports[x.Name]; ok {
-					x.Node = spec
-				}
-			}
-			return true
-		}, nil)
-	}
-	return expr
+	astutil.ResolveExpr(fn, func(token.Pos, string, ...any) {})
+	ast.SetRelPos(fn, token.NoRelPos)
+	return fn
 }
 
 func (e *exporter) builtinValidator(n *adt.BuiltinValidator) ast.Expr {

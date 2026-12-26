@@ -8,7 +8,6 @@ message Options {
     string plain = 1 [(foo) = "bar"];
     string quote = 2 [(foo) = "a\"b"];
     string backslash_hash = 3 [(foo) = "a\\#b"];
-    // These wrongly use too few hashes, so that the option ends early.
     string quote_hash = 4 [(foo) = "a\"#b"];
     string quote_hashes = 5 [(foo) = "a\"##b\\#c"];
 }

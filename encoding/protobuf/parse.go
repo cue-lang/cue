@@ -882,12 +882,5 @@ func quoteOption(s string) string {
 	if !needQuote {
 		return s
 	}
-	if !strings.ContainsAny(s, `"\`) {
-		return literal.String.Quote(s)
-	}
-	esc := `\#`
-	for strings.Contains(s, esc) {
-		esc += "#"
-	}
-	return esc[1:] + `"` + s + `"` + esc[1:]
+	return literal.String.WithOptionalHashes().Quote(s)
 }

@@ -748,7 +748,10 @@ type pathInfo struct {
 }
 
 func (cc collisionChecker) check(p string, isDir bool) error {
-	fold := strToFold(p)
+	return cc.checkFold(p, strToFold(p), isDir)
+}
+
+func (cc collisionChecker) checkFold(p, fold string, isDir bool) error {
 	if other, ok := cc[fold]; ok {
 		if p != other.path {
 			return fmt.Errorf("case-insensitive file name collision: %q and %q", other.path, p)
@@ -759,16 +762,17 @@ func (cc collisionChecker) check(p string, isDir bool) error {
 		if !isDir {
 			return fmt.Errorf("multiple entries for file %q", p)
 		}
-		// It's not an error if check is called with the same directory multiple
-		// times. check is called recursively on parent directories, so check
-		// may be called on the same directory many times.
-	} else {
-		cc[fold] = pathInfo{path: p, isDir: isDir}
+		// Already checked this directory and all its ancestors.
+		return nil
 	}
 
-	if parent := path.Dir(p); parent != "." {
-		return cc.check(parent, true)
+	if i := strings.LastIndexByte(p, '/'); i >= 0 {
+		j := strings.LastIndexByte(fold, '/')
+		if err := cc.checkFold(p[:i], fold[:j], true); err != nil {
+			return err
+		}
 	}
+	cc[fold] = pathInfo{path: p, isDir: isDir}
 	return nil
 }
 

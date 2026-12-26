@@ -1,0 +1,25 @@
+# Files whose parent directories differ only in case collide,
+# even when folding a name changes its length, like ſ to s.
+# A rejected file does not affect the files after it.
+-- want --
+valid:
+Dir/a.cue
+Dir/b.cue
+x/Deep/sub/a.cue
+x/other/a.cue
+ſub/a.cue
+
+omitted:
+
+invalid:
+dir/b.cue: case-insensitive file name collision: "Dir" and "dir"
+x/deep/other/b.cue: case-insensitive file name collision: "x/Deep" and "x/deep"
+Sub/b.cue: case-insensitive file name collision: "ſub" and "Sub"
+-- Dir/a.cue --
+-- dir/b.cue --
+-- Dir/b.cue --
+-- x/Deep/sub/a.cue --
+-- x/deep/other/b.cue --
+-- x/other/a.cue --
+-- ſub/a.cue --
+-- Sub/b.cue --

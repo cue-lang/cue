@@ -1851,6 +1851,37 @@ bar: 2
 			out: "@experiment(try), @experiment(functions), package p\nparsing experiments for version \"v0.15.0\": cannot set experiment \"try\" before version v0.16.0 (and 1 more errors)",
 		},
 		{
+			desc: "unterminated comprehension at top level",
+			in:   `if true {`,
+			out:  "if true {}\nexpected '}', found 'EOF' (and 1 more errors)",
+		},
+		{
+			desc: "unterminated comprehension in list",
+			in:   `a: [if true {`,
+			out:  "a: [if true {}]\nexpected ']', found 'EOF' (and 2 more errors)",
+		},
+		{
+			desc: "unterminated struct in list",
+			in:   `a: [{`,
+			out:  "a: [{}]\nexpected ']', found 'EOF' (and 2 more errors)",
+		},
+		{
+			desc: "unterminated ellipsis type in list",
+			in:   `a: [...{`,
+			out:  "a: [...{}]\nexpected ']', found 'EOF' (and 2 more errors)",
+		},
+		{
+			desc: "unterminated struct in call",
+			in:   `a: f({`,
+			out:  "a: f({})\nexpected ')', found 'EOF' (and 2 more errors)",
+		},
+		{
+			desc:    "unterminated list before v0.17.0",
+			version: "v0.16.0",
+			in:      `a: [1`,
+			out:     "a: [1]\nexpected ']', found 'EOF' (and 1 more errors)",
+		},
+		{
 			desc:    "pre-v0.2 alias at top level",
 			version: oldAliasVersion,
 			in:      `X=3`,

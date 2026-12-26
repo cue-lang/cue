@@ -1031,22 +1031,10 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 		multiline = nodeLine < valueLine(values[len(values)-1].Value)
 	}
 
-	// A single-line flow-style mapping `{a: 1, b: 2}` is inline: its
-	// braces are Blank and its fields stay on one line. Force the
-	// first field inline so neither a pending ForceNewline (set by an
-	// enclosing block sequence per element) nor the line-delta
-	// heuristic (the map sits on a different source line than the
-	// preceding sibling) leaks onto it and forces the map open; the
-	// remaining fields are already on the same line. A multiline flow
-	// mapping still breaks its fields: insertMap re-arms ForceNewline
-	// per field below.
-	if flow && !multiline {
-		d.ForceInline = true
-	}
-
-	if err := d.insertMap(values, strct, multiline, false, parentScopeEnd, nil); err != nil {
+	if err := d.insertMap(values, strct, false, parentScopeEnd, nil); err != nil {
 		return nil, err
 	}
+	yamlbase.LayoutFields(strct, multiline, flow)
 
 	switch {
 	case flow && end != nil:
@@ -1057,18 +1045,14 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 		strct.Rbrace = d.File.Pos(rbraceOffset, token.Blank)
 	case len(values) > 0:
 		// In block-style, there are no explicit braces, so we have to guess.
-		rel := token.Blank
-		if multiline {
-			rel = token.Newline
-		}
-		strct.Rbrace = d.File.Pos(d.blockEnd(lbraceOffset, parentScopeEnd), rel)
+		strct.Rbrace = d.File.Pos(d.blockEnd(lbraceOffset, parentScopeEnd), token.Blank)
 	default:
 		strct.Rbrace = strct.Lbrace
 	}
 	return strct, nil
 }
 
-func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit, multiline, mergeValues bool, parentScopeEnd int, ownKeys map[string]bool) error {
+func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit, mergeValues bool, parentScopeEnd int, ownKeys map[string]bool) error {
 	// merging is true when these values are being merged in via a `<<`
 	// merge key. A mapping's own keys take precedence over merged ones
 	// regardless of the order in which the own keys and the merge key
@@ -1084,9 +1068,6 @@ func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit, m
 	}
 outer:
 	for i, mv := range values {
-		if multiline {
-			d.ForceNewline = true
-		}
 		keyLine := goccyLine(mv.Key)
 		prevRuns, headRuns := d.entryRuns(mv.GetComment(), keyLine)
 		for _, run := range prevRuns {
@@ -1102,7 +1083,7 @@ outer:
 
 		if _, ok := mv.Key.(*yast.MergeKeyNode); ok {
 			mergeValues = true
-			if err := d.merge(mv.Value, m, multiline, ownKeys); err != nil {
+			if err := d.merge(mv.Value, m, ownKeys); err != nil {
 				return err
 			}
 			continue
@@ -1216,7 +1197,7 @@ func appendDocComments(n ast.Node, comments []*ast.Comment) {
 	ast.AddComment(n, &ast.CommentGroup{Doc: true, Position: 0, List: comments})
 }
 
-func (d *decoder) merge(yn yast.Node, m *ast.StructLit, multiline bool, ownKeys map[string]bool) error {
+func (d *decoder) merge(yn yast.Node, m *ast.StructLit, ownKeys map[string]bool) error {
 	// Each merged mapping may be anywhere in the source, as `<<: *name`
 	// typically refers to an earlier anchor. Reset the position tracking
 	// around it, as Pos refuses to move back, giving invalid positions.
@@ -1229,9 +1210,9 @@ func (d *decoder) merge(yn yast.Node, m *ast.StructLit, multiline bool, ownKeys 
 	}
 	switch n := yn.(type) {
 	case *yast.MappingNode:
-		return d.insertMap(n.Values, m, multiline, true, d.ScopeEnd, ownKeys)
+		return d.insertMap(n.Values, m, true, d.ScopeEnd, ownKeys)
 	case *yast.MappingValueNode:
-		return d.insertMap([]*yast.MappingValueNode{n}, m, multiline, true, d.ScopeEnd, ownKeys)
+		return d.insertMap([]*yast.MappingValueNode{n}, m, true, d.ScopeEnd, ownKeys)
 	case *yast.AliasNode:
 		// Like for value aliases, this guards against a merge key referencing
 		// its own mapping, and counts the merged nodes towards the
@@ -1244,11 +1225,11 @@ func (d *decoder) merge(yn yast.Node, m *ast.StructLit, multiline bool, ownKeys 
 		name := n.Value.GetToken().Value
 		d.extractingAliases[name] = true
 		defer delete(d.extractingAliases, name)
-		return d.merge(target, m, multiline, ownKeys)
+		return d.merge(target, m, ownKeys)
 	case *yast.SequenceNode:
 		// Step backwards as earlier nodes take precedence.
 		for i := len(n.Values) - 1; i >= 0; i-- {
-			if err := d.merge(n.Values[i], m, multiline, ownKeys); err != nil {
+			if err := d.merge(n.Values[i], m, ownKeys); err != nil {
 				return err
 			}
 		}
@@ -1461,6 +1442,7 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 		// A list of structs begins with `[{`, so let it end with `}]`.
 		_, closeSameLine = elem.(*ast.StructLit)
 	}
+	d.ForceNewline = false // still set if the last element had no positions
 
 	switch {
 	case flow && yn.End != nil:

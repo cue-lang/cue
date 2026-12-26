@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"cuelang.org/go/cue/ast"
@@ -43,15 +44,8 @@ type Positions struct {
 	// yet.
 	LastOffset int
 
-	// ForceNewline ensures that the next position will be on a new line.
+	// ForceNewline puts the next element of a multi-line sequence on a new line.
 	ForceNewline bool
-
-	// ForceInline ensures that the next position will be on the same
-	// line, overriding both ForceNewline and the line-delta
-	// heuristic. Set for the first field of a single-line flow-style
-	// mapping `{a: 1, b: 2}`, whose first field sits on a different
-	// source line than the preceding sibling but must render inline.
-	ForceInline bool
 
 	// ScopeEnd is the byte offset (exclusive) bounding the current
 	// node's extent in the source. Used to compute Rbrace positions
@@ -112,11 +106,7 @@ func (p *Positions) OffsetLine(offset int) int {
 func (p *Positions) Pos(offset int) token.Pos {
 	pos := p.File.Pos(offset, token.NoRelPos)
 
-	if p.ForceInline {
-		p.ForceInline = false
-		p.ForceNewline = false
-		pos = pos.WithRel(token.Blank)
-	} else if p.ForceNewline {
+	if p.ForceNewline {
 		p.ForceNewline = false
 		pos = pos.WithRel(token.Newline)
 	} else if p.LastOffset >= 0 {
@@ -199,11 +189,10 @@ func (p *Positions) SkipAnchor(offset int, name string) int {
 // earlier in the source (the common case: define then use), which would leave
 // LastOffset pointing past the aliased content.
 func (p *Positions) AtAlias(start, end int, extract func() (ast.Expr, error)) (ast.Expr, error) {
-	lastOffset, forceNewline, scopeEnd := p.LastOffset, p.ForceNewline, p.ScopeEnd
+	lastOffset, scopeEnd := p.LastOffset, p.ScopeEnd
 	p.LastOffset = -1 // no position yet, so Pos produces valid positions for the alias's children
-	p.ForceNewline = false
 	node, err := extract()
-	p.LastOffset, p.ForceNewline, p.ScopeEnd = lastOffset, forceNewline, scopeEnd
+	p.LastOffset, p.ScopeEnd = lastOffset, scopeEnd
 	if err != nil {
 		return nil, err
 	}
@@ -220,6 +209,47 @@ func (p *Positions) AtAlias(start, end int, extract func() (ast.Expr, error)) (a
 		n.Rbrack = p.File.Pos(end, token.Blank)
 	}
 	return node, nil
+}
+
+// LayoutFields starts all fields of a mapping on a new line, or none of them
+// if it is in flow style and neither its source nor any field is multi-line.
+// Their own lines do not matter, as fields from a merge key may be anywhere.
+func LayoutFields(m *ast.StructLit, multiline, flow bool) {
+	rel := token.Newline
+	if !multiline && !slices.ContainsFunc(m.Elts, isMultilineDecl) {
+		switch {
+		case flow:
+			rel = token.Blank
+		case len(m.Elts) < 2:
+			return // a single field such as `- a: 1` depends on what is around it
+		}
+	}
+	for _, decl := range m.Elts {
+		ast.SetRelPos(decl, rel)
+	}
+}
+
+// isMultilineDecl is like [isMultiline], ignoring a line break before decl.
+func isMultilineDecl(decl ast.Decl) bool {
+	field, ok := decl.(*ast.Field)
+	return len(ast.Comments(decl)) > 0 || (ok && isMultiline(field.Value))
+}
+
+// isMultiline reports whether a decoded value has any comments or line breaks,
+// including one before it.
+func isMultiline(x ast.Expr) bool {
+	if len(ast.Comments(x)) > 0 || x.Pos().IsNewline() {
+		return true
+	}
+	switch x := x.(type) {
+	case *ast.BasicLit:
+		return strings.Contains(x.Value, "\n")
+	case *ast.ListLit:
+		return slices.ContainsFunc(x.Elts, isMultiline)
+	case *ast.StructLit:
+		return len(x.Elts) > 0 && x.Elts[0].Pos().IsNewline()
+	}
+	return false
 }
 
 // Decoder decodes the documents of a YAML stream into CUE expressions.

@@ -301,10 +301,14 @@ list:
 	}, {
 		name: "multi-line plain scalar with a blank line in a nested flow mapping",
 		yaml: "k: {a: x\n\n  y}\n",
-		want: []string{`{k: {a: """
-	x
-	y
-	"""}}`},
+		want: []string{`{
+	k: {
+		a: """
+			x
+			y
+			"""
+	}
+}`},
 		goccyErr: true,
 	}, {
 		name: "empty entry at the end of an unindented sequence",

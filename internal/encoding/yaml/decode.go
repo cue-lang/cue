@@ -379,6 +379,7 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 		// A list of structs begins with `[{`, so let it end with `}]`.
 		_, closeSameLine = elem.(*ast.StructLit)
 	}
+	d.ForceNewline = false // still set if the last element had no positions
 
 	if yn.Style&yaml.FlowStyle != 0 {
 		// Flow-style sequence: find the actual ']' in the source.
@@ -420,22 +421,10 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 		multiline = yn.Line < yn.Content[len(yn.Content)-1].Line
 	}
 
-	// A single-line flow-style mapping `{a: 1, b: 2}` is inline: its
-	// braces are Blank and its fields stay on one line. Force the
-	// first field inline so neither a pending ForceNewline (set by an
-	// enclosing block sequence per element) nor the line-delta
-	// heuristic (the map sits on a different source line than the
-	// preceding sibling) leaks onto it and forces the map open; the
-	// remaining fields are already on the same line. A multiline flow
-	// mapping still breaks its fields: insertMap re-arms ForceNewline
-	// per field below.
-	if yn.Style&yaml.FlowStyle != 0 && !multiline {
-		d.ForceInline = true
-	}
-
-	if err := d.insertMap(yn, strct, multiline, false); err != nil {
+	if err := d.insertMap(yn, strct, false); err != nil {
 		return nil, err
 	}
+	yamlbase.LayoutFields(strct, multiline, yn.Style&yaml.FlowStyle != 0)
 
 	if yn.Style&yaml.FlowStyle != 0 {
 		// Flow-style mapping: find the actual '}' in the source.
@@ -455,11 +444,7 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 		// before the end of our parent node. This intentionally
 		// includes whitespace after the end of this mapping but before
 		// the end of our parent.
-		rel := token.Blank
-		if multiline {
-			rel = token.Newline
-		}
-		strct.Rbrace = d.File.Pos(parentScopeEnd-1, rel)
+		strct.Rbrace = d.File.Pos(parentScopeEnd-1, token.Blank)
 
 	} else {
 		strct.Rbrace = strct.Lbrace
@@ -467,19 +452,16 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 	return strct, nil
 }
 
-func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit, multiline, mergeValues bool) error {
+func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit, mergeValues bool) error {
 	parentScopeEnd := d.ScopeEnd
 	l := len(yn.Content)
 outer:
 	for i := 0; i < l; i += 2 {
-		if multiline {
-			d.ForceNewline = true
-		}
 		yk, yv := yn.Content[i], yn.Content[i+1]
 		d.addHeadCommentsToPending(yk)
 		if isMerge(yk) {
 			mergeValues = true
-			if err := d.merge(yv, m, multiline); err != nil {
+			if err := d.merge(yv, m); err != nil {
 				return err
 			}
 			continue
@@ -526,24 +508,24 @@ outer:
 	return nil
 }
 
-func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit, multiline bool) error {
+func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit) error {
 	// Merging maps without fields extracts no nodes, so count merges too.
 	if err := d.countAliasNode(yn); err != nil {
 		return err
 	}
 	switch yn.Kind {
 	case yaml.MappingNode:
-		return d.insertMap(yn, m, multiline, true)
+		return d.insertMap(yn, m, true)
 	case yaml.AliasNode:
 		if err := d.enterAlias(yn); err != nil {
 			return err
 		}
 		defer delete(d.extractingAliases, yn)
-		return d.merge(yn.Alias, m, multiline)
+		return d.merge(yn.Alias, m)
 	case yaml.SequenceNode:
 		// Step backwards as earlier nodes take precedence.
 		for _, c := range slices.Backward(yn.Content) {
-			if err := d.merge(c, m, multiline); err != nil {
+			if err := d.merge(c, m); err != nil {
 				return err
 			}
 		}

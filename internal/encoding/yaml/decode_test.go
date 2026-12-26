@@ -863,7 +863,7 @@ a:
 	// TODO: where the merged fields come from should not affect the layout.
 	{
 		"base: &b\n  x: 1\nout: {<<: *b, y: 2}",
-		"base: {\n\tx: 1\n}\nout: {\n\tx: 1\n\ty: 2\n}",
+		"base: {\n\tx: 1\n}\nout: {x: 1, y: 2}",
 	},
 	{
 		"base: &b\n  x: 1\nout:\n  <<: *b\n  # doc\n  y: 2",
@@ -883,7 +883,7 @@ a:
 	},
 	{
 		"b: &b\n  x: 1\n  <<: {}\nout: {k: {<<: *b}, y: 2}",
-		"b: {\n\tx: 1\n}\nout: {\n\tk: {x: 1}\n\ty: 2\n}",
+		"b: {\n\tx: 1\n}\nout: {k: {x: 1}, y: 2}",
 	},
 	{
 		"out:\n  <<:\n    x: 1\n    z: 2\n  # doc\n  y: 3",
@@ -893,42 +893,42 @@ a:
 		"base: &b {x: 1, y: 2}\nout:\n  <<: *b",
 		"base: {x: 1, y: 2}\nout: {\n\tx: 1\n\ty: 2\n}",
 	},
-	// TODO: merged fields which need multiple lines should not be squeezed into one.
+	// Merged fields which need multiple lines are not squeezed into one.
 	{
 		"base: &b\n  x:\n    - 1\n    - 2\nout: {<<: *b, y: 2}",
 		"base: {\n\tx: [\n\t\t1,\n\t\t2,\n\t]\n}\nout: {\n\tx: [\n\t\t1,\n\t\t2,\n\t]\n\ty: 2\n}",
 	},
 	{
 		"base: &b\n  x: |-\n    a\n    b\nout: {w: 0, <<: *b, y: 2}",
-		"base: {\n\tx: \"\"\"\n\t\ta\n\t\tb\n\t\t\"\"\"\n}\nout: {w: 0, x: \"\"\"\n\ta\n\tb\n\t\"\"\", y: 2}",
+		"base: {\n\tx: \"\"\"\n\t\ta\n\t\tb\n\t\t\"\"\"\n}\nout: {\n\tw: 0\n\tx: \"\"\"\n\t\ta\n\t\tb\n\t\t\"\"\"\n\ty: 2\n}",
 	},
-	// TODO: the same should apply to any other fields in a single line.
+	// The same applies to any other fields in a single line.
 	{
 		`p: {q: "x\ny", r: 1}`,
-		"p: {q: \"\"\"\n\tx\n\ty\n\t\"\"\", r: 1}",
+		"p: {\n\tq: \"\"\"\n\t\tx\n\t\ty\n\t\t\"\"\"\n\tr: 1\n}",
 	},
-	// TODO: a single field which needs multiple lines should start its own.
+	// A single field which needs multiple lines starts its own.
 	{
 		"- run: |-\n    x\n    y",
-		"[{run: \"\"\"\n\tx\n\ty\n\t\"\"\"}]",
+		"[{\n\trun: \"\"\"\n\t\tx\n\t\ty\n\t\t\"\"\"\n}]",
 	},
 	{
 		"- a: 1 # line",
-		"[{a: 1 // line\n}]",
+		"[{\n\ta: 1 // line\n}]",
 	},
 	{
 		"base: &b [\n1]\nout: {x: *b, y: 2}",
-		"base: [\n\t1,\n]\nout: {\n\tx: [\n\t\t1,\n\t], y: 2\n}",
+		"base: [\n\t1,\n]\nout: {\n\tx: [\n\t\t1,\n\t]\n\ty: 2\n}",
 	},
-	// TODO: an alias in a list should start a new line like any other element.
+	// An alias in a list starts a new line like any other element.
 	{
 		"- &x 1\n- *x\n- 2",
-		"[\n\t1, 1,\n\t2,\n]",
+		"[\n\t1,\n\t1,\n\t2,\n]",
 	},
-	// TODO: an empty flow mapping should not affect the layout of what follows it.
+	// An empty flow mapping does not affect the layout of what follows it.
 	{
 		"- {}\n- 1\n- {<<: {}}\n- 2",
-		"[{}, 1, {}, 2,\n]",
+		"[{},\n\t1, {},\n\t2,\n]",
 	},
 }
 

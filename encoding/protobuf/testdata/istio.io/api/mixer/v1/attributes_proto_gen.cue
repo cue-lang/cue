@@ -121,7 +121,7 @@ import (
 	durations?: {[string]: time_1.Duration} @protobuf(7,map[sint32]google.protobuf.Duration,"(gogoproto.nullable)=false","(gogoproto.stdduration)")
 
 	// Holds attributes of type BYTES
-	bytes?: {[string]: bytes_1} @protobuf(8,map[sint32]bytes)
+	bytes?: {[string]: __bytes} @protobuf(8,map[sint32]bytes)
 
 	// Holds attributes of type STRING_MAP
 	stringMaps?: {[string]: #StringMap} @protobuf(9,map[sint32]StringMap,name=string_maps,"(gogoproto.nullable)=false")
@@ -133,5 +133,3 @@ import (
 	// Holds a set of name/value pairs.
 	entries?: {[string]: int32} @protobuf(1,map[sint32]sint32)
 }
-
-let bytes_1 = bytes

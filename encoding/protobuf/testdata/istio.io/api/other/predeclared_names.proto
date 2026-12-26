@@ -11,7 +11,6 @@ message Shadowed {
     string string = 1;
     bytes bytes = 2;
 
-    // These wrongly refer to the fields above, not to the CUE types.
     google.protobuf.StringValue wrapped_string = 3;
     google.protobuf.BytesValue wrapped_bytes = 4;
     google.protobuf.Any any = 5;

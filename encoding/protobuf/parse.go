@@ -576,7 +576,7 @@ func (p *protoConverter) messageField(s *ast.StructLit, i int, v proto.Visitee) 
 
 		// All keys are converted to strings.
 		// TODO: support integer keys.
-		f.Label = ast.NewList(ast.NewIdent("string"))
+		f.Label = ast.NewList(ast.NewPredeclared("string"))
 		f.Value = p.resolve(x.Position, x.Type)
 
 		name := p.ident(x.Position, x.Name)

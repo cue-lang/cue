@@ -15,10 +15,8 @@
 package protobuf
 
 import (
-	"fmt"
-
 	"cuelang.org/go/cue/ast"
-	"cuelang.org/go/cue/parser"
+	"cuelang.org/go/cue/token"
 )
 
 func protoToCUE(typ string) ast.Expr {
@@ -26,7 +24,7 @@ func protoToCUE(typ string) ast.Expr {
 	if !ok {
 		return nil
 	}
-	return predeclared(t)
+	return ast.NewPredeclared(t)
 }
 
 var scalars = map[string]string{
@@ -52,26 +50,15 @@ var scalars = map[string]string{
 	"bytes":  "bytes",
 }
 
-func predeclared(s string) ast.Expr {
-	return &ast.Ident{
-		Name: s,
-		Node: ast.NewIdent("__" + s),
-	}
-}
-
 func (p *protoConverter) setBuiltin(from string, to func() ast.Expr, pkg *protoConverter) {
 	p.scope[0][from] = mapping{to, pkg}
 }
 
-func (p *protoConverter) setBuiltinParse(from, to string, pkg *protoConverter) {
-	f := func() ast.Expr {
-		expr, err := parser.ParseExpr("", to, parser.ParseComments)
-		if err != nil {
-			panic(fmt.Sprintf("error parsing name %q: %v", to, err))
-		}
-		return expr
-	}
-	p.scope[0][from] = mapping{f, pkg}
+// setWrapper maps a wrapper message to the nullable CUE type typ.
+func (p *protoConverter) setWrapper(from, typ string) {
+	p.setBuiltin(from, func() ast.Expr {
+		return ast.NewBinExpr(token.OR, ast.NewNull(), ast.NewPredeclared(typ))
+	}, nil)
 }
 
 var (
@@ -108,7 +95,7 @@ func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
 		p.setBuiltin("google.protobuf.Empty", func() ast.Expr {
 			// TODO: teach encoding/openapi about closed structs;
 			// it encodes this one as any object.
-			return ast.NewCall(predeclared("close"), ast.NewStruct())
+			return ast.NewCall(ast.NewPredeclared("close"), ast.NewStruct())
 		}, nil)
 		return true
 
@@ -135,24 +122,26 @@ func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
 		// be used here) are represented as strings.
 		//
 		// In Structural OpenAPI this type cannot be represented.
-		p.setBuiltinParse("google.protobuf.Any", `{
-	// A URL/resource name that uniquely identifies the type of the serialized protocol buffer message. This string must contain at least one "/" character. The last segment of the URL's path must represent the fully qualified name of the type (as in `+
-			"`type.googleapis.com/google.protobuf.Duration`"+`). The name should be in a canonical form (e.g., leading "." is not accepted).
-	// The remaining fields of this object correspond to fields of the proto messsage. If the embedded message is well-known and has a custom JSON representation, that representation is assigned to the 'value' field.
-	"@type": string,
-}`, nil)
+		p.setBuiltin("google.protobuf.Any", func() ast.Expr {
+			typ := &ast.Field{Label: ast.NewString("@type"), Value: ast.NewPredeclared("string")}
+			ast.AddComment(typ, &ast.CommentGroup{Doc: true, List: []*ast.Comment{
+				{Text: `// A URL/resource name that uniquely identifies the type of the serialized protocol buffer message. This string must contain at least one "/" character. The last segment of the URL's path must represent the fully qualified name of the type (as in ` + "`type.googleapis.com/google.protobuf.Duration`" + `). The name should be in a canonical form (e.g., leading "." is not accepted).`},
+				{Text: `// The remaining fields of this object correspond to fields of the proto messsage. If the embedded message is well-known and has a custom JSON representation, that representation is assigned to the 'value' field.`},
+			}})
+			return ast.NewStruct(typ)
+		}, nil)
 		return true
 
 	case "google/protobuf/wrappers.proto":
-		p.setBuiltinParse("google.protobuf.DoubleValue", `null | float`, nil)
-		p.setBuiltinParse("google.protobuf.FloatValue", `null | float`, nil)
-		p.setBuiltinParse("google.protobuf.Int64Value", `null | int64`, nil)
-		p.setBuiltinParse("google.protobuf.UInt64Value", `null | uint64`, nil)
-		p.setBuiltinParse("google.protobuf.Int32Value", `null | int32`, nil)
-		p.setBuiltinParse("google.protobuf.UInt32Value", `null | uint32`, nil)
-		p.setBuiltinParse("google.protobuf.BoolValue", `null | bool`, nil)
-		p.setBuiltinParse("google.protobuf.StringValue", `null | string`, nil)
-		p.setBuiltinParse("google.protobuf.BytesValue", `null | bytes`, nil)
+		p.setWrapper("google.protobuf.DoubleValue", "float")
+		p.setWrapper("google.protobuf.FloatValue", "float")
+		p.setWrapper("google.protobuf.Int64Value", "int64")
+		p.setWrapper("google.protobuf.UInt64Value", "uint64")
+		p.setWrapper("google.protobuf.Int32Value", "int32")
+		p.setWrapper("google.protobuf.UInt32Value", "uint32")
+		p.setWrapper("google.protobuf.BoolValue", "bool")
+		p.setWrapper("google.protobuf.StringValue", "string")
+		p.setWrapper("google.protobuf.BytesValue", "bytes")
 		return true
 	}
 	return false

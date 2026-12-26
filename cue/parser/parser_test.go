@@ -723,7 +723,7 @@ missing ',' in struct literal (and 1 more errors)`,
 				2
 			]
 		}`,
-			out: "{a: [1, <*ast.BadExpr>]}\nmissing ',' before newline in list literal (and 4 more errors)",
+			out: "{a: [1, <*ast.BadExpr>]}\nmissing ',' before newline in list literal (and 3 more errors)",
 		},
 		{
 			desc: "list types",
@@ -1853,33 +1853,33 @@ bar: 2
 		{
 			desc: "unterminated comprehension at top level",
 			in:   `if true {`,
-			out:  "if true {}\nexpected '}', found 'EOF' (and 1 more errors)",
+			out:  "if true {}\nexpected '}', found 'EOF'",
 		},
 		{
 			desc: "unterminated comprehension in list",
 			in:   `a: [if true {`,
-			out:  "a: [if true {}]\nexpected ']', found 'EOF' (and 2 more errors)",
+			out:  "a: [if true {}]\nexpected ']', found 'EOF' (and 1 more errors)",
 		},
 		{
 			desc: "unterminated struct in list",
 			in:   `a: [{`,
-			out:  "a: [{}]\nexpected ']', found 'EOF' (and 2 more errors)",
+			out:  "a: [{}]\nexpected ']', found 'EOF' (and 1 more errors)",
 		},
 		{
 			desc: "unterminated ellipsis type in list",
 			in:   `a: [...{`,
-			out:  "a: [...{}]\nexpected ']', found 'EOF' (and 2 more errors)",
+			out:  "a: [...{}]\nexpected ']', found 'EOF' (and 1 more errors)",
 		},
 		{
 			desc: "unterminated struct in call",
 			in:   `a: f({`,
-			out:  "a: f({})\nexpected ')', found 'EOF' (and 2 more errors)",
+			out:  "a: f({})\nexpected ')', found 'EOF' (and 1 more errors)",
 		},
 		{
 			desc:    "unterminated list before v0.17.0",
 			version: "v0.16.0",
 			in:      `a: [1`,
-			out:     "a: [1]\nexpected ']', found 'EOF' (and 1 more errors)",
+			out:     "a: [1]\nexpected ']', found 'EOF'",
 		},
 		{
 			desc:    "pre-v0.2 alias at top level",

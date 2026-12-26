@@ -606,7 +606,8 @@ func (p *parser) atComma(context string, follow ...token.Token) bool {
 	if p.tok == token.COMMA {
 		return true
 	}
-	if slices.Contains(follow, p.tok) {
+	// At EOF, any missing closing token is an error of its own.
+	if p.tok == token.EOF || slices.Contains(follow, p.tok) {
 		return false
 	}
 	// TODO: find a way to detect crossing lines now we don't have a semi.
@@ -942,7 +943,7 @@ func (p *parser) parseCallArgLabel() ast.Label {
 // TODO: inline this function in parseFieldList once we no longer use comment
 // position information in parsing.
 func (p *parser) consumeDeclComma() {
-	if p.atComma("struct literal", token.RBRACE, token.EOF) {
+	if p.atComma("struct literal", token.RBRACE) {
 		p.next()
 	}
 }
@@ -1047,7 +1048,7 @@ func (p *parser) parseComprehensionBody(clauses []ast.Clause, context string, cl
 		fallback = p.parseFallbackClause(clauses)
 	}
 
-	if p.atComma(context, closer) { // TODO: may be EOF
+	if p.atComma(context, closer) {
 		p.next()
 	}
 
@@ -2108,7 +2109,7 @@ func (p *parser) parseListElement() (expr ast.Expr, ok bool) {
 	if !p.versionAtLeast("v0.17.0") && p.tok == token.COMMA && p.lit != "," {
 		p.next()
 		// Allow missing comma for last element to be compliant with JSON.
-		if p.tok == token.RBRACK || p.tok == token.FOR || p.tok == token.IF {
+		if p.tok == token.RBRACK || p.tok == token.FOR || p.tok == token.IF || p.tok == token.EOF {
 			return expr, false
 		}
 		p.errf(p.pos, "missing ',' before newline in list literal")

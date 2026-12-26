@@ -23,25 +23,11 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"sync"
 	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/tools/go/packages"
 )
-
-// encodingMethods lists the methods which get go considers
-// when deciding whether a type encodes itself.
-var encodingMethods = sync.OnceValue(func() []string {
-	var names []string
-	for _, iface := range slices.Concat(toTop(), toString()) {
-		names = append(names, iface.Method(0).Name())
-	}
-	for _, m := range jsontextMethods {
-		names = append(names, m.name)
-	}
-	return names
-})
 
 // omitSelector is a selector given to the --omit flag of get go.
 type omitSelector struct {
@@ -73,7 +59,7 @@ type omitReading struct {
 
 	// methods holds the encoding methods matched by the method glob,
 	// and is empty when the selector omits declarations.
-	methods []string
+	methods []encodingMethod
 }
 
 // parseOmitSelector returns the valid ways in which text can be read,
@@ -130,13 +116,15 @@ func (r *omitReading) init(elems []string) error {
 	}
 	r.name = elems[0]
 	if len(elems) == 2 {
-		for _, name := range encodingMethods() {
-			if ok, _ := path.Match(elems[1], name); ok {
-				r.methods = append(r.methods, name)
+		var names []string
+		for _, m := range encodingMethods() {
+			names = append(names, m.name)
+			if ok, _ := path.Match(elems[1], m.name); ok {
+				r.methods = append(r.methods, m)
 			}
 		}
 		if len(r.methods) == 0 {
-			return fmt.Errorf("method %q must match one of %s", elems[1], strings.Join(encodingMethods(), ", "))
+			return fmt.Errorf("method %q must match one of %s", elems[1], strings.Join(names, ", "))
 		}
 	}
 	return nil
@@ -277,14 +265,14 @@ func (e *extractor) omitMatching(readings []omitReading) (pkgs map[string]bool, 
 
 // aliasHint suggests selecting the methods of the type which alias denotes,
 // if it is a type whose methods could be omitted instead.
-func (e *extractor) aliasHint(alias *types.TypeName, methods []string) string {
+func (e *extractor) aliasHint(alias *types.TypeName, methods []encodingMethod) string {
 	named, ok := types.Unalias(alias.Type()).(*types.Named)
 	if !ok {
 		return ""
 	}
 	obj := named.Obj()
-	if !e.mayGenerate(obj.Pkg().Path()) || !slices.ContainsFunc(methods, func(name string) bool {
-		return hasEncodingMethod(named, name)
+	if !e.mayGenerate(obj.Pkg().Path()) || !slices.ContainsFunc(methods, func(m encodingMethod) bool {
+		return m.in(named)
 	}) {
 		return ""
 	}
@@ -349,41 +337,25 @@ type omittedMethod struct {
 	name string
 }
 
-// omitMethods records which of the named encoding methods typ has as omitted,
+// omitMethods records which of the given encoding methods typ has as omitted,
 // reporting whether there were any.
-func (e *extractor) omitMethods(typ types.Type, names []string) bool {
+func (e *extractor) omitMethods(typ types.Type, methods []encodingMethod) bool {
 	// A struct type has the methods promoted from its embedded fields,
 	// so the omission also applies to the struct underlying typ,
 	// which is how its fields are translated.
 	st, _ := typ.Underlying().(*types.Struct)
 	found := false
-	for _, name := range names {
-		if !hasEncodingMethod(typ, name) {
+	for _, m := range methods {
+		if !m.in(typ) {
 			continue
 		}
 		found = true
-		e.omittedMethods[omittedMethod{typ, name}] = true
+		e.omittedMethods[omittedMethod{typ, m.name}] = true
 		if st != nil {
-			e.omittedMethods[omittedMethod{st, name}] = true
+			e.omittedMethods[omittedMethod{st, m.name}] = true
 		}
 	}
 	return found
-}
-
-// hasEncodingMethod reports whether typ or *typ has the encoding method name,
-// with the signature that get go looks for, regardless of any omissions.
-func hasEncodingMethod(typ types.Type, name string) bool {
-	for _, iface := range slices.Concat(toTop(), toString()) {
-		if iface.Method(0).Name() == name {
-			return implementsEither(typ, iface)
-		}
-	}
-	for _, m := range jsontextMethods {
-		if m.name == name {
-			return hasJSONTextMethod(typ, m.name, m.param)
-		}
-	}
-	return false
 }
 
 // omitsMethod reports whether the encoding method name of typ is omitted.

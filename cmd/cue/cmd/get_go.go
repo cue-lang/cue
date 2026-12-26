@@ -486,75 +486,73 @@ var (
 	typeError  = types.Universe.Lookup("error").Type()  // error
 )
 
-// Note that we can leave positions, packages, and parameter/result names empty.
-// They are not used by go/types.Implements.
+// encodingMethod is a method which get go considers
+// when deciding whether a type encodes itself.
+type encodingMethod struct {
+	name string
+	enc  ownEncoding
 
-func typeMethod(name string, params, results []types.Type) *types.Func {
-	return types.NewFunc(token.NoPos, nil, name, typeSignature(params, results))
+	// sig is the signature of the method, or nil if it takes a pointer to
+	// the jsontext type and returns an error. We cannot construct those
+	// signatures, as encoding/json/jsontext may not be available to us.
+	sig      *types.Signature
+	jsontext string
 }
 
-func typeSignature(params, results []types.Type) *types.Signature {
-	paramVars := make([]*types.Var, len(params))
-	for i, param := range params {
-		paramVars[i] = types.NewParam(token.NoPos, nil, "", param)
+var encodingMethods = sync.OnceValue(func() []encodingMethod {
+	// Positions, packages, and parameter names do not matter to [types.Identical].
+	tuple := func(typs ...types.Type) *types.Tuple {
+		vars := make([]*types.Var, len(typs))
+		for i, typ := range typs {
+			vars[i] = types.NewParam(token.NoPos, nil, "", typ)
+		}
+		return types.NewTuple(vars...)
 	}
-	resultVars := make([]*types.Var, len(results))
-	for i, result := range results {
-		resultVars[i] = types.NewParam(token.NoPos, nil, "", result)
+	signature := func(params, results *types.Tuple) *types.Signature {
+		return types.NewSignatureType(nil, nil, nil, params, results, false)
 	}
-	return types.NewSignatureType(
-		nil,
-		nil,
-		nil,
-		types.NewTuple(paramVars...),
-		types.NewTuple(resultVars...),
-		false,
-	)
-}
+	marshalBytes := signature(nil, tuple(typeBytes, typeError))
+	unmarshalBytes := signature(tuple(typeBytes), tuple(typeError))
+	unmarshalFunc := signature(tuple(typeAny), tuple(typeError))
+	return []encodingMethod{
+		// json.Marshaler and json.Unmarshaler
+		{name: "MarshalJSON", enc: encodesAsTop, sig: marshalBytes},
+		{name: "UnmarshalJSON", enc: encodesAsTop, sig: unmarshalBytes},
 
-// Note that we record these interfaces without names, so they will show up in
-// the logs like "interface{MarshalJSON() ([]uint8, error)}" rather than
-// encoding/json.Marshaler. We could construct named types if need be.
+		// yaml.Marshaler and yaml.Unmarshaler
+		{name: "MarshalYAML", enc: encodesAsTop, sig: signature(nil, tuple(typeAny, typeError))},
+		{name: "UnmarshalYAML", enc: encodesAsTop, sig: signature(tuple(unmarshalFunc), tuple(typeError))},
 
-var toTop = sync.OnceValue(func() []*types.Interface {
-	return []*types.Interface{
-		// json.Marshaler: interface { MarshalJSON() ([]byte, error) }
-		types.NewInterfaceType([]*types.Func{
-			typeMethod("MarshalJSON", nil, []types.Type{typeBytes, typeError}),
-		}, nil).Complete(),
+		// json.MarshalerTo and json.UnmarshalerFrom, added in Go 1.27
+		{name: "MarshalJSONTo", enc: encodesAsTop, jsontext: "Encoder"},
+		{name: "UnmarshalJSONFrom", enc: encodesAsTop, jsontext: "Decoder"},
 
-		// json.Unmarshaler: interface { UnmarshalJSON([]byte) error }
-		types.NewInterfaceType([]*types.Func{
-			typeMethod("UnmarshalJSON", []types.Type{typeBytes}, []types.Type{typeError}),
-		}, nil).Complete(),
-
-		// yaml.Marshaler: interface { MarshalYAML() (any, error) }
-		types.NewInterfaceType([]*types.Func{
-			typeMethod("MarshalYAML", nil, []types.Type{typeAny, typeError}),
-		}, nil).Complete(),
-
-		// yaml.Unmarshaler: interface { UnmarshalYAML(func(any) error) error }
-		types.NewInterfaceType([]*types.Func{
-			typeMethod("UnmarshalYAML", []types.Type{
-				typeSignature([]types.Type{typeAny}, []types.Type{typeError}),
-			}, []types.Type{typeError}),
-		}, nil).Complete(),
+		// encoding.TextMarshaler and encoding.TextUnmarshaler
+		{name: "MarshalText", enc: encodesAsString, sig: marshalBytes},
+		{name: "UnmarshalText", enc: encodesAsString, sig: unmarshalBytes},
 	}
 })
 
-var toString = sync.OnceValue(func() []*types.Interface {
-	return []*types.Interface{
-		// encoding.TextMarshaler: interface { MarshalText() ([]byte, error) }
-		types.NewInterfaceType([]*types.Func{
-			typeMethod("MarshalText", nil, []types.Type{typeBytes, typeError}),
-		}, nil).Complete(),
-
-		// encoding.TextUnmarshaler: interface { UnmarshalText([]byte) error }
-		types.NewInterfaceType([]*types.Func{
-			typeMethod("UnmarshalText", []types.Type{typeBytes}, []types.Type{typeError}),
-		}, nil).Complete(),
+// in reports whether typ or *typ has the method m.
+func (m encodingMethod) in(typ types.Type) bool {
+	// Look up the method as if typ were addressable,
+	// covering the method sets of both typ and *typ.
+	obj, _, _ := types.LookupFieldOrMethod(typ, true, nil, m.name)
+	fn, ok := obj.(*types.Func)
+	if !ok {
+		return false
 	}
-})
+	sig := fn.Signature()
+	if m.sig != nil {
+		return types.Identical(sig, m.sig)
+	}
+	if sig.Params().Len() != 1 || sig.Results().Len() != 1 ||
+		!types.Identical(sig.Results().At(0).Type(), typeError) {
+		return false
+	}
+	p, ok := sig.Params().At(0).Type().(*types.Pointer)
+	return ok && isJSONTextType(p.Elem(), m.jsontext)
+}
 
 // TODO:
 // - consider not including types with any dropped fields.
@@ -1160,13 +1158,14 @@ func shortTypeName(t types.Type) string {
 	return t.String() // anonymous, e.g. "interface{Method() []byte}"
 }
 
-// ownEncoding describes whether a type encodes itself via its own methods.
-type ownEncoding int
+// ownEncoding describes whether a type encodes itself via its own methods,
+// being the CUE type to use if so.
+type ownEncoding string
 
 const (
-	noOwnEncoding   ownEncoding = iota
-	encodesAsTop                // e.g. via MarshalJSON
-	encodesAsString             // e.g. via MarshalText
+	noOwnEncoding   ownEncoding = ""
+	encodesAsTop    ownEncoding = "_"      // e.g. via MarshalJSON
+	encodesAsString ownEncoding = "string" // e.g. via MarshalText
 )
 
 // altType returns the CUE type for typ if it encodes itself via its own methods.
@@ -1192,82 +1191,18 @@ func (e *extractor) ownEncoding(typ types.Type) ownEncoding {
 }
 
 func (e *extractor) findOwnEncoding(typ types.Type) ownEncoding {
-	for _, iface := range toTop() {
-		if e.implements(typ, iface) {
-			t := shortTypeName(typ)
-			e.logf("    %v implements %s; setting type to _", t, iface)
-			return encodesAsTop
-		}
-	}
-	if name := e.jsontextMethod(typ); name != "" {
-		e.logf("    %v has method %s; setting type to _", shortTypeName(typ), name)
-		return encodesAsTop
-	}
-	for _, iface := range toString() {
-		if e.implements(typ, iface) {
-			t := shortTypeName(typ)
-			e.logf("    %v implements %s; setting type to string", t, iface)
-			return encodesAsString
+	for _, m := range encodingMethods() {
+		if e.hasMethod(typ, m) {
+			e.logf("    %v has method %s; setting type to %s", shortTypeName(typ), m.name, m.enc)
+			return m.enc
 		}
 	}
 	return noOwnEncoding
 }
 
-// implements reports whether typ or *typ implements iface,
-// which has a single encoding method, unless that method is omitted.
-func (e *extractor) implements(typ types.Type, iface *types.Interface) bool {
-	return !e.omitsMethod(typ, iface.Method(0).Name()) && implementsEither(typ, iface)
-}
-
-// implementsEither reports whether typ or *typ implements iface.
-func implementsEither(typ types.Type, iface *types.Interface) bool {
-	// Typically we would just need to check whether *T implements I,
-	// as the method set of *T includes the method set of T,
-	// but that doesn't work when T is an interface type.
-	// See https://go.dev/ref/spec#Method_sets.
-	//
-	// TODO(mvdan): perhaps check with T when it's an interface,
-	// and with *T otherwise, avoiding double calls to types.Implements.
-	return types.Implements(typ, iface) || types.Implements(types.NewPointer(typ), iface)
-}
-
-// jsontextMethods lists the methods of json.MarshalerTo and json.UnmarshalerFrom,
-// added in Go 1.27, along with the jsontext type they take a pointer to.
-// Those interfaces use types from encoding/json/jsontext, which may not
-// be available to us, so we cannot construct them like [toTop].
-var jsontextMethods = []struct{ name, param string }{
-	{"MarshalJSONTo", "Encoder"},
-	{"UnmarshalJSONFrom", "Decoder"},
-}
-
-// jsontextMethod returns the name of the method of typ or *typ
-// from [jsontextMethods], if any, unless that method is omitted.
-func (e *extractor) jsontextMethod(typ types.Type) string {
-	for _, m := range jsontextMethods {
-		if !e.omitsMethod(typ, m.name) && hasJSONTextMethod(typ, m.name, m.param) {
-			return m.name
-		}
-	}
-	return ""
-}
-
-// hasJSONTextMethod reports whether typ or *typ has the method name
-// which takes a pointer to the jsontext type param and returns an error.
-func hasJSONTextMethod(typ types.Type, name, param string) bool {
-	// Look up the method as if typ were addressable,
-	// covering the method sets of both typ and *typ.
-	obj, _, _ := types.LookupFieldOrMethod(typ, true, nil, name)
-	fn, ok := obj.(*types.Func)
-	if !ok {
-		return false
-	}
-	sig := fn.Signature()
-	if sig.Params().Len() != 1 || sig.Results().Len() != 1 ||
-		!types.Identical(sig.Results().At(0).Type(), typeError) {
-		return false
-	}
-	p, ok := sig.Params().At(0).Type().(*types.Pointer)
-	return ok && isJSONTextType(p.Elem(), param)
+// hasMethod reports whether typ or *typ has the method m, unless it is omitted.
+func (e *extractor) hasMethod(typ types.Type, m encodingMethod) bool {
+	return !e.omitsMethod(typ, m.name) && m.in(typ)
 }
 
 // isStdPkg reports whether path is part of the Go standard library,
@@ -1460,12 +1395,9 @@ func (e *extractor) supportedMapKey(t types.Type) bool {
 	if i, ok := t.Underlying().(*types.Interface); ok && i.Empty() {
 		return true
 	}
-	for _, iface := range toString() {
-		if e.implements(t, iface) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(encodingMethods(), func(m encodingMethod) bool {
+		return m.enc == encodesAsString && e.hasMethod(t, m)
+	})
 }
 
 type fieldKind int

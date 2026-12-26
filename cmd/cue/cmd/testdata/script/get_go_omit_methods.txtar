@@ -22,7 +22,7 @@ cmp sub.v2/sub_go_gen.cue sub.v2/omit.cue.golden
 
 # Method selectors must name encoding methods which the matched types have.
 ! exec cue get go --local --omit=main.Validated.String .
-stderr '^invalid --omit selector "main.Validated.String": method "String" must match one of MarshalJSON, UnmarshalJSON, MarshalYAML, UnmarshalYAML, MarshalText, UnmarshalText, MarshalJSONTo, UnmarshalJSONFrom$'
+stderr '^invalid --omit selector "main.Validated.String": method "String" must match one of MarshalJSON, UnmarshalJSON, MarshalYAML, UnmarshalYAML, MarshalJSONTo, UnmarshalJSONFrom, MarshalText, UnmarshalText$'
 # A misspelled method is reported as such, even when the selector
 # could also be read as a declaration in a package with a dotted path.
 ! exec cue get go --local --omit=mod.test/blah/sub.v2.Versioned.MarshalJSN .

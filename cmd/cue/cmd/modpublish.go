@@ -16,7 +16,6 @@ package cmd
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,11 +25,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sync"
 
 	"cuelabs.dev/go/oci/ociregistry"
+	"cuelabs.dev/go/oci/ociregistry/ocimem"
 	"cuelabs.dev/go/oci/ociregistry/ociref"
-	"github.com/opencontainers/go-digest"
 	ocispecroot "github.com/opencontainers/image-spec/specs-go"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"github.com/spf13/cobra"
@@ -86,7 +84,7 @@ type publishInfo struct {
 
 func runModUpload(cmd *Command, args []string) error {
 	ctx := cmd.Context()
-	resolver0, err := getRegistryResolver()
+	resolver, err := getRegistryResolver()
 	if err != nil {
 		return err
 	}
@@ -95,14 +93,6 @@ func runModUpload(cmd *Command, args []string) error {
 	useJSON := flagJSON.Bool(cmd)
 	if outDir != "" || useJSON {
 		dryRun = true
-	}
-	resolver := &publishRegistryResolverShim{
-		resolver: resolver0,
-		outDir:   flagOut.String(cmd),
-		dryRun:   dryRun,
-		// recording the files is somewhat heavyweight, so only do it
-		// if we're going to need them.
-		recordFiles: useJSON,
 	}
 	modRoot, err := findModuleRoot()
 	if err != nil {
@@ -272,18 +262,28 @@ func runModUpload(cmd *Command, args []string) error {
 		return err
 	}
 
-	rclient := modregistry.NewClientWithResolver(resolver)
+	var pubResolver modregistry.Resolver = resolver
+	// With --dry-run, publish to an in-memory registry instead,
+	// from which we can obtain what would have been written.
+	mem := ocimem.New()
+	if dryRun {
+		pubResolver = dryRunResolver{resolver, mem}
+	}
+	rclient := modregistry.NewClientWithResolver(pubResolver)
 	if err := rclient.PutModuleWithMetadata(ctx, mv, zf, info.Size(), meta); err != nil {
 		return err
 	}
+	loc, ok := resolver.ResolveToLocation(mv.BasePath(), mv.Version())
+	if !ok {
+		panic("unreachable: ResolveToLocation failed when publishing succeeded")
+	}
 	ref := ociref.Reference{
-		Host:       resolver.registryName,
-		Repository: resolver.repository,
-		Tag:        resolver.tag,
-		Digest:     resolver.manifestDigest,
+		Host:       loc.Host,
+		Repository: loc.Repository,
+		Tag:        loc.Tag,
 	}
 	if outDir != "" {
-		if err := resolver.writeIndex(); err != nil {
+		if err := writeImage(ctx, mem, ref, outDir); err != nil {
 			return err
 		}
 	}
@@ -308,11 +308,23 @@ func runModUpload(cmd *Command, args []string) error {
 	// TODO: implement -v or similar to include the full ociref.Reference form.
 	switch {
 	case useJSON:
+		desc, err := mem.ResolveTag(ctx, ref.Repository, ref.Tag)
+		if err != nil {
+			return err
+		}
+		ref.Digest = desc.Digest
+		z, err := zip.NewReader(zf, info.Size())
+		if err != nil {
+			return err
+		}
 		info := publishInfo{
 			Version:  mv.String(),
 			Ref:      ref.String(),
-			Insecure: resolver.insecure,
-			Files:    resolver.files,
+			Insecure: loc.Insecure,
+			Files:    make([]string, len(z.File)),
+		}
+		for i, f := range z.File {
+			info.Files[i] = f.Name
 		}
 		data, err := json.MarshalIndent(info, "", "\t")
 		if err != nil {
@@ -323,11 +335,9 @@ func runModUpload(cmd *Command, args []string) error {
 	case outDir != "":
 		fmt.Printf("wrote image for %s to %s\n", mv, outDir)
 	case dryRun:
-		// See comment above about short vs regular OCI reference output.
-		fmt.Printf("dry-run published %s to %v\n", mv, shortString(ref))
+		fmt.Printf("dry-run published %s to %v\n", mv, ref)
 	default:
-		// See comment above about short vs regular OCI reference output.
-		fmt.Printf("published %s to %v\n", mv, shortString(ref))
+		fmt.Printf("published %s to %v\n", mv, ref)
 	}
 	return nil
 }
@@ -373,13 +383,6 @@ func rootLICENSEFile(ctx context.Context, vcsImpl vcs.VCS) (string, error) {
 	return licenseFile, nil
 }
 
-// shortString returns a shortened form of an OCI reference, basically
-// [ociref.Reference.String] minus the trailing digest.
-func shortString(ref ociref.Reference) string {
-	ref.Digest = ""
-	return ref.String()
-}
-
 // pathAbsPair is the pair of a path (in a zip archive) and the absolute
 // filepath on disk of the file that will be placed at that path.
 type pathAbsPair struct {
@@ -402,259 +405,77 @@ func (pathAbsPairIO) Open(p pathAbsPair) (io.ReadCloser, error) {
 	return os.Open(p.abs)
 }
 
-// publishRegistryResolverShim implements a wrapper around
-// modregistry.Resolver that records information about the module being
-// published.
-//
-// If dryRun is true, it does not actually write to the underlying
-// registry.
-//
-// If outDir is non-empty, it also writes the contents of the module to
-// that directory.
-//
-// If recordFiles is true, it records which files are present in the
-// module's zip file.
-type publishRegistryResolverShim struct {
-	resolver    *modconfig.Resolver
-	dryRun      bool
-	recordFiles bool
-	outDir      string
-
-	initDirOnce  sync.Once
-	initDirError error
-
-	// mu protects the fields below it.
-	mu             sync.Mutex
-	registryName   string
-	insecure       bool
-	repository     string
-	tag            string
-	manifestDigest digest.Digest
-	files          []string
-	descriptors    []ociregistry.Descriptor
+// dryRunResolver resolves modules as usual, including acquiring their
+// registry, but directs all operations to an in-memory registry instead.
+type dryRunResolver struct {
+	*modconfig.Resolver
+	mem ociregistry.Interface
 }
 
-// ResolveToRegistry implements [modregistry.RegistryResolver].
-func (r *publishRegistryResolverShim) ResolveToRegistry(mpath, vers string) (modregistry.RegistryLocation, error) {
-	// Make sure that we can acquire the underlying registry even
-	// though we are not going to use it, so we're dry-running as
-	// much as possible
-	regLoc, err := r.resolver.ResolveToRegistry(mpath, vers)
+// ResolveToRegistry implements [modregistry.Resolver].
+func (r dryRunResolver) ResolveToRegistry(mpath, vers string) (modregistry.RegistryLocation, error) {
+	loc, err := r.Resolver.ResolveToRegistry(mpath, vers)
 	if err != nil {
 		return modregistry.RegistryLocation{}, err
 	}
-	loc, ok := r.resolver.ResolveToLocation(mpath, vers)
-	if !ok {
-		panic("unreachable: ResolveToLocation failed when ResolveToRegistry succeeded")
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.registryName = loc.Host
-	r.insecure = loc.Insecure
-	funcs := &ociregistry.Funcs{
-		NewError: func(ctx context.Context, methodName, repo string) error {
-			return fmt.Errorf("unexpected OCI method %q invoked when publishing module", methodName)
-		},
-	}
-	if !r.dryRun {
-		// Let modregistry check whether the tag already holds the same module.
-		funcs.GetTag_ = regLoc.Registry.GetTag
-		funcs.GetBlob_ = regLoc.Registry.GetBlob
-		// Let modregistry skip pushing blobs which are already present.
-		funcs.ResolveBlob_ = regLoc.Registry.ResolveBlob
-	}
-	return modregistry.RegistryLocation{
-		Registry: &publishRegistryShim{
-			Funcs:    funcs,
-			resolver: r,
-			registry: regLoc.Registry,
-		},
-		Host:       loc.Host,
-		Repository: loc.Repository,
-		Tag:        loc.Tag,
-	}, nil
+	loc.Registry = r.mem
+	return loc, nil
 }
 
-func (r *publishRegistryResolverShim) writeIndex() error {
-	if r.outDir == "" {
-		return nil
-	}
-	index := ocispec.Index{
-		Versioned: ocispecroot.Versioned{
-			SchemaVersion: 2,
-		},
-		MediaType: "application/vnd.oci.image.index.v1+json",
-		Manifests: r.descriptors,
-	}
-	data, err := json.MarshalIndent(index, "", "\t")
-	if err != nil {
+// writeImage creates the directory outDir with the tagged image in reg that
+// ref refers to, in the OCI image layout format. See
+// https://github.com/opencontainers/image-spec/blob/8f3820ccf8f65db8744e626df17fe8a64462aece/image-layout.md.
+func writeImage(ctx context.Context, reg ociregistry.Interface, ref ociref.Reference, outDir string) error {
+	if err := os.Mkdir(outDir, 0o777); err != nil {
 		return err
 	}
-	data = append(data, '\n')
-	if err := os.WriteFile(filepath.Join(r.outDir, "index.json"), data, 0o666); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (r *publishRegistryResolverShim) setRepository(repo string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.repository != "" && repo != r.repository {
-		return fmt.Errorf("internal error: publish wrote to more than one OCI repository")
-	}
-	r.repository = repo
-	return nil
-}
-
-func (r *publishRegistryResolverShim) setTag(tag string, dig digest.Digest) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.tag != "" && tag != r.tag {
-		return fmt.Errorf("internal error: publish wrote to more than one OCI tag")
-	}
-	r.tag = tag
-	r.manifestDigest = dig
-	return nil
-}
-
-func (r *publishRegistryResolverShim) setFiles(files []string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.files = files
-}
-
-func (r *publishRegistryResolverShim) addManifest(tag string, data []byte, mediaType string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.descriptors = append(r.descriptors, ociregistry.Descriptor{
-		MediaType: mediaType,
-		Size:      int64(len(data)),
-		Digest:    digest.FromBytes(data),
-		Annotations: map[string]string{
-			"org.opencontainers.image.ref.name": tag,
-		},
-	})
-}
-
-func (r *publishRegistryResolverShim) initDir() error {
-	// Lazily create the directory and the oci-layout file
-	// so we don't create anything if no operations take place
-	// on the registry.
-	r.initDirOnce.Do(func() {
-		if r.outDir == "" {
-			return
-		}
-		if err := os.Mkdir(r.outDir, 0o777); err != nil {
-			r.initDirError = err
-			return
-		}
-		// Create oci-layout file.
-		// See https://github.com/opencontainers/image-spec/blob/8f3820ccf8f65db8744e626df17fe8a64462aece/image-layout.md#oci-layout-file
-		r.initDirError = os.WriteFile(filepath.Join(r.outDir, "oci-layout"), []byte(`
+	if err := os.WriteFile(filepath.Join(outDir, ocispec.ImageLayoutFile), []byte(`
 {
     "imageLayoutVersion": "1.0.0"
 }
-`[1:]), 0o666)
-	})
-	return r.initDirError
-}
-
-// publishRegistryShim implements [ociregistry.Interface] by recording
-// what is written. It returns an error for methods not expected to be
-// invoked as part of the publishing process.
-type publishRegistryShim struct {
-	*ociregistry.Funcs
-	resolver *publishRegistryResolverShim
-	// registry is the real underlying registry. It is only used if
-	// resolver.dryRun is false.
-	registry ociregistry.Interface
-}
-
-func filesFromZip(content0 io.Reader, size int64) ([]string, error) {
-	// The modregistry code (our only caller) always invokes PushBlob
-	// with a ReaderAt, so we can avoid copying all the data by type-asserting
-	// to that.
-	content, ok := content0.(io.ReaderAt)
-	if !ok {
-		return nil, fmt.Errorf("internal error: PushBlob invoked without ReaderAt")
+`[1:]), 0o666); err != nil {
+		return err
 	}
-	z, err := zip.NewReader(content, size)
+	writeBlob := func(r ociregistry.BlobReader, err error) ([]byte, error) {
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		data, err := io.ReadAll(r)
+		if err != nil {
+			return nil, err
+		}
+		dig := r.Descriptor().Digest
+		dir := filepath.Join(outDir, ocispec.ImageBlobsDir, string(dig.Algorithm()))
+		if err := os.MkdirAll(dir, 0o777); err != nil {
+			return nil, err
+		}
+		return data, os.WriteFile(filepath.Join(dir, dig.Encoded()), data, 0o666)
+	}
+	r, err := reg.GetTag(ctx, ref.Repository, ref.Tag)
+	manifestData, err := writeBlob(r, err)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	files := make([]string, len(z.File))
-	for i, f := range z.File {
-		files[i] = f.Name
+	var manifest ociregistry.Manifest
+	if err := json.Unmarshal(manifestData, &manifest); err != nil {
+		return err
 	}
-	return files, nil
-}
-
-func (r *publishRegistryShim) PushBlob(ctx context.Context, repoName string, desc ociregistry.Descriptor, content io.Reader) (ociregistry.Descriptor, error) {
-	if err := r.resolver.setRepository(repoName); err != nil {
-		return ociregistry.Descriptor{}, err
-	}
-	if r.resolver.recordFiles && desc.MediaType == "application/zip" {
-		files, err := filesFromZip(content, desc.Size)
-		if err != nil {
-			return ociregistry.Descriptor{}, err
+	for _, desc := range append(manifest.Layers, manifest.Config) {
+		if _, err := writeBlob(reg.GetBlob(ctx, ref.Repository, desc.Digest)); err != nil {
+			return err
 		}
-		r.resolver.setFiles(files)
 	}
 
-	switch {
-	case r.resolver.outDir != "":
-		if err := r.resolver.initDir(); err != nil {
-			return ociregistry.Descriptor{}, err
-		}
-		outFile := filepath.Join(r.resolver.outDir, "blobs", string(desc.Digest.Algorithm()), desc.Digest.Encoded())
-		if err := os.MkdirAll(filepath.Dir(outFile), 0o777); err != nil {
-			return ociregistry.Descriptor{}, err
-		}
-		// TODO create as temp and atomically rename?
-		f, err := os.Create(outFile)
-		if err != nil {
-			return ociregistry.Descriptor{}, err
-		}
-		defer f.Close()
-		if _, err := io.Copy(f, content); err != nil {
-			return ociregistry.Descriptor{}, fmt.Errorf("cannot copy blob to %q: %v", outFile, err)
-		}
-		if err := f.Close(); err != nil {
-			return ociregistry.Descriptor{}, err
-		}
-	case r.resolver.dryRun:
-		// Sanity check we can read the content.
-		if _, err := io.Copy(io.Discard, content); err != nil {
-			return ociregistry.Descriptor{}, fmt.Errorf("error reading blob: %v", err)
-		}
-	default:
-		return r.registry.PushBlob(ctx, repoName, desc, content)
+	desc := r.Descriptor()
+	desc.Annotations = map[string]string{ocispec.AnnotationRefName: ref.Tag}
+	data, err := json.MarshalIndent(ocispec.Index{
+		Versioned: ocispecroot.Versioned{SchemaVersion: 2},
+		MediaType: ocispec.MediaTypeImageIndex,
+		Manifests: []ocispec.Descriptor{desc},
+	}, "", "\t")
+	if err != nil {
+		return err
 	}
-	return desc, nil
-}
-
-func (r *publishRegistryShim) PushManifest(ctx context.Context, repoName string, tag string, data []byte, mediaType string) (ociregistry.Descriptor, error) {
-	if err := r.resolver.setRepository(repoName); err != nil {
-		return ociregistry.Descriptor{}, err
-	}
-	desc := ociregistry.Descriptor{
-		Digest: digest.FromBytes(data),
-		Size:   int64(len(data)),
-	}
-	if err := r.resolver.setTag(tag, desc.Digest); err != nil {
-		return ociregistry.Descriptor{}, err
-	}
-	r.resolver.addManifest(tag, data, mediaType)
-	switch {
-	case r.resolver.outDir != "":
-		// The OCI image layout does not distinguish between data blobs and
-		// manifest blobs, unlike the OCI registry API, so use PushBlob
-		// to create the blob.
-		return r.PushBlob(ctx, repoName, desc, bytes.NewReader(data))
-	case r.resolver.dryRun:
-		return desc, nil
-	default:
-		return r.registry.PushManifest(ctx, repoName, tag, data, mediaType)
-	}
+	return os.WriteFile(filepath.Join(outDir, ocispec.ImageIndexFile), append(data, '\n'), 0o666)
 }

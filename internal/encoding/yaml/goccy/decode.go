@@ -106,15 +106,6 @@ type decoder struct {
 
 	// aliasNodes counts the nodes produced by alias expansion. See [yamlbase.MaxAliasNodes].
 	aliasNodes int
-
-	// colCache memoizes the last rune-column to byte-offset
-	// conversion by [decoder.lineColOffset]. goccy columns count
-	// runes, so the conversion walks the line's bytes; resuming from
-	// the previous lookup keeps repeated lookups on the same line
-	// linear.
-	colCache struct {
-		line, column, offset int
-	}
 }
 
 // NewDecoder creates a decoder for YAML values to extract CUE syntax tree nodes.
@@ -876,30 +867,7 @@ func (d *decoder) tokenOffset(tk *ytoken.Token) int {
 	if tk == nil || tk.Position == nil {
 		return 0
 	}
-	return d.lineColOffset(tk.Position.Line, tk.Position.Column)
-}
-
-// lineColOffset converts a 1-indexed line and rune-based column, as used
-// by goccy positions, to a byte offset.
-func (d *decoder) lineColOffset(line, col int) int {
-	if line < 1 {
-		return 0
-	}
-	if line > len(d.Lines) {
-		return len(d.Src)
-	}
-	offset := d.Lines[line-1]
-	c := 1
-	// Resume from the cached conversion when moving forward on the same line.
-	if d.colCache.line == line && col >= d.colCache.column {
-		offset, c = d.colCache.offset, d.colCache.column
-	}
-	for ; c < col && offset < len(d.Src); c++ {
-		_, size := utf8.DecodeRune(d.Src[offset:])
-		offset += size
-	}
-	d.colCache.line, d.colCache.column, d.colCache.offset = line, col, offset
-	return offset
+	return d.Offset(tk.Position.Line, tk.Position.Column)
 }
 
 // lineIsContent reports whether the 1-indexed line exists and holds

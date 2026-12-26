@@ -982,8 +982,7 @@ last: {in2: {<<: {r: it's, s: 5}}, end: 4}
 	expr, err := callUnmarshal(t, data)
 	qt.Assert(t, qt.IsNil(err))
 
-	// TODO: columns after non-ASCII characters are wrong. A merge key may
-	// leave fields without a position.
+	// TODO: a merge key may leave fields without a position.
 	//
 	// Columns count bytes. A label or value which appears twice
 	// is recorded once, at its last position.
@@ -999,12 +998,12 @@ last: {in2: {<<: {r: it's, s: 5}}, end: 4}
 	}, nil)
 	qt.Assert(t, qt.DeepEquals(positions, map[string]string{
 		"é":      "test.yaml:1:1",
-		`"x"`:    "test.yaml:1:4",
+		`"x"`:    "test.yaml:1:5",
 		"flow":   "test.yaml:2:1",
 		"éé":     "test.yaml:2:8",
-		`"a}"`:   "test.yaml:2:14",
-		"in":     "test.yaml:2:20",
-		`"y"`:    "test.yaml:2:24",
+		`"a}"`:   "test.yaml:2:16",
+		"in":     "test.yaml:2:22",
+		`"y"`:    "test.yaml:2:26",
 		"base":   "test.yaml:3:1",
 		"p":      "-",
 		"1":      "-",
@@ -1035,11 +1034,10 @@ func TestAliasMergingEmpty(t *testing.T) {
 
 // TestUTF16Breaks checks line breaks whose bytes in UTF-16 are not those of UTF-8.
 func TestUTF16Breaks(t *testing.T) {
-	// TODO: this should not panic.
-	qt.Assert(t, qt.PanicMatches(func() {
-		// Two LS, and then "a: 1" and "b: 2" in a line each.
-		callUnmarshal(t, "\xff\xfe\x28\x20\x28\x20a\x00:\x00 \x001\x00\n\x00b\x00:\x00 \x002\x00")
-	}, `.*index out of range.*`))
+	// Two LS, and then "a: 1" and "b: 2" in a line each.
+	expr, err := callUnmarshal(t, "\xff\xfe\x28\x20\x28\x20a\x00:\x00 \x001\x00\n\x00b\x00:\x00 \x002\x00")
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(cueStr(expr), "a: 1\nb: 2"))
 }
 
 // For debug purposes: do not delete.

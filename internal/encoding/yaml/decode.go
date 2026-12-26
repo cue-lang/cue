@@ -266,7 +266,7 @@ func (d *decoder) posErrorf(yn *yaml.Node, format string, args ...any) error {
 
 // yamlOffset converts a YAML node's line and column to a byte offset.
 func (d *decoder) yamlOffset(yn *yaml.Node) int {
-	return d.Lines[yn.Line-1] + (yn.Column - 1)
+	return d.Offset(yn.Line, yn.Column)
 }
 
 // contentOffset returns the byte offset where a node's content

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"unicode/utf8"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/token"
@@ -32,6 +33,8 @@ type Positions struct {
 	// Lines holds the offset of the start of each line,
 	// followed by the length of Src.
 	Lines []int
+	// runeOffsets is like Lines for each character, or nil if Src is ASCII.
+	runeOffsets []int
 
 	// LastOffset is the byte offset of the last position given out by
 	// [Positions.Pos], used for working out relative positions such as
@@ -63,13 +66,37 @@ func NewPositions(filename string, src []byte, yaml11Breaks bool) Positions {
 	file := token.NewFile(filename, 0, len(src))
 	lines := lineStarts(src, yaml11Breaks)
 	file.SetLines(lines)
-	return Positions{
+	p := Positions{
 		Src:        src,
 		File:       file,
 		Lines:      append(lines, len(src)),
 		LastOffset: -1,
 		ScopeEnd:   len(src),
 	}
+	if count := utf8.RuneCount(src); count < len(src) {
+		p.runeOffsets = make([]int, 0, count+1)
+		for i := range string(src) {
+			p.runeOffsets = append(p.runeOffsets, i)
+		}
+		p.runeOffsets = append(p.runeOffsets, len(src))
+	}
+	return p
+}
+
+// Offset converts a 1-indexed line and column to a byte offset within Src.
+// Both YAML parsers count columns in characters.
+func (p *Positions) Offset(line, column int) int {
+	start := p.Lines[p.clampLine(line)-1]
+	if p.runeOffsets == nil {
+		return min(start+column-1, len(p.Src))
+	}
+	i, _ := slices.BinarySearch(p.runeOffsets, start)
+	return p.runeOffsets[min(i+column, len(p.runeOffsets))-1]
+}
+
+// clampLine keeps a line within Src, as yaml.v3 may find more of them in UTF-16.
+func (p *Positions) clampLine(line int) int {
+	return min(max(line, 1), len(p.Lines))
 }
 
 // OffsetLine returns a 1-indexed line number for the given byte offset.
@@ -132,6 +159,7 @@ func (p *Positions) IsCommentLine(lineIdx int) bool {
 // belonging to the next sibling are not consumed by the current node's
 // scope.
 func (p *Positions) ScopeEndBefore(line int, hasHeadComments bool) int {
+	line = p.clampLine(line)
 	if !hasHeadComments {
 		return p.Lines[line-1]
 	}

@@ -1,0 +1,3 @@
+#ExpectError: empty list in call to or
+-- in.cue --
+#Test: or([])

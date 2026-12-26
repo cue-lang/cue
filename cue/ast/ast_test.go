@@ -28,7 +28,6 @@ import (
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cueexperiment"
 	"cuelang.org/go/internal/cuetest"
-	"cuelang.org/go/internal/tdtest"
 )
 
 func TestCommentText(t *testing.T) {
@@ -152,8 +151,7 @@ func TestNewStruct(t *testing.T) {
 		input: []any{ast.Embed(ast.NewBool(true))},
 		want:  `{true}`,
 	}}
-	// TODO(tdtest): use cuetest.Run when supported.
-	tdtest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
+	cuetest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
 		s := ast.NewStruct(tc.input...)
 		b, err := format.Node(s)
 		if err != nil {

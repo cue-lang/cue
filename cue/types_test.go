@@ -43,9 +43,7 @@ import (
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/debug"
 	"cuelang.org/go/internal/cuetdtest"
-	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/cuetxtar"
-	"cuelang.org/go/internal/tdtest"
 	"cuelang.org/go/internal/value"
 )
 
@@ -54,7 +52,7 @@ func getValue(m *cuetdtest.M, body string) cue.Value {
 }
 
 // loadFiles builds the package held by the txtar archive files.
-func loadFiles(t *testing.T, m *cuetdtest.M, files string) cue.Value {
+func loadFiles(t testing.TB, m *cuetdtest.M, files string) cue.Value {
 	t.Helper()
 	inst := cuetxtar.Load(txtar.Parse([]byte(files)), t.TempDir())[0]
 	if inst.Err != nil {
@@ -1338,8 +1336,6 @@ func goValue(v cue.Value) interface{} {
 
 // TODO: Exporting of Vertex as Conjunct
 func TestFill(t *testing.T) {
-	// TODO: run with matrix.
-
 	ctx := cuecontext.New()
 
 	val := ctx.BuildExpr(ast.NewStruct("bar", ast.NewString("baz")))
@@ -1400,8 +1396,6 @@ func TestFill(t *testing.T) {
 }
 
 func TestFill2(t *testing.T) {
-	// TODO: run with matrix.
-
 	ctx := cuecontext.New()
 
 	root := mustCompile(t, ctx, `
@@ -3030,42 +3024,34 @@ y: [1]
 		want:  `[1]`,
 	}}
 
-	matrix := cuetdtest.FullMatrix
-	// adt.OpenGraphs = true
-	// matrix[0].Flags.LogEval = 1
-
-	// TODO(tdtest): use cuetest.Run when supported.
-	matrix.Do(t, func(t *testing.T, m *cuetdtest.M) {
-		tdtest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
-			var v cue.Value
-			if tc.files != "" {
-				inst := cuetxtar.Load(txtar.Parse([]byte(tc.files)), t.TempDir())[0]
-				v = m.CueContext().BuildInstance(inst)
-			} else {
-				v = getValue(m, tc.value)
+	cuetdtest.Run(t, testCases, func(t *cuetdtest.T, tc *testCase) {
+		var v cue.Value
+		if tc.files != "" {
+			v = loadFiles(t, t.M, tc.files)
+		} else {
+			v = getValue(t.M, tc.value)
+		}
+		x := v.LookupPath(cue.ParsePath(tc.pathA))
+		y := v.LookupPath(cue.ParsePath(tc.pathB))
+		x = x.Unify(y)
+		if tc.pathAB != "" {
+			x = x.LookupPath(cue.ParsePath(tc.pathAB))
+		}
+		if tc.pathV != "" {
+			val := v.LookupPath(cue.ParsePath(tc.pathV))
+			if err := val.Unify(x).Validate(); err != nil {
+				t.Fatal(err)
 			}
-			x := v.LookupPath(cue.ParsePath(tc.pathA))
-			y := v.LookupPath(cue.ParsePath(tc.pathB))
-			x = x.Unify(y)
-			if tc.pathAB != "" {
-				x = x.LookupPath(cue.ParsePath(tc.pathAB))
-			}
-			if tc.pathV != "" {
-				val := v.LookupPath(cue.ParsePath(tc.pathV))
-				if err := val.Unify(x).Validate(); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if tc.pathC != "" {
-				z := v.LookupPath(cue.ParsePath(tc.pathC))
-				x = x.Unify(z)
-			}
-			b, err := x.MarshalJSON()
-			if err != nil {
-				b = []byte(err.Error())
-			}
-			t.Equal(string(b), tc.want)
-		})
+		}
+		if tc.pathC != "" {
+			z := v.LookupPath(cue.ParsePath(tc.pathC))
+			x = x.Unify(z)
+		}
+		b, err := x.MarshalJSON()
+		if err != nil {
+			b = []byte(err.Error())
+		}
+		t.Equal(string(b), tc.want)
 	})
 }
 
@@ -3764,62 +3750,55 @@ _|_ // #u.c: conflicting values "x" and int (mismatched types string and int)`,
 }`,
 	}}
 
-	matrix := cuetdtest.FullMatrix
-	// adt.OpenGraphs = true
-	// matrix[0].Flags.LogEval = 1
-	// TODO(tdtest): use cuetest.Run when supported.
+	cuetdtest.Run(t, testCases, func(t *cuetdtest.T, tc *testCase) {
+		v := getValue(t.M, tc.value)
+		if err := v.Err(); err != nil {
+			t.Fatal(err)
+		}
+		x := v.LookupPath(cue.ParsePath(cmp.Or(tc.operand, "#v")))
+		y := v.LookupPath(cue.ParsePath("#w"))
+		a := v.LookupPath(cue.ParsePath("#accept"))
+		z := x.UnifyAccept(y, a)
+		if err := z.Err(); err != nil && tc.raw == "" {
+			t.Fatal(err)
+		}
+		t.Equal(fmt.Sprint(z), tc.want)
 
-	matrix.Do(t, func(t *testing.T, m *cuetdtest.M) {
-		tdtest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
-			v := getValue(m, tc.value)
-			if err := v.Err(); err != nil {
-				t.Fatal(err)
-			}
-			x := v.LookupPath(cue.ParsePath(cmp.Or(tc.operand, "#v")))
-			y := v.LookupPath(cue.ParsePath("#w"))
-			a := v.LookupPath(cue.ParsePath("#accept"))
-			z := x.UnifyAccept(y, a)
-			if err := z.Err(); err != nil && tc.raw == "" {
-				t.Fatal(err)
-			}
-			t.Equal(fmt.Sprint(z), tc.want)
+		u := v.LookupPath(cue.ParsePath("#u"))
+		if !u.Exists() {
+			return
+		}
+		again := z.UnifyAccept(u, a)
+		t.Equal(fmt.Sprintf("%v\n%v", again, u.UnifyAccept(z, a)), tc.again)
+		_, args := again.Expr()
+		t.Equal(len(args), tc.conjuncts)
+		if tc.raw != "" {
+			b, err := format.Node(again.Syntax(cue.Raw()))
+			qt.Assert(t, qt.IsNil(err))
+			t.Equal(string(b), tc.raw)
+		}
 
-			u := v.LookupPath(cue.ParsePath("#u"))
-			if !u.Exists() {
-				return
-			}
-			again := z.UnifyAccept(u, a)
-			t.Equal(fmt.Sprintf("%v\n%v", again, u.UnifyAccept(z, a)), tc.again)
-			_, args := again.Expr()
-			t.Equal(len(args), tc.conjuncts)
-			if tc.raw != "" {
-				b, err := format.Node(again.Syntax(cue.Raw()))
-				qt.Assert(t, qt.IsNil(err))
-				t.Equal(string(b), tc.raw)
-			}
+		if more := v.LookupPath(cue.ParsePath("more")); more.Exists() {
+			t.Equal(fmt.Sprintf("%v\n%v", z.Eval().UnifyAccept(u, a), cue.Unify(z, more)), tc.open)
+		}
 
-			if more := v.LookupPath(cue.ParsePath("more")); more.Exists() {
-				t.Equal(fmt.Sprintf("%v\n%v", z.Eval().UnifyAccept(u, a), cue.Unify(z, more)), tc.open)
+		// Unifying the result with either operand as it is closes it
+		// again, in any order and beside the open data.
+		d := v.LookupPath(cue.ParsePath("data"))
+		if !d.Exists() {
+			return
+		}
+		for i, closed := range []cue.Value{
+			cue.Unify(z, x),
+			cue.Unify(x, z),
+			cue.Unify(z, y),
+			cue.Unify(d, z, x),
+			cue.Unify(z, d, x),
+		} {
+			if closed.Err() == nil {
+				t.Errorf("%d: got %v, want an error", i, closed)
 			}
-
-			// Unifying the result with either operand as it is closes it
-			// again, in any order and beside the open data.
-			d := v.LookupPath(cue.ParsePath("data"))
-			if !d.Exists() {
-				return
-			}
-			for i, closed := range []cue.Value{
-				cue.Unify(z, x),
-				cue.Unify(x, z),
-				cue.Unify(z, y),
-				cue.Unify(d, z, x),
-				cue.Unify(z, d, x),
-			} {
-				if closed.Err() == nil {
-					t.Errorf("%d: got %v, want an error", i, closed)
-				}
-			}
-		})
+		}
 	})
 }
 
@@ -3859,34 +3838,31 @@ func TestConjunctDedup(t *testing.T) {
 		conjuncts: `[struct.MinFields(4) struct.MaxFields(9)]`,
 	}}
 
-	matrix := cuetdtest.FullMatrix
-	matrix.Do(t, func(t *testing.T, m *cuetdtest.M) {
-		tdtest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
-			ctx := m.CueContext()
-			tPath := cue.MakePath(cue.Def("#t"))
-			vOrig := ctx.CompileString(tc.value).LookupPath(tPath)
+	cuetdtest.Run(t, testCases, func(t *cuetdtest.T, tc *testCase) {
+		ctx := t.M.CueContext()
+		tPath := cue.MakePath(cue.Def("#t"))
+		vOrig := ctx.CompileString(tc.value).LookupPath(tPath)
 
-			if err := vOrig.Err(); err != nil {
-				t.Fatal(err)
+		if err := vOrig.Err(); err != nil {
+			t.Fatal(err)
+		}
+
+		_, args := vOrig.Expr()
+
+		var v cue.Value
+		for _, a := range args {
+			v = v.UnifyAccept(a, vOrig)
+			if err := v.Err(); err != nil {
+				t.Fatal(errors.Details(v.Err(), nil))
 			}
+		}
+		t.Equal(fmt.Sprint(v), tc.want)
 
-			_, args := vOrig.Expr()
-
-			var v cue.Value
-			for _, a := range args {
-				v = v.UnifyAccept(a, vOrig)
-				if err := v.Err(); err != nil {
-					t.Fatal(errors.Details(v.Err(), nil))
-				}
-			}
-			t.Equal(fmt.Sprint(v), tc.want)
-
-			_, args = v.Expr()
-			if tc.conjuncts == "" {
-				return
-			}
-			t.Equal(fmt.Sprint(args), tc.conjuncts)
-		})
+		_, args = v.Expr()
+		if tc.conjuncts == "" {
+			return
+		}
+		t.Equal(fmt.Sprint(args), tc.conjuncts)
 	})
 }
 

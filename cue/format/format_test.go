@@ -27,7 +27,6 @@ import (
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/cuetest"
-	"cuelang.org/go/internal/tdtest"
 )
 
 func TestFiles(t *testing.T) {
@@ -1338,7 +1337,7 @@ func TestSourceOptions(t *testing.T) {
     }
 `},
 	}
-	tdtest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
+	cuetest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
 		got, err := format.Source([]byte(src), tc.options...)
 		qt.Assert(t, qt.IsNil(err))
 		t.Equal(string(got), tc.want)

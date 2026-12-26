@@ -38,7 +38,6 @@ import (
 	cueruntime "cuelang.org/go/internal/core/runtime"
 	"cuelang.org/go/internal/cuetest"
 	"cuelang.org/go/internal/cuetxtar"
-	"cuelang.org/go/internal/tdtest"
 	"cuelang.org/go/internal/value"
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
@@ -280,7 +279,7 @@ func TestEncodeType(t *testing.T) {
 		x:    new(multiref),
 		out:  `{*null|_multiref_0, _multiref_0: {l1: *null|_linkedList_0, l2: *null|_linkedList_0}, _linkedList_0: {x: int64, next: *null|_linkedList_0}}`,
 	}}
-	tdtest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
+	cuetest.Run(t, testCases, func(t *cuetest.T, tc *testCase) {
 		v := cuecontext.New().EncodeType(tc.x)
 		if tc.wantErr != "" {
 			qt.Assert(t, qt.ErrorMatches(v.Err(), tc.wantErr))

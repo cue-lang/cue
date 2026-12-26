@@ -182,6 +182,11 @@ f: identical errors at position 80 path f:
 }
 
 func TestPrintError(t *testing.T) {
+	f := token.NewFile("test.cue", 0, 100)
+	f.SetLinesForContent([]byte("a: 1\nb: 2\n"))
+	posA := f.Pos(3, token.NoRelPos)
+	posB := f.Pos(8, token.NoRelPos)
+
 	tests := []struct {
 		name  string
 		err   error
@@ -212,8 +217,19 @@ func TestPrintError(t *testing.T) {
 			errors.Append(errors.Promote(fmt.Errorf("hello"), "x"), errors.Promote(fmt.Errorf("goodbye"), "y")),
 		),
 		wantW: "x: hello\ny: goodbye\n",
+	}, {
+		name:  "Position",
+		err:   errors.Newf(posB, "hello"),
+		wantW: "hello:\n    test.cue:2:4\n",
+	}, {
+		name:  "WrappedPosition",
+		err:   errors.Wrapf(errors.Newf(posB, "inner"), posA, "outer"),
+		wantW: "outer: inner:\n    test.cue:1:4\n    test.cue:2:4\n",
+	}, {
+		name:  "TwoErrorsSortedByPosition",
+		err:   errors.Append(errors.Newf(posB, "second"), errors.Newf(posA, "first")),
+		wantW: "first:\n    test.cue:1:4\nsecond:\n    test.cue:2:4\n",
 	}}
-	// TODO tests for errors with positions.
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := &bytes.Buffer{}

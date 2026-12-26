@@ -17,7 +17,7 @@ package adt
 import (
 	"fmt"
 	"io"
-	"log"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -33,10 +33,6 @@ func (c *OpContext) Assertf(pos token.Pos, b bool, format string, args ...interf
 		}
 		c.addErrf(0, pos, format, args...)
 	}
-}
-
-func init() {
-	log.SetFlags(0)
 }
 
 var pMap = map[*Vertex]int{}
@@ -105,7 +101,7 @@ func (c *OpContext) Logf(v *Vertex, format string, args ...interface{}) {
 
 	if v == nil {
 		fmt.Fprintf(w, format, args...)
-		_ = log.Output(2, w.String())
+		fmt.Fprintln(os.Stderr, w.String())
 		return
 	}
 
@@ -124,7 +120,7 @@ func (c *OpContext) Logf(v *Vertex, format string, args ...interface{}) {
 	fmt.Fprintf(w, "; n:%d %v %v%s ",
 		p, c.PathToString(v.Path()), v.Path(), disjunctInfo)
 
-	_ = log.Output(2, w.String())
+	fmt.Fprintln(os.Stderr, w.String())
 }
 
 // PathToString creates a pretty-printed path of the given list of features.

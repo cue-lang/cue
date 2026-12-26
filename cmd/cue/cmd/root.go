@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"runtime"
 	"runtime/pprof"
@@ -417,6 +418,8 @@ func Main() int {
 // MainWithExtensions is like [Main] but composes the given extensions into
 // the command. Passing none is exactly equivalent to calling [Main].
 func MainWithExtensions(extensions ...Extension) int {
+	// Messages such as the addresses http.Serve listens on have no timestamps.
+	log.SetFlags(0)
 	return mainWithArgs(os.Args[1:], os.Stderr, extensions)
 }
 

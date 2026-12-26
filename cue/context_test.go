@@ -44,10 +44,9 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-// TestGlobalLogger checks the flags of Go's global logger, which belongs to
-// the program importing CUE. Importing CUE clears them.
+// TestGlobalLogger checks that importing CUE leaves Go's global logger alone.
 func TestGlobalLogger(t *testing.T) {
-	qt.Assert(t, qt.Equals(log.Flags(), 0))
+	qt.Assert(t, qt.Equals(log.Flags(), log.LstdFlags))
 }
 
 func TestNewList(t *testing.T) {

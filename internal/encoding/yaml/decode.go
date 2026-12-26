@@ -446,6 +446,14 @@ outer:
 	for i := 0; i < l; i += 2 {
 		yk, yv := yn.Content[i], yn.Content[i+1]
 		d.addHeadCommentsToPending(yk)
+
+		// Set the scope end for the value we're about to extract.
+		if i+2 < l {
+			d.ScopeEnd = d.ScopeEndBefore(yn.Content[i+2].Line, yn.Content[i+2].HeadComment != "")
+		} else {
+			d.ScopeEnd = parentScopeEnd
+		}
+
 		if isMerge(yk) {
 			mergeValues = true
 			if err := d.merge(yv, m); err != nil {
@@ -461,13 +469,6 @@ outer:
 		}
 		d.addCommentsToNode(field, yk, 2)
 		field.Label = label
-
-		// Set the scope end for the value we're about to extract.
-		if i+2 < l {
-			d.ScopeEnd = d.ScopeEndBefore(yn.Content[i+2].Line, yn.Content[i+2].HeadComment != "")
-		} else {
-			d.ScopeEnd = parentScopeEnd
-		}
 
 		if mergeValues {
 			key := yamlbase.LabelStr(label)
@@ -496,13 +497,25 @@ outer:
 }
 
 func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit) error {
+	// A merged mapping may be anywhere in the source, so reset LastOffset for it.
+	// Then continue from the end of the merge value, for any comment after it.
+	defer func(saved int) { d.LastOffset = max(d.LastOffset, saved) }(max(d.LastOffset, d.yamlOffset(yn)))
+	d.LastOffset = -1
+
 	// Merging maps without fields extracts no nodes, so count merges too.
 	if err := d.countAliasNode(yn); err != nil {
 		return err
 	}
 	switch yn.Kind {
 	case yaml.MappingNode:
-		return d.insertMap(yn, m, true)
+		if err := d.insertMap(yn, m, true); err != nil {
+			return err
+		}
+		if yn.Style&yaml.FlowStyle != 0 {
+			// Move past the '}', as mapping looks for that of its parent.
+			d.findClosing(yn, '{', '}')
+		}
+		return nil
 	case yaml.AliasNode:
 		if err := d.enterAlias(yn); err != nil {
 			return err

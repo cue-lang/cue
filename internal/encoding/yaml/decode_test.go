@@ -859,14 +859,14 @@ a:
 		"a: &a [{x: 1}, {x: 2, y: 2}]\nb: {<<: *a}",
 		"a: [{x: 1}, {x: 2, y: 2}]\nb: {x: 1, y: 2}",
 	},
-	// TODO: where the merged fields come from should not affect the layout.
+	// Where the merged fields come from does not affect the layout.
 	{
 		"base: &b\n  x: 1\nout: {<<: *b, y: 2}",
 		"base: {\n\tx: 1\n}\nout: {x: 1, y: 2}",
 	},
 	{
 		"base: &b\n  x: 1\nout:\n  <<: *b\n  # doc\n  y: 2",
-		"base: {\n\tx: 1\n}\nout: {\n\tx: 1\n\n\t// doc\n\ty: 2\n}",
+		"base: {\n\tx: 1\n}\nout: {\n\tx: 1\n\t// doc\n\ty: 2\n}",
 	},
 	{
 		"base: &b\n  x: 1\n\n  z: 2\nout: {y: 3, <<: *b}",
@@ -878,7 +878,7 @@ a:
 	},
 	{
 		"p: &p {p: 1}\nq: &q {q: 1}\nout:\n  <<:\n    - *p\n    - *q\n  # doc\n  y: 2",
-		"p: {p: 1}\nq: {q: 1}\nout: {\n\tq: 1\n\tp: 1\n\n\t// doc\n\ty: 2\n}",
+		"p: {p: 1}\nq: {q: 1}\nout: {\n\tq: 1\n\tp: 1\n\t// doc\n\ty: 2\n}",
 	},
 	{
 		"b: &b\n  x: 1\n  <<: {}\nout: {k: {<<: *b}, y: 2}",
@@ -981,8 +981,6 @@ last: {in2: {<<: {r: it's, s: 5}}, end: 4}
 	expr, err := callUnmarshal(t, data)
 	qt.Assert(t, qt.IsNil(err))
 
-	// TODO: a merge key may leave fields without a position.
-	//
 	// Columns count bytes. A label or value which appears twice
 	// is recorded once, at its last position.
 	positions := make(map[string]string)
@@ -1004,8 +1002,8 @@ last: {in2: {<<: {r: it's, s: 5}}, end: 4}
 		"in":     "test.yaml:2:22",
 		`"y"`:    "test.yaml:2:26",
 		"base":   "test.yaml:3:1",
-		"p":      "-",
-		"1":      "-",
+		"p":      "test.yaml:3:11",
+		"1":      "test.yaml:3:14",
 		"out":    "test.yaml:4:1",
 		"q":      "test.yaml:4:17",
 		"3":      "test.yaml:4:20",
@@ -1367,7 +1365,6 @@ x:
 		},
 		{
 			name: "MergedMapping",
-			// TODO: the merged mapping should not end before it starts.
 			yaml: `
 a: 1
 <<:
@@ -1376,8 +1373,8 @@ a: 1
 b: 2
 `[1:],
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 27}, // top-level: last \n in file
-				{LbraceOffset: 18, RbraceOffset: 4}, // x's struct
+				{LbraceOffset: 0, RbraceOffset: 27},  // top-level: last \n in file
+				{LbraceOffset: 18, RbraceOffset: 22}, // x's struct: \n before b
 			},
 		},
 		{
@@ -1583,11 +1580,11 @@ e: 3
 		},
 		{
 			name: "FlowStyleMergedMapping",
-			// TODO: the brace closing a merged mapping is not that of its parent.
+			// The brace closing a merged mapping is not that of its parent.
 			yaml: `{a: {<<: {r: it's, s: 5}}, end: 4}`,
 			want: []structInfo{
 				{LbraceOffset: 0, RbraceOffset: 33},
-				{LbraceOffset: 4, RbraceOffset: 23},
+				{LbraceOffset: 4, RbraceOffset: 24},
 			},
 		},
 		{

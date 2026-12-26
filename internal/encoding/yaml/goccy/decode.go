@@ -1087,6 +1087,14 @@ outer:
 			d.addPendingRun(run)
 		}
 
+		// Set the scope end for the value we're about to extract.
+		if i+1 < len(values) {
+			next := values[i+1]
+			d.ScopeEnd = d.ScopeEndBefore(goccyLine(next.Key), d.entryHasHeadComments(next))
+		} else {
+			d.ScopeEnd = parentScopeEnd
+		}
+
 		if _, ok := mv.Key.(*yast.MergeKeyNode); ok {
 			mergeValues = true
 			if err := d.merge(mv.Value, m, ownKeys); err != nil {
@@ -1130,14 +1138,6 @@ outer:
 		// nested value below, becomes a line comment on the field.
 		d.flushComments(field, d.nodeComments(mv.Key), 2)
 		field.Label = label
-
-		// Set the scope end for the value we're about to extract.
-		if i+1 < len(values) {
-			next := values[i+1]
-			d.ScopeEnd = d.ScopeEndBefore(goccyLine(next.Key), d.entryHasHeadComments(next))
-		} else {
-			d.ScopeEnd = parentScopeEnd
-		}
 
 		if mergeValues {
 			for _, decl := range m.Elts {
@@ -1204,9 +1204,7 @@ func appendDocComments(n ast.Node, comments []*ast.Comment) {
 }
 
 func (d *decoder) merge(yn yast.Node, m *ast.StructLit, ownKeys map[string]bool) error {
-	// Each merged mapping may be anywhere in the source, as `<<: *name`
-	// typically refers to an earlier anchor. Reset the position tracking
-	// around it, as Pos refuses to move back, giving invalid positions.
+	// A merged mapping may be anywhere in the source, so reset LastOffset for it.
 	defer func(saved int) { d.LastOffset = saved }(d.LastOffset)
 	d.LastOffset = -1
 

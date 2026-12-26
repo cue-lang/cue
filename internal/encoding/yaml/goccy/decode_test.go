@@ -1438,7 +1438,6 @@ x:
 		},
 		{
 			name: "MergedMapping",
-			// TODO: the merged mapping should end right before b, at offset 22.
 			yaml: `
 a: 1
 <<:
@@ -1448,7 +1447,7 @@ b: 2
 `[1:],
 			want: []structInfo{
 				{LbraceOffset: 0, RbraceOffset: 27},  // top-level: last \n in file
-				{LbraceOffset: 18, RbraceOffset: 21}, // x's struct
+				{LbraceOffset: 18, RbraceOffset: 22}, // x's struct: \n before b
 			},
 		},
 		{

@@ -100,9 +100,8 @@ func (p *Positions) OffsetLine(offset int) int {
 	return line
 }
 
-// Pos converts a byte offset to a cue/ast position.
-// Note that this method uses and updates LastOffset,
-// so it should be called with increasing offsets.
+// Pos converts a byte offset to a cue/ast position, and updates LastOffset.
+// The result has no relative position if the offset is before LastOffset.
 func (p *Positions) Pos(offset int) token.Pos {
 	pos := p.File.Pos(offset, token.NoRelPos)
 
@@ -110,11 +109,9 @@ func (p *Positions) Pos(offset int) token.Pos {
 		p.ForceNewline = false
 		pos = pos.WithRel(token.Newline)
 	} else if p.LastOffset >= 0 {
-		// The offset may go backwards when merging an alias, as its fields
-		// come from where its anchor is, and with goccy at a key which
-		// has an anchor or tag, or is an alias.
+		// Such as with goccy at a key which has an anchor or tag, or is an alias.
 		if offset < p.LastOffset {
-			return token.NoPos
+			return pos
 		}
 		switch lines := p.OffsetLine(offset) - p.OffsetLine(p.LastOffset); {
 		case lines >= 2:

@@ -81,6 +81,19 @@ package module
 // This file essentially defines the set of valid import paths for the cue command.
 // There are many subtle considerations, including Unicode ambiguity,
 // security, network, and file system representations.
+//
+// Much of this package is still the same as golang.org/x/mod/module, which it
+// derives from, but do not replace any of it with calls to that package.
+// Which module, import, and file paths are valid is for CUE to decide,
+// so it must not change with an update of a Go dependency. For example,
+// x/mod v0.18.0 disallowed COM0 and LPT0 as path elements,
+// and v0.19.0 allowed them again.
+//
+// The rules differ already, too. For example, our module paths must be valid
+// OCI repository names, and we have no gopkg.in paths or pseudo-versions.
+//
+// The core CUE packages, which import this one, also avoid depending on
+// golang.org/x/mod at all; see internal/mod/semver.
 
 import (
 	"cmp"

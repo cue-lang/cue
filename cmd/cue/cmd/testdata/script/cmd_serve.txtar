@@ -1,5 +1,5 @@
 exec cue cmd serve &serve&
-waitmatch -stderr serve 'listening on (\S+)$' SERVE_ADDR
+waitmatch -stderr serve '^listening on (\S+)$' SERVE_ADDR
 
 curl -X GET http://${SERVE_ADDR}/test
 stdout 'ack: using method GET'

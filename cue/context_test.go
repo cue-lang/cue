@@ -17,6 +17,7 @@ package cue_test
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"math/big"
 	"runtime"
@@ -42,6 +43,12 @@ import (
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
 )
+
+// TestGlobalLogger checks the flags of Go's global logger, which belongs to
+// the program importing CUE. Importing CUE clears them.
+func TestGlobalLogger(t *testing.T) {
+	qt.Assert(t, qt.Equals(log.Flags(), 0))
+}
 
 func TestNewList(t *testing.T) {
 	ctx := cuecontext.New()

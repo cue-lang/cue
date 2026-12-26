@@ -20,6 +20,7 @@ def: {
 	#b: 3
 } @test(eq, {a: 1, #b: 3})
 e10: def["b"] @test(err, code=incomplete, contains="undefined field: b", pos=[0:10, -4:1])
+e11: [1, 2, 3][300000000] @test(err, code=eval, contains="int label out of range", pos=[])
 -- out/errors.txt --
 [eval] c: undefined field: "3":
     ./in.cue:3:20
@@ -52,6 +53,7 @@ e10: def["b"] @test(err, code=incomplete, contains="undefined field: b", pos=[0:
 [incomplete] e10: undefined field: b:
     ./in.cue:21:10
     ./in.cue:17:1
+[eval] int label out of range (300000000 not >=0 and <= 268435454)
 -- out/eval/stats --
 Leaks:  0
 Freed:  56

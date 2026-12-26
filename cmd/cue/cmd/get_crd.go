@@ -131,8 +131,8 @@ func runCRD(cmd *Command, args []string) error {
 					continue
 				}
 				for version, file := range crd.Versions {
-					// TODO there's a potential security issue if the version or kind
-					// contain a path separator.
+					// The version and singular name are safe to use in a path,
+					// as ExtractCRDs only accepts DNS labels.
 					newf := &ast.File{
 						Filename: filepath.Join(version, crd.Data.Spec.Names.Singular+".cue"),
 						Decls: []ast.Decl{

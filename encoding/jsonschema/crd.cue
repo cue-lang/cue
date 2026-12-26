@@ -59,14 +59,17 @@ specs: {
 		names!: {
 			kind!:     string
 			plural!:   string
-			singular!: string
+			singular!: =~_dnsLabel
 		}
 		scope!: "Namespaced" | "Cluster"
 		versions!: [... {
-			name!: string
+			name!: =~_dnsLabel
 			schema!: {
 				openAPIV3Schema!: _ @go(,type="cuelang.org/go/cue".Value)
 			}
 		}]
 	}
 }
+
+// _dnsLabel matches the names which Kubernetes requires to be DNS labels.
+_dnsLabel: "^[a-z]([-a-z0-9]*[a-z0-9])?$"

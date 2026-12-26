@@ -26,15 +26,18 @@ exec cue get crd --group nonexistent.com sample-crd.yaml
 ! exec cue get crd example.com
 stderr 'unknown file extension \.com'
 
-# Test CRDs whose names place files outside of the output directory,
+# Test CRDs whose names would place files outside of the output directory,
 # or replace the module file
 cd output
-exec cue get crd ../escape-singular.yaml
-exists ../escaped.cue
-exec cue get crd ../escape-version.yaml
-exists ../escaped/foo.cue
-exec cue get crd ../overwrite-module.yaml
-grep '^package cue\.mod$' cue.mod/module.cue
+! exec cue get crd ../escape-singular.yaml
+stderr 'spec\.names\.singular: invalid value "\.\./\.\./escaped"'
+! exists ../escaped.cue
+! exec cue get crd ../escape-version.yaml
+stderr 'spec\.versions\.0\.name: invalid value "\.\./escaped"'
+! exists ../escaped
+! exec cue get crd ../overwrite-module.yaml
+stderr 'spec\.versions\.0\.name: invalid value "cue\.mod"'
+grep '^module: "test\.example"$' cue.mod/module.cue
 cd ..
 
 -- sample-crd.yaml --

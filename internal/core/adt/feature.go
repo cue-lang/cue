@@ -274,10 +274,9 @@ func LabelFromValue(c *OpContext, src Expr, v Value) Feature {
 		return InvalidLabel
 	}
 
-	// TODO: set position if it exists.
 	f, err := MakeLabel(nil, i, t)
 	if err != nil {
-		c.AddErr(err)
+		c.AddErrf("invalid index %v: %v", src, err)
 	}
 	return f
 }

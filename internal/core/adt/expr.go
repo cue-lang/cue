@@ -3814,14 +3814,13 @@ func validateWithBuiltin(call BuiltinCallContext) *Bottom {
 
 	// Note: when the builtin accepts non-concrete arguments, omit them because
 	// they can easily be very large.
-	if !b.NonConcrete && call.NumParams() > 1 { // use NumArgs instead
+	if !b.NonConcrete && call.NumParams() > 1 {
 		buf.WriteString("(")
-		// TODO: use accessor instead of call.arg
-		for i, a := range call.args[1:] {
-			if i > 0 {
-				_, _ = buf.WriteString(", ")
+		for i := 1; i < call.NumParams(); i++ {
+			if i > 1 {
+				buf.WriteString(", ")
 			}
-			buf.WriteString(c.String(a))
+			buf.WriteString(c.String(call.Value(i)))
 		}
 		buf.WriteString(")")
 	}

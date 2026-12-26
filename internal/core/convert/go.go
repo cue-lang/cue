@@ -52,7 +52,6 @@ import (
 var astTypeCache sync.Map // map[reflect.Type]ast.Expr
 
 // TODO(mvdan): get rid of the uses of %T below; have the recursive methods return *Bottom
-// TODO(mvdan): swap order of parameters in the recursive methods to match the top-level API order
 
 // FromGoValue converts a Go value to an internal CUE value.
 // The returned CUE value is finalized and concrete, with two exceptions
@@ -60,7 +59,7 @@ var astTypeCache sync.Map // map[reflect.Type]ast.Expr
 // is the syntax, and the output of a [json.Marshaler] wherever it appears.
 func FromGoValue(ctx *adt.OpContext, x any, nilIsTop bool) adt.Value {
 	val := reflect.ValueOf(x)
-	v := fromGoValue(ctx, nilIsTop, val, 0)
+	v := fromGoValue(ctx, val, nilIsTop, 0)
 	if v == nil {
 		return ctx.AddErrf("unsupported Go type (%T)", x)
 	}
@@ -327,7 +326,7 @@ const maxNestingDepth = 10000
 
 // fromGoValue converts val, which is nested depth levels deep in the Go value
 // being converted.
-func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int) (result adt.Value) {
+func fromGoValue(ctx *adt.OpContext, val reflect.Value, nilIsTop bool, depth int) (result adt.Value) {
 	if depth > maxNestingDepth {
 		return ctx.AddErrf("unsupported Go value: exceeded max nesting depth of %d", maxNestingDepth)
 	}
@@ -499,7 +498,7 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 		return n
 
 	case reflect.Pointer, reflect.Interface:
-		return fromGoValue(ctx, nilIsTop, val.Elem(), depth+1)
+		return fromGoValue(ctx, val.Elem(), nilIsTop, depth+1)
 
 	case reflect.Struct:
 		// Grow the slices to match the number of fields in the Go struct,
@@ -529,7 +528,7 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 			if field.JSON.OmitZero && isZero(val) {
 				continue
 			}
-			sub := fromGoValue(ctx, nilIsTop, val, depth+1)
+			sub := fromGoValue(ctx, val, nilIsTop, depth+1)
 			if sub == nil {
 				// mimic behavior of encoding/json: skip fields of unsupported types
 				continue
@@ -567,7 +566,7 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 			iter := val.MapRange()
 			for iter.Next() {
 				k, val := iter.Key(), iter.Value()
-				sub := fromGoValue(ctx, nilIsTop, val, depth+1)
+				sub := fromGoValue(ctx, val, nilIsTop, depth+1)
 				// mimic behavior of encoding/json: report error of unsupported type.
 				if sub == nil {
 					return ctx.AddErrf("unsupported Go type (%T)", val.Interface())
@@ -624,7 +623,7 @@ func fromGoValue(ctx *adt.OpContext, nilIsTop bool, val reflect.Value, depth int
 		// See the upstream bug report: https://go.dev/issue/76357
 		for i := range numElems {
 			val := val.Index(i)
-			x := fromGoValue(ctx, nilIsTop, val, depth+1)
+			x := fromGoValue(ctx, val, nilIsTop, depth+1)
 			if x == nil {
 				return ctx.AddErrf("unsupported Go type (%T)", val.Interface())
 			}

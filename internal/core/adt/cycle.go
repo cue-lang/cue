@@ -817,9 +817,9 @@ func (n *nodeContext) hasAncestor(arc *Vertex) bool {
 	// 	return false
 	// }
 
+	arc = deref(arc)
 	for p := n.node.Parent; p != nil; p = p.Parent {
-		// TODO(perf): deref arc only once.
-		if equalDeref(p, arc) {
+		if deref(p) == arc {
 			return true
 		}
 	}

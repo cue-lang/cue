@@ -136,7 +136,7 @@ type index struct {
 
 	// id identifies the index within the process; see [adt.MakeLetLabel].
 	id           uint64
-	nextUniqueID uint64
+	lastUniqueID atomic.Uint64
 	typeCache    sync.Map // map[reflect.Type]evaluated
 
 	// roots holds the finalized root of each shared build, by its template;
@@ -147,12 +147,7 @@ type index struct {
 var lastIndexID atomic.Uint64
 
 func (i *index) getNextUniqueID() (id, runtimeID uint64) {
-	// TODO: use atomic increment instead.
-	i.lock.Lock()
-	i.nextUniqueID++
-	x := i.nextUniqueID
-	i.lock.Unlock()
-	return x, i.id
+	return i.lastUniqueID.Add(1), i.id
 }
 
 func newIndex() *index {

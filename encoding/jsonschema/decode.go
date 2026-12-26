@@ -32,6 +32,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/ast/astutil"
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/encoding/jsonschema/internal/structbuilder"
 	"cuelang.org/go/internal"
@@ -303,11 +304,10 @@ func (d *decoder) decode(v cue.Value) *ast.File {
 		preamble = append(preamble, &ast.Package{Name: ast.NewIdent(d.cfg.PkgName)})
 	}
 	if rootInfo.schemaVersionPresent {
-		// TODO use cue/literal.String
 		// TODO is this actually useful information: why is knowing the schema
 		// version of the input useful?
 		preamble = append(preamble, &ast.Attribute{
-			Text: fmt.Sprintf("@jsonschema(schema=%q)", rootInfo.schemaVersion),
+			Text: fmt.Sprintf("@jsonschema(schema=%s)", literal.String.Quote(rootInfo.schemaVersion.String())),
 		})
 	}
 	if rootInfo.deprecated {
@@ -692,7 +692,7 @@ type schemaInfo struct {
 }
 
 func (s *state) idTag() *ast.Attribute {
-	return &ast.Attribute{Text: fmt.Sprintf("@jsonschema(id=%q)", s.id)}
+	return &ast.Attribute{Text: fmt.Sprintf("@jsonschema(id=%s)", literal.String.Quote(s.id.String()))}
 }
 
 func (s *state) object(n cue.Value) *ast.StructLit {

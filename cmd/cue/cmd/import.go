@@ -37,7 +37,7 @@ import (
 	"cuelang.org/go/encoding/json"
 	"cuelang.org/go/encoding/protobuf"
 	"cuelang.org/go/internal"
-	pkgyaml "cuelang.org/go/pkg/encoding/yaml"
+	"cuelang.org/go/internal/encoding/yaml"
 )
 
 func newImportCmd(c *Command) *cobra.Command {
@@ -627,37 +627,27 @@ func (h *hoister) hoist(f *ast.File) {
 
 func tryParse(str, version string) (s ast.Expr, pkg string) {
 	b := []byte(str)
+	var expr ast.Expr
+	var err error
 	if json.Valid(b) {
-		expr, err := parser.ParseExpr("", b, parser.Version(version))
-		if err != nil {
-			// TODO: report error
-			return nil, ""
-		}
-		switch expr.(type) {
-		case *ast.StructLit, *ast.ListLit:
-		default:
-			return nil, ""
-		}
-		return expr, "json"
+		pkg = "json"
+		expr, err = parser.ParseExpr("", b, parser.Version(version))
+	} else if bytes.ContainsRune(b, '\n') {
+		// When a string has no newlines, never treat it as
+		// YAML because there's too much risk of false positives
+		// with regular-expressions or other such syntax.
+		// See issue 1443.
+		pkg = "yaml"
+		expr, err = yaml.Unmarshal("", b)
 	}
-	// When a string has no newlines, never treat it as
-	// YAML because there's too much risk of false positives
-	// with regular-expressions or other such syntax.
-	// See issue 1443.
-	if !bytes.ContainsRune(b, '\n') {
+	if err != nil {
+		// TODO: report error
 		return nil, ""
 	}
-
-	// TODO(mvdan): move from pkg/encoding/yaml to encoding/yaml.
-	if expr, err := pkgyaml.Unmarshal(b); err == nil {
-		switch expr.(type) {
-		case *ast.StructLit, *ast.ListLit:
-		default:
-			return nil, ""
-		}
-		return expr, "yaml"
+	switch expr.(type) {
+	case *ast.StructLit, *ast.ListLit:
+		return expr, pkg
 	}
-
 	return nil, ""
 }
 

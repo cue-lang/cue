@@ -17,6 +17,7 @@
 package stats
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -129,23 +130,16 @@ type Counts struct {
 // If those start happening in practice, or if the counters get large enough,
 // add checks on each of the operations.
 
+// Add adds the counters in other to c, which may be the zero value.
 func (c *Counts) Add(other Counts) {
-	switch v, vo := c.EvalVersion, other.EvalVersion; {
-	case v == internal.EvalVersionUnset:
-		// The first time we add evaluator counts, we record the evaluator version being used.
-		if vo == internal.EvalVersionUnset {
-			panic("the first call to Counts.Add must provide an evaluator version")
-		}
-		c.EvalVersion = vo
-	case v != vo:
-		// Any further evaluator counts being added must match the same evaluator version.
-		//
-		// TODO(mvdan): this is currently not possible to enforce, as we collect stats globally
-		// via [adt.AddStats] which includes stats from contexts created with different versions.
-		// We likely need to refactor the collection of stats so that it is not global first.
-
-		// panic(fmt.Sprintf("cannot mix evaluator versions in Counts.Add: %v vs %v", v, vo))
-	}
+	// Record the evaluator version from the first counts which have one.
+	//
+	// TODO(mvdan): once there are multiple evaluator versions again, counts from
+	// different versions should not be mixed. This is currently not possible to
+	// enforce, as we collect stats globally via [adt.AddStats], which includes
+	// stats from contexts created with different versions. We likely need to
+	// refactor the collection of stats so that it is not global first.
+	c.EvalVersion = cmp.Or(c.EvalVersion, other.EvalVersion)
 	c.Unifications += other.Unifications
 	c.Conjuncts += other.Conjuncts
 	c.Disjuncts += other.Disjuncts

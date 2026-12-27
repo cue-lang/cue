@@ -29,24 +29,18 @@ func TestStatsArithmetic(t *testing.T) {
 // TestStatsAddZero checks that the zero Counts can be added to and from,
 // such as the counts of a task which has not run yet.
 func TestStatsAddZero(t *testing.T) {
-	add := func(c, other Counts) (sum Counts, panicked any) {
-		defer func() { panicked = recover() }()
-		c.Add(other)
-		return c, nil
-	}
 	s := randCounts()
 
-	sum, panicked := add(Counts{}, s)
-	qt.Assert(t, qt.IsNil(panicked))
+	sum := Counts{}
+	sum.Add(s)
 	qt.Assert(t, qt.Equals(sum, s))
 
-	sum, panicked = add(s, Counts{})
-	qt.Assert(t, qt.IsNil(panicked))
+	sum.Add(Counts{})
 	qt.Assert(t, qt.Equals(sum, s))
 
-	// Neither side has an evaluator version, which panics.
-	_, panicked = add(Counts{}, Counts{})
-	qt.Assert(t, qt.IsNotNil(panicked))
+	sum = Counts{}
+	sum.Add(Counts{})
+	qt.Assert(t, qt.Equals(sum, Counts{}))
 }
 
 func TestStatsString(t *testing.T) {

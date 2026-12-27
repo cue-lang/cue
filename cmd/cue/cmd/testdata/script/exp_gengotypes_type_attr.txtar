@@ -6,6 +6,10 @@ cmp oneline/cue_types_gen.go oneline/cue_types_gen.go.want
 exec cue exp gengotypes ./multiline
 cmp multiline/cue_types_gen.go multiline/cue_types_gen.go.want
 
+# CUE strings allow escapes which Go does not.
+! exec cue exp gengotypes ./badescape
+stderr '^panic: invalid syntax'
+
 -- cue.mod/module.cue --
 module: "foo.test/bar"
 language: version: "v0.16.0"
@@ -45,3 +49,7 @@ type Struct struct {
 	One int "json:\"one\""
 	Two string
 }
+-- badescape/types.cue --
+package badescape
+
+#Kind: _ @go(,type="go\/constant".Kind)

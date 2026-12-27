@@ -894,34 +894,31 @@ a:
 	},
 	// A field which overrides a merged one keeps its own comments only,
 	// besides those of the merge key.
-	// TODO: some comments are lost.
 	{
 		"base: &b\n  # base\n  x: 1 # base\n  y: 2\nout:\n  # head\n  <<: *b\n  # doc\n  x: 3 # line",
-		"base: {\n\t// base\n\tx: 1 // base\n\ty: 2\n}\nout: {\n\t// head\n\t// base\n\tx: 3 // line\n\ty: 2\n}",
+		"base: {\n\t// base\n\tx: 1 // base\n\ty: 2\n}\nout: {\n\t// head\n\t// doc\n\tx: 3 // line\n\ty: 2\n}",
 	},
 	// The comments of a merge key go before the first field it adds,
-	// TODO: some comments are lost.
 	{
 		"base: &b {x: 1}\nout:\n  <<: *b # line\n  # foot\n\n  y: 2",
-		"base: {x: 1}\nout: {\n\tx: 1\n\ty: 2\n}",
+		"base: {x: 1}\nout: {\n\t// line\n\t// foot\n\tx: 1\n\ty: 2\n}",
 	},
 	{
 		"out:\n  <<: &b {x: 1} # line\n  y: 2",
-		"out: {\n\tx: 1\n\ty: 2\n}",
+		"out: {\n\t// line\n\tx: 1\n\ty: 2\n}",
 	},
 	{
 		"base: &b {x: 1}\nout:\n  <<:\n  - *b # one\n  - {y: 2} # two",
-		"base: {x: 1}\nout: {\n\ty: 2\n\tx: 1\n}",
+		"base: {x: 1}\nout: {\n\t// two\n\t// one\n\ty: 2\n\tx: 1\n}",
 	},
 	// or before the next field if it adds none.
-	// TODO: some comments are lost.
 	{
 		"base: &b {x: 1}\nout:\n  x: 2\n  <<: *b # line\n  y: 3",
-		"base: {x: 1}\nout: {\n\tx: 2\n\ty: 3\n}",
+		"base: {x: 1}\nout: {\n\tx: 2\n\t// line\n\ty: 3\n}",
 	},
 	{
 		"a: 1\nx: 2\n<<: {}\n# foot\n\nb: 3",
-		"a: 1\nx: 2\nb: 3",
+		"a: 1\nx: 2\n// foot\nb: 3",
 	},
 	// A comment may follow an alias.
 	{

@@ -779,12 +779,13 @@ func (d *decoder) addPendingGroup(cg *yast.CommentGroupNode) {
 // on the node's own line are returned so they can be attached as line
 // comments once the CUE node exists.
 func (d *decoder) nodeComments(yn yast.Node) (lineComments []*ast.Comment) {
-	cg := yn.GetComment()
-	if cg == nil {
-		return nil
+	runs := d.splitCommentRuns(yn.GetComment())
+	if alias, ok := yn.(*yast.AliasNode); ok {
+		// goccy attaches a comment after the alias to its name.
+		runs = slices.Concat(runs, d.splitCommentRuns(alias.Value.GetComment()))
 	}
 	nodeLine := goccyLine(yn)
-	for _, run := range d.splitCommentRuns(cg) {
+	for _, run := range runs {
 		if run.startLine >= nodeLine {
 			lineComments = append(lineComments, run.comments...)
 		} else {
@@ -1083,13 +1084,14 @@ func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit) e
 		}
 
 		if _, ok := mv.Key.(*yast.MergeKeyNode); ok {
-			comments := d.pendingHeadComments
+			keyComments := d.nodeComments(mv.Key) // may add to pendingHeadComments
+			comments := append(d.pendingHeadComments, keyComments...)
 			d.pendingHeadComments = nil
 			value, err := d.extract(mv.Value)
 			if err != nil {
 				return err
 			}
-			merge := yamlbase.MergeKey(value, comments)
+			merge := yamlbase.MergeKey(value, comments, d.groupComments(mv.FootComment))
 			if merge == nil {
 				return d.posErrorf(mv.Value, "map merge requires map or sequence of maps as the value")
 			}

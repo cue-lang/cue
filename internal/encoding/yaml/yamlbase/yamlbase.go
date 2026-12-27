@@ -335,21 +335,24 @@ func lineStarts(src []byte, yaml11Breaks bool) []int {
 	return lines
 }
 
-// MergeKey returns a placeholder for a merge key with the given value and comments.
+// MergeKey returns a placeholder for a merge key with the given value,
+// and the comments before and after it. Any comments on the value are kept too.
 // Decoders add it to a mapping like any field, for [ResolveMerges] to replace.
 // It returns nil unless the value is a mapping or a sequence of them.
-func MergeKey(value ast.Expr, comments []*ast.Comment) ast.Decl {
+func MergeKey(value ast.Expr, before, after []*ast.Comment) ast.Decl {
 	merged := &ast.StructLit{}
 	var add func(ast.Expr) bool
 	add = func(value ast.Expr) bool {
+		for _, cg := range ast.Comments(value) {
+			// A comment at the end of a mapping goes with its last field.
+			if m, ok := value.(*ast.StructLit); ok && len(m.Elts) > 0 && !cg.Doc && !cg.Line {
+				AddDocComments(m.Elts[len(m.Elts)-1], nil, cg.List)
+			} else {
+				before = append(before, cg.List...)
+			}
+		}
 		switch value := value.(type) {
 		case *ast.StructLit:
-			for _, cg := range ast.Comments(value) {
-				// Only the fields are kept, so move a comment at the end to the last one.
-				if n := len(value.Elts); n > 0 && !cg.Doc && !cg.Line {
-					AddDocComments(value.Elts[n-1], nil, cg.List)
-				}
-			}
 			merged.Elts = append(merged.Elts, value.Elts...)
 			return true
 		case *ast.ListLit:
@@ -367,8 +370,8 @@ func MergeKey(value ast.Expr, comments []*ast.Comment) ast.Decl {
 		return nil
 	}
 	decl := &ast.EmbedDecl{Expr: merged}
-	if len(comments) > 0 {
-		AddDocComments(decl, nil, comments)
+	if len(before)+len(after) > 0 {
+		AddDocComments(decl, before, after)
 	}
 	return decl
 }
@@ -385,6 +388,7 @@ func mergedFields(decl ast.Decl) *ast.StructLit {
 
 // ResolveMerges replaces each [MergeKey] in m with the fields that it adds.
 // The mapping's own fields take precedence over merged ones in any order.
+// A field which overrides an earlier one takes its place, comments included.
 //
 // The comments of a merge key go before the first field that it adds.
 // If there is none, they go before the next field, or else before m itself.
@@ -411,7 +415,7 @@ func ResolveMerges(m *ast.StructLit) {
 				i, found := index[key]
 				index[key] = own
 				if found && i != own {
-					elts[i].(*ast.Field).Value = field.Value
+					elts[i] = field
 					continue
 				}
 			}

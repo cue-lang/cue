@@ -445,13 +445,13 @@ func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit) error {
 		}
 
 		if isMerge(yk) {
-			comments := d.pendingHeadComments
+			comments := append(d.pendingHeadComments, d.comments(yk.LineComment)...)
 			d.pendingHeadComments = nil
 			value, err := d.extract(yv)
 			if err != nil {
 				return err
 			}
-			merge := yamlbase.MergeKey(value, comments)
+			merge := yamlbase.MergeKey(value, comments, d.comments(yk.FootComment))
 			if merge == nil {
 				return d.posErrorf(yv, "map merge requires map or sequence of maps as the value")
 			}

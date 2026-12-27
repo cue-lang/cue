@@ -416,7 +416,7 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 		multiline = yn.Line < yn.Content[len(yn.Content)-1].Line
 	}
 
-	if err := d.insertMap(yn, strct, false); err != nil {
+	if err := d.insertMap(yn, strct, false, nil); err != nil {
 		return nil, err
 	}
 	yamlbase.LayoutFields(strct, multiline, yn.Style&yaml.FlowStyle != 0)
@@ -439,7 +439,14 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 	return strct, nil
 }
 
-func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit, mergeValues bool) error {
+func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit, mergeValues bool, ownKeys map[string]bool) error {
+	// A mapping's own keys take precedence over merged ones regardless of
+	// their order, so track them when there is a merge key to leave out any
+	// merged key which collides with one.
+	merging := mergeValues
+	if !merging && slices.ContainsFunc(yn.Content, isMerge) {
+		ownKeys = make(map[string]bool)
+	}
 	parentScopeEnd := d.ScopeEnd
 	l := len(yn.Content)
 outer:
@@ -456,7 +463,7 @@ outer:
 
 		if isMerge(yk) {
 			mergeValues = true
-			if err := d.merge(yv, m); err != nil {
+			if err := d.merge(yv, m, ownKeys); err != nil {
 				return err
 			}
 			continue
@@ -467,11 +474,20 @@ outer:
 		if err != nil {
 			return err
 		}
+		var key string
+		if ownKeys != nil {
+			key = yamlbase.LabelStr(label)
+			if merging && ownKeys[key] {
+				continue
+			}
+			if !merging {
+				ownKeys[key] = true
+			}
+		}
 		d.addCommentsToNode(field, yk, 2)
 		field.Label = label
 
 		if mergeValues {
-			key := yamlbase.LabelStr(label)
 			for _, decl := range m.Elts {
 				f := decl.(*ast.Field)
 				name, _, err := ast.LabelName(f.Label)
@@ -496,7 +512,7 @@ outer:
 	return nil
 }
 
-func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit) error {
+func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit, ownKeys map[string]bool) error {
 	// A merged mapping may be anywhere in the source, so reset LastOffset for it.
 	// Then continue from the end of the merge value, for any comment after it.
 	defer func(saved int) { d.LastOffset = max(d.LastOffset, saved) }(max(d.LastOffset, d.yamlOffset(yn)))
@@ -508,7 +524,7 @@ func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit) error {
 	}
 	switch yn.Kind {
 	case yaml.MappingNode:
-		if err := d.insertMap(yn, m, true); err != nil {
+		if err := d.insertMap(yn, m, true, ownKeys); err != nil {
 			return err
 		}
 		if yn.Style&yaml.FlowStyle != 0 {
@@ -521,11 +537,11 @@ func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit) error {
 			return err
 		}
 		defer delete(d.extractingAliases, yn)
-		return d.merge(yn.Alias, m)
+		return d.merge(yn.Alias, m, ownKeys)
 	case yaml.SequenceNode:
 		// Step backwards as earlier nodes take precedence.
 		for _, c := range slices.Backward(yn.Content) {
-			if err := d.merge(c, m); err != nil {
+			if err := d.merge(c, m, ownKeys); err != nil {
 				return err
 			}
 		}

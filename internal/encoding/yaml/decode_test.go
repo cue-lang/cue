@@ -868,6 +868,48 @@ a:
 		"a: &a [{x: 1}, {x: 2, y: 2}]\nb: {<<: *a}",
 		"a: [{x: 1}, {x: 2, y: 2}]\nb: {x: 1, y: 2}",
 	},
+	// A mapping's own keys take precedence over merged ones in any order.
+	// TODO: the merged value should not win.
+	{
+		"base: &b {x: 1, y: 2}\nout: {x: 3, <<: *b}",
+		"base: {x: 1, y: 2}\nout:  {x: 1, y: 2}",
+	},
+	{
+		"base: &b {x: 1, y: 2}\nout: {x: 3, <<: [*b, {x: 4, z: 5}]}",
+		"base: {x: 1, y: 2}\nout:  {x: 1, z: 5, y: 2}",
+	},
+	// The same applies to a merged mapping which has a merge key itself.
+	// TODO: the merged value should not win.
+	{
+		"base: &b {x: 1, y: 2}\nout: {<<: {x: 3, <<: *b}}",
+		"base: {x: 1, y: 2}\nout:  {x: 1, y: 2}",
+	},
+	// Duplicate keys are kept with or without a merge key.
+	// TODO: only the last one is kept.
+	{
+		"out: {<<: {x: 1}, x: 2, x: 2}",
+		"out: {x: 2}",
+	},
+	// A comment on a merged field which is left out does not move to another.
+	// TODO: the merged value should not win.
+	{
+		"base: &b\n  y: 1\n  # doc\n  x: 1\nout:\n  x: 2\n  <<: *b\n  z: 3",
+		"base: {\n\ty: 1\n\t// doc\n\tx: 1\n}\nout: {\n\tx: 1\n\ty: 1\n\tz: 3\n}",
+	},
+	// Aliases do not affect whether an empty line comes before a comment.
+	{
+		"x: &x 1\nl:\n- *x\n- *x\n- *x\n# c\n- 2",
+		"x: 1\nl: [\n\t1,\n\t1,\n\t1,\n\t// c\n\t2,\n]",
+	},
+	// A comment at the end of an inline merged mapping stays with its last field.
+	{
+		"out:\n  <<:\n    x: 1\n    # foot\n  y: 2",
+		"out: {\n\t// foot\n\tx: 1\n\ty: 2\n}",
+	},
+	{
+		"out:\n  <<:\n  - x: 1\n    # foot\n  y: 2",
+		"out: {\n\t// foot\n\tx: 1\n\ty: 2\n}",
+	},
 	// Where the merged fields come from does not affect the layout.
 	{
 		"base: &b\n  x: 1\nout: {<<: *b, y: 2}",

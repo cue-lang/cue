@@ -85,6 +85,15 @@ b: "two"`,
 		want: "base: {\n\ta: 1\n}\nz: {\n\ta: 1\n\tte\n\tc: 2\n}",
 		errs: []string{"5:3: non-map value is specified"},
 	}, {
+		name: "broken merge value",
+		yaml: "{1,<<: - 1}",
+		want: "",
+		errs: []string{"1:10: map merge requires map or sequence of maps as the value"},
+	}, {
+		name: "broken merge value after another",
+		yaml: "b: {o,<<: {}}\n<<:\n c:",
+		want: "b: {o: null}\nc: null",
+	}, {
 		// Only the first key is kept.
 		name: "two keys being typed",
 		yaml: "a: 1\nfoo\nb: 2\nbar\nc: 3",

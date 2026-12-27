@@ -59,6 +59,9 @@ type decoder struct {
 
 	// aliasNodes counts the nodes produced by alias expansion. See [yamlbase.MaxAliasNodes].
 	aliasNodes int
+
+	// closings caches [decoder.findClosing] inside aliases, as there may be many.
+	closings map[*yaml.Node]int
 }
 
 // TODO(mvdan): this can be io.Reader really, except that token.Pos is offset-based,
@@ -131,6 +134,7 @@ func (d *decoder) Decode() (ast.Expr, error) {
 		return nil, err
 	}
 	d.yamlNonEmpty = true
+	clear(d.closings) // the nodes of any previous document are gone
 	return d.extract(&yn)
 }
 
@@ -269,66 +273,65 @@ func (d *decoder) yamlOffset(yn *yaml.Node) int {
 	return d.Offset(yn.Line, yn.Column)
 }
 
-// contentOffset returns the byte offset where a node's content
-// starts, skipping past any YAML anchor prefix (&name). For
-// flow-style nodes, it finds the opening delimiter (open). For
-// block-style nodes, it skips past the anchor and newline. When the
-// node has no anchor, it returns the node's position as-is.
+// contentOffset returns the byte offset where a node's content starts.
+// For flow-style nodes, that is the opening delimiter (open), past any
+// anchor (&name) or tag (!name). Block-style nodes only skip an anchor.
 func (d *decoder) contentOffset(yn *yaml.Node, open byte) int {
 	offset := d.yamlOffset(yn)
-	if yn.Anchor == "" {
-		return offset
-	}
-
-	if yn.Style&yaml.FlowStyle != 0 {
-		for offset < len(d.Src) && d.Src[offset] != open {
-			offset++
+	switch {
+	case yn.Style&yaml.FlowStyle != 0:
+		if yn.Anchor != "" || yn.Style&yaml.TaggedStyle != 0 {
+			offset += max(bytes.IndexByte(d.Src[offset:], open), 0)
 		}
-		return offset
+	case yn.Anchor != "":
+		offset = d.SkipAnchor(offset, yn.Anchor)
 	}
-
-	return d.SkipAnchor(offset, yn.Anchor)
+	return offset
 }
 
-// findClosing scans forward from start in the source bytes to find
-// the first occurrence of close (typically '}' or ']') that is not
-// inside a quoted string or comment. It returns the byte offset.
-func (d *decoder) findClosing(start int, close byte) int {
-	for i := start; i < len(d.Src); i++ {
-		switch d.Src[i] {
-		case close:
-			return i
-		case '"':
-			// Skip double-quoted string.
-			for i++; i < len(d.Src); i++ {
-				if d.Src[i] == '\\' {
-					i++ // skip escaped character
-				} else if d.Src[i] == '"' {
-					break
-				}
-			}
-		case '\'':
-			// Skip single-quoted string.
-			for i++; i < len(d.Src); i++ {
-				if d.Src[i] == '\'' {
-					if i+1 < len(d.Src) && d.Src[i+1] == '\'' {
-						i++ // skip '' escape
-					} else {
-						break
-					}
-				}
-			}
-		case '#':
-			// Skip comment to end of line. In YAML flow context, #
-			// starts a comment when preceded by whitespace (or at the
-			// start of the scan region).
-			if i == start || d.Src[i-1] == ' ' || d.Src[i-1] == '\t' {
-				for i++; i < len(d.Src) && d.Src[i] != '\n'; i++ {
-				}
-			}
+// findClosing returns the offset of the byte closing the flow collection yn,
+// whose children are already decoded, and moves LastOffset past it.
+func (d *decoder) findClosing(yn *yaml.Node, open, close byte) int {
+	if i, ok := d.closings[yn]; ok {
+		d.LastOffset = i + 1
+		return i
+	}
+	start := d.contentOffset(yn, open)
+	if start == len(d.Src) || d.Src[start] != open {
+		return d.LastOffset // a mapping without braces, such as `[a: 1]`
+	}
+	// Start at the last plain scalar, or past any other last value.
+	i := max(d.LastOffset, start+1)
+	for start = i; i < len(d.Src) && d.Src[i] != close; i++ {
+		// Skip comments. A # inside a plain scalar does not start one.
+		if d.Src[i] == '#' && (i == start || strings.IndexByte(" \t\r\n,", d.Src[i-1]) >= 0) {
+			i = d.Lines[d.OffsetLine(i)] - 1
 		}
 	}
-	return len(d.Src) // shouldn't happen with valid YAML
+	i = min(i, len(d.Src)-1) // not found; shouldn't happen with valid YAML
+	d.LastOffset = i + 1
+	if len(d.extractingAliases) > 0 {
+		if d.closings == nil {
+			d.closings = make(map[*yaml.Node]int)
+		}
+		d.closings[yn] = i
+	}
+	return i
+}
+
+// skipQuoted returns the offset past the next string using the given quotes.
+func (d *decoder) skipQuoted(i int, quote byte) int {
+	i += max(bytes.IndexByte(d.Src[i:], quote), 0) // skip any anchor or tag
+	// An escaped quote such as 'it''s' is the same as two strings in a row.
+	for i < len(d.Src) && d.Src[i] == quote {
+		for i++; i < len(d.Src) && d.Src[i] != quote; i++ {
+			if quote == '"' && d.Src[i] == '\\' {
+				i++ // skip escaped character
+			}
+		}
+		i++
+	}
+	return min(i, len(d.Src))
 }
 
 func (d *decoder) document(yn *yaml.Node) (ast.Expr, error) {
@@ -383,15 +386,7 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 
 	if yn.Style&yaml.FlowStyle != 0 {
 		// Flow-style sequence: find the actual ']' in the source.
-		start := d.LastOffset
-		if len(yn.Content) == 0 {
-			start = list.Lbrack.Offset() + 1
-		}
-		rbrackOff := d.findClosing(start, ']')
-		// Update LastOffset past the ']' so that any parent flow
-		// mapping's scan starts after this one's closing brace.
-		d.LastOffset = rbrackOff + 1
-		list.Rbrack = d.File.Pos(rbrackOff, token.Blank)
+		list.Rbrack = d.File.Pos(d.findClosing(yn, '[', ']'), token.Blank)
 
 	} else if len(yn.Content) > 0 {
 		// In block-style, there are no explicit brackets, so we have to
@@ -428,15 +423,7 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 
 	if yn.Style&yaml.FlowStyle != 0 {
 		// Flow-style mapping: find the actual '}' in the source.
-		// Start scanning from the last decoded position (which is
-		// past all children due to chaining), or from the '{' if empty.
-		start := d.LastOffset
-		if len(yn.Content) == 0 {
-			start = strct.Lbrace.Offset() + 1
-		}
-		rbraceOff := d.findClosing(start, '}')
-		d.LastOffset = rbraceOff + 1
-		strct.Rbrace = d.File.Pos(rbraceOff, token.Blank)
+		strct.Rbrace = d.File.Pos(d.findClosing(yn, '{', '}'), token.Blank)
 
 	} else if len(yn.Content) > 0 {
 		// In block-style, there are no explicit braces, so we have to
@@ -646,7 +633,15 @@ func scalarTag(yn *yaml.Node) string {
 func (d *decoder) scalar(yn *yaml.Node) (ast.Expr, error) {
 	tag := scalarTag(yn)
 	tagged := yn.Style&yaml.TaggedStyle != 0
-	pos := d.Pos(d.yamlOffset(yn))
+	offset := d.yamlOffset(yn)
+	pos := d.Pos(offset)
+	// Move past quoted strings, which may use many lines or hold any brackets.
+	switch yn.Style &^ yaml.TaggedStyle {
+	case yaml.DoubleQuotedStyle:
+		d.LastOffset = max(d.LastOffset, d.skipQuoted(offset, '"'))
+	case yaml.SingleQuotedStyle:
+		d.LastOffset = max(d.LastOffset, d.skipQuoted(offset, '\''))
+	}
 	switch tag {
 	// TODO: use parse literal or parse expression instead.
 	case timestampTag:

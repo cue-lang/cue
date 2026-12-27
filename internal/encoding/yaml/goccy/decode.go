@@ -895,11 +895,16 @@ func (d *decoder) lineIsContent(line int) bool {
 // collection, and otherwise the end of the line, so that a cursor
 // after the indentation is inside.
 func (d *decoder) blockEnd(firstOffset, scopeEnd int) int {
+	if scopeEnd <= firstOffset {
+		// A mapping without braces in a flow sequence, such as `[a: 1, b]`.
+		return max(firstOffset, d.LastOffset)
+	}
 	if !d.lenient {
 		return scopeEnd - 1
 	}
-	indent := firstOffset - d.Lines[d.OffsetLine(firstOffset)-1]
-	for i := d.OffsetLine(scopeEnd-1) - 1; ; i-- {
+	first := d.OffsetLine(firstOffset) - 1
+	indent := firstOffset - d.Lines[first]
+	for i := d.OffsetLine(scopeEnd-1) - 1; i >= first; i-- {
 		start := d.Lines[i]
 		line := bytes.TrimRight(d.Src[start:d.Lines[i+1]], "\r\n")
 		lineIndent := len(line) - len(bytes.TrimLeft(line, " "))
@@ -911,6 +916,7 @@ func (d *decoder) blockEnd(firstOffset, scopeEnd int) int {
 			return start + len(line)
 		}
 	}
+	return firstOffset
 }
 
 // entryRuns splits the comments attached to a mapping entry into those
@@ -1419,7 +1425,9 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 			d.addPendingGroup(entry.HeadComment)
 		}
 		// Set the scope end for the element we're about to extract.
-		if i+1 < len(yn.Values) {
+		if flow {
+			d.ScopeEnd = lbrackOffset // see blockEnd for mappings without braces
+		} else if i+1 < len(yn.Values) {
 			next := yn.Values[i+1]
 			hasHead := d.nodeHasHeadComments(next) ||
 				(nextEntry != nil && nextEntry.HeadComment != nil)
@@ -1443,6 +1451,7 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 		_, closeSameLine = elem.(*ast.StructLit)
 	}
 	d.ForceNewline = false // still set if the last element had no positions
+	d.ScopeEnd = parentScopeEnd
 
 	switch {
 	case flow && yn.End != nil:

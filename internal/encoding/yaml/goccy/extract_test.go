@@ -168,8 +168,9 @@ b: "two"`,
 // TestExtractLenientNoBlockEnd checks a mapping without any line where it
 // may end, as the only line before its key was dropped.
 func TestExtractLenientNoBlockEnd(t *testing.T) {
-	// TODO: this should not panic.
-	qt.Assert(t, qt.PanicMatches(func() {
-		goccy.ExtractLenient("t.yaml", []byte("d \n:"))
-	}, `.*index out of range.*`))
+	f, err := goccy.ExtractLenient("t.yaml", []byte("d \n:"))
+	qt.Assert(t, qt.ErrorMatches(err, "unexpected key name"))
+	b, err := format.Node(f)
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(string(b), "d\n"))
 }

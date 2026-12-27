@@ -1438,7 +1438,7 @@ x:
 		},
 		{
 			name: "MergedMapping",
-			// TODO: the merged mapping should not end before it starts.
+			// TODO: the merged mapping should end right before b, at offset 22.
 			yaml: `
 a: 1
 <<:
@@ -1447,8 +1447,8 @@ a: 1
 b: 2
 `[1:],
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 27}, // top-level: last \n in file
-				{LbraceOffset: 18, RbraceOffset: 4}, // x's struct
+				{LbraceOffset: 0, RbraceOffset: 27},  // top-level: last \n in file
+				{LbraceOffset: 18, RbraceOffset: 21}, // x's struct
 			},
 		},
 		{
@@ -1559,20 +1559,19 @@ e: 3
 		},
 		{
 			name: "FlowStyleSinglePair",
-			// TODO: a mapping without braces should end at its last value.
+			// A mapping without braces ends at its last value.
 			yaml: `{x: [a: 1, b]}`,
 			want: []structInfo{
 				{LbraceOffset: 0, RbraceOffset: 13},
-				{LbraceOffset: 5, RbraceOffset: 0},
+				{LbraceOffset: 5, RbraceOffset: 8},
 			},
 		},
 		{
 			name: "FlowStyleSinglePairLast",
-			// TODO: a mapping without braces should end at its last value.
 			yaml: "x: [b, a: 1]\n",
 			want: []structInfo{
 				{LbraceOffset: 0, RbraceOffset: 12},
-				{LbraceOffset: 7, RbraceOffset: 12},
+				{LbraceOffset: 7, RbraceOffset: 10},
 			},
 		},
 		{
@@ -1663,9 +1662,8 @@ x:
 			name:    "LenientNothingLeft",
 			lenient: true,
 			yaml:    "a: \nb \n:",
-			// TODO: a's struct should end where it starts.
 			want: []structInfo{
-				{LbraceOffset: 5, RbraceOffset: 2},
+				{LbraceOffset: 5, RbraceOffset: 5}, // a's struct: ends where it starts
 			},
 		},
 	}

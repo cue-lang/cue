@@ -765,11 +765,10 @@ a:
 		"\xff\xfea\x00:\x00 \x00{\x00}\x00\x28\x20b\x00:\x00 \x00{\x00}\x00",
 		"a: {}\nb: {}",
 	},
-	// TODO: a string may end in a later line, right before a comment,
-	// which should not add an empty line.
+	// A string may end in a later line, right before a comment.
 	{
 		"a: \"x\n  y\n  z\"\n# c\nb: 1",
-		"a: \"x y z\"\n\n// c\nb: 1",
+		"a: \"x y z\"\n// c\nb: 1",
 	},
 	// CRLF line breaks.
 	{
@@ -1026,10 +1025,9 @@ last: {in2: {<<: {r: it's, s: 5}}, end: 4}
 // TestAliasMergingEmpty checks an aliased mapping which only merges
 // an empty one, so there are no fields to take a position from.
 func TestAliasMergingEmpty(t *testing.T) {
-	// TODO: this should not panic.
-	qt.Assert(t, qt.PanicMatches(func() {
-		callUnmarshal(t, "a: &a {<<: {}}\nb: *a")
-	}, `.*index out of range.*`))
+	expr, err := callUnmarshal(t, "a: &a {<<: {}}\nb: *a")
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(cueStr(expr), "a: {}\nb: {}"))
 }
 
 // TestUTF16Breaks checks line breaks whose bytes in UTF-16 are not those of UTF-8.
@@ -1501,11 +1499,11 @@ e: 3
 		},
 		{
 			name: "FlowStyleLastValueContainsQuote",
-			// TODO: a quote inside a plain scalar should not open a string.
+			// A quote inside a plain scalar does not open a string.
 			yaml: `{a: {r: it's}, end: "x"}`,
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 24},
-				{LbraceOffset: 4, RbraceOffset: 24},
+				{LbraceOffset: 0, RbraceOffset: 23},
+				{LbraceOffset: 4, RbraceOffset: 12},
 			},
 		},
 		{
@@ -1537,42 +1535,41 @@ e: 3
 		},
 		{
 			name: "FlowStyleClosingBraceInComment",
-			// TODO: a comment may start its line, or follow a comma.
+			// A comment may start its line, or follow a comma.
 			yaml: `{a: {b: 1
 # }
 }, c: {d: 2,# }
 }}`,
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 30},
-				{LbraceOffset: 4, RbraceOffset: 12},
-				{LbraceOffset: 20, RbraceOffset: 28},
+				{LbraceOffset: 0, RbraceOffset: 31},
+				{LbraceOffset: 4, RbraceOffset: 14},
+				{LbraceOffset: 20, RbraceOffset: 30},
 			},
 		},
 		{
 			name: "FlowStyleCommentAfterBracket",
-			// TODO: a comment may follow the opening bracket.
+			// A comment may follow the opening bracket.
 			yaml: `{a: &x 1, b: [# ]}
 *x]}`,
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 17},
+				{LbraceOffset: 0, RbraceOffset: 22},
 			},
 		},
 		{
 			name: "FlowStyleSinglePair",
-			// TODO: a mapping without braces should end at its last value.
+			// A mapping without braces ends at its last value.
 			yaml: `{x: [a: 1, b]}`,
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 14},
-				{LbraceOffset: 5, RbraceOffset: 13},
+				{LbraceOffset: 0, RbraceOffset: 13},
+				{LbraceOffset: 5, RbraceOffset: 8},
 			},
 		},
 		{
 			name: "FlowStyleSinglePairLast",
-			// TODO: a mapping without braces should end at its last value.
 			yaml: "x: [b, a: 1]\n",
 			want: []structInfo{
 				{LbraceOffset: 0, RbraceOffset: 12},
-				{LbraceOffset: 7, RbraceOffset: 13},
+				{LbraceOffset: 7, RbraceOffset: 10},
 			},
 		},
 		{
@@ -1595,11 +1592,11 @@ e: 3
 		},
 		{
 			name: "FlowStyleCommentAfterString",
-			// TODO: a comment may follow a string.
+			// A comment may follow a string.
 			yaml: `{a: "x"# }
 }`,
 			want: []structInfo{
-				{LbraceOffset: 0, RbraceOffset: 9},
+				{LbraceOffset: 0, RbraceOffset: 11},
 			},
 		},
 		{

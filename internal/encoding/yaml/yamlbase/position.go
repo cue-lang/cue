@@ -184,15 +184,13 @@ func (p *Positions) SkipAnchor(offset int, name string) int {
 }
 
 // AtAlias calls extract to expand the alias spanning the given offsets.
-//
-// The position state is saved and reset for the call. The aliased node may be
-// earlier in the source (the common case: define then use), which would leave
-// LastOffset pointing past the aliased content.
+// The aliased node is earlier in the source, so LastOffset is reset for the call,
+// and then continues from the end of the alias.
 func (p *Positions) AtAlias(start, end int, extract func() (ast.Expr, error)) (ast.Expr, error) {
 	lastOffset, scopeEnd := p.LastOffset, p.ScopeEnd
 	p.LastOffset = -1 // no position yet, so Pos produces valid positions for the alias's children
 	node, err := extract()
-	p.LastOffset, p.ScopeEnd = lastOffset, scopeEnd
+	p.LastOffset, p.ScopeEnd = max(lastOffset, end), scopeEnd
 	if err != nil {
 		return nil, err
 	}

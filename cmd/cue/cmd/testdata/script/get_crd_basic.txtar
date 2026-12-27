@@ -17,11 +17,10 @@ exec cue vet ./v1
 ! exec cue get crd multi-crd.yaml
 stderr 'multiple CRD groups found: example.com other.com'
 
-# Test a version which is not a valid package name.
+# Test a version which is not a valid package name as is.
 exec cue get crd hyphen.yaml
-grep '^package v1-beta$' v1-beta/foo-bar.cue
-! exec cue vet -c=false ./v1-beta
-stderr 'expected .,., found .-.'
+grep '^package v1_beta$' v1-beta/foo-bar.cue
+exec cue vet -c=false ./v1-beta
 
 -- sample-crd.yaml --
 apiVersion: apiextensions.k8s.io/v1

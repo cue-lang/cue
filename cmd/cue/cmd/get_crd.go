@@ -137,7 +137,7 @@ func runCRD(cmd *Command, args []string) error {
 						Filename: filepath.Join(version, crd.Data.Spec.Names.Singular+".cue"),
 						Decls: []ast.Decl{
 							&ast.Package{
-								Name: ast.NewIdent(version),
+								Name: ast.NewIdent(file.PackageName()),
 							},
 							&ast.Field{
 								Label: ast.NewIdent("#" + crd.Data.Spec.Names.Kind),

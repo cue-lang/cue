@@ -3,6 +3,7 @@ package jsonschema
 import (
 	_ "embed"
 	"fmt"
+	"strings"
 	"sync"
 
 	"cuelang.org/go/cue"
@@ -133,7 +134,8 @@ func ExtractCRDs(data cue.Value, cfg *CRDConfig) ([]*ExtractedCRD, error) {
 				},
 			}
 			f, err := extract(crdValues[crdIndex], &Config{
-				PkgName: version.Name,
+				// Versions are DNS labels, so only their hyphens are invalid in a package name.
+				PkgName: strings.ReplaceAll(version.Name, "-", "_"),
 				// There are several kubernetes-related keywords that aren't implemented yet
 				StrictFeatures:        false,
 				StrictKeywords:        true,

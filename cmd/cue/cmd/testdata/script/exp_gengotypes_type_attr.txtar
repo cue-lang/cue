@@ -8,7 +8,7 @@ cmp multiline/cue_types_gen.go multiline/cue_types_gen.go.want
 
 # CUE strings allow escapes which Go does not.
 ! exec cue exp gengotypes ./badescape
-stderr '^panic: invalid syntax'
+stderr '^cannot parse @go type expression: invalid import path "go\\/constant": invalid syntax$'
 
 -- cue.mod/module.cue --
 module: "foo.test/bar"

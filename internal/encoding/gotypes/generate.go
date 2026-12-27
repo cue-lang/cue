@@ -605,7 +605,7 @@ func parseTypeExpr(fset *gotoken.FileSet, src string) (goast.Expr, map[string]st
 		if tok == gotoken.PERIOD && lastStringLit != "" {
 			imp, err := strconv.Unquote(lastStringLit)
 			if err != nil {
-				panic(err) // should never happen
+				return nil, nil, fmt.Errorf("invalid import path %s: %w", lastStringLit, err)
 			}
 			// We assume the package name is the last path component.
 			// TODO: consider how we might support renaming imports,

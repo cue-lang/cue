@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -143,22 +142,14 @@ func Unmarshal(filename string, data []byte) (ast.Expr, error) {
 	return yamlbase.Unmarshal(NewDecoder(filename, data))
 }
 
-// countAliasNode rejects documents whose aliases expand into too large a
-// tree; nodes outside an alias map one-to-one to the input, so are not
-// counted.
-func (d *decoder) countAliasNode(yn *yaml.Node) error {
+func (d *decoder) extract(yn *yaml.Node) (ast.Expr, error) {
+	// Reject documents whose aliases expand into too large a tree; nodes
+	// outside an alias map one-to-one to the input, so are not counted.
 	if len(d.extractingAliases) > 0 {
 		d.aliasNodes++
 		if d.aliasNodes > yamlbase.MaxAliasNodes {
-			return d.posErrorf(yn, "aliases expand to more than %d nodes", yamlbase.MaxAliasNodes)
+			return nil, d.posErrorf(yn, "aliases expand to more than %d nodes", yamlbase.MaxAliasNodes)
 		}
-	}
-	return nil
-}
-
-func (d *decoder) extract(yn *yaml.Node) (ast.Expr, error) {
-	if err := d.countAliasNode(yn); err != nil {
-		return nil, err
 	}
 	d.addHeadCommentsToPending(yn)
 	var expr ast.Expr
@@ -416,7 +407,7 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 		multiline = yn.Line < yn.Content[len(yn.Content)-1].Line
 	}
 
-	if err := d.insertMap(yn, strct, false, nil); err != nil {
+	if err := d.insertMap(yn, strct); err != nil {
 		return nil, err
 	}
 	yamlbase.LayoutFields(strct, multiline, yn.Style&yaml.FlowStyle != 0)
@@ -439,17 +430,9 @@ func (d *decoder) mapping(yn *yaml.Node) (ast.Expr, error) {
 	return strct, nil
 }
 
-func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit, mergeValues bool, ownKeys map[string]bool) error {
-	// A mapping's own keys take precedence over merged ones regardless of
-	// their order, so track them when there is a merge key to leave out any
-	// merged key which collides with one.
-	merging := mergeValues
-	if !merging && slices.ContainsFunc(yn.Content, isMerge) {
-		ownKeys = make(map[string]bool)
-	}
+func (d *decoder) insertMap(yn *yaml.Node, m *ast.StructLit) error {
 	parentScopeEnd := d.ScopeEnd
 	l := len(yn.Content)
-outer:
 	for i := 0; i < l; i += 2 {
 		yk, yv := yn.Content[i], yn.Content[i+1]
 		d.addHeadCommentsToPending(yk)
@@ -462,10 +445,17 @@ outer:
 		}
 
 		if isMerge(yk) {
-			mergeValues = true
-			if err := d.merge(yv, m, ownKeys); err != nil {
+			comments := d.pendingHeadComments
+			d.pendingHeadComments = nil
+			value, err := d.extract(yv)
+			if err != nil {
 				return err
 			}
+			merge := yamlbase.MergeKey(value, comments)
+			if merge == nil {
+				return d.posErrorf(yv, "map merge requires map or sequence of maps as the value")
+			}
+			m.Elts = append(m.Elts, merge)
 			continue
 		}
 
@@ -474,32 +464,8 @@ outer:
 		if err != nil {
 			return err
 		}
-		var key string
-		if ownKeys != nil {
-			key = yamlbase.LabelStr(label)
-			if merging && ownKeys[key] {
-				continue
-			}
-			if !merging {
-				ownKeys[key] = true
-			}
-		}
 		d.addCommentsToNode(field, yk, 2)
 		field.Label = label
-
-		if mergeValues {
-			for _, decl := range m.Elts {
-				f := decl.(*ast.Field)
-				name, _, err := ast.LabelName(f.Label)
-				if err == nil && name == key {
-					f.Value, err = d.extract(yv)
-					if err != nil {
-						return err
-					}
-					continue outer
-				}
-			}
-		}
 
 		value, err := d.extract(yv)
 		if err != nil {
@@ -509,46 +475,8 @@ outer:
 
 		m.Elts = append(m.Elts, field)
 	}
+	yamlbase.ResolveMerges(m)
 	return nil
-}
-
-func (d *decoder) merge(yn *yaml.Node, m *ast.StructLit, ownKeys map[string]bool) error {
-	// A merged mapping may be anywhere in the source, so reset LastOffset for it.
-	// Then continue from the end of the merge value, for any comment after it.
-	defer func(saved int) { d.LastOffset = max(d.LastOffset, saved) }(max(d.LastOffset, d.yamlOffset(yn)))
-	d.LastOffset = -1
-
-	// Merging maps without fields extracts no nodes, so count merges too.
-	if err := d.countAliasNode(yn); err != nil {
-		return err
-	}
-	switch yn.Kind {
-	case yaml.MappingNode:
-		if err := d.insertMap(yn, m, true, ownKeys); err != nil {
-			return err
-		}
-		if yn.Style&yaml.FlowStyle != 0 {
-			// Move past the '}', as mapping looks for that of its parent.
-			d.findClosing(yn, '{', '}')
-		}
-		return nil
-	case yaml.AliasNode:
-		if err := d.enterAlias(yn); err != nil {
-			return err
-		}
-		defer delete(d.extractingAliases, yn)
-		return d.merge(yn.Alias, m, ownKeys)
-	case yaml.SequenceNode:
-		// Step backwards as earlier nodes take precedence.
-		for _, c := range slices.Backward(yn.Content) {
-			if err := d.merge(c, m, ownKeys); err != nil {
-				return err
-			}
-		}
-		return nil
-	default:
-		return d.posErrorf(yn, "map merge requires map or sequence of maps as the value")
-	}
 }
 
 func (d *decoder) label(yn *yaml.Node) (ast.Label, error) {
@@ -736,25 +664,15 @@ func (d *decoder) scalar(yn *yaml.Node) (ast.Expr, error) {
 	}
 }
 
-// enterAlias marks the alias yn, which may be a value or a merge key, as
-// being expanded, rejecting an alias which is already being expanded.
-// The caller deletes yn from [decoder.extractingAliases] once expanded.
-func (d *decoder) enterAlias(yn *yaml.Node) error {
+func (d *decoder) alias(yn *yaml.Node) (ast.Expr, error) {
 	if d.extractingAliases[yn] {
 		// TODO this could actually be allowed in some circumstances.
-		return d.posErrorf(yn, "anchor %q value contains itself", yn.Value)
+		return nil, d.posErrorf(yn, "anchor %q value contains itself", yn.Value)
 	}
 	if d.extractingAliases == nil {
 		d.extractingAliases = make(map[*yaml.Node]bool)
 	}
 	d.extractingAliases[yn] = true
-	return nil
-}
-
-func (d *decoder) alias(yn *yaml.Node) (ast.Expr, error) {
-	if err := d.enterAlias(yn); err != nil {
-		return nil, err
-	}
 	defer delete(d.extractingAliases, yn)
 
 	start := d.yamlOffset(yn)

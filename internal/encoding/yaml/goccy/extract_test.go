@@ -88,7 +88,7 @@ b: "two"`,
 		name: "broken merge value",
 		yaml: "{1,<<: - 1}",
 		want: "",
-		errs: []string{"1:10: map merge requires map or sequence of maps as the value"},
+		errs: []string{"1:8: map merge requires map or sequence of maps as the value"},
 	}, {
 		name: "broken merge value after another",
 		yaml: "b: {o,<<: {}}\n<<:\n c:",

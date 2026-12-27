@@ -1037,7 +1037,7 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 		multiline = nodeLine < valueLine(values[len(values)-1].Value)
 	}
 
-	if err := d.insertMap(values, strct, false, parentScopeEnd, nil); err != nil {
+	if err := d.insertMap(values, strct); err != nil {
 		return nil, err
 	}
 	yamlbase.LayoutFields(strct, multiline, flow)
@@ -1058,27 +1058,14 @@ func (d *decoder) mapping(values []*yast.MappingValueNode, flow bool, start, end
 	return strct, nil
 }
 
-func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit, mergeValues bool, parentScopeEnd int, ownKeys map[string]bool) error {
-	// merging is true when these values are being merged in via a `<<`
-	// merge key. A mapping's own keys take precedence over merged ones
-	// regardless of the order in which the own keys and the merge key
-	// appear, so track the own keys and drop any merged key that
-	// collides with one.
-	merging := mergeValues
-	if !merging && slices.ContainsFunc(values, func(mv *yast.MappingValueNode) bool {
-		_, ok := mv.Key.(*yast.MergeKeyNode)
-		return ok
-	}) {
-		// The own keys are only needed when there is a merge key.
-		ownKeys = make(map[string]bool)
-	}
-outer:
+func (d *decoder) insertMap(values []*yast.MappingValueNode, m *ast.StructLit) error {
+	parentScopeEnd := d.ScopeEnd
 	for i, mv := range values {
 		keyLine := goccyLine(mv.Key)
 		prevRuns, headRuns := d.entryRuns(mv.GetComment(), keyLine)
 		for _, run := range prevRuns {
 			if n := len(m.Elts); n > 0 {
-				appendDocComments(m.Elts[n-1], run.comments)
+				yamlbase.AddDocComments(m.Elts[n-1], nil, run.comments)
 			} else {
 				d.addPendingRun(run)
 			}
@@ -1096,10 +1083,17 @@ outer:
 		}
 
 		if _, ok := mv.Key.(*yast.MergeKeyNode); ok {
-			mergeValues = true
-			if err := d.merge(mv.Value, m, ownKeys); err != nil {
+			comments := d.pendingHeadComments
+			d.pendingHeadComments = nil
+			value, err := d.extract(mv.Value)
+			if err != nil {
 				return err
 			}
+			merge := yamlbase.MergeKey(value, comments)
+			if merge == nil {
+				return d.posErrorf(mv.Value, "map merge requires map or sequence of maps as the value")
+			}
+			m.Elts = append(m.Elts, merge)
 			continue
 		}
 
@@ -1120,41 +1114,10 @@ outer:
 			}
 			continue
 		}
-		// The key's string is only needed to resolve merge keys,
-		// in which case ownKeys is set.
-		var key string
-		if ownKeys != nil {
-			key = yamlbase.LabelStr(label)
-			if merging && ownKeys[key] {
-				// This key is defined directly by the mapping being merged
-				// into, whose own value wins; drop the merged value.
-				continue outer
-			}
-			if !merging {
-				ownKeys[key] = true
-			}
-		}
 		// A comment on the key's own line, such as `a: # comment` with a
 		// nested value below, becomes a line comment on the field.
 		d.flushComments(field, d.nodeComments(mv.Key), 2)
 		field.Label = label
-
-		if mergeValues {
-			for _, decl := range m.Elts {
-				f, ok := decl.(*ast.Field)
-				if !ok {
-					continue // a key being typed
-				}
-				name, _, err := ast.LabelName(f.Label)
-				if err == nil && name == key {
-					f.Value, err = d.extract(mv.Value)
-					if err != nil {
-						return err
-					}
-					continue outer
-				}
-			}
-		}
 
 		value, err := d.extract(mv.Value)
 		if err != nil {
@@ -1179,6 +1142,7 @@ outer:
 
 		m.Elts = append(m.Elts, field)
 	}
+	yamlbase.ResolveMerges(m)
 	return nil
 }
 
@@ -1189,58 +1153,6 @@ func (d *decoder) isHalfKey(yn yast.Node) bool {
 	}
 	tk := yn.GetToken()
 	return tk != nil && tk.Position != nil && *tk.Position == *d.halfKey
-}
-
-// appendDocComments appends comments to a node's doc comment group,
-// creating one if needed.
-func appendDocComments(n ast.Node, comments []*ast.Comment) {
-	for _, cg := range ast.Comments(n) {
-		if cg.Doc && cg.Position == 0 {
-			cg.List = append(cg.List, comments...)
-			return
-		}
-	}
-	ast.AddComment(n, &ast.CommentGroup{Doc: true, Position: 0, List: comments})
-}
-
-func (d *decoder) merge(yn yast.Node, m *ast.StructLit, ownKeys map[string]bool) error {
-	// A merged mapping may be anywhere in the source, so reset LastOffset for it.
-	defer func(saved int) { d.LastOffset = saved }(d.LastOffset)
-	d.LastOffset = -1
-
-	if anchor, ok := yn.(*yast.AnchorNode); ok {
-		d.registerAnchor(anchor, anchor.Value)
-		yn = anchor.Value
-	}
-	switch n := yn.(type) {
-	case *yast.MappingNode:
-		return d.insertMap(n.Values, m, true, d.ScopeEnd, ownKeys)
-	case *yast.MappingValueNode:
-		return d.insertMap([]*yast.MappingValueNode{n}, m, true, d.ScopeEnd, ownKeys)
-	case *yast.AliasNode:
-		// Like for value aliases, this guards against a merge key referencing
-		// its own mapping, and counts the merged nodes towards the
-		// alias-expansion budget: `<<: [*a, *a, ...]` nested many levels
-		// deep would otherwise blow up exponentially.
-		target, err := d.aliasTarget(n)
-		if err != nil {
-			return err
-		}
-		name := n.Value.GetToken().Value
-		d.extractingAliases[name] = true
-		defer delete(d.extractingAliases, name)
-		return d.merge(target, m, ownKeys)
-	case *yast.SequenceNode:
-		// Step backwards as earlier nodes take precedence.
-		for i := len(n.Values) - 1; i >= 0; i-- {
-			if err := d.merge(n.Values[i], m, ownKeys); err != nil {
-				return err
-			}
-		}
-		return nil
-	default:
-		return d.posErrorf(yn, "map merge requires map or sequence of maps as the value")
-	}
 }
 
 // aliasTarget resolves an alias node to the anchored YAML node,

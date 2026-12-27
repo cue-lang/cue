@@ -23,6 +23,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -280,9 +281,9 @@ var legacyStrings = map[string]bool{
 // aliasing, so this limit is generous.
 const MaxAliasNodes = 50_000
 
-// LabelStr returns the name of a field label, or "" if it is neither
+// labelStr returns the name of a field label, or "" if it is neither
 // an identifier nor a string.
-func LabelStr(l ast.Label) string {
+func labelStr(l ast.Label) string {
 	switch l := l.(type) {
 	case *ast.Ident:
 		return l.Name
@@ -332,4 +333,127 @@ func lineStarts(src []byte, yaml11Breaks bool) []int {
 		}
 	}
 	return lines
+}
+
+// MergeKey returns a placeholder for a merge key with the given value and comments.
+// Decoders add it to a mapping like any field, for [ResolveMerges] to replace.
+// It returns nil unless the value is a mapping or a sequence of them.
+func MergeKey(value ast.Expr, comments []*ast.Comment) ast.Decl {
+	merged := &ast.StructLit{}
+	var add func(ast.Expr) bool
+	add = func(value ast.Expr) bool {
+		switch value := value.(type) {
+		case *ast.StructLit:
+			for _, cg := range ast.Comments(value) {
+				// Only the fields are kept, so move a comment at the end to the last one.
+				if n := len(value.Elts); n > 0 && !cg.Doc && !cg.Line {
+					AddDocComments(value.Elts[n-1], nil, cg.List)
+				}
+			}
+			merged.Elts = append(merged.Elts, value.Elts...)
+			return true
+		case *ast.ListLit:
+			// Step backwards as earlier elements take precedence.
+			for _, elem := range slices.Backward(value.Elts) {
+				if !add(elem) {
+					return false
+				}
+			}
+			return true
+		}
+		return false
+	}
+	if !add(value) {
+		return nil
+	}
+	decl := &ast.EmbedDecl{Expr: merged}
+	if len(comments) > 0 {
+		AddDocComments(decl, nil, comments)
+	}
+	return decl
+}
+
+// mergedFields returns the struct inside a [MergeKey], or nil for any other
+// declaration, including the embedded identifier for a key being typed.
+func mergedFields(decl ast.Decl) *ast.StructLit {
+	if embed, ok := decl.(*ast.EmbedDecl); ok {
+		merged, _ := embed.Expr.(*ast.StructLit)
+		return merged
+	}
+	return nil
+}
+
+// ResolveMerges replaces each [MergeKey] in m with the fields that it adds.
+// The mapping's own fields take precedence over merged ones in any order.
+//
+// The comments of a merge key go before the first field that it adds.
+// If there is none, they go before the next field, or else before m itself.
+func ResolveMerges(m *ast.StructLit) {
+	size, found := len(m.Elts), false
+	for _, decl := range m.Elts {
+		if merged := mergedFields(decl); merged != nil {
+			size += len(merged.Elts)
+			found = true
+		}
+	}
+	if !found {
+		return
+	}
+	elts := make([]ast.Decl, 0, size)
+	const own = -1
+	index := make(map[string]int, size) // of each merged field in elts, or own
+	comments := make(map[int][]*ast.Comment)
+	for _, decl := range m.Elts {
+		merged := mergedFields(decl)
+		if merged == nil {
+			if field, ok := decl.(*ast.Field); ok {
+				key := labelStr(field.Label)
+				i, found := index[key]
+				index[key] = own
+				if found && i != own {
+					elts[i].(*ast.Field).Value = field.Value
+					continue
+				}
+			}
+			elts = append(elts, decl)
+			continue
+		}
+		for _, cg := range ast.Comments(decl) {
+			comments[len(elts)] = append(comments[len(elts)], cg.List...)
+		}
+		for _, decl := range merged.Elts {
+			ast.SetRelPos(decl, token.NoRelPos) // laid out as part of m
+			if field, ok := decl.(*ast.Field); ok {
+				key := labelStr(field.Label)
+				if i, found := index[key]; found {
+					if i != own {
+						elts[i] = field
+					}
+					continue
+				}
+				index[key] = len(elts)
+			}
+			elts = append(elts, decl)
+		}
+	}
+	m.Elts = elts
+	// Any of the fields may have been replaced until now.
+	for i, list := range comments {
+		var n ast.Node = m
+		if i < len(elts) {
+			n = elts[i]
+		}
+		AddDocComments(n, list, nil)
+	}
+}
+
+// AddDocComments adds comments before and after any others which precede a node.
+func AddDocComments(n ast.Node, before, after []*ast.Comment) {
+	for _, cg := range ast.Comments(n) {
+		if cg.Doc {
+			cg.List = slices.Concat(before, cg.List, after)
+			return
+		}
+	}
+	ast.AddComment(n, &ast.CommentGroup{Doc: true, List: slices.Concat(before, after)})
 }

@@ -878,22 +878,19 @@ a:
 		"base: {x: 1, y: 2}\nout:  {x: 3, z: 5, y: 2}",
 	},
 	// The same applies to a merged mapping which has a merge key itself.
-	// TODO: the merged value should not win.
 	{
 		"base: &b {x: 1, y: 2}\nout: {<<: {x: 3, <<: *b}}",
-		"base: {x: 1, y: 2}\nout:  {x: 1, y: 2}",
+		"base: {x: 1, y: 2}\nout:  {x: 3, y: 2}",
 	},
 	// Duplicate keys are kept with or without a merge key.
-	// TODO: only the last one is kept.
 	{
 		"out: {<<: {x: 1}, x: 2, x: 2}",
-		"out: {x: 2}",
+		"out: {x: 2, x: 2}",
 	},
 	// A comment on a merged field which is left out does not move to another.
-	// TODO: it does.
 	{
 		"base: &b\n  y: 1\n  # doc\n  x: 1\nout:\n  x: 2\n  <<: *b\n  z: 3",
-		"base: {\n\ty: 1\n\t// doc\n\tx: 1\n}\nout: {\n\tx: 2\n\ty: 1\n\t// doc\n\tz: 3\n}",
+		"base: {\n\ty: 1\n\t// doc\n\tx: 1\n}\nout: {\n\tx: 2\n\ty: 1\n\tz: 3\n}",
 	},
 	// Aliases do not affect whether an empty line comes before a comment.
 	{
@@ -1211,9 +1208,9 @@ var unmarshalErrorTests = []struct {
 	{"a: &a\n  b: *a\n", `test.yaml:2: anchor "a" value contains itself`},
 	{"a: &a\n  <<: *a\n", `test.yaml:2: anchor "a" value contains itself`},
 	// A merge key may only alias a map or a sequence of maps.
-	{"a: &a [1]\nb: {<<: *a}", "test.yaml:1: map merge requires map or sequence of maps as the value"},
-	{"a: &a [x, y]\nb: {<<: *a}", "test.yaml:1: map merge requires map or sequence of maps as the value"},
-	{"a: &a str\nb: {<<: *a}", "test.yaml:1: map merge requires map or sequence of maps as the value"},
+	{"a: &a [1]\nb: {<<: *a}", "test.yaml:2: map merge requires map or sequence of maps as the value"},
+	{"a: &a [x, y]\nb: {<<: *a}", "test.yaml:2: map merge requires map or sequence of maps as the value"},
+	{"a: &a str\nb: {<<: *a}", "test.yaml:2: map merge requires map or sequence of maps as the value"},
 	{"a: &a { b: c }\n*a : foo", "test.yaml:2: invalid map key: !!map"},
 	{"a: &a [b]\n*a : foo", "test.yaml:2: invalid map key: !!seq"},
 	{"value: -", "test.yaml: block sequence entries are not allowed in this context"},

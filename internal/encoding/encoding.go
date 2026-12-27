@@ -545,7 +545,7 @@ func isBinaryEncoding(enc build.Encoding) bool {
 }
 
 func jsonSchemaFunc(cfg *Config, f *build.File) interpretFunc {
-	return func(v cue.Value) (file *ast.File, err error) {
+	return func(v cue.Value) (*ast.File, error) {
 		tags := boolTagsForFile(f, build.JSONSchema)
 		cfg := &jsonschema.Config{
 			PkgName: cfg.PkgName,
@@ -563,30 +563,15 @@ func jsonSchemaFunc(cfg *Config, f *build.File) interpretFunc {
 
 			TargetLanguageVersion: cfg.TargetLanguageVersion,
 		}
-		file, err = jsonschema.Extract(v, cfg)
-		// TODO: simplify currently erases file line info. Reintroduce after fix.
-		// file, err = simplify(file, err)
-		return file, err
+		return jsonschema.Extract(v, cfg)
 	}
 }
 
 func openAPIFunc(c *Config, f *build.File) interpretFunc {
-	return func(v cue.Value) (file *ast.File, err error) {
+	return func(v cue.Value) (*ast.File, error) {
 		tags := boolTagsForFile(f, build.OpenAPI)
 		if cueexperiment.Flags.OpenAPIV2 {
-			file, err = openapi.ExtractV2(v, &openapi.ExtractConfig{
-				PkgName: c.PkgName,
-
-				// Note: don't populate Strict (see more detailed
-				// comment in jsonSchemaFunc)
-
-				StrictKeywords: tags["strictKeywords"],
-				StrictFeatures: tags["strictFeatures"],
-
-				TargetLanguageVersion: c.TargetLanguageVersion,
-			})
-		} else {
-			file, err = openapi.Extract(v, &openapi.Config{
+			return openapi.ExtractV2(v, &openapi.ExtractConfig{
 				PkgName: c.PkgName,
 
 				// Note: don't populate Strict (see more detailed
@@ -598,9 +583,17 @@ func openAPIFunc(c *Config, f *build.File) interpretFunc {
 				TargetLanguageVersion: c.TargetLanguageVersion,
 			})
 		}
-		// TODO: simplify currently erases file line info. Reintroduce after fix.
-		// file, err = simplify(file, err)
-		return file, err
+		return openapi.Extract(v, &openapi.Config{
+			PkgName: c.PkgName,
+
+			// Note: don't populate Strict (see more detailed
+			// comment in jsonSchemaFunc)
+
+			StrictKeywords: tags["strictKeywords"],
+			StrictFeatures: tags["strictFeatures"],
+
+			TargetLanguageVersion: c.TargetLanguageVersion,
+		})
 	}
 }
 

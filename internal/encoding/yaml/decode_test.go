@@ -755,6 +755,18 @@ a:
 		`ñoño: "very yes 🟔"`,
 	},
 
+	// UTF-16-LE with U+0D2E before a line break, whose bytes include CR and LF.
+	{
+		"\xff\xfea\x00:\x00 \x00\x2e\x0d\x0a\x00",
+		"a: \"\u0d2e\"",
+	},
+	// CRLF line breaks.
+	// TODO: the comment should be on the second field.
+	{
+		"a: 1\r\n# c\r\nb: 2\r\n",
+		"// c\na: 1\nb: 2",
+	},
+
 	// This *is* in fact a float number, per the spec. #171 was a mistake.
 	{
 		"a: 123456e1\n",

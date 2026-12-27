@@ -855,6 +855,10 @@ a:
 		"a: \"x\r\n  y\"\r\n",
 		"a: \"\"\"\n\tx\n\ty\n\t\"\"\"",
 	},
+	{
+		"{a: \"x\r\n\r\n y\"}",
+		"a: \"\"\"\n\tx\n\n\n\ty\n\t\"\"\"",
+	},
 }
 
 type M map[interface{}]interface{}
@@ -1111,6 +1115,8 @@ func TestAnchorScope(t *testing.T) {
 var unmarshalErrorTests = []struct {
 	data, error string
 }{
+	// TODO: this should be line 4.
+	{"a: 1\r\nb: 'x\r\n  y\r\n  z' oops\r\n", "test.yaml:6: value is not allowed in this context. map key-value is pre-defined"},
 	{"\nv: !!float 'error'", `test.yaml:2: cannot decode "error" as !!float: illegal number start "error"`},
 	{"\nv: !!int 'error'", `test.yaml:2: cannot decode "error" as !!int: illegal number start "error"`},
 	{"\nv: !!int 123.456", `test.yaml:2: cannot decode "123.456" as !!int: not a literal number`},
@@ -1168,6 +1174,15 @@ g: &g [*f,*f,*f,*f,*f,*f,*f,*f,*f,*f]
 	_, err := callUnmarshal(t, src)
 	qt.Assert(t, qt.IsNotNil(err))
 	qt.Assert(t, qt.StringContains(err.Error(), "aliases expand to more than"))
+}
+
+// TestLineAfterCRLF checks the position of a node after comments and a quoted
+// scalar with CRLF line breaks.
+func TestLineAfterCRLF(t *testing.T) {
+	// TODO: this should not panic.
+	qt.Assert(t, qt.PanicMatches(func() {
+		callUnmarshal(t, "# c\r\na: 'x\r\n\r\n  y'\r\nb: 1\r\n")
+	}, `.*index out of range.*`))
 }
 
 func TestMergeAliasExpansionLimit(t *testing.T) {

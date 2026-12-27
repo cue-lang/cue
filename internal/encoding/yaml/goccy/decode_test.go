@@ -849,15 +849,13 @@ a:
 		"? a # c\r\n: b\r\n\r\n# d\r\nx: 1\r\n",
 		"a:\n\t\"b\"\n\n// d\nx: 1",
 	},
-	// TODO: with CRLF line breaks, goccy folds a multi-line quoted scalar
-	// as if its line breaks were literal.
 	{
 		"a: \"x\r\n  y\"\r\n",
-		"a: \"\"\"\n\tx\n\ty\n\t\"\"\"",
+		`a: "x y"`,
 	},
 	{
 		"{a: \"x\r\n\r\n y\"}",
-		"a: \"\"\"\n\tx\n\n\n\ty\n\t\"\"\"",
+		"a: \"\"\"\n\tx\n\ty\n\t\"\"\"",
 	},
 }
 
@@ -1115,8 +1113,7 @@ func TestAnchorScope(t *testing.T) {
 var unmarshalErrorTests = []struct {
 	data, error string
 }{
-	// TODO: this should be line 4.
-	{"a: 1\r\nb: 'x\r\n  y\r\n  z' oops\r\n", "test.yaml:6: value is not allowed in this context. map key-value is pre-defined"},
+	{"a: 1\r\nb: 'x\r\n  y\r\n  z' oops\r\n", "test.yaml:4: value is not allowed in this context. map key-value is pre-defined"},
 	{"\nv: !!float 'error'", `test.yaml:2: cannot decode "error" as !!float: illegal number start "error"`},
 	{"\nv: !!int 'error'", `test.yaml:2: cannot decode "error" as !!int: illegal number start "error"`},
 	{"\nv: !!int 123.456", `test.yaml:2: cannot decode "123.456" as !!int: not a literal number`},
@@ -1179,10 +1176,12 @@ g: &g [*f,*f,*f,*f,*f,*f,*f,*f,*f,*f]
 // TestLineAfterCRLF checks the position of a node after comments and a quoted
 // scalar with CRLF line breaks.
 func TestLineAfterCRLF(t *testing.T) {
-	// TODO: this should not panic.
-	qt.Assert(t, qt.PanicMatches(func() {
-		callUnmarshal(t, "# c\r\na: 'x\r\n\r\n  y'\r\nb: 1\r\n")
-	}, `.*index out of range.*`))
+	expr, err := callUnmarshal(t, "# c\r\na: 'x\r\n\r\n  y'\r\nb: 1\r\n")
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(cueStr(expr), "// c\na: \"\"\"\n\tx\n\ty\n\t\"\"\"\nb: 1"))
+	pos := expr.(*ast.StructLit).Elts[1].Pos()
+	qt.Assert(t, qt.Equals(pos.String(), "test.yaml:5:1"))
+	qt.Assert(t, qt.Equals(pos.Offset(), 20))
 }
 
 func TestMergeAliasExpansionLimit(t *testing.T) {

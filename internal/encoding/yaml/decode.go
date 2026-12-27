@@ -82,7 +82,7 @@ func NewDecoder(filename string, b []byte) Decoder {
 func newDecoder(filename string, b []byte) *decoder {
 	return &decoder{
 		Positions:   yamlbase.NewPositions(filename, b, true),
-		yamlDecoder: *yaml.NewDecoder(bytes.NewReader(b)),
+		yamlDecoder: *yaml.NewDecoder(bytes.NewReader(yamlbase.NormalizeBreaks(b))),
 	}
 }
 

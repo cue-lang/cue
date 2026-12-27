@@ -123,34 +123,12 @@ type decoder struct {
 // as well as any errors encountered while decoding YAML.
 func NewDecoder(filename string, b []byte) *decoder {
 	p := yamlbase.NewPositions(filename, b, false)
-	tokens := normalizeMergeKeys(fixCommentCRLFLines(ylexer.Tokenize(string(b)), b, p.Lines))
+	tokens := normalizeMergeKeys(ylexer.Tokenize(string(yamlbase.NormalizeBreaks(b))))
 	return &decoder{
 		Positions:         p,
 		segments:          splitDocuments(tokens),
 		extractingAliases: make(map[string]bool),
 	}
-}
-
-// fixCommentCRLFLines corrects the line numbers of the tokens following
-// a comment which ends in a CRLF line break. goccy's lexer ends such a
-// comment at the CR and then counts the LF as a line break of its own.
-// lines holds the start offset of each line in src, followed by len(src).
-//
-// TODO: drop this once https://github.com/goccy/go-yaml/issues/560 is fixed.
-func fixCommentCRLFLines(tokens ytoken.Tokens, src []byte, lines []int) ytoken.Tokens {
-	extra := 0
-	for _, tk := range tokens {
-		if tk.Position == nil {
-			continue
-		}
-		tk.Position.Line -= extra
-		// Line n, counting from 1, ends just before lines[n].
-		if n := tk.Position.Line; tk.Type == ytoken.CommentType && strings.HasSuffix(tk.Origin, "\r") &&
-			n < len(lines) && bytes.HasSuffix(src[:lines[n]], []byte("\r\n")) {
-			extra++
-		}
-	}
-	return tokens
 }
 
 // normalizeMergeKeys rewrites explicitly tagged merge keys such as
@@ -840,7 +818,7 @@ func (d *decoder) addPendingRun(run commentRun) {
 // least one blank line from content earlier in the file.
 func (d *decoder) runStartsSection(run commentRun) bool {
 	lineIdx := run.startLine - 2 // 0-indexed line above the run
-	if lineIdx < 0 || lineIdx >= len(d.Lines)-1 || !d.IsBlankLine(lineIdx) {
+	if lineIdx < 0 || !d.IsBlankLine(lineIdx) {
 		return false
 	}
 	for ; lineIdx >= 0; lineIdx-- {
@@ -928,7 +906,7 @@ func (d *decoder) lineColOffset(line, col int) int {
 // content: it is neither blank nor a comment-only line.
 func (d *decoder) lineIsContent(line int) bool {
 	idx := line - 1
-	return idx >= 0 && idx < len(d.Lines)-1 && !d.IsBlankLine(idx) && !d.IsCommentLine(idx)
+	return idx >= 0 && !d.IsBlankLine(idx) && !d.IsCommentLine(idx)
 }
 
 // blockEnd returns the offset of the closing brace or bracket of a

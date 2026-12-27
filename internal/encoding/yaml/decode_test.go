@@ -761,10 +761,9 @@ a:
 		"a: \"\u0d2e\"",
 	},
 	// CRLF line breaks.
-	// TODO: the comment should be on the second field.
 	{
 		"a: 1\r\n# c\r\nb: 2\r\n",
-		"// c\na: 1\nb: 2",
+		"a: 1\n// c\nb: 2",
 	},
 
 	// This *is* in fact a float number, per the spec. #171 was a mistake.

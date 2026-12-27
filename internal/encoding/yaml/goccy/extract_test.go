@@ -134,8 +134,6 @@ b: "two"`,
 		want: "*null | _",
 		errs: []string{"1:1: '@' is a reserved character"},
 	}, {
-		// goccy's lexer counts a CRLF line break after a comment as two
-		// line breaks.
 		name: "CRLF after comment",
 		yaml: "a: 1 # c\r\n# d\r\nb: 2\r\n",
 		want: "a: 1 // c\n// d\nb: 2",

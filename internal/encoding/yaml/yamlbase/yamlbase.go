@@ -20,6 +20,7 @@
 package yamlbase
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
 	"strings"
@@ -290,6 +291,20 @@ func LabelStr(l ast.Label) string {
 		return s
 	}
 	return ""
+}
+
+// NormalizeBreaks returns src with LF line breaks, which keeps its meaning as
+// well as the line and column of each token. With CRLF, yaml.v3 misplaces some
+// comments, and goccy counts and folds some line breaks as two;
+// see https://github.com/goccy/go-yaml/issues/560.
+func NormalizeBreaks(src []byte) []byte {
+	if bytes.IndexByte(src, '\r') < 0 ||
+		// UTF-16, where these bytes may be part of other characters.
+		bytes.HasPrefix(src, []byte("\xff\xfe")) || bytes.HasPrefix(src, []byte("\xfe\xff")) {
+		return src
+	}
+	src = bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
+	return bytes.ReplaceAll(src, []byte("\r"), []byte("\n"))
 }
 
 // lineStarts returns the start offset of each line in src, for

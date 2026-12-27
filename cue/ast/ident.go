@@ -29,7 +29,7 @@ func isLetter(ch rune) bool {
 }
 
 func isDigit(ch rune) bool {
-	// TODO(mpvl): Is this correct?
+	// The unicode_digit production in the spec.
 	return '0' <= ch && ch <= '9' || ch >= utf8.RuneSelf && unicode.IsDigit(ch)
 }
 
@@ -133,7 +133,7 @@ func LabelName(l Label) (name string, isIdent bool, err error) {
 		return name, isIdent, err
 
 	default:
-		// This includes interpolation and template labels.
+		// This includes interpolations and dynamic fields.
 		return "", false, errors.Wrapf(ErrIsExpression, l.Pos(),
 			"label is an expression")
 	}

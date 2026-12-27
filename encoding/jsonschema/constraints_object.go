@@ -394,12 +394,10 @@ func constraintDependencies(key string, n cue.Value, s *state) {
 		var label ast.Label
 		var alias *ast.PostfixAlias
 		if ast.IsValidIdent(entry) {
-			// TODO if the inner schema contains a reference to some
-			// outer-level entity that has the same identifier then this
-			// will stop that from working correctly. It would be nice
-			// if astutil.Sanitize was clever enough to deal with this
-			// kind of alias issue.
-			// Possible workaround:
+			// TODO: if the inner schema refers to a predeclared identifier
+			// with the same name, such as string, it gets this field
+			// instead; astutil.Sanitize only prevents that for imports.
+			// Possible fixes:
 			// - always make a local alias
 			// - always make a local alias when the value is a schema but not when
 			//   it's a list

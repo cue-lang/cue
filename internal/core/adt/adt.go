@@ -26,7 +26,8 @@ func Resolve(ctx *OpContext, c Conjunct) *Vertex {
 
 	var v Value
 
-	expr := c.Elem() // TODO: why is this not Expr?
+	// Not c.Expr, which drops the clauses of a comprehension.
+	expr := c.Elem()
 	switch x := expr.(type) {
 	case Value:
 		v = x

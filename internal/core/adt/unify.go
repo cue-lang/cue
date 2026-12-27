@@ -699,9 +699,8 @@ func (n *nodeContext) runChecks(c *OpContext) {
 		}
 	}()
 	for ; i < len(checks); i++ {
-		// TODO(errors): make Validate return bottom and generate
-		// optimized conflict message. Also track and inject IDs
-		// to determine origin location.
+		// TODO(errors): generate an optimized conflict message. Also track
+		// and inject IDs to determine origin location.
 		errs = CombineErrors(nil, errs, c.Validate(checks[i], n.node))
 	}
 	n.addBottom(errs)

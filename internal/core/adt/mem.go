@@ -36,10 +36,10 @@ package adt
 // be notified about changes. But other mechanisms already prevent this from
 // being an issue.
 //
-// TODO(mem): Finally, we need to have a mechanism to collect temporary Vertex
-// values that are not part of the output tree. This is done with the
-// [nodeContext.toFree] field, which tracks Vertex values that can be cleaned up
-// as soon as all processing for a nodeContext has been completed.
+// Finally, temporary Vertex values that are not part of the output tree are
+// collected with the [nodeContext.toFree] field, which tracks Vertex values that
+// can be cleaned up as soon as all processing for a nodeContext has been
+// completed.
 
 // TODO: Reuse
 // - Vertex: Vertex values allocated for failed disjunctions could be reused.

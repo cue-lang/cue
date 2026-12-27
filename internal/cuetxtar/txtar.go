@@ -125,7 +125,7 @@ func (t *Test) WriteErrors(err errors.Error) {
 //
 // where name is the base name of f.Filename.
 func (t *Test) WriteFile(f *ast.File) {
-	// TODO: use FileWriter instead in separate CL.
+	// TODO: write each file to a section of its own with Writer.
 	fmt.Fprintln(t, "==", filepath.Base(f.Filename))
 	b, err := format.Node(f)
 	if err != nil {

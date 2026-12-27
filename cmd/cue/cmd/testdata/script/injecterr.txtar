@@ -2,8 +2,6 @@
 
 cmp stderr expect-stderr
 
-# TODO: report errors for invalid tags?
-
 -- test.cue --
 {
     environment: "prod" | "staging" @tag(env,short=prod|staging)

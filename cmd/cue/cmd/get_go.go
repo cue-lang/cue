@@ -286,7 +286,7 @@ and published as curated modules in the Central Registry. See:
 When writing or maintaining the schemas yourself, write them in CUE and
 generate Go types from them with "cue exp gengotypes".
 `,
-		// - TODO: interpret cuego's struct tags and annotations.
+		// - TODO: interpret constraints added via cuego.Constrain.
 
 		RunE: mkRunE(c, extract),
 	}
@@ -1009,8 +1009,8 @@ func (e *extractor) reportDecl(x *ast.GenDecl) (a []cueast.Decl) {
 			}
 
 			if altType := e.altType(typ); altType != nil {
-				// TODO: add the underlying tag as a Go tag once we have
-				// proper string escaping for CUE.
+				// TODO: record the original Go type in a @go attribute,
+				// like we do for fields.
 				a = append(a, e.def(x.Doc, name, altType, true))
 			} else if !e.supportedType(nil, typ, e.codecs[0]) {
 				e.logf("    Dropped declaration %v of unsupported type %v", name, typ)
@@ -1429,9 +1429,8 @@ func (e *extractor) makeField(name string, kind fieldKind, attrs fieldAttributes
 
 	switch {
 	case attrs&required == required:
-		// TODO(required): use idiomatic CUE (token.NOT) if CUE version is
-		// higher than a certain number? We may not be able to determine this
-		// accurately enough.
+		// TODO(required): use token.NOT,
+		// which every supported language version accepts.
 	case attrs&optional == optional:
 		f.Constraint = cuetoken.OPTION
 	}
@@ -1601,7 +1600,7 @@ func (e *extractor) makeType2(typ types.Type, kind fieldKind, attrs fieldAttribu
 	case *types.Slice:
 		// Note that []byte is treated different from []uint8,
 		// even though byte is an alias for the basic type uint8.
-		// TODO: reconsider this; both encoding/json and the future v2
+		// TODO: reconsider this; both encoding/json and encoding/json/v2
 		// encode []uint8, or anything assignable to []byte, as bytes.
 		if typ.Elem() == typeByte {
 			return cueast.NewPredeclared("bytes")

@@ -248,6 +248,7 @@ func parseTag(astAttr *ast.Attribute) (t *tag, err errors.Error) {
 		t.vars = s
 	}
 
+	// TODO: report errors for unknown arguments, such as @tag(env,foo=bar)?
 	return t, nil
 }
 

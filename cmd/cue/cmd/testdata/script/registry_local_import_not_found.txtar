@@ -1,4 +1,5 @@
-# TODO: this evaluation should work OK.
+# A package of the main module can be imported even though
+# the registry does not have the main module.
 exec cue eval .
 cmp stdout expect-stdout
 -- expect-stdout --

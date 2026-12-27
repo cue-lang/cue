@@ -155,9 +155,9 @@ func (n *nodeContext) validateValue() {
 			// TODO(spec): we generally allow optional fields alongside embedded
 			// scalars. We probably should not. Either way this is not entirely
 			// accurate, as a Pending arc may still be optional. We should
-			// collect the arcType noted in adt.Comprehension in a nodeContext
-			// as well so that we know what the potential arc of this node may
-			// be.
+			// collect the arc types of the fields which comprehensions
+			// declare in a nodeContext, so that we know what the potential
+			// arc of this node may be.
 			//
 			// TODO(evalv3): even better would be to ensure that all
 			// comprehensions are done before calling this.
@@ -333,8 +333,8 @@ type nodeBuffers struct {
 
 	arcMap []unifiedArc // not copied for cloning
 
-	// notify is used to communicate errors in cyclic dependencies.
-	// TODO: also use this to communicate increasingly more concrete values.
+	// notify holds the nodes that unified this node while it could still get
+	// more conjuncts; [Vertex.insertConjunct] passes those on to them.
 	notify []receiver
 
 	// shared holds the conjuncts a shared node did not schedule. There can be
@@ -421,7 +421,8 @@ type nodeContextState struct {
 	hasNonCycle          bool // has material conjuncts without structural cycle
 	hasNonCyclic         bool // has non-cyclic conjuncts at start of field processing
 
-	// These simulate the old closeContext logic. TODO: perhaps remove.
+	// These decide whether [Vertex.unifyState] closes the node recursively.
+	// TODO: perhaps remove.
 	hasStruct bool // this node has a struct conjunct
 	isDef     bool // this node is a definition
 

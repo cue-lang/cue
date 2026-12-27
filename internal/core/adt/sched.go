@@ -287,7 +287,8 @@ type scheduler struct {
 
 	// tasks lists all tasks that were scheduled for this scheduler.
 	// The list only contains tasks that are associated with this node.
-	// TODO: rename to queue and taskPos to nextQueueIndex.
+	// TODO: rename to queue, and taskPos in [scheduler.process] to
+	// nextQueueIndex.
 	tasks []*task
 
 	// deferred holds the latest [handleDeferred] task scheduled for each
@@ -1069,7 +1070,7 @@ type task struct {
 	// when it has not yet been run before it is copied into a disjunction.
 	defunct bool
 
-	completes condition // cycles may alter the completion mask. TODO: is this still true?
+	completes condition // set by insertTask, and cleared once the task completes
 
 	// inserting indicates that this comprehension task is inserting the
 	// conjuncts its clauses yielded; see hasInsertingComp in process.
@@ -1197,22 +1198,17 @@ func runTask(t *task, mode runMode) {
 		ctx.PopArc(savedArc)
 		ctx.freeScope = ctx.freeScope[:len(ctx.freeScope)-1]
 
-		// TODO(pushdown): try to remove once transitioned.
+		// TODO(pushdown): try to remove.
 		//
-		// Disabling this block causes three categories of regressions:
-		//   1. Cycle detection: self-referential list indexing (e.g.
-		//      x: [x[0]][0]) loses its cycle sentinel and returns the
-		//      let-bound reference instead of _.
+		// Disabling this block causes two regressions in cycle detection:
+		//   1. Self-referential list indexing (e.g. x: [x[0]][0]) loses its
+		//      cycle sentinel and returns the let-bound reference instead
+		//      of _.
 		//      Test: TestEvalV3/eval/disjunctions/indexElimination
-		//   2. Unexpanded references: existence-check comprehensions
-		//      (if Y.host != _|_) leave references like Y_2.host unresolved
-		//      instead of substituting the concrete value "mod.test".
-		//      Test: TestEvalV3/cycle/compbottomnofinal/large
-		//   3. Disjunction default handling: nested definition chains that
-		//      contain if-guarded disjunctions (e.g. imagePullPolicy) gain
-		//      spurious defaults, and disjunction values that should remain
-		//      as "a"|"b" collapse to a concrete value prematurely.
-		//      Tests: TestEvalV3/comprehensions/issue3929/{reduced,full}
+		//   2. A default which depends on itself through a comprehension
+		//      guard is no longer reported as an ambiguous default
+		//      elimination.
+		//      Tests: TestEvalV3/eval/shortcircuit_stable/cycleDefault{And,Or}
 		//
 		// Root cause: toComplete is set in scheduleVertexConjuncts when the
 		// arc being scheduled is still in progress (getBareState != nil).

@@ -58,8 +58,8 @@ t2: {
 // could see it does not apply to countries. For now we stick with this
 // approach understanding that it is easier to relax later.
 patternCycle: issue2109: p1: {
-	// TODO(inline: permute doesn't permute embeddings, so the permute count
-	// here is 2, not 6. Fix this.
+	// TODO(inline): use @test(permute) instead of p2 and p3 once it also
+	// permutes embeddings.
 	countries: ["US", "GB", "AU"]
 	FlagsURLs: {[or(countries)]: string}
 	FlagsURLs

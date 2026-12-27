@@ -30,11 +30,8 @@ import "hash/maphash"
 // Equal must be consistent: if Equal(x, y) is true then Hash must
 // produce the same output for x and y.
 //
-// Note: this is an exact copy of the proposed new Hasher interface
-// for the Go API.
-// See https://go-review.googlesource.com/c/go/+/657296/11/src/hash/maphash/hasher.go
-//
-// TODO alias this to maphash.Hasher when the above CL lands.
+// TODO: this is an exact copy of maphash.Hasher, added in Go 1.27;
+// use that once we require it.
 type Hasher[T any] interface {
 	Hash(*maphash.Hash, T)
 	Equal(x, y T) bool

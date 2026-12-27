@@ -160,7 +160,8 @@ func (n *nodeContext) insertConstraint(pattern Value, c Conjunct) bool {
 				// predate it, in which case its defID indexes another
 				// context's containments table.
 				if c.CloseInfo.opID == n.ctx.opID && x.CloseInfo.opID == n.ctx.opID {
-					// TODO: do we need this replacement?
+					// The pattern must also allow fields where the duplicate
+					// closes the node, as in `f & close(f)`.
 					src := x.CloseInfo.defID
 					dst := c.CloseInfo.defID
 					n.addReplacement(replaceID{from: dst, to: src})

@@ -502,7 +502,8 @@ func (n *nodeContext) scheduleVertexConjuncts(c Conjunct, arc *Vertex, closeInfo
 	// We check this by checking if the result is not marked as Closed.
 	// Alternatively, we could always disable this for inlined structs.
 	//
-	// TODO(#A...): this code could go if we had explicitly opened values.
+	// TODO: this code could go once all files embed strictly, as they do from
+	// language version v0.18.0.
 	if !arc.ClosedRecursive &&
 		!arc.ClosedNonRecursive &&
 		closeInfo.enclosingEmbed != 0 {

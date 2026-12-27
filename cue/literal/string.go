@@ -476,7 +476,7 @@ func unquoteChar(s string, info QuoteInfo) (value rune, multibyte bool, tail str
 	case '\\':
 		value = '\\'
 	case '\'', '"':
-		// TODO: should we allow escaping of quotes regardless?
+		// The spec only allows escaping the quote which the literal uses.
 		if c != info.char {
 			err = errSyntax
 			return

@@ -331,13 +331,13 @@ func (v *Vertex) insertConjunct(ctx *OpContext, c Conjunct, id CloseInfo, mode A
 		added = true
 	} else if srcRef := c2.CloseInfo.defID; srcRef != 0 {
 		if c2.CloseInfo.opID == n.ctx.opID {
-			// TODO: do we need this replacement? Most duplicates are deduped in
-			// scheduleVertexConjuncts by deduping the reference that brings in
-			// conjuncts in the first place. However, with API calls, and in
-			// some cases possibly with structure sharing, it may be possible
-			// that different Vertices refer to the same conjuncts. In this
-			// case, we need to ensure that the current defID also considers the
-			// ID associated with the original insertion in its set.
+			// Most duplicates are deduped in scheduleVertexConjuncts by
+			// deduping the reference that brings in conjuncts in the first
+			// place. However, different Vertices may refer to the same
+			// conjuncts, such as f and the result of the call in
+			// `f & close(f)`. In this case, we need to ensure that the
+			// current defID also considers the ID associated with the
+			// original insertion in its set.
 			n.addReplacement(replaceID{from: id.defID, to: srcRef})
 		} else {
 			n.ctx.stats.MisalignedConjunct++
@@ -493,7 +493,7 @@ func (n *nodeContext) insertPattern(pattern Value, c Conjunct) {
 		// Also: Conjuncts for matching other arcs in this node may be different
 		// for matching arcs using v.foo?, if we need to ensure that conjuncts
 		// from arcs and patterns are grouped under the same vertex.
-		// TODO: verify. See test Pattern 1b
+		// TODO: verify.
 		for _, a := range n.node.Arcs {
 			if a.ArcType == ArcPending {
 				continue
@@ -527,11 +527,10 @@ func (ctx *OpContext) notAllowedError(arc *Vertex) *Bottom {
 	for _, c := range arc.Conjuncts {
 		ctx.addPositions(c)
 	}
-	// TODO(0.7): Find another way to get this provenance information. Not
-	// currently stored.
-	// for _, s := range x.Structs {
-	//  s.AddPositions(ctx)
-	// }
+	// TODO(errors): also add the positions of the definitions and closed
+	// structs which do not allow the field, and of the references to them,
+	// perhaps via a special kind of error which gets them from the arc upon
+	// request.
 
 	if arc.ArcType == ArcPending {
 		// arc.updateArcType(ArcNotPresent)
@@ -546,16 +545,13 @@ func (ctx *OpContext) notAllowedError(arc *Vertex) *Bottom {
 		return nil
 	}
 
-	// TODO: setting arc instead of n.node eliminates subfields. This may be
-	// desirable or not, but it differs, at least from <=v0.6 behavior.
+	// TODO: setting the error on arc itself eliminates its subfields, which
+	// may or may not be desirable.
 	err := ctx.NewErrf("field not allowed")
 	err.CloseCheck = true
 	arc.SetValue(err)
 	if arc.state != nil {
 		arc.state.kind = 0
 	}
-
-	// TODO: create a special kind of error that gets the positions
-	// of the relevant locations upon request from the arc.
 	return err
 }

@@ -92,9 +92,8 @@
 	// other purposes.
 	prefixForTags?: #tag
 
-	// TODO we could encode the invariant below in CUE but that
-	// would result in poor error messages. With an error builtin,
-	// that could perhaps be improved.
+	// TODO we could encode the invariant below in CUE, using the
+	// error builtin to give a good error message.
 
 	// stripPrefix specifies that the pattern prefix should be
 	// stripped from the module path before using as a repository

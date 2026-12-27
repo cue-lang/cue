@@ -129,11 +129,11 @@ shadowField: t5: {
 }
 
 // TODO: could be simplified to:
-// 		A=b: 0
-//  	c:   A
+// 		b~(A): 0
+// 		c: A
 // or even
 // 		b: 0
-//  	c: b
+// 		c: b
 shadowField: t6: {
 	x: {
 		b~(A): 0
@@ -387,11 +387,11 @@ shadowField: {
 	}
 
 	// TODO: could be simplified to:
-	// 		A=b: 0
-	//  	c:   A
+	// 		b~(A): 0
+	// 		c: A
 	// or even
 	// 		b: 0
-	//  	c: b
+	// 		c: b
 	t6: x: {
 		{
 			b~(A): 0
@@ -661,11 +661,11 @@ until it is exported unquoted.
 [shadowField t5 merge d c]
 [shadowField t6]
 - TODO: could be simplified to:
-		A=b: 0
- 	c:   A
+		b~(A): 0
+		c: A
 or even
 		b: 0
- 	c: b
+		c: b
 
 [shadowField t6 x]
 [shadowField t6 x b]
@@ -937,11 +937,11 @@ _|_ // shadowRef.e1.x.x: structural cycle
 		}
 
 		// TODO: could be simplified to:
-		// 		A=b: 0
-		//  	c:   A
+		// 		b~(A): 0
+		// 		c: A
 		// or even
 		// 		b: 0
-		//  	c: b
+		// 		c: b
 		t6: x: {
 			b: 0
 			c: 0

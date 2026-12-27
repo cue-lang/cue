@@ -203,7 +203,8 @@ func runExpASTJoin(cmd *Command, args []string) error {
 	}
 	bindPackageFields(inst.Files)
 
-	// TODO: we should sort and deduplicate imports.
+	// TODO: we should sort imports, and merge those of the same package under
+	// different names; sanitizing below only drops the exact duplicates.
 	imports := &ast.ImportDecl{}
 	joint := &ast.File{Decls: []ast.Decl{imports}}
 	for _, file := range inst.Files {

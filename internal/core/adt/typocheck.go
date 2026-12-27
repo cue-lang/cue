@@ -560,9 +560,8 @@ func (n *nodeContext) linkCyclicResolver(v *Vertex, id CloseInfo) {
 // subField updates a CloseInfo for subfields of a struct.
 func (c *OpContext) subField(ci CloseInfo) CloseInfo {
 	// TODO: we mostly signal here that we need a new scope if a subfield has
-	// another embedding. IOW, we are overloading this field. This seems fine
-	// as, at this point, it seems to be only used for debugging. We may
-	// want to consider having a separate field for this, though.
+	// another embedding. IOW, we are overloading this field. We may want to
+	// consider having a separate field for this.
 	ci.FromEmbed = false
 
 	// The priority should be cleared for sub fields: we take default struct
@@ -700,8 +699,8 @@ func (n *nodeContext) injectEmbedNode(x Decl, id CloseInfo) CloseInfo {
 //	A: { { #B }, c: int }
 //
 // TODO(flatclose): this is a temporary solution to handle the case where a
-// definition is embedded within a struct. It can be removed if we implement
-// the #A vs #A... semantics.
+// definition is embedded within a struct. It can be removed once all supported
+// language versions have the #A vs #A... semantics of explicitopen.
 func (n *nodeContext) splitStruct(s *StructLit, id CloseInfo) CloseInfo {
 	if s.IsFile() || !n.closesLiteral(s) {
 		// Files are scheduled one by one at the root of the evaluation,

@@ -1,4 +1,5 @@
-# TODO(evalv3): Foo.foo shows too much "unrolling" compared to evalv2.
+# TODO: foo.foo.foo should be shown as a reference to Foo,
+# like the field it comes from, rather than being expanded once.
 
 exec cue eval ./rec.cue -O
 cmp stdout expect-stdout

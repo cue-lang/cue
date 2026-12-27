@@ -3,12 +3,12 @@
 // Comparing against bottom is not officially supported by the spec.
 // In practice it is used for a variety of purposes.
 //
-// TODO: It should really be replaced with two builtins:
+// Two builtins cover those purposes more precisely:
 //
 //    - exists(reference): check if a certain field exists.
-//    - isvalid(value):    check if a certain value is valid (recursively).
+//    - isValid(value):    check if a certain value is valid (recursively).
 //
-// For now it implements something in between these two: it fails if a value
+// The comparison implements something in between these two: it fails if a value
 // resolves to an error, but not necessarily if it does so recursively.
 // Although adding a recursive check is easy, it will break existing
 // configurations, as a recursive evaluation will trigger cycles where these

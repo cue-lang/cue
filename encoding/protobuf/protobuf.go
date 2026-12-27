@@ -91,13 +91,7 @@ package protobuf
 // with protoc parity, notably editions, and whose linker could replace
 // our ad-hoc name resolution.
 
-// TODO mappings:
-//
-// Wrapper types	various types	2, "2", "foo", true, "true", null, 0, …	Wrappers use the same representation in JSON as the wrapped primitive type, except that null is allowed and preserved during data conversion and transfer.
-// FieldMask	string	"f.fooBar,h"	See field_mask.proto.
-//   Any            {"@type":"url",  See struct.proto.
-//                   f1: value,
-//                   ...}
+// TODO: map google.protobuf.FieldMask to a string, such as "f.fooBar,h".
 
 import (
 	"maps"

@@ -16,8 +16,6 @@ cmp stderr expect-stderr-err
 exec cue cmd user vars.cue vars_tool.cue
 cmp stdout expect-stdout-tool
 
-# TODO: report errors for invalid tags?
-
 -- test.cue --
 {
     environment: "prod" | "staging" @tag(env,short=prod|staging)

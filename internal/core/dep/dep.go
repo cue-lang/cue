@@ -526,7 +526,7 @@ func (c *visitor) reportDependency(env *adt.Environment, ref adt.Resolver, v *ad
 		var w *adt.Vertex
 		// TODO: instead of setting the reference, the proper thing to do is
 		// to record a path that still needs to be selected into the recorded
-		// dependency. See the Target Path definition at the top of the file.
+		// dependency. See the Used Path definition at the top of the file.
 		if f := c.feature(x.env, x.ref); f != 0 {
 			w = v.DerefValue().LookupRaw(f)
 		}

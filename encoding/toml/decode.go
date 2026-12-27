@@ -147,7 +147,7 @@ func (d *Decoder) Decode() (ast.Expr, error) {
 		return nil, io.EOF
 	}
 	d.decoded = true
-	// TODO(mvdan): unfortunately go-toml does not support streaming as of v2.2.2.
+	// TODO(mvdan): unfortunately go-toml does not support streaming as of v2.4.3.
 	data, err := io.ReadAll(d.r)
 	if err != nil {
 		return nil, err
@@ -487,8 +487,8 @@ func (d *Decoder) label(tkey tomlKey, relPos token.RelPos) ast.Label {
 // of a `key = value` line or as an array element.
 // Only arrays and inline tables use rkey, which is empty for other array elements.
 func (d *Decoder) decodeExpr(rkey rootedKey, tnode *toml.Node) (ast.Expr, error) {
-	// TODO(mvdan): we currently assume that TOML basic literals (string, int, float)
-	// are also valid CUE literals; we should double check this, perhaps via fuzzing.
+	// TODO(mvdan): CUE has no literals for the TOML floats inf and nan, so they
+	// result in an invalid literal; reject them here with a clear error instead.
 	data := string(tnode.Data)
 	var expr ast.Expr
 	switch tnode.Kind {

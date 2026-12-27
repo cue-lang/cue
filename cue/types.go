@@ -1830,8 +1830,8 @@ func (v Value) Subsume(w Value, opts ...Option) error {
 	return p.Value(ctx, v.v, w.v)
 }
 
-// TODO: this is likely not correct for V3. There are some cases where this is
-// still used for V3. Transition away from those.
+// TODO: this is likely not correct in all cases. Transition
+// [Value.UnifyAccept] and [Value.survivingDisjuncts] away from it.
 func allowed(ctx *adt.OpContext, parent, n *adt.Vertex) *adt.Bottom {
 	if !parent.IsClosedList() && parent.IsOpenStruct() {
 		return nil

@@ -198,8 +198,7 @@ func (inst *Instance) ID() string {
 
 // Dependencies reports all Instances on which this instance depends.
 func (inst *Instance) Dependencies() []*Instance {
-	// TODO: as cyclic dependencies are not allowed, we could just not check.
-	// Do for safety now and remove later if needed.
+	// The map keeps instances imported more than once from being repeated.
 	return appendDependencies(nil, inst, map[*Instance]bool{})
 }
 

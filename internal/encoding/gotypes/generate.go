@@ -437,7 +437,10 @@ func (g *generator) emitType(val cue.Value, optionalStg optionalStrategy) (typeF
 			sel := iter.Selector()
 			val := iter.Value()
 			if sel.IsDefinition() {
-				// TODO: why does removing [cue.Definitions] above break the tests?
+				// We only ask for definitions as [cue.Value.Fields] otherwise fails
+				// on a struct embedding a disjunction which is not resolved,
+				// such as `{a?: int, {b!: int} | {c!: int}}`.
+				// TODO: such a struct has no fields here, so we generate an empty Go struct.
 				continue
 			}
 			cueName := selectorName(sel)

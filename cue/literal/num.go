@@ -375,7 +375,7 @@ var mulToRat = sync.OnceValue(func() map[Multiplier]*apd.Decimal {
 
 	c := apd.BaseContext
 	for i := Multiplier(1); int(i) < len(charToMul); i++ {
-		// TODO: may we write to one of the sources?
+		// Each multiplier needs its own value, as the map retains them.
 		var bn, dn apd.Decimal
 		_, _ = c.Mul(&dn, d, dm)
 		d = &dn

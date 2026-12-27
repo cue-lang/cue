@@ -40,11 +40,9 @@ type Form struct {
 //   E.g. ExactString.
 // - QuoteExact that fails with an error if a string cannot be represented
 //   without loss.
-// - Handle auto-breaking for long lines (Swift-style, \-terminated lines).
-//   This is not supported yet in CUE, but may, and should be considered as
-//   a possibility in API design.
-// - Other possible convenience forms: Blob (auto-break bytes), String (bytes
-//   or string), Label.
+// - Handle auto-breaking for long lines with escaped newlines
+//   (Swift-style, \-terminated lines).
+// - Another possible convenience form: Blob (auto-break bytes).
 
 // WithTabIndent returns a new Form with indentation set to the given number
 // of tabs. The result will be a multiline string.

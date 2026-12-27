@@ -385,8 +385,8 @@ tagInfo: {
 			// relative to their enclosing mapping key when encoding to YAML.
 			//
 			// TODO(mvdan): consider turning this to "false" by default in the future,
-			// as the YAML project maintainers say that go-yaml v4 and other libraries
-			// will stop indenting by default. See: https://cuelang.org/issue/4177
+			// as the YAML project maintainers recommend against indenting, and go-yaml v4
+			// no longer indents by default. See: https://cuelang.org/issue/4177
 			indentSequences: *true | bool
 		}
 	}

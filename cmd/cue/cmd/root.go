@@ -45,16 +45,11 @@ import (
 )
 
 // TODO: commands
-//   fix:      rewrite/refactor configuration files
-//             -i interactive: open diff and ask to update
+//   fix -i:   open diff and ask to update
 //   serve:    like cmd, but for servers
-//   get:      convert cue from other languages, like proto and go.
 //   gen:      generate files for other languages
 //   generate  like go generate (also convert cue to go doc)
 //   test      load and fully evaluate test files.
-//
-// TODO: documentation of concepts
-//   tasks     the key element for cmd, serve, and fix
 
 type runFunction func(cmd *Command, args []string) error
 
@@ -332,7 +327,7 @@ func NewWithExtensions(args []string, extensions ...Extension) (*Command, error)
 
 	cmd := &cobra.Command{
 		Use: "cue",
-		// TODO: the short help text below seems to refer to `cue cmd`, like helpTemplate.
+		// TODO: the short help text below seems to refer to `cue cmd`.
 		Short: "cue emits configuration files to user-defined commands.",
 
 		// We print errors ourselves in Main, which allows for ErrPrintedError.
@@ -531,9 +526,8 @@ func (w *errWriter) Write(b []byte) (int, error) {
 // be used directly.
 
 // Stderr returns a writer that should be used for error messages.
-// Writing to it will result in the command's exit code being 1.
-//
-// TODO(mvdan): provide an alternative to write to stderr without setting the exit code to 1.
+// Writing to it will result in the command's exit code being 1;
+// use [cobra.Command.ErrOrStderr] to leave the exit code alone.
 func (c *Command) Stderr() io.Writer {
 	return (*errWriter)(c)
 }

@@ -80,9 +80,9 @@ oko3b: {
 	if isValid({s: [for y in xo.undefined {}]}) {a: 1}
 }
 
-// Should Field s exist in okc or not? Depends on whether comparison to bottom
-// is recursive or not. It probably should not.
-// TODO: fix this, possibly with new builtins.
+// Field s does not exist in okc, as both isValid and the comparison to bottom
+// see the permanent error nested in Y. The error in oko is incomplete, which
+// neither rejects.
 // issue1969: Tests that comparing let-bound expressions involving undefined
 // fields to _|_ works correctly with list comprehensions.
 // https://cuelang.org/issue/1969
@@ -136,8 +136,8 @@ okyogb: {
 -- incomplete.cue --
 @experiment(predicates)
 // Comparing to string is not an error. But for legacy reasons we want to still
-// support this. We intend to have more clean and precise behavior with the
-// builtins isdefined, isvalid, and isconcrete.
+// support this. The builtins exists, isValid, and isConcrete have more clean
+// and precise behavior.
 checkIncomplete: t1a: {
 	f: [string]: {
 		if a != _|_ {

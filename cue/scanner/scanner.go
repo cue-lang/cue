@@ -199,7 +199,7 @@ func isLetter(ch rune) bool {
 }
 
 func isDigit(ch rune) bool {
-	// TODO(mpvl): Is this correct?
+	// The unicode_digit production in the spec.
 	return '0' <= ch && ch <= '9' || ch >= utf8.RuneSelf && unicode.IsDigit(ch)
 }
 
@@ -345,7 +345,7 @@ fraction:
 exponent:
 	switch s.ch {
 	case 'K', 'M', 'G', 'T', 'P':
-		tok = token.INT // TODO: Or should we allow this to be a float?
+		tok = token.INT // even with a fraction, as in 1.5K
 		s.next()
 		if s.ch == 'i' {
 			s.next()
@@ -444,8 +444,7 @@ func (s *Scanner) scanEscape(quote quoteInfo) (ok, interpolation bool) {
 		n--
 	}
 
-	// TODO: this is valid JSON, so remove, but normalize and report an error
-	// if for unmatched surrogate pairs .
+	// Unquoting the literal combines surrogate pairs and rejects unmatched ones.
 	if x > max {
 		s.errf(offs, "escape sequence is invalid Unicode code point")
 		return false, false

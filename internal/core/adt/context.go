@@ -261,7 +261,7 @@ type OpContext struct {
 
 	// list of vertices that need to be finalized.
 	// TODO: remove this again once we have a proper way of detecting references
-	// across optional boundaries in hasAncestorV3. We can probably do this
+	// across optional boundaries in hasAncestor. We can probably do this
 	// with an optional depth counter.
 	// See the TODO in unify.go for toFinalize.
 	// toFinalize []*Vertex
@@ -1603,10 +1603,10 @@ func (c *OpContext) evalStateRef(v Expr, state Flags) (result Value, ci CloseInf
 		}
 		c.src = savedSrc
 
-		// TODO(evalv3): this c.ci should be passed to the caller who may need
-		// it to continue cycle detection for partially evaluated values.
-		// Either this or we must prove that this is covered by structural cycle
-		// detection.
+		// TODO: callers such as evalState drop the CloseInfo returned here,
+		// although they may need it to continue cycle detection for partially
+		// evaluated values. Either they should use it, or we must prove that
+		// this is covered by structural cycle detection.
 		c.ci = saved
 	}()
 

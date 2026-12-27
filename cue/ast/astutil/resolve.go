@@ -469,10 +469,7 @@ func (s *scope) insert(name string, n, link ast.Node, f *ast.Field) {
 				}
 				return
 			}
-			// TODO: Should we disallow shadowing of aliases?
-			// This was the case, but it complicates the transition to
-			// square brackets. The spec says allow it.
-			// s.errFn(n.Pos(), "alias %q already declared in enclosing scope", name)
+			// The spec allows an inner scope to shadow an outer alias.
 		}
 	}
 	// nameFn runs after conflictFn, which may mark e for renaming.

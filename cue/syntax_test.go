@@ -129,9 +129,7 @@ _|_ // #List.next: structural cycle
 			}
 
 			incomplete: {
-				// NOTE: the definition of "a" will be out of scope so this
-				// reference will not be resolvable.
-				// TODO: hoist the definition of "a" into a let expression.
+				// "a" is out of scope, so its value is inlined.
 				x: a.x
 				y: 1 | 2
 				z: [1, 2][a.x]

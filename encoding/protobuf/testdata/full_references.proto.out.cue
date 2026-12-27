@@ -34,14 +34,10 @@ package full_references
 
 	// This is a fully-qualified reference to the top-level AmbiguousMsg message.
 	// This does not actually work correctly.
-	// TODO: Disambiguate this reference in generated CUE once aliasv2 is non-experimental
-	// and we can define something like `let <package> = self` without requiring experiment opt-in.
 	absoluteOuter?: #AmbiguousMsg @protobuf(3,.AmbiguousMsg,name=absolute_outer)
 
 	// This is a fully-qualified reference to the nested Inner message of the top-level AmbiguousMsg message.
 	// This does not actually work correctly.
-	// TODO: Disambiguate this reference in generated CUE once aliasv2 is non-experimental
-	// and we can define something like `let <package> = self` without requiring experiment opt-in.
 	absoluteInner?: #AmbiguousMsg.#Inner @protobuf(4,.AmbiguousMsg.Inner,name=absolute_inner)
 
 	// This is a relative reference to the nested AmbiguousMsg message.

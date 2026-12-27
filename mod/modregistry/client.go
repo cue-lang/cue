@@ -369,8 +369,6 @@ func (c *Client) putCheckedModule(ctx context.Context, loc RegistryLocation, m *
 	if err != nil {
 		return fmt.Errorf("cannot read module zip file: %v", err)
 	}
-	// Upload the actual module's content
-	// TODO should we use a custom media type for this?
 	// Note: we don't wrap this error, as mentioning the scratch config
 	// is almost entirely pointless to end users; what matters is the
 	// underlying error, such as failing to authenticate to the registry.
@@ -387,7 +385,7 @@ func (c *Client) putCheckedModule(ctx context.Context, loc RegistryLocation, m *
 		// One for self, one for module file.
 		Layers: []ocispec.Descriptor{{
 			Digest:    selfDigest,
-			MediaType: "application/zip",
+			MediaType: "application/zip", // TODO: should we use a custom media type?
 			Size:      m.size,
 		}, {
 			Digest:    digest.FromBytes(m.modFileContent),
@@ -705,7 +703,8 @@ func isNotExist(err error) bool {
 }
 
 func isModule(m *ocispec.Manifest) bool {
-	// TODO check m.ArtifactType too when that's defined?
+	// TODO: we could also set m.ArtifactType, new in image-spec v1.1,
+	// when publishing, and check it here.
 	// See https://github.com/opencontainers/image-spec/blob/main/manifest.md#image-manifest-property-descriptions
 	return m.Config.MediaType == moduleArtifactType
 }

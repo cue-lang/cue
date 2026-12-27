@@ -32,20 +32,15 @@ import (
 	"cuelang.org/go/internal/mod/modresolve"
 )
 
-// TODO: We need a testscript to cover "cue login" with its oauth2 device flow.
-// Perhaps with a small net/http/httptest server to mock the basics of the oauth2 flow?
+// TODO: Once package cueconfig supports encrypting logins.json and discovering
+// the oauth2 endpoints, test both, including without a keychain available and
+// with plaintext and encrypted files both present.
 //
-// It should also test edge cases like:
-//  * succeed whether or not a keychain is available
-//  * load either plaintext or encrypted files, preferring the encrypted one
-//  * existing login entries are kept when adding a new one
-//  * using the well-known endpoint to locate oauth2 endpoints
-//  * obtaining a new access token when it expires via the refresh token, and store the refreshed one
-//  * asking the user to re-run "cue login" if the access token expires without a refresh token
-//  * registry strings with a path prefix or an insecure option
+// TODO: Ask the user to re-run "cue login" if the access token expires
+// without a refresh token, and test it.
 //
-// We will have end-to-end tests which will cover authentication with registry.cue.works,
-// but they will use an existing token stored as a secret to avoid the human device flow in "cue login".
+// The end-to-end tests cover authentication with registry.cue.works,
+// but they use an existing token stored as a secret to avoid the human device flow in "cue login".
 
 func newLoginCmd(c *Command) *cobra.Command {
 	cmd := &cobra.Command{

@@ -29,7 +29,7 @@ func constraintContentEncoding(key string, n cue.Value, s *state) {
 }
 
 func constraintContentMediaType(key string, n cue.Value, s *state) {
-	// TODO: only mark as used if it generates something.
+	// The media type is ignored, as it does not constrain the value.
 }
 
 func constraintMaxLength(key string, n cue.Value, s *state) {

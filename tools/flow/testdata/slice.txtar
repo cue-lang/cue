@@ -1,8 +1,8 @@
 #FindHiddenTasks
 -- in.cue --
 
-// TODO test when root has the list embedded and
-// some hidden task fields too. See https://github.com/cue-lang/cue/issues/2366.
+// TODO test when root has the list embedded and some hidden task fields too,
+// once the result of such a task no longer conflicts with the list.
 root: [
 	{
 		$id: "valToOut"

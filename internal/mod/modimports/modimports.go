@@ -36,6 +36,9 @@ type ModuleFile struct {
 //
 // If the modFilesIter yields an err then AllImports immediately stops
 // and returns that error.
+//
+// Build attributes such as @ignore() are not considered;
+// modFilesIter should omit any files to be ignored.
 func AllImports(modFilesIter iter.Seq2[ModuleFile, error]) ([]string, error) {
 	pkgPaths := make(map[string]bool)
 	for mf, err := range modFilesIter {
@@ -43,7 +46,6 @@ func AllImports(modFilesIter iter.Seq2[ModuleFile, error]) ([]string, error) {
 			// The error usually names the file, so avoid repeating it here.
 			return nil, err
 		}
-		// TODO look at build tags and omit files with "ignore" tags.
 		for imp := range mf.Syntax.ImportSpecs() {
 			pkgPath, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {

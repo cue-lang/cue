@@ -396,10 +396,8 @@ func fromGoValue(ctx *adt.OpContext, val reflect.Value, nilIsTop bool, depth int
 
 	case apdDecimal:
 		v, _ := reflect.TypeAssert[*apd.Decimal](val)
-		// TODO: should we allow an "int" bit to be set here?
-		// It is a bit tricky, as we would also need to pass down the result of rounding.
-		// So more likely an API must return explicitly whether a value is a float or an int after all.
-		// The code to autodetect whether something is an integer can be done with this:
+		// A decimal does not say whether it is an integer, so detect that.
+		// Builtins which know the kind of their result return an [adt.Num].
 		n := &adt.Num{Src: src, K: adt.IntKind}
 		res, _ := internal.BaseContext.RoundToIntegralExact(&n.X, v)
 		if res.Inexact() {
@@ -989,9 +987,9 @@ func (b *typeBuilder) buildStructLit(t reflect.Type) ast.Expr {
 			}
 			elem = ast.NewBinExpr(token.AND, elem, v)
 		}
-		// TODO: if an identifier starts with __ (or otherwise is not a
-		// valid CUE name), make it a string and create a map to a new
-		// name for references.
+		// TODO: a name starting with _ or # declares a hidden field or a
+		// definition, unlike the regular field [FromGoValue] gives it. Make it
+		// a string label, and add an alias for references to it.
 
 		// The Go JSON decoder always allows a value to be undefined.
 		d := &ast.Field{Label: ast.NewIdent(name), Value: elem}

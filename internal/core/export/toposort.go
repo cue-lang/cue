@@ -18,9 +18,6 @@ import (
 	"cuelang.org/go/internal/core/adt"
 )
 
-// TODO: topological sort should go arguably in a more fundamental place as it
-// may be needed to sort inputs for comprehensions.
-
 func extractFeatures(in []adt.StructInfo) (a [][]adt.Feature) {
 	// Calculate total entries accounting for repeats.
 	// Total occurrences = 1 + Repeats for each StructInfo.

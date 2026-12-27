@@ -36,7 +36,7 @@ func ExtractDoc(v *adt.Vertex) (docs []*ast.CommentGroup) {
 
 func extractDocs(v *adt.Vertex) (docs []*ast.CommentGroup) {
 	for x := range v.LeafConjuncts() {
-		// TODO: Is this still being used?
+		// A value composed through the Go API may have a vertex as a conjunct.
 		if v, ok := x.Elem().(*adt.Vertex); ok {
 			docs = append(docs, extractDocs(v)...)
 		}

@@ -1,5 +1,5 @@
-# TODO(evalv3): something feels off here; evalv2 did not produce
-# an extra and duplicate "close" builtin call at the top level.
+# TODO: a single "close" builtin call is enough;
+# the one nested at the top level is a duplicate.
 
 exec cue def jsonschema: schema.json
 cmp stdout expect-stdout

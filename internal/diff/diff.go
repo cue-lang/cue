@@ -29,10 +29,8 @@ type Profile struct {
 	// package.
 	SkipHidden bool
 
-	// TODO: Use this method instead of SkipHidden. To do this, we need to have
-	// access to the package associated with a hidden field, which is only
-	// accessible through the Iterator API. And we should probably get rid of
-	// the cue.Struct API.
+	// TODO: use this field instead of SkipHidden,
+	// matching it against [cue.Selector.PkgPath].
 	//
 	// HiddenPkg compares hidden fields for the package if this is not the empty
 	// string. Use "_" for the anonymous package.

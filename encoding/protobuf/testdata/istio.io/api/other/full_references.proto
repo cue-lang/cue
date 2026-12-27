@@ -35,13 +35,9 @@ message FullReferenceNestedMsg {
 
   // This is a fully-qualified reference to the top-level AmbiguousMsg message.
   // This does not actually work correctly.
-  // TODO: Disambiguate this reference in generated CUE once aliasv2 is non-experimental
-	// and we can define something like `let <package> = self` without requiring experiment opt-in.
   .AmbiguousMsg absolute_outer = 3;
   // This is a fully-qualified reference to the nested Inner message of the top-level AmbiguousMsg message.
   // This does not actually work correctly.
-  // TODO: Disambiguate this reference in generated CUE once aliasv2 is non-experimental
-	// and we can define something like `let <package> = self` without requiring experiment opt-in.
   .AmbiguousMsg.Inner absolute_inner = 4;
   // This is a relative reference to the nested AmbiguousMsg message.
   AmbiguousMsg relative_outer = 5;

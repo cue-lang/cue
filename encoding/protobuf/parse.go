@@ -311,6 +311,9 @@ func (p *protoConverter) resolve(pos scanner.Position, name string) ast.Expr {
 	}
 	if strings.HasPrefix(name, ".") {
 		// A leading dot indicates the path should be resolved in the top-level scope.
+		// TODO: disambiguate the generated reference if a nested message has the
+		// same name, such as via `let <package> = self`, which needs a language
+		// version of v0.18.0 or later.
 		return p.resolveUsingScopes(pos, name[1:], p.scope[:1])
 	}
 	// Non-absolute names need to be resolved using the nearest lexical scopes.
@@ -519,7 +522,7 @@ func (p *protoConverter) message(v *proto.Message) {
 	p.addNames(v.Elements)
 	defer p.popNames()
 
-	// TODO: handle IsExtend/ proto2
+	// TODO: handle the rest of proto2, such as required fields and groups.
 
 	s := &ast.StructLit{
 		Lbrace: p.toCUEPos(v.Position),

@@ -404,8 +404,8 @@ func NewDecoder(ctx *cue.Context, f *build.File, cfg *Config) *Decoder {
 	// TODO: in the near future, others like [build.BinaryProto] should
 	// also be treated as binary.
 	if !isBinaryEncoding(f.Encoding) {
-		// TODO: this code also allows UTF16, which is too permissive for some
-		// encodings. Switch to unicode.UTF8Sig once available.
+		// TODO: this code also allows UTF-16, which is too permissive for some
+		// encodings; [unicode.UTF8BOM] would only allow UTF-8.
 		t := unicode.BOMOverride(unicode.UTF8.NewDecoder())
 		r = transform.NewReader(r, t)
 	}

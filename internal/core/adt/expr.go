@@ -111,7 +111,7 @@ func (x *StructLit) evaluate(c *OpContext, state Flags) Value {
 	//
 	// This would also require changing the arcType process in ForClause.yield.
 	//
-	// v.completeArcs(c, state)
+	// v.unify(c, state)
 
 	v.CompleteArcsShallow(c)
 	return v
@@ -243,14 +243,8 @@ func (x *ListLit) evaluate(c *OpContext, state Flags) Value {
 	v := c.newInlineVertex1(e.DerefVertex(c), nil, Conjunct{e, x, c.ci})
 	v.CompleteArcsShallow(c)
 
-	// TODO(evalv3): evaluating more aggressively yields some improvements, but
-	// breaks other tests. Consider using this approach, though.
-	// mode := state.runMode()
-	// if mode == finalize {
-	// 	v.completeArcs(c, allKnown)
-	// } else {
-	// 	v.completeArcs(c, fieldSetKnown)
-	// }
+	// TODO: using CompleteArcsRecursive if state.mode is finalize yields some
+	// improvements, but breaks other tests. Consider it, though.
 	return v
 }
 
@@ -387,7 +381,8 @@ func ListMarkerAt(pos token.Pos) *ListMarker {
 }
 
 type StructMarker struct {
-	// TODO: once we introduce open by default lists,
+	// TODO: once lists are open by default in all files,
+	// as the OpenLists experiment makes them,
 	// we can get rid of StructMarker and ListMarker
 	// in its entirety in favor of using type bit masks.
 }
@@ -4051,6 +4046,9 @@ func (x *ForClause) yield(s *compState) {
 		s.freeze(fieldSetKnown, x)
 	}
 
+	// TODO: consider sorting the fields, which are in the order they were
+	// added. This package cannot import toposort, so the sort would have to
+	// move.
 	for _, a := range n.Arcs {
 		if !a.Label.IsRegular() {
 			continue

@@ -410,13 +410,11 @@ func (c *injector) decodeFile(file, scope string) (adt.Expr, errors.Error) {
 	// c.b.ExternFiles = append(c.b.ExternFiles, f)
 
 	config := &encoding.Config{
-		// TODO: schema is currently the wrong schema, which is a bug in
-		// internal/core/runtime. There is also an outstanding design choice:
-		// do we imply the schema from the schema of the current field, or do
-		// we explicitly enable schema-based encoding with a "schema" argument.
-		// In the case of YAML it seems to be better to be explicit. In the case
-		// of textproto it seems to be more convenient to do it implicitly.
-		// Schema: value.Make(c.opCtx, schema),
+		// TODO: set Schema to support schema-based decoding. InjectedValue is
+		// only given the value of the instance, not that of the current field.
+		// It is also undecided whether to imply the schema from the field,
+		// which seems more convenient for textproto, or to require a "schema"
+		// argument, which seems better for YAML.
 	}
 
 	d := encoding.NewDecoder(c.runtime, f, config)

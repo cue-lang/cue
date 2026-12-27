@@ -93,8 +93,8 @@ func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
 
 	case "google/protobuf/empty.proto":
 		p.setBuiltin("google.protobuf.Empty", func() ast.Expr {
-			// TODO: teach encoding/openapi about closed structs;
-			// it encodes this one as any object.
+			// Note that openapi.Generate does not support closed structs,
+			// so it encodes this one as any object, unlike openapi.GenerateV2.
 			return ast.NewCall(ast.NewPredeclared("close"), ast.NewStruct())
 		}, nil)
 		return true
@@ -116,10 +116,8 @@ func (p *protoConverter) mapBuiltinPackage(file string) (found bool) {
 		return true
 
 	case "google/protobuf/any.proto":
-		// TODO: technically, the value should be `_` (anything), but that
-		// will not convert to a valid OpenAPI value. In practice, all
-		// "well-known" types except wrapper types (which will likely not
-		// be used here) are represented as strings.
+		// TODO: the struct should be open, as it also holds the fields of
+		// the message; within a definition, only "@type" is allowed.
 		//
 		// In Structural OpenAPI this type cannot be represented.
 		p.setBuiltin("google.protobuf.Any", func() ast.Expr {

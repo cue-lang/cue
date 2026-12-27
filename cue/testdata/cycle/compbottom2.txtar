@@ -36,10 +36,10 @@ self: {
 
 	// This is an incomplete error, as it may succeed when the user
 	// explicitly specifies a value for a.b.
-	// TODO: new builtin semantics.
-	//     if isconcrete(a.b)  -->> cyclic error evaluating isconcrete.
-	//     if isdefined(a.b)   -->> evaluate to true as a.b is int, result is 1
-	//     if !isdefined(a.b)  -->> evaluate to false, a.b remains int
+	// The predicate builtins would give:
+	//     if isConcrete(a.b)  -->> evaluate to false, a.b remains int
+	//     if exists(a.b)      -->> evaluate to true as a.b is int, result is 1
+	//     if !exists(a.b)     -->> evaluate to false, a.b remains int
 	isNotConcrete: t1: {
 		a: {
 			if a.b != _|_ {

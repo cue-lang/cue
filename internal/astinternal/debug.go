@@ -597,11 +597,7 @@ func DebugStr(x interface{}) (out string) {
 		return DebugStr(v.X) + v.Op.String()
 
 	case []*ast.CommentGroup:
-		var a []string
-		for _, c := range v {
-			a = append(a, DebugStr(c))
-		}
-		return strings.Join(a, "\n")
+		return debugList(v, "\n")
 
 	case *ast.CommentGroup:
 		str := "["
@@ -693,26 +689,10 @@ func DebugStr(x interface{}) (out string) {
 		return out
 
 	case []*ast.FuncParam:
-		if len(v) == 0 {
-			return ""
-		}
-		out := ""
-		for _, d := range v {
-			out += DebugStr(d)
-			out += sep
-		}
-		return out[:len(out)-len(sep)]
+		return debugList(v, sep)
 
 	case []ast.Decl:
-		if len(v) == 0 {
-			return ""
-		}
-		out := ""
-		for _, d := range v {
-			out += DebugStr(d)
-			out += sep
-		}
-		return out[:len(out)-len(sep)]
+		return debugList(v, sep)
 
 	case []ast.Clause:
 		if len(v) == 0 {
@@ -726,26 +706,10 @@ func DebugStr(x interface{}) (out string) {
 		return out.String()
 
 	case []ast.Expr:
-		if len(v) == 0 {
-			return ""
-		}
-		out := ""
-		for _, d := range v {
-			out += DebugStr(d)
-			out += sep
-		}
-		return out[:len(out)-len(sep)]
+		return debugList(v, sep)
 
 	case []*ast.ImportSpec:
-		if len(v) == 0 {
-			return ""
-		}
-		out := ""
-		for _, d := range v {
-			out += DebugStr(d)
-			out += sep
-		}
-		return out[:len(out)-len(sep)]
+		return debugList(v, sep)
 
 	default:
 		if v == nil {
@@ -756,3 +720,12 @@ func DebugStr(x interface{}) (out string) {
 }
 
 const sep = ", "
+
+// debugList joins the [DebugStr] of each element of list with sep.
+func debugList[T any](list []T, sep string) string {
+	strs := make([]string, len(list))
+	for i, x := range list {
+		strs[i] = DebugStr(x)
+	}
+	return strings.Join(strs, sep)
+}

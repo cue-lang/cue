@@ -119,17 +119,8 @@ func setLeadingRelPos(cg *ast.CommentGroup, rel token.RelPos) {
 }
 
 func containsDoc(a []*ast.CommentGroup, cg *ast.CommentGroup) bool {
-	if slices.Contains(a, cg) {
-		return true
-	}
-
-	for _, c := range a {
-		if c.Text() == cg.Text() {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(a, cg) ||
+		slices.ContainsFunc(a, func(c *ast.CommentGroup) bool { return c.Text() == cg.Text() })
 }
 
 func ExtractFieldAttrs(v *adt.Vertex) (attrs []*ast.Attribute) {
@@ -201,12 +192,7 @@ func appendDeclAttrs(a []*ast.Attribute, decls []ast.Decl) []*ast.Attribute {
 }
 
 func containsAttr(a []*ast.Attribute, x *ast.Attribute) bool {
-	for _, e := range a {
-		if e.Text == x.Text {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a, func(e *ast.Attribute) bool { return e.Text == x.Text })
 }
 
 // exportAttrs returns the attributes to export out of attrs, which it

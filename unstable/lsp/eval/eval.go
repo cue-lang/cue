@@ -857,13 +857,10 @@ func (fe *FileEvaluator) CompletionsForOffset(offset int) map[Completion]map[str
 	// the cursor, where a frame whose node excludes the offset would
 	// pollute the owning frame's suggestions with names from enclosing
 	// scopes.
-	nodeOwned := false
-	for _, fr := range leafFrames {
-		if node := fr.node; node != nil && node.Pos().IsValid() && token.WithinInclusive(offset, node.Pos(), node.End()) {
-			nodeOwned = true
-			break
-		}
-	}
+	nodeOwned := slices.ContainsFunc(leafFrames, func(fr *frame) bool {
+		node := fr.node
+		return node != nil && node.Pos().IsValid() && token.WithinInclusive(offset, node.Pos(), node.End())
+	})
 
 nextFrame:
 	for _, fr := range leafFrames {
@@ -3339,13 +3336,10 @@ func (f *frame) resolvePathRoot(name string, requireIdent bool) (*navigable, str
 			// If name lexically matches a non-alias, it must be matching
 			// an ident and not a basiclit. But that ident can come from
 			// any of the (potentially many) matching bindings!
-			identFound := false
-			for _, childFr := range childFrs {
-				if _, ok := childFr.key.(*ast.Ident); ok {
-					identFound = true
-					break
-				}
-			}
+			identFound := slices.ContainsFunc(childFrs, func(childFr *frame) bool {
+				_, ok := childFr.key.(*ast.Ident)
+				return ok
+			})
 			if !identFound {
 				continue
 			}

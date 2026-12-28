@@ -1198,13 +1198,9 @@ func (d *Decl) Fields() iter.Seq2[string, *Node] {
 			// contain lexical-only bindings (aliases, lets, imports),
 			// recognizable because they do not lead to the binding
 			// registered in the navigable under the same name.
-			isField := false
-			for _, childFr := range d.bindings[name] {
-				if childFr.navigable == nav {
-					isField = true
-					break
-				}
-			}
+			isField := slices.ContainsFunc(d.bindings[name], func(childFr *frame) bool {
+				return childFr.navigable == nav
+			})
 			if !isField {
 				continue
 			}

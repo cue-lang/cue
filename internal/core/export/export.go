@@ -318,12 +318,7 @@ func mergeDocs(comments []*ast.CommentGroup) []*ast.CommentGroup {
 }
 
 func hasDocComment(comments []*ast.CommentGroup) bool {
-	for _, c := range comments {
-		if c.Doc {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(comments, func(c *ast.CommentGroup) bool { return c.Doc })
 }
 
 // Vertex exports evaluated values (data mode).

@@ -666,12 +666,7 @@ func (e *valueError) InputPositions() []token.Pos { return nil }
 // isDefinition reports whether the given path represents a definition,
 // which is indicated by a selector for a definition, hidden or not.
 func isDefinition(path cue.Path) bool {
-	for _, sel := range path.Selectors() {
-		if sel.IsDefinition() {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(path.Selectors(), cue.Selector.IsDefinition)
 }
 
 func (g *generator) addErrorf(pos cue.Value, f string, a ...any) {

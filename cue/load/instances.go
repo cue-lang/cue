@@ -66,12 +66,7 @@ func Instances(args []string, c *Config) []*build.Instance {
 
 	// Packages and files may be interspersed in any order; split them apart.
 	pkgArgs, otherArgs := filetypes.SplitArgs(args)
-	isAbsPkg := false
-	for _, arg := range pkgArgs {
-		if isAbsVersionPackage(arg) {
-			isAbsPkg = true
-		}
-	}
+	isAbsPkg := slices.ContainsFunc(pkgArgs, isAbsVersionPackage)
 	if isAbsPkg && len(pkgArgs) > 1 {
 		return []*build.Instance{c.newErrInstance(fmt.Errorf("only a single package with absolute version may be specified"))}
 	}

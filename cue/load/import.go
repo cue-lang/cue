@@ -109,15 +109,10 @@ func (l *loader) importPkg(pos token.Pos, p *build.Instance) []*build.Instance {
 		dirs = append(dirs, [2]string{cfg.ModuleRoot, pDir})
 	}
 
-	found := false
-	for _, d := range dirs {
+	found := slices.ContainsFunc(dirs, func(d [2]string) bool {
 		info, err := ctxt.stat(d[1])
-		if err == nil && info.IsDir() {
-			found = true
-			break
-		}
-	}
-
+		return err == nil && info.IsDir()
+	})
 	if !found {
 		return retErr(
 			&PackageError{
@@ -127,13 +122,9 @@ func (l *loader) importPkg(pos token.Pos, p *build.Instance) []*build.Instance {
 
 	// This algorithm assumes that multiple directories within cue.mod/*/
 	// have the same module scope and that there are no invalid modules.
-	inModule := false // if pkg == "_"
-	for _, d := range dirs {
-		if l.cfg.findModRoot(d[1]) != "" {
-			inModule = true
-			break
-		}
-	}
+	inModule := slices.ContainsFunc(dirs, func(d [2]string) bool {
+		return l.cfg.findModRoot(d[1]) != ""
+	})
 
 	// Walk the parent directories up to the module root to add their files as well,
 	// since a package foo/bar/baz inherits from parent packages foo/bar and foo.

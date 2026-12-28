@@ -1383,12 +1383,7 @@ func (nms nodeMetas) seenCountSum() (sum int) {
 }
 
 func (nms nodeMetas) hasRequired() bool {
-	for _, d := range nms {
-		if d.isRequired() {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(nms, (*nodeMeta).isRequired)
 }
 
 // After all the analysis is complete, trim finally modifies the AST,

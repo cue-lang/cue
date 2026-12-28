@@ -655,17 +655,8 @@ func (r *renderer) inlineReference(d *eval.Decl, ref ast.Expr) (ast.Expr, bool) 
 // binds tighter than & and needs no parentheses.
 func (r *renderer) conjoin(conjuncts []ast.Expr) ast.Expr {
 	var flat []ast.Expr
-	var flatten func(c ast.Expr)
-	flatten = func(c ast.Expr) {
-		if bin, isBin := c.(*ast.BinaryExpr); isBin && bin.Op == token.AND {
-			flatten(bin.X)
-			flatten(bin.Y)
-			return
-		}
-		flat = append(flat, c)
-	}
 	for _, c := range conjuncts {
-		flatten(c)
+		flat = appendConjunctOperands(flat, c)
 	}
 
 	if len(flat) == 1 {

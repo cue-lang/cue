@@ -305,9 +305,7 @@ func (c *serveCmd) Run(ctx *task.Context) (res any, err error) {
 
 	// The header has already been written, so replace any header values
 	// of the same name, which net/http would also send as trailer values.
-	for k, vs := range trailers {
-		c.w.Header()[k] = vs
-	}
+	maps.Copy(c.w.Header(), trailers)
 
 	return nil, nil
 }

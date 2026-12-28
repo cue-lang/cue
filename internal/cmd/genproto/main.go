@@ -89,7 +89,7 @@ func main() {
 
 	req := &pluginpb.CodeGeneratorRequest{
 		FileToGenerate:  protoFiles,
-		Parameter:       proto.String("paths=source_relative"),
+		Parameter:       new("paths=source_relative"),
 		ProtoFile:       fdProtos,
 		CompilerVersion: protocVersion,
 	}

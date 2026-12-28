@@ -912,9 +912,7 @@ func validateFileInfoSchema(root cue.Value) error {
 	if err != nil {
 		return fmt.Errorf("iterating optional #FileInfo fields: %w", err)
 	}
-	for name, value := range optional {
-		fields[name] = value
-	}
+	maps.Copy(fields, optional)
 	want := supportedFileInfoFields()
 	for name := range fields {
 		if !want[name] {

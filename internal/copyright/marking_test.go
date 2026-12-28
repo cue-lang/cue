@@ -92,7 +92,7 @@ type marked struct {
 
 func (m marked) licenses() []string {
 	var ids []string
-	for _, f := range strings.Fields(m.license) {
+	for f := range strings.FieldsSeq(m.license) {
 		if f != "AND" && f != "OR" {
 			ids = append(ids, f)
 		}

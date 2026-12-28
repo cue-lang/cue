@@ -128,8 +128,7 @@ func moduleFiles(root string) ([]selectedFile, error) {
 // unwrapPathError strips the path from a file system error, which the
 // report prints in front of the message already.
 func unwrapPathError(err error) error {
-	var pe *fs.PathError
-	if goerrors.As(err, &pe) {
+	if pe, ok := goerrors.AsType[*fs.PathError](err); ok {
 		return fmt.Errorf("%s: %w", pe.Op, pe.Err)
 	}
 	return err
@@ -557,8 +556,7 @@ func writeUpgradedModuleFile(w io.Writer, root string, old, data []byte) (ok boo
 // writeReason is what went wrong with a write, without the path, which
 // the report names in its own form.
 func writeReason(err error) string {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := goerrors.AsType[*fs.PathError](err); ok {
 		return pe.Err.Error()
 	}
 	return err.Error()

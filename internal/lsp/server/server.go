@@ -24,7 +24,7 @@ import (
 	"cuelang.org/go/internal/lsp/cache"
 )
 
-var serverIDCounter int64
+var serverIDCounter atomic.Int64
 
 type ServerWithID interface {
 	protocol.Server
@@ -46,7 +46,7 @@ type ServerWithID interface {
 
 // New creates an LSP server which communicates with the given client.
 func New(cache *cache.Cache, client protocol.ClientCloser, options *settings.Options) ServerWithID {
-	counter := atomic.AddInt64(&serverIDCounter, 1)
+	counter := serverIDCounter.Add(1)
 
 	return &server{
 		id:     strconv.FormatInt(counter, 10),

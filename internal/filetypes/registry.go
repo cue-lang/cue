@@ -33,6 +33,7 @@ package filetypes
 import (
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -310,7 +311,7 @@ func (e DynamicEncoding) checkBuiltinConflicts() error {
 		}
 	}
 	for _, ext := range e.Extensions {
-		for m := Input; m < NumModes; m++ {
+		for m := range NumModes {
 			if ee := builtinExtension(m, ext); ee != nil {
 				return &ConflictError{
 					Encoding: e.Name, Kind: "extension", Key: ext,
@@ -343,7 +344,7 @@ func (e DynamicEncoding) checkBuiltinConflicts() error {
 // contract relies on registration performing exactly these checks. It
 // performs no CUE evaluation or template compilation.
 func (e DynamicEncoding) modeEntries() (tagEntries, encEntries [NumModes]*entry, _ error) {
-	for m := Input; m < NumModes; m++ {
+	for m := range NumModes {
 		info := e.Info
 		if overlay, ok := e.PerMode[m]; ok {
 			info = mergeDynInfo(info, overlay)
@@ -410,7 +411,7 @@ func (e DynamicEncoding) validateModeEntry(m Mode, info DynamicFileInfo, tagEntr
 // mode. Built-in encoding names are reserved even when they are not
 // top-level tags, so a registration cannot shadow them.
 func isBuiltinEncoding(name string) bool {
-	for m := Input; m < NumModes; m++ {
+	for m := range NumModes {
 		if builtinEncoding(m, name) != nil {
 			return true
 		}
@@ -520,7 +521,7 @@ func RegisterEncoding(e DynamicEncoding) error {
 			next.tagOwners[name] = e.Name
 		}
 	}
-	for m := Input; m < NumModes; m++ {
+	for m := range NumModes {
 		next.tagInfo[m] = cloneMapWith(old.tagInfo[m], e.Name, tagEntries[m])
 		next.extensions[m] = cloneMap(old.extensions[m])
 		for _, ext := range e.Extensions {
@@ -636,23 +637,18 @@ func mergeDynInfo(base, overlay DynamicFileInfo) DynamicFileInfo {
 		out.Form = overlay.Form
 	}
 	if len(overlay.Aspects) > 0 {
-		merged := make(map[string]bool, len(base.Aspects)+len(overlay.Aspects))
-		for k, v := range base.Aspects {
-			merged[k] = v
-		}
-		for k, v := range overlay.Aspects {
-			merged[k] = v
-		}
+		merged := cloneMap(base.Aspects)
+		maps.Copy(merged, overlay.Aspects)
 		out.Aspects = merged
 	}
 	return out
 }
 
+// cloneMap is like [maps.Clone], but never returns nil,
+// so that the result can always be written to.
 func cloneMap[V any](m map[string]V) map[string]V {
 	out := make(map[string]V, len(m)+1)
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 

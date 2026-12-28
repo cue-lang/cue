@@ -337,16 +337,14 @@ func TestConcurrency(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, n)
 	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			errs[i] = encodingregistry.Register(encodingregistry.Encoding{
 				Name:       fmt.Sprintf("kvp%d", i),
 				Extensions: []string{fmt.Sprintf(".kvp%d", i)},
 				Info:       encodingregistry.FileInfo{Form: "data"},
 				NewDecoder: newKVDecoder,
 			})
-		}()
+		})
 	}
 	wg.Wait()
 	for i, err := range errs {
@@ -357,18 +355,14 @@ func TestConcurrency(t *testing.T) {
 	// and registered encodings, racing with late Register attempts.
 	var wg2 sync.WaitGroup
 	for i := range n {
-		wg2.Add(1)
-		go func() {
-			defer wg2.Done()
+		wg2.Go(func() {
 			f, err := filetypes.ParseFile(fmt.Sprintf("x.kvp%d", i), filetypes.Input)
 			if err == nil && f.Encoding != build.Encoding(fmt.Sprintf("kvp%d", i)) {
 				err = fmt.Errorf("resolved to %q", f.Encoding)
 			}
 			errs[i] = err
-		}()
-		wg2.Add(1)
-		go func() {
-			defer wg2.Done()
+		})
+		wg2.Go(func() {
 			// Racing late registration: must either succeed (if it
 			// wins the freeze race) or fail with LateRegistrationError;
 			// never a torn state.
@@ -381,7 +375,7 @@ func TestConcurrency(t *testing.T) {
 			if err != nil && !errors.As(err, &late) {
 				t.Errorf("unexpected racing registration error: %v", err)
 			}
-		}()
+		})
 	}
 	wg2.Wait()
 	for i, err := range errs {

@@ -34,7 +34,7 @@ import (
 func TestFreezeAtomicity(t *testing.T) {
 	t.Cleanup(ResetDynamicRegistryForTesting)
 	const trials = 4000
-	for i := 0; i < trials; i++ {
+	for i := range trials {
 		ResetDynamicRegistryForTesting()
 
 		var wg sync.WaitGroup
@@ -117,12 +117,10 @@ func TestBoundedCacheFIFO(t *testing.T) {
 		)
 		cache := newBoundedCache[int, int](limit)
 		var wg sync.WaitGroup
-		for i := 0; i < count; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+		for i := range count {
+			wg.Go(func() {
 				cache.LoadOrStore(i, i)
-			}()
+			})
 		}
 		wg.Wait()
 
@@ -160,7 +158,7 @@ func TestCacheBounded(t *testing.T) {
 	t.Run("unbounded-string-values-are-not-cached", func(t *testing.T) {
 		ResetDynamicRegistryForTesting()
 		const n = 1000
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if _, err := ParseFileAndType("x", "code+lang=v"+strconv.Itoa(i), Input); err != nil {
 				t.Fatalf("resolve %d: %v", i, err)
 			}
@@ -208,7 +206,7 @@ func TestCacheBounded(t *testing.T) {
 		ResetDynamicRegistryForTesting()
 		const tagCount = 13 // 8192 combinations, greater than the cache cap.
 		boolTags := make(map[string]*bool, tagCount)
-		for i := 0; i < tagCount; i++ {
+		for i := range tagCount {
 			boolTags["b"+strconv.Itoa(i)] = nil
 		}
 		if err := RegisterEncoding(DynamicEncoding{
@@ -220,10 +218,10 @@ func TestCacheBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 		var firstKey, newestKey toFileKey
-		for combination := 0; combination < maxToFileCacheEntries+257; combination++ {
+		for combination := range maxToFileCacheEntries + 257 {
 			var scope strings.Builder
 			scope.WriteString("manybools")
-			for bit := 0; bit < tagCount; bit++ {
+			for bit := range tagCount {
 				scope.WriteString("+b")
 				scope.WriteString(strconv.Itoa(bit))
 				scope.WriteByte('=')
@@ -349,10 +347,10 @@ func TestParsedScopeCache(t *testing.T) {
 		const tagSlots = 11 // 2^11 spellings, more than the cache cap.
 		var firstRaw, newestRaw string
 		var firstScope, newestScope *scope
-		for i := 0; i < maxParsedScopeCacheEntries+17; i++ {
+		for i := range maxParsedScopeCacheEntries + 17 {
 			var qualifier strings.Builder
 			qualifier.WriteString("json")
-			for bit := 0; bit < tagSlots; bit++ {
+			for bit := range tagSlots {
 				if i&(1<<bit) == 0 {
 					qualifier.WriteString("+json")
 				} else {

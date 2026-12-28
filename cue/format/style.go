@@ -389,6 +389,7 @@ func (w *walker) joinLines(n ast.Node) {
 	if v.Kind() != reflect.Struct {
 		return
 	}
+	// Do not range over v.Fields, which allocates for every node.
 	for i := range v.NumField() {
 		f := v.Field(i)
 		if f.Type() != posType || !f.CanSet() {
@@ -422,6 +423,7 @@ func (w *walker) clearPositions(n ast.Node) {
 	if v.Kind() != reflect.Struct {
 		return
 	}
+	// Do not range over v.Fields, which allocates for every node.
 	for i := range v.NumField() {
 		f := v.Field(i)
 		if f.Type() != posType || !f.CanSet() {

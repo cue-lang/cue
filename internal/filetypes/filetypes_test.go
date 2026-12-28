@@ -765,7 +765,7 @@ func TestRegisteredEncodingModeMatrix(t *testing.T) {
 		return &c
 	}
 
-	for mode := Input; mode < NumModes; mode++ {
+	for mode := range NumModes {
 		t.Run(mode.String(), func(t *testing.T) {
 			// Resolution by extension.
 			got, err1 := ParseFileAndType("x.kvjsonl", "", mode)

@@ -217,7 +217,7 @@ func (mf *File) init(strict bool) error {
 	if len(defaultMajorVersions) == 0 {
 		defaultMajorVersions = nil
 	}
-	mf.versions = versions[:len(versions):len(versions)]
+	mf.versions = slices.Clip(versions)
 	slices.SortFunc(mf.versions, module.Version.Compare)
 	mf.versionByModule = versionByModule
 	mf.defaultMajorVersions = defaultMajorVersions

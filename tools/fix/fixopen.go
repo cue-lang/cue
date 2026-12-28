@@ -45,7 +45,7 @@ func fixComment(kind, msg string) *ast.CommentGroup {
 	const width = 80
 	var list []*ast.Comment
 	line := "// " + kind + "(cue-fix):"
-	for _, w := range strings.Fields(msg) {
+	for w := range strings.FieldsSeq(msg) {
 		if len(line)+1+len(w) > width {
 			list = append(list, &ast.Comment{Text: line})
 			line = "//"

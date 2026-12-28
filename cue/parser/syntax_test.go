@@ -220,7 +220,7 @@ func experimentNames(name string, src []byte) []string {
 	var names []string
 	for _, a := range experimentAttrs(name, src) {
 		_, args := a.Split()
-		for _, n := range strings.Split(args, ",") {
+		for n := range strings.SplitSeq(args, ",") {
 			names = append(names, strings.TrimSpace(n))
 		}
 	}

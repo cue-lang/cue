@@ -253,8 +253,7 @@ func mapRefV2(loc jsonschema.SchemaLoc) (string, cue.Path, error) {
 		}
 		return "", cue.MakePath(cue.Def("#"), cue.Str(name)), nil
 	}
-	sels = append(sels[:len(sels):len(sels)], cue.Def("#"))
-	return "", cue.MakePath(sels...), nil
+	return "", loc.Path.Append(cue.Def("#")), nil
 }
 
 // buildBase renders the document as the base for the schema extraction: all

@@ -1212,16 +1212,14 @@ func TestFromGoTypeConcurrent(t *testing.T) {
 	// outside the scope of this fix.
 	var wg sync.WaitGroup
 	for range 10 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			r := runtime.New()
 			ctx := adt.NewContext(r, &adt.Vertex{})
 			_, err := convert.FromGoType(ctx, recursiveA{})
 			if err != nil {
 				t.Errorf("unexpected error: %v", err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

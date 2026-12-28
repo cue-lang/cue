@@ -1365,7 +1365,7 @@ func TestMergeAliasExpansionLimit(t *testing.T) {
 	b.WriteString("l0: &l0 {v: 1}\n")
 	for i := 1; i <= 11; i++ {
 		fmt.Fprintf(&b, "l%d: &l%d {<<: [", i, i)
-		for j := 0; j < 8; j++ {
+		for j := range 8 {
 			if j > 0 {
 				b.WriteByte(',')
 			}

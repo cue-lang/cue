@@ -96,7 +96,7 @@ func (c copier) value(owner reflect.Type, v reflect.Value) reflect.Value {
 		out := reflect.New(v.Type().Elem())
 		out.Elem().Set(c.value(owner, v.Elem()))
 
-		if orig, ok := v.Interface().(ast.Node); ok {
+		if orig, ok := reflect.TypeAssert[ast.Node](v); ok {
 			if docs := c.docComments(orig); docs != nil {
 				ast.SetComments(out.Interface().(ast.Node), docs)
 			}

@@ -234,8 +234,7 @@ func startRegistry(e Env, fsys fs.FS, prefix string, useProxy bool) (string, err
 	}
 	proxy := httptest.NewServer(ociserver.New(proxyClient, nil))
 	e.Defer(proxy.Close)
-	proxyURL, _ := url.Parse(proxy.URL)
-	return proxyURL.Host, nil
+	return proxy.Listener.Addr().String(), nil
 }
 
 // startGzipProxy fronts the registry at host with a reverse proxy which, like
@@ -262,5 +261,5 @@ func startGzipProxy(e Env, host string) string {
 	}
 	srv := httptest.NewServer(rp)
 	e.Defer(srv.Close)
-	return strings.TrimPrefix(srv.URL, "http://")
+	return srv.Listener.Addr().String()
 }

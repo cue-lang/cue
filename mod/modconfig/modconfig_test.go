@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -205,11 +204,9 @@ package x
 	})
 	srv := httptest.NewServer(checkUserAgentHandler)
 	t.Cleanup(srv.Close)
-	u, err := url.Parse(srv.URL)
-	qt.Assert(t, qt.IsNil(err))
 
 	dir := t.TempDir()
-	t.Setenv("CUE_REGISTRY", u.Host+"+insecure")
+	t.Setenv("CUE_REGISTRY", srv.Listener.Addr().String()+"+insecure")
 	cacheDir := filepath.Join(dir, "cache")
 	t.Setenv("CUE_CACHE_DIR", cacheDir)
 	t.Cleanup(func() {
@@ -273,9 +270,7 @@ package bar
 		})
 		srv := httptest.NewServer(mux)
 		t.Cleanup(srv.Close)
-		u, err := url.Parse(srv.URL)
-		qt.Assert(t, qt.IsNil(err))
-		reg.host = u.Host
+		reg.host = srv.Listener.Addr().String()
 	}
 
 	logins := &cueconfig.Logins{
@@ -463,8 +458,7 @@ language: version: "v0.8.0"
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	u, err := url.Parse(srv.URL)
-	qt.Assert(t, qt.IsNil(err))
+	host := srv.Listener.Addr().String()
 
 	dir := t.TempDir()
 	configDir := filepath.Join(dir, "config")
@@ -474,7 +468,7 @@ language: version: "v0.8.0"
 	loginsPath := filepath.Join(configDir, "logins.json")
 	err = cueconfig.WriteLogins(loginsPath, &cueconfig.Logins{
 		Registries: map[string]cueconfig.RegistryLogin{
-			u.Host: {
+			host: {
 				AccessToken:  "expired",
 				TokenType:    "Bearer",
 				RefreshToken: "refresh",
@@ -483,7 +477,7 @@ language: version: "v0.8.0"
 		},
 	})
 	qt.Assert(t, qt.IsNil(err))
-	t.Setenv("CUE_REGISTRY", u.Host+"+insecure")
+	t.Setenv("CUE_REGISTRY", host+"+insecure")
 	cacheDir := filepath.Join(dir, "cache")
 	t.Setenv("CUE_CACHE_DIR", cacheDir)
 	t.Cleanup(func() {
@@ -495,7 +489,7 @@ language: version: "v0.8.0"
 	return reg, func() string {
 		logins, err := cueconfig.ReadLogins(loginsPath)
 		qt.Assert(t, qt.IsNil(err))
-		return logins.Registries[u.Host].AccessToken
+		return logins.Registries[host].AccessToken
 	}
 }
 

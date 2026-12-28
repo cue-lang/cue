@@ -24,7 +24,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path"
 	"regexp"
@@ -200,8 +199,7 @@ func TestNotFound(t *testing.T) {
 		writeResponse(w)
 	}))
 	defer srv.Close()
-	u, _ := url.Parse(srv.URL)
-	reg, err := ociclient.New(u.Host, &ociclient.Options{
+	reg, err := ociclient.New(srv.Listener.Addr().String(), &ociclient.Options{
 		Insecure: true,
 	})
 	qt.Assert(t, qt.IsNil(err))
@@ -728,8 +726,7 @@ func TestHTTPErrorMessages(t *testing.T) {
 		writeResponse(w)
 	}))
 	defer srv.Close()
-	u, _ := url.Parse(srv.URL)
-	reg, err := ociclient.New(u.Host, &ociclient.Options{
+	reg, err := ociclient.New(srv.Listener.Addr().String(), &ociclient.Options{
 		Insecure: true,
 	})
 	qt.Assert(t, qt.IsNil(err))

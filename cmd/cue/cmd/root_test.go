@@ -18,7 +18,6 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -235,7 +234,6 @@ func TestInterrupt(t *testing.T) {
 
 	// We set up a mock registry so the OAuth flow used by `cue login` is always pending.
 	srv := newMockRegistryOauth("pending-forever")
-	regURL, _ := url.Parse(srv.URL)
 	t.Cleanup(srv.Close)
 
 	for _, test := range []struct {
@@ -278,7 +276,7 @@ func TestInterrupt(t *testing.T) {
 
 			cmd := exec.CommandContext(ctx, exe, test.args...)
 			cmd.Args[0] = "cue" // see [testscript.Main]
-			cmd.Env = append(cmd.Environ(), "CUE_REGISTRY="+regURL.Host+"+insecure")
+			cmd.Env = append(cmd.Environ(), "CUE_REGISTRY="+srv.Listener.Addr().String()+"+insecure")
 
 			// Hook up stdin to be present but block forever without having any bytes to read.
 			pr, pw, err := os.Pipe()

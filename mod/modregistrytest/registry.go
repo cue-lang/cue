@@ -16,7 +16,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -158,13 +157,8 @@ func NewServer(r ociregistry.Interface, auth *AuthConfig) (*Registry, error) {
 		registry: ociserver.New(r, opts),
 		wwwAuth:  wwwAuth,
 	})
-	u, err := url.Parse(srv.URL)
-	if err != nil {
-		return nil, err
-	}
 	return &Registry{
 		srv:      srv,
-		host:     u.Host,
 		tokenSrv: tokenSrv,
 	}, nil
 }
@@ -390,7 +384,6 @@ func visitDepthFirst(mods map[module.Version]*moduleContent, v module.Version, f
 type Registry struct {
 	srv      *httptest.Server
 	tokenSrv *httptest.Server
-	host     string
 }
 
 func (r *Registry) Close() {
@@ -405,7 +398,7 @@ func (r *Registry) Close() {
 //
 // The connection can be assumed to be insecure.
 func (r *Registry) Host() string {
-	return r.host
+	return r.srv.Listener.Addr().String()
 }
 
 func getModules(fsys fs.FS) (map[module.Version]*moduleContent, []byte, error) {

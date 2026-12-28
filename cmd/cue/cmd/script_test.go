@@ -158,8 +158,7 @@ func TestScript(t *testing.T) {
 					ts.Fatalf("usage: oauthregistry <mode>")
 				}
 				srv := newMockRegistryOauth(args[0])
-				u, _ := url.Parse(srv.URL)
-				ts.Setenv("CUE_REGISTRY", u.Host+"+insecure")
+				ts.Setenv("CUE_REGISTRY", srv.Listener.Addr().String()+"+insecure")
 				ts.Defer(srv.Close)
 			},
 			// find-files recursively lists files under a directory, like `find -type f` on Linux.

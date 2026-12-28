@@ -100,10 +100,11 @@ func doVet(cmd *Command, args []string) error {
 
 	shown := false
 
-	iter := b.instances()
-	defer iter.close()
-	for iter.scan() {
-		v := iter.value()
+	for inst, err := range b.instances() {
+		if err != nil {
+			return err
+		}
+		v := inst.val
 
 		concrete := true
 		hasFlag := false
@@ -131,9 +132,6 @@ func doVet(cmd *Command, args []string) error {
 		}
 		printError(cmd, err)
 	}
-	if err := iter.err(); err != nil {
-		return err
-	}
 	return nil
 }
 
@@ -144,17 +142,12 @@ func vetFiles(cmd *Command, b *buildPlan) error {
 		return errors.New("data files specified without a schema")
 	}
 
-	iter := b.instances()
-	defer iter.close()
-	for iter.scan() {
-		v := iter.value()
-
+	for inst, err := range b.instances() {
+		if err != nil {
+			return err
+		}
 		// Always concrete when checking against concrete files.
-		err := v.Validate(cue.Concrete(true))
-		printError(cmd, err)
-	}
-	if err := iter.err(); err != nil {
-		return err
+		printError(cmd, inst.val.Validate(cue.Concrete(true)))
 	}
 	return nil
 }

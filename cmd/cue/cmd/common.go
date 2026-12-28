@@ -17,6 +17,7 @@ package cmd
 import (
 	"bytes"
 	"cmp"
+	"iter"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -149,215 +150,121 @@ type buildPlan struct {
 
 // instances iterates either over a list of instances, or a list of
 // data files. In the latter case, there must be either 0 or 1 other
-// instance, with which the data instance may be merged.
-func (b *buildPlan) instances() iterator {
-	var i iterator
+// instance, with which the data instance may be merged. If there are
+// expressions, it yields each of them evaluated in each of those instances.
+//
+// The iteration ends at the first error. A value may hold errors of its own,
+// such as when data conflicts with the schema; the iteration does not stop at
+// them, so that each command decides whether to report them and continue, or
+// to stop.
+//
+// The iteration consumes the data files, so it can only be done once.
+func (b *buildPlan) instances() iter.Seq2[instance, error] {
+	if len(b.expressions) == 0 {
+		return b.baseInstances
+	}
+	return b.expressionInstances
+}
+
+// expressionInstances is [buildPlan.instances] with expressions.
+func (b *buildPlan) expressionInstances(yield func(instance, error) bool) {
+	for inst, err := range b.baseInstances {
+		if err != nil {
+			yield(instance{}, err)
+			return
+		}
+		for _, expr := range b.expressions {
+			v := value.Context(inst.val).BuildExpr(expr,
+				cue.Scope(inst.val),
+				cue.InferBuiltins(true),
+				cue.ImportPath(inst.id),
+			)
+			if !yield(instance{id: inst.id, val: v, expr: expr}, nil) {
+				return
+			}
+		}
+	}
+}
+
+// baseInstances is [buildPlan.instances] without the expressions.
+func (b *buildPlan) baseInstances(yield func(instance, error) bool) {
 	switch {
 	case len(b.orphaned) > 0:
-		i = newStreamingIterator(b)
+		for _, di := range b.orphaned {
+			if !b.decodeInstances(di, yield) {
+				return
+			}
+		}
 	case len(b.insts) > 0:
 		insts, err := buildInstances(b.cmd, b.insts)
-		i = &instanceIterator{
-			inst: b.instance,
-			a:    insts,
-			e:    err,
-			i:    -1,
+		if err != nil {
+			yield(instance{}, err)
+			return
+		}
+		for _, inst := range insts {
+			if b.instance != nil {
+				inst.val = inst.val.Unify(b.instance.val)
+			}
+			if !yield(*inst, nil) {
+				return
+			}
 		}
 	case b.instance != nil:
-		i = &instanceIterator{
-			a: []*instance{b.instance},
-			i: -1,
-		}
-		b.instance = nil
+		yield(*b.instance, nil)
 	default:
-		// No instances; return an iterator with zero values.
 		// This can happen when the input is an empty jsonl file, for example.
 		// Zero iteration may not make much sense in some scenarios like export,
 		// but an empty jsonl file is valid, so doing nothing seems reasonable.
-		i = &instanceIterator{}
 	}
-	if len(b.expressions) > 0 {
-		return &expressionIter{
-			iter: i,
-			expr: b.expressions,
-			i:    len(b.expressions),
-		}
-	}
-	return i
 }
 
-type iterator interface {
-	scan() bool
-	// value may hold errors, such as a data value which conflicts with
-	// the schema; scan does not stop at them, so that each command decides
-	// whether to report them and continue, or to stop.
-	value() cue.Value
-	file() *ast.File // may return nil
-	err() error
-	close()
-	id() string // may return ""
+// decodeInstances yields each of the values in a data file, unified with the
+// schema if there is one. It reports whether to continue with the next file.
+func (b *buildPlan) decodeInstances(di *decoderInfo, yield func(instance, error) bool) bool {
+	dec := di.dec(b)
+	defer dec.Close()
+	for ; !dec.Done(); dec.Next() {
+		var inst instance
+		if v, ok := dec.DecodedValue(); ok {
+			// Keep value-plane documents on the value plane. Rebuilding File()
+			// would lose information that syntax cannot represent, such as
+			// structure sharing and original conjuncts. Semantic errors are left
+			// in the value for the requested operation to handle; formats such as
+			// CUE wire can intentionally carry bottom values.
+			inst.val = v
+		} else {
+			inst.file = dec.File()
+			inst.val = b.cmd.ctx.BuildFile(dec.EvalFile())
+			if err := inst.val.Err(); err != nil {
+				yield(instance{}, err)
+				return false
+			}
+		}
+		if schema := b.encConfig.Schema; schema.Exists() {
+			// Errors from the schema are left in the value, as above.
+			inst.val = inst.val.Unify(schema) // TODO(required fields): don't merge in schema
+			inst.file = nil
+		}
+		if !yield(inst, nil) {
+			return false
+		}
+	}
+	if err := dec.Err(); err != nil {
+		yield(instance{}, err)
+		return false
+	}
+	return true
 }
 
 type instance struct {
-	id  string
+	id  string // empty for data files
 	val cue.Value
+
+	file *ast.File // the syntax of val, if it was decoded as such and without a schema
+	expr ast.Expr  // the expression which val results from, if any
 }
 
 func (i *instance) Value() cue.Value { return i.val }
-
-type instanceIterator struct {
-	inst *instance
-	a    []*instance
-	i    int
-	e    error
-}
-
-func (i *instanceIterator) scan() bool {
-	i.i++
-	return i.i < len(i.a) && i.e == nil
-}
-
-func (i *instanceIterator) close()     {}
-func (i *instanceIterator) err() error { return i.e }
-func (i *instanceIterator) value() cue.Value {
-	v := i.a[i.i].Value()
-	if i.inst != nil {
-		v = v.Unify(i.inst.Value())
-	}
-	return v
-}
-func (i *instanceIterator) file() *ast.File { return nil }
-func (i *instanceIterator) id() string {
-	if i.i > len(i.a) {
-		return ""
-	}
-	return i.a[i.i].id
-}
-
-type streamingIterator struct {
-	b   *buildPlan
-	a   []*decoderInfo
-	dec *encoding.Decoder
-	v   cue.Value
-	f   *ast.File
-	e   error
-}
-
-func newStreamingIterator(b *buildPlan) *streamingIterator {
-	return &streamingIterator{a: b.orphaned, b: b}
-}
-
-func (i *streamingIterator) file() *ast.File  { return i.f }
-func (i *streamingIterator) value() cue.Value { return i.v }
-func (i *streamingIterator) id() string       { return "" }
-
-func (i *streamingIterator) scan() bool {
-	if i.e != nil {
-		return false
-	}
-
-	// advance to next value
-	if i.dec != nil && !i.dec.Done() {
-		i.dec.Next()
-		if i.e = i.dec.Err(); i.e != nil {
-			return false
-		}
-	}
-
-	// advance to next stream if necessary
-	for i.dec == nil || i.dec.Done() {
-		if i.dec != nil {
-			i.dec.Close()
-			i.dec = nil
-		}
-		if len(i.a) == 0 {
-			return false
-		}
-
-		i.dec = i.a[0].dec(i.b)
-		if i.e = i.dec.Err(); i.e != nil {
-			return false
-		}
-		i.a = i.a[1:]
-	}
-
-	// compose value
-	if v, ok := i.dec.DecodedValue(); ok {
-		// Keep value-plane documents on the value plane. Rebuilding File()
-		// would lose information that syntax cannot represent, such as
-		// structure sharing and original conjuncts. Semantic errors are left
-		// in the value for the requested operation to handle; formats such as
-		// CUE wire can intentionally carry bottom values.
-		i.v = v
-		i.f = nil
-	} else {
-		i.f = i.dec.File()
-		v := i.b.cmd.ctx.BuildFile(i.dec.EvalFile())
-		if err := v.Err(); err != nil {
-			i.e = err
-			return false
-		}
-		i.v = v
-	}
-	if schema := i.b.encConfig.Schema; schema.Exists() {
-		// Errors from the schema are left in the value, as above.
-		i.v = i.v.Unify(schema) // TODO(required fields): don't merge in schema
-		i.f = nil
-	}
-	return true
-}
-
-func (i *streamingIterator) close() {
-	if i.dec != nil {
-		i.dec.Close()
-		i.dec = nil
-	}
-}
-
-func (i *streamingIterator) err() error {
-	if i.dec != nil {
-		if err := i.dec.Err(); err != nil {
-			return err
-		}
-	}
-	return i.e
-}
-
-type expressionIter struct {
-	iter iterator
-	expr []ast.Expr
-	i    int
-}
-
-func (i *expressionIter) err() error { return i.iter.err() }
-func (i *expressionIter) close()     { i.iter.close() }
-func (i *expressionIter) id() string { return i.iter.id() }
-
-func (i *expressionIter) scan() bool {
-	i.i++
-	if i.i < len(i.expr) {
-		return true
-	}
-	if !i.iter.scan() {
-		return false
-	}
-	i.i = 0
-	return true
-}
-
-func (i *expressionIter) file() *ast.File { return nil }
-
-func (i *expressionIter) value() cue.Value {
-	if len(i.expr) == 0 {
-		return i.iter.value()
-	}
-	v := i.iter.value()
-	return value.Context(v).BuildExpr(i.expr[i.i],
-		cue.Scope(v),
-		cue.InferBuiltins(true),
-		cue.ImportPath(i.iter.id()),
-	)
-}
 
 type config struct {
 	mode filetypes.Mode

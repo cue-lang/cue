@@ -65,25 +65,23 @@ func runDef(cmd *Command, args []string) error {
 		return err
 	}
 
-	iter := b.instances()
-	defer iter.close()
-	for iter.scan() {
-		if f := iter.file(); f != nil {
+	for inst, err := range b.instances() {
+		if err != nil {
+			return err
+		}
+		if f := inst.file; f != nil {
 			if err := e.EncodeFile(f); err != nil {
 				return err
 			}
 			continue
 		}
-		v, err := b.placeValue(iter.value())
+		v, err := b.placeValue(inst.val)
 		if err != nil {
 			return err
 		}
 		if err := e.Encode(v); err != nil {
 			return err
 		}
-	}
-	if err := iter.err(); err != nil {
-		return err
 	}
 
 	if err := e.Close(); err != nil {

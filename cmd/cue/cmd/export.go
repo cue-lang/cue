@@ -120,19 +120,17 @@ func runExport(cmd *Command, args []string) error {
 		return err
 	}
 
-	iter := b.instances()
-	defer iter.close()
-	for iter.scan() {
-		v, err := b.placeValue(iter.value())
+	for inst, err := range b.instances() {
+		if err != nil {
+			return err
+		}
+		v, err := b.placeValue(inst.val)
 		if err != nil {
 			return err
 		}
 		if err := enc.Encode(v); err != nil {
 			return err
 		}
-	}
-	if err := iter.err(); err != nil {
-		return err
 	}
 	if err := enc.Close(); err != nil {
 		return err

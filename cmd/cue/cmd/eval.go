@@ -118,14 +118,15 @@ func runEval(cmd *Command, args []string) error {
 		return err
 	}
 
-	iter := b.instances()
-	defer iter.close()
-	for i := 0; iter.scan(); i++ {
+	for inst, err := range b.instances() {
+		if err != nil {
+			return err
+		}
 		id := ""
 		if len(b.insts) > 1 {
-			id = iter.id()
+			id = inst.id
 		}
-		v, err := b.placeValue(iter.value())
+		v, err := b.placeValue(inst.val)
 		if err != nil {
 			return err
 		}
@@ -152,7 +153,7 @@ func runEval(cmd *Command, args []string) error {
 		}
 
 		if len(b.expressions) > 1 {
-			b, _ := format.Node(b.expressions[i%len(b.expressions)])
+			b, _ := format.Node(inst.expr)
 			id = string(b)
 		}
 
@@ -183,9 +184,6 @@ func runEval(cmd *Command, args []string) error {
 			errHeader()
 			printError(cmd, err)
 		}
-	}
-	if err := iter.err(); err != nil {
-		return err
 	}
 	if cmd.hasErr {
 		// Errors were reported above; do not write a partial output file.

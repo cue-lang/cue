@@ -168,10 +168,7 @@ func normalizeFiles(files []*build.File, os pkgpath.OS) {
 		fb := b.Filename
 		ca := strings.Count(fa, string(sep))
 		cb := strings.Count(fb, string(sep))
-		if c := cmp.Compare(ca, cb); c != 0 {
-			return c
-		}
-		return cmp.Compare(fa, fb)
+		return cmp.Or(cmp.Compare(ca, cb), cmp.Compare(fa, fb))
 	})
 }
 
@@ -345,10 +342,7 @@ func (fp *fileProcessor) add(root string, file *build.File, mode importMode) boo
 		return false
 	}
 
-	pkg := pf.PackageName()
-	if pkg == "" {
-		pkg = "_"
-	}
+	pkg := cmp.Or(pf.PackageName(), "_")
 	pos := pf.Pos()
 
 	switch {

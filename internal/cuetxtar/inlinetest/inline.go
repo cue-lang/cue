@@ -34,6 +34,7 @@
 package inlinetest
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -212,10 +213,7 @@ func (r *InlineRunner) runDirectivesForPath(t testing.TB, path cue.Path, val cue
 	}
 	todo := directives[i]
 	r.markEffective(todo)
-	label := path.String()
-	if label == "" {
-		label = "(file level)"
-	}
+	label := cmp.Or(path.String(), "(file level)")
 	cap := &FailCapture{TB: t}
 	for _, pa := range directives {
 		if pa.directive == "todo" {

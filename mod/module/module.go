@@ -140,10 +140,7 @@ func (m Version) Compare(m1 Version) int {
 	// file by string order.
 	va, fa, _ := strings.Cut(m.version, "/")
 	vb, fb, _ := strings.Cut(m1.version, "/")
-	if c := semver.Compare(va, vb); c != 0 {
-		return c
-	}
-	return cmp.Compare(fa, fb)
+	return cmp.Or(semver.Compare(va, vb), cmp.Compare(fa, fb))
 }
 
 // BasePath returns the path part of m without its major version suffix.

@@ -15,6 +15,7 @@
 package load
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"path"
@@ -535,12 +536,9 @@ func appendExpandedWildcardPackagePath(pkgPaths []resolvedPackageArg, origp stri
 		if !isSelected(pkgName) {
 			continue
 		}
-		if pkgName == "" {
-			pkgName = "_"
-		}
 		ip := ast.ImportPath{
 			Path:      path.Join(modIpath.Path, fileDir),
-			Qualifier: pkgName,
+			Qualifier: cmp.Or(pkgName, "_"),
 			Version:   modIpath.Version,
 		}
 		if modIpath.Path == "" {

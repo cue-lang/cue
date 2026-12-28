@@ -19,6 +19,7 @@
 package format
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -226,11 +227,7 @@ func (cfg *config) pretty() *pretty.Config {
 	case cfg.indent != nil:
 		pcfg.Indent = *cfg.indent
 	case cfg.spaceIndent:
-		width := cfg.indentWidth
-		if width == 0 {
-			width = 4
-		}
-		pcfg.Indent = strings.Repeat(" ", width)
+		pcfg.Indent = strings.Repeat(" ", cmp.Or(cfg.indentWidth, 4))
 	default:
 		pcfg.Indent = "\t"
 	}

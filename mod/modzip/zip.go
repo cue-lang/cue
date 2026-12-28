@@ -560,10 +560,10 @@ func Create[F any](w io.Writer, m module.Version, files []F, fio FileIO[F]) (err
 	slices.SortFunc(files, func(a, b F) int {
 		ap := fio.Path(a)
 		bp := fio.Path(b)
-		if c := cmp.Compare(strings.Count(ap, "/"), strings.Count(bp, "/")); c != 0 {
-			return c
-		}
-		return cmp.Compare(ap, bp)
+		return cmp.Or(
+			cmp.Compare(strings.Count(ap, "/"), strings.Count(bp, "/")),
+			cmp.Compare(ap, bp),
+		)
 	})
 
 	// Check whether files are valid, not valid, or should be omitted.

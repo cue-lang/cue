@@ -760,11 +760,7 @@ outer:
 		args += " --" + string(flagExclude) + "=" + val
 	}
 
-	pName := flagPackage.String(e.cmd)
-	if pName == "" {
-		pName = p.Name
-	}
-
+	pName := cmp.Or(flagPackage.String(e.cmd), p.Name)
 	cueFile, cuePkg := e.newFile(pName, args)
 	var cueFiles []*cueast.File
 	// By default, we output one CUE file for each Go file as long as there's anything to generate.

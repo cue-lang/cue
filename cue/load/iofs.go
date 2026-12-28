@@ -15,6 +15,7 @@
 package load
 
 import (
+	"cmp"
 	stderrs "errors"
 	"fmt"
 	"io"
@@ -116,11 +117,7 @@ func (fsys *iofsFileSystem) ioFS(root string, languageVersion string) fs.FS {
 // fsPath returns the [fs.FS] path to use for the given
 // fileSystem path p.
 func (fsys *iofsFileSystem) fsPath(p string) string {
-	p = strings.TrimPrefix(fsys.makeAbs(p), "/")
-	if p == "" {
-		p = "."
-	}
-	return p
+	return cmp.Or(strings.TrimPrefix(fsys.makeAbs(p), "/"), ".")
 }
 
 func (fsys *iofsFileSystem) makeAbs(p string) string {

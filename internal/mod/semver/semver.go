@@ -154,10 +154,7 @@ func Compare(v, w string) int {
 // Sort sorts a list of semantic version strings.
 func Sort(list []string) {
 	slices.SortFunc(list, func(a, b string) int {
-		if c := Compare(a, b); c != 0 {
-			return c
-		}
-		return cmp.Compare(a, b)
+		return cmp.Or(Compare(a, b), cmp.Compare(a, b))
 	})
 }
 

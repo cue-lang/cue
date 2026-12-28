@@ -228,10 +228,10 @@ func emitMembers(pkg *packages.Package, cuePkgPath string, g *goEmitter) {
 		objs = append(objs, objWithPos{obj, pkg.Fset.Position(obj.Pos())})
 	}
 	slices.SortFunc(objs, func(a, b objWithPos) int {
-		if c := cmp.Compare(a.pos.Filename, b.pos.Filename); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.pos.Line, b.pos.Line)
+		return cmp.Or(
+			cmp.Compare(a.pos.Filename, b.pos.Filename),
+			cmp.Compare(a.pos.Line, b.pos.Line),
+		)
 	})
 
 	for _, obj := range objs {

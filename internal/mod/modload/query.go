@@ -1,6 +1,7 @@
 package modload
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path"
@@ -126,8 +127,5 @@ func LatestVersion(versions []string) string {
 			maxAny = v
 		}
 	}
-	if maxStable != "" {
-		return maxStable
-	}
-	return maxAny
+	return cmp.Or(maxStable, maxAny)
 }

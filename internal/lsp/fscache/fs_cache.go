@@ -1,6 +1,7 @@
 package fscache
 
 import (
+	"cmp"
 	"errors"
 	iofs "io/fs"
 	"os"
@@ -362,10 +363,8 @@ func newDiskFileEntry(uri protocol.DocumentURI, mtime time.Time, content []byte)
 
 // IoFS implements [RootableFS]
 func (fs *CUECacheFS) IoFS(root string) CUEDirFS {
-	root = strings.TrimRight(root, string(os.PathSeparator))
-	if root == "" {
-		root = string(os.PathSeparator)
-	}
+	const sep = string(os.PathSeparator)
+	root = cmp.Or(strings.TrimRight(root, sep), sep)
 	return &rootedCUECacheFS{
 		cuecachefs: fs,
 		delegatefs: os.DirFS(root).(DirFS),

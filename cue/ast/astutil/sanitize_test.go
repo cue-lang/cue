@@ -872,6 +872,62 @@ a:       {X: {c: X_1}}
 let X_1 = 1
 `,
 	}, {
+		// Releases up to v0.18 reject such nesting.
+		desc: "Rename a let clause named like a nested field where no reference is shadowed",
+		file: func() *ast.File {
+			let := &ast.LetClause{
+				Ident: ast.NewIdent("X"),
+				Expr:  ast.NewLit(token.INT, "1"),
+			}
+			inner := &ast.Field{Label: ast.NewIdent("X"), Value: ast.NewLit(token.INT, "2")}
+			return &ast.File{Decls: []ast.Decl{
+				let,
+				&ast.Field{
+					Label: ast.NewIdent("a"),
+					Value: ast.NewStruct(
+						inner,
+						ast.NewIdent("c"), &ast.Ident{Name: "X", Node: inner.Value},
+					),
+				},
+				&ast.Field{Label: ast.NewIdent("r"), Value: &ast.Ident{Name: "X", Node: let}},
+			}}
+		}(),
+		want: `let X_1 = 1
+a: {
+	X: 2
+	c: X
+}
+r: X_1
+`,
+	}, {
+		// The reference reaches the field by an alias.
+		desc: "Rename a let clause shadowing a field referred to past it",
+		file: func() *ast.File {
+			outer := &ast.Field{Label: ast.NewIdent("X"), Value: ast.NewLit(token.INT, "1")}
+			let := &ast.LetClause{
+				Ident: ast.NewIdent("X"),
+				Expr:  ast.NewLit(token.INT, "2"),
+			}
+			return &ast.File{Decls: []ast.Decl{
+				outer,
+				&ast.Field{
+					Label: ast.NewIdent("a"),
+					Value: ast.NewStruct(
+						let,
+						ast.NewIdent("r"), &ast.Ident{Name: "X", Node: outer.Value},
+						ast.NewIdent("s"), &ast.Ident{Name: "X", Node: let},
+					),
+				},
+			}}
+		}(),
+		want: `X~(X_2): 1
+a: {
+	let X_1 = 2
+	r: X_2
+	s: X_1
+}
+`,
+	}, {
 		// The field takes the alias's place in the scope, so references to the
 		// alias must be renamed by the declaration they are linked to, and one
 		// to the field is unshadowed through the alias's new name.
@@ -1101,6 +1157,63 @@ a: {
 	y~(X_2): 2
 	r2:      X_2
 	X:       3
+}
+`,
+	}, {
+		desc: "Rename the let clauses around a field of their name",
+		file: func() *ast.File {
+			outer := &ast.LetClause{Ident: ast.NewIdent("X"), Expr: ast.NewLit(token.INT, "1")}
+			inner := &ast.LetClause{Ident: ast.NewIdent("X"), Expr: ast.NewLit(token.INT, "3")}
+			return &ast.File{Decls: []ast.Decl{
+				outer,
+				&ast.Field{
+					Label: ast.NewIdent("a"),
+					Value: ast.NewStruct(
+						ast.NewIdent("X"), ast.NewLit(token.INT, "2"),
+						ast.NewIdent("b"), ast.NewStruct(
+							inner,
+							ast.NewIdent("c"), &ast.Ident{Name: "X", Node: outer},
+							ast.NewIdent("d"), &ast.Ident{Name: "X", Node: inner},
+						),
+					),
+				},
+			}}
+		}(),
+		want: `let X_1 = 1
+a: {
+	X: 2
+	b: {
+		let X_2 = 3
+		c: X_1
+		d: X_2
+	}
+}
+`,
+	}, {
+		// A pattern's label alias has no struct to insert a let clause in.
+		desc: "Rename a pattern label alias referred to past a nested field and let clause",
+		file: func() *ast.File {
+			pattern := ast.NewIdent("string")
+			return &ast.File{Decls: []ast.Decl{
+				&ast.Field{
+					Label: ast.NewList(pattern),
+					Alias: &ast.PostfixAlias{Label: ast.NewIdent("K"), Field: ast.NewIdent("_")},
+					Value: ast.NewStruct(
+						ast.NewIdent("K"), ast.NewLit(token.INT, "1"),
+						ast.NewIdent("b"), ast.NewStruct(
+							&ast.LetClause{Ident: ast.NewIdent("K"), Expr: ast.NewLit(token.INT, "2")},
+							ast.NewIdent("c"), &ast.Ident{Name: "K", Node: pattern},
+						),
+					),
+				},
+			}}
+		}(),
+		want: `[string]~(K_1,_): {
+	K: 1
+	b: {
+		let K_2 = 2
+		c: K_1
+	}
 }
 `,
 	}, {

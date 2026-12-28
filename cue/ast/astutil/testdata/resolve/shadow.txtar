@@ -1,0 +1,79 @@
+A name declared in a block may be declared again in an inner block,
+whatever the two declarations are: a let clause or alias on one side,
+and a field, comprehension variable or import on the other.
+Resolve rejects each of these files as a conflict in one scope.
+-- field_over_let.cue --
+a: {
+	let x = 1
+	b: {x: 2, y: x}
+	c: x
+}
+-- field_over_alias.cue --
+a: {
+	"foo"~(x): 1
+	b: {x: 2, y: x}
+	c: x
+}
+-- field_over_file_let.cue --
+let x = 1
+a: b: {x: 2, y: x}
+c: x
+-- forvar_over_let.cue --
+a: {
+	let x = 1
+	b: {for x in [2] {y: x}}
+	c: x
+}
+-- let_over_field.cue --
+a: {
+	x: 1
+	b: {let x = 2, y: x}
+	c: x
+}
+-- alias_over_field.cue --
+a: {
+	x: 1
+	b: {"foo"~(x): 2, y: x}
+	c: x
+}
+-- let_over_forvar.cue --
+a: {
+	for x in [1] {
+		b: {let x = 2, y: x}
+		c: x
+	}
+}
+-- let_over_import.cue --
+import "strings"
+
+a: {let strings = 2, y: strings}
+c: strings.ToUpper
+-- let_over_let_over_field.cue --
+x: 1
+a: {
+	let x = 2
+	b: {let x = 3, y: x}
+	c: x
+}
+d: x
+-- out/resolve/errors --
+cannot have both alias and field with name "x" in same scope:
+    ./alias_over_field.cue:3:6
+cannot have both alias and field with name "x" in same scope:
+    ./field_over_alias.cue:3:9
+cannot have both alias and field with name "x" in same scope:
+    ./field_over_file_let.cue:2:11
+cannot have both alias and field with name "x" in same scope:
+    ./field_over_let.cue:3:9
+cannot have both alias and field with name "x" in same scope:
+    ./forvar_over_let.cue:3:10
+cannot have both alias and field with name "x" in same scope:
+    ./let_over_field.cue:3:6
+cannot have both alias and field with name "x" in same scope:
+    ./let_over_forvar.cue:3:7
+cannot have both alias and field with name "strings" in same scope:
+    ./let_over_import.cue:3:5
+cannot have both alias and field with name "x" in same scope:
+    ./let_over_let_over_field.cue:3:2
+cannot have both alias and field with name "x" in same scope:
+    ./let_over_let_over_field.cue:4:6

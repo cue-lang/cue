@@ -336,12 +336,7 @@ func pathToStrings(p Path) (a []string) {
 // It returns -1 if p sorts before other, 0 if they are equal,
 // and +1 if p sorts after other.
 func (p Path) Compare(other Path) int {
-	for i := range min(len(p.path), len(other.path)) {
-		if c := p.path[i].Compare(other.path[i]); c != 0 {
-			return c
-		}
-	}
-	return cmp.Compare(len(p.path), len(other.path))
+	return slices.CompareFunc(p.path, other.path, Selector.Compare)
 }
 
 // Append returns a path made of the selectors of p followed by sel.

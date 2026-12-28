@@ -37,18 +37,6 @@ type GoField struct {
 	tagged bool // whether Name comes from a tag
 }
 
-func compareFieldByIndex(a, b GoField) int {
-	for i, x := range a.Index {
-		if i >= len(b.Index) {
-			break
-		}
-		if c := cmp.Compare(x, b.Index[i]); c != 0 {
-			return c
-		}
-	}
-	return cmp.Compare(len(a.Index), len(b.Index))
-}
-
 // GoFields resolves the fields of the struct type t like encoding/json,
 // in index order, with a breadth-first search over its embedded structs.
 // It also returns the embedded fields whose fields were promoted.
@@ -172,7 +160,7 @@ func GoFields(t reflect.Type, tagName func(reflect.StructField) (string, bool)) 
 				return 1
 			}
 		}
-		return compareFieldByIndex(a, b)
+		return slices.Compare(a.Index, b.Index)
 	})
 
 	// Delete all fields that are hidden by the Go rules for embedded fields,
@@ -204,7 +192,9 @@ func GoFields(t reflect.Type, tagName func(reflect.StructField) (string, bool)) 
 	}
 
 	fields = out
-	slices.SortFunc(fields, compareFieldByIndex)
+	slices.SortFunc(fields, func(a, b GoField) int {
+		return slices.Compare(a.Index, b.Index)
+	})
 	return fields, promoted
 }
 

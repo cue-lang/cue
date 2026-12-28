@@ -327,16 +327,9 @@ func hasReplace(mf *modfile.File) bool {
 // set of module paths, each with the same version, default marker and
 // replaceWith field.
 func sameDeps(a, b *modfile.File) bool {
-	if len(a.Deps) != len(b.Deps) {
-		return false
-	}
-	for mpath, ad := range a.Deps {
-		bd, ok := b.Deps[mpath]
-		if !ok || ad.Version != bd.Version || ad.Default != bd.Default || ad.ReplaceWith != bd.ReplaceWith {
-			return false
-		}
-	}
-	return true
+	return maps.EqualFunc(a.Deps, b.Deps, func(a, b *modfile.Dep) bool {
+		return a.Version == b.Version && a.Default == b.Default && a.ReplaceWith == b.ReplaceWith
+	})
 }
 
 // mergeLocalReplaces builds the effective main-module view by folding any

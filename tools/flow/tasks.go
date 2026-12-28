@@ -349,15 +349,7 @@ func (c *Controller) inRoot(n *adt.Vertex) bool {
 	}
 	path := p.Selectors()
 	root := c.cfg.Root.Selectors()
-	if len(path) < len(root) {
-		return false
-	}
-	for i, sel := range root {
-		if path[i] != sel {
-			return false
-		}
-	}
-	return true
+	return len(path) >= len(root) && slices.Equal(path[:len(root)], root)
 }
 
 var cycleMarker = &Task{}

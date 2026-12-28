@@ -413,56 +413,28 @@ func (c *CallCtxt) getList(i int) *adt.Vertex {
 
 // NumList returns argument i as a list of numbers along with their kinds; see
 // [CallCtxt.Num].
-func (c *CallCtxt) NumList(i int) (a []*adt.Num) {
-	v := c.getList(i)
-	if v == nil {
-		return nil
-	}
-	a = make([]*adt.Num, 0, len(v.Arcs))
-
-	j := 0
-	for w := range v.Elems() {
-		switch x := adt.Unwrap(adt.ConcreteDefault(w.Value())).(type) {
-		case *adt.Num:
-			a = append(a, x)
-
-		case *adt.Bottom:
-			if x.IsIncomplete() {
-				c.Err = callError{x}
-				return nil
-			}
-
-		default:
-			if k := w.Kind(); k&adt.NumberKind == 0 {
-				err := c.OpContext().NewErrf(
-					"invalid list element %d in argument %d to call: cannot use value %v (%s) as number",
-					j, i, w, k)
-				c.Err = callError{err}
-				return a
-			}
-
-			c.errcf(adt.IncompleteError,
-				"non-concrete value %v for element %d of number list argument %d",
-				w, j, i)
-			return nil
-		}
-		j++
-	}
-	return a
+func (c *CallCtxt) NumList(i int) []*adt.Num {
+	return scalarList(c, i, adt.NumberKind, func(x *adt.Num) *adt.Num { return x })
 }
 
-func (c *CallCtxt) StringList(i int) (a []string) {
+func (c *CallCtxt) StringList(i int) []string {
+	return scalarList(c, i, adt.StringKind, func(x *adt.String) string { return x.Str })
+}
+
+// scalarList returns argument i as a list of scalars of the given kind,
+// which V represents, using get to obtain the Go value of each.
+func scalarList[V adt.Value, T any](c *CallCtxt, i int, kind adt.Kind, get func(V) T) []T {
 	v := c.getList(i)
 	if v == nil {
 		return nil
 	}
-	a = make([]string, 0, len(v.Arcs))
+	a := make([]T, 0, len(v.Arcs))
 
 	j := 0
 	for w := range v.Elems() {
 		switch x := adt.Unwrap(adt.ConcreteDefault(w.Value())).(type) {
-		case *adt.String:
-			a = append(a, x.Str)
+		case V:
+			a = append(a, get(x))
 
 		case *adt.Bottom:
 			if x.IsIncomplete() {
@@ -471,17 +443,17 @@ func (c *CallCtxt) StringList(i int) (a []string) {
 			}
 
 		default:
-			if k := w.Kind(); k&adt.StringKind == 0 {
+			if k := w.Kind(); k&kind == 0 {
 				err := c.OpContext().NewErrf(
-					"invalid list element %d in argument %d to call: cannot use value %v (%s) as string",
-					j, i, w, k)
+					"invalid list element %d in argument %d to call: cannot use value %v (%s) as %s",
+					j, i, w, k, kind)
 				c.Err = callError{err}
 				return a
 			}
 
 			c.errcf(adt.IncompleteError,
-				"non-concrete value %v for element %d of string list argument %d",
-				w, j, i)
+				"non-concrete value %v for element %d of %s list argument %d",
+				w, j, kind, i)
 			return nil
 		}
 		j++

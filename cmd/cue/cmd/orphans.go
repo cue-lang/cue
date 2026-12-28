@@ -17,6 +17,7 @@ package cmd
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -266,19 +267,15 @@ func setPackage(f *ast.File, name string) {
 		return
 	}
 
-	decls := make([]ast.Decl, len(f.Decls)+1)
-	k := 0
-	for _, d := range f.Decls {
-		if _, ok := d.(*ast.CommentGroup); ok {
-			decls[k] = d
-			k++
-			continue
+	i := 0 // after any leading comments
+	for i < len(f.Decls) {
+		if _, ok := f.Decls[i].(*ast.CommentGroup); !ok {
+			break
 		}
-		break
+		i++
 	}
-	decls[k] = &ast.Package{Name: ast.NewIdent(name)}
-	copy(decls[k+1:], f.Decls[k:])
-	f.Decls = decls
+	// Clip, as f.Decls may be the elements of a struct literal; see [internal.ToFile].
+	f.Decls = slices.Insert(slices.Clip(f.Decls), i, ast.Decl(&ast.Package{Name: ast.NewIdent(name)}))
 }
 
 func placeOrphans(b *buildPlan, d *encoding.Decoder, pkg string, srcs []ast.Expr, objs ...*ast.File) (*ast.File, error) {

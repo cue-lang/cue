@@ -126,8 +126,7 @@ func walkNode(t *testing.T, doc mdast.Node, source []byte) []byte {
 	// Never edit the source itself, as the caller compares the two.
 	result := bytes.Clone(source)
 	for _, e := range slices.Backward(edits) {
-		result = append(result[:e.offset],
-			append([]byte(e.newStr), result[e.offset+e.oldLen:]...)...)
+		result = slices.Replace(result, e.offset, e.offset+e.oldLen, []byte(e.newStr)...)
 	}
 	return result
 }

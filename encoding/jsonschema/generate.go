@@ -378,8 +378,7 @@ func (g *generator) assignNames(roots ...internItem) ([]*CUERef, error) {
 	if len(g.defs) == 0 {
 		return nil, nil
 	}
-	defKeys := slices.Collect(maps.Keys(g.defs))
-	slices.SortFunc(defKeys, func(k1, k2 *CUERef) int {
+	defKeys := slices.SortedFunc(maps.Keys(g.defs), func(k1, k2 *CUERef) int {
 		return k1.Path.Compare(k2.Path)
 	})
 	g.cfg.NamesFunc(defKeys)

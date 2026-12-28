@@ -179,6 +179,8 @@ func (x *exporter) mergeValues(src *adt.Vertex, a []conjunct) (expr ast.Expr) {
 
 	// Collect and order set of fields.
 
+	// Not [slices.SortedFunc], which is not inlined,
+	// so the iterator closures would be allocated for every struct.
 	fields := slices.Collect(maps.Keys(e.fields))
 
 	// Sort fields in case features lists are missing to ensure

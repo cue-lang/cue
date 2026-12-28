@@ -1216,29 +1216,19 @@ func (u *uniqueItems) Equal(x0, x1 item) bool {
 }
 
 func applyMap(m map[string]internItem, f func(internItem, *uniqueItems) internItem, u *uniqueItems) (map[string]internItem, bool) {
-	var m1 map[string]internItem
+	changed := false
 	for key, e := range m {
 		e1 := f(e, u)
 		if e1 == e {
 			continue
 		}
-		if m1 == nil {
-			m1 = make(map[string]internItem)
+		if !changed {
+			m = maps.Clone(m)
+			changed = true
 		}
-		m1[key] = e1
+		m[key] = e1
 	}
-	if m1 == nil {
-		return m, false
-	}
-	if len(m1) == len(m) {
-		return m1, true
-	}
-	for key, e := range m {
-		if _, ok := m1[key]; !ok {
-			m1[key] = e
-		}
-	}
-	return m1, true
+	return m, changed
 }
 
 func applyElems(elems []internItem, f func(internItem, *uniqueItems) internItem, u *uniqueItems) ([]internItem, bool) {

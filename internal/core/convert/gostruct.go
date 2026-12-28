@@ -96,9 +96,7 @@ func GoFields(t reflect.Type, tagName func(reflect.StructField) (string, bool)) 
 				if !ok {
 					continue
 				}
-				index := make([]int, len(f.index)+1)
-				copy(index, f.index)
-				index[len(f.index)] = i
+				index := append(slices.Clip(f.index), i)
 
 				ft := sf.Type
 				if ft.Name() == "" && ft.Kind() == reflect.Pointer {

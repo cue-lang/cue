@@ -40,11 +40,8 @@ import (
 func (c *Controller) runLoop() {
 	_, root := value.ToInternal(c.inst)
 
-	// Copy the initial conjuncts.
-	rootConjuncts := slices.Collect(root.LeafConjuncts())
-	n := len(rootConjuncts)
-	c.conjuncts = make([]adt.Conjunct, n, n+len(c.tasks))
-	copy(c.conjuncts, rootConjuncts)
+	// Copy the initial conjuncts, leaving room for one more per task.
+	c.conjuncts = slices.Grow(slices.Collect(root.LeafConjuncts()), len(c.tasks))
 
 	c.markReady(nil)
 

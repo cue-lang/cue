@@ -50,6 +50,8 @@ package inlinetest
 // in the archive's comment header.
 
 import (
+	"maps"
+	"slices"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -308,10 +310,7 @@ func propagateCoverage(
 	for _, n := range nodes {
 		byName[n.name] = append(byName[n.name], n)
 	}
-	var pending []string
-	for name := range covered {
-		pending = append(pending, name)
-	}
+	pending := slices.Collect(maps.Keys(covered))
 	cover := func(name string) {
 		if !covered[name] {
 			covered[name] = true

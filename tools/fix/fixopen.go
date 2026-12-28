@@ -1078,8 +1078,7 @@ func (o *explicitOpenFixer) openCloseArg(expr ast.Expr, whole bool) (ast.Expr, b
 	whole = whole && sole
 	var f embedFlags
 	var changed bool
-	newElts := make([]ast.Decl, len(s.Elts))
-	copy(newElts, s.Elts)
+	newElts := slices.Clone(s.Elts)
 	for i, d := range newElts {
 		embed, ok := d.(*ast.EmbedDecl)
 		if !ok {

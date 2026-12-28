@@ -324,9 +324,7 @@ func myersEdits(xs, ys []cue.Value) []Edit {
 
 loop:
 	for d := 0; d <= maxD; d++ {
-		vcopy := make([]int, len(v))
-		copy(vcopy, v)
-		trace = append(trace, vcopy)
+		trace = append(trace, slices.Clone(v))
 
 		for k := -d; k <= d; k += 2 {
 			var x int

@@ -95,6 +95,7 @@ package embed
 import (
 	iofs "io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -359,27 +360,18 @@ func fsGlob(fsys iofs.FS, pattern string) ([]string, error) {
 // explicitly present in the corresponding pattern element.
 func filterFsGlobResults(pattern string, matches ...string) []string {
 	patElems := strings.Split(pattern, "/")
-	included := func(m string) bool {
+	return slices.DeleteFunc(matches, func(m string) bool {
 		i := 0
 		for elem := range strings.SplitSeq(m, "/") {
 			// Technically there should never be more elements in m than
 			// there are in patElems, but be defensive and check bounds just in case.
 			if strings.HasPrefix(elem, ".") && (i >= len(patElems) || !strings.HasPrefix(patElems[i], ".")) {
-				return false
+				return true
 			}
 			i++
 		}
-		return true
-	}
-
-	i := 0
-	for _, m := range matches {
-		if included(m) {
-			matches[i] = m
-			i++
-		}
-	}
-	return matches[:i]
+		return false
+	})
 }
 
 func (c *injector) decodeFile(file, scope string) (adt.Expr, errors.Error) {

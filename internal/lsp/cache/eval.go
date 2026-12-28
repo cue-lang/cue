@@ -148,8 +148,7 @@ func (w *Workspace) hoverDocs(file *File, fe *eval.FileEvaluator, offset int) st
 	// filepath, with the exception that comments from the current file
 	// come last. The thinking here is that the comments from a remote
 	// file are more likely to be not-already-on-screen.
-	keys := slices.Collect(maps.Keys(comments))
-	slices.SortFunc(keys, func(a, b ast.Node) int {
+	keys := slices.SortedFunc(maps.Keys(comments), func(a, b ast.Node) int {
 		aPos, bPos := a.Pos().Position(), b.Pos().Position()
 		switch c := cmp.Compare(aPos.Filename, bPos.Filename); {
 		case c == 0:

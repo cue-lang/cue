@@ -22,6 +22,7 @@ import (
 	"io"
 	iofs "io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -371,16 +372,13 @@ func (fs *overlayDirFS) Open(name string) (iofs.File, error) {
 }
 
 func (fs *overlayDirFS) absPathFromFSPath(name string) (string, error) {
-	if !iofs.ValidPath(name) {
+	// The overlay file system reads the host's files, so the host's rules
+	// decide which names are valid.
+	local, err := filepath.Localize(name)
+	if err != nil {
 		return "", fmt.Errorf("invalid io/fs path %q", name)
 	}
-	// Technically we should mimic Go's internal/safefilepath.fromFS
-	// functionality here, but as we're using this in a relatively limited
-	// context, we can just prohibit some characters.
-	if strings.ContainsAny(name, ":\\") {
-		return "", fmt.Errorf("invalid io/fs path %q", name)
-	}
-	return pkgpath.Join([]string{fs.root, name}, fs.fs.pathOS), nil
+	return pkgpath.Join([]string{fs.root, local}, fs.fs.pathOS), nil
 }
 
 // ReadDir implements [io/fs.ReadDirFS].

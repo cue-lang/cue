@@ -21,6 +21,7 @@ import (
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/inject/embed"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/mod/module"
@@ -624,8 +625,10 @@ language: version: "v0.12.0"
 
 	insts := Instances([]string{"./..."}, &Config{Dir: dir})
 	qt.Assert(t, qt.HasLen(insts, 1))
-	// TODO: these names are valid on this system, so the package should load.
-	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `pattern \./\.\.\.: invalid io/fs path "b:c\.cue"`))
+	qt.Assert(t, qt.IsNil(insts[0].Err))
+	v := cuecontext.New(cuecontext.WithInjection(embed.New())).BuildInstance(insts[0])
+	qt.Assert(t, qt.IsNil(v.Err()))
+	qt.Assert(t, qt.Equals(fmt.Sprint(v), "{\n\ta: 1\n\tb: 2\n\tc: 3\n}"))
 }
 
 // TestLoadDirWithColon checks that a colon in a directory name is not taken for

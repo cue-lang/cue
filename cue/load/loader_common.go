@@ -126,14 +126,8 @@ func makeOSFSLoc(absPath string, pathOS pkgpath.OS, overlay *overlayFileSystem) 
 		vol := pkgpath.VolumeName(absPath, pathOS)
 		root = vol + `\`
 	}
-	fsPath := absPath[len(root):]
-	fsPath = strings.ReplaceAll(fsPath, `\`, "/")
-	fromFSPath := func(p string) string { return root + p }
-	if pathOS == pkgpath.Windows {
-		fromFSPath = func(p string) string {
-			return root + strings.ReplaceAll(p, "/", `\`)
-		}
-	}
+	fsPath := pkgpath.ToSlash(absPath[len(root):], pathOS)
+	fromFSPath := func(p string) string { return root + pkgpath.FromSlash(p, pathOS) }
 	var fsys fs.FS
 	if overlay != nil {
 		fsys = &overlayDirFS{fs: overlay.overlayFiles, root: root}

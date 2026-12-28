@@ -103,12 +103,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 	}
 	// --- Plain run (no update mode) ---
 
-	capR := &inlinetest.FailCapture{TB: t}
-	withCUEUpdate("", func() {
-		runner := newCaptureRunner(t, cloneTxtarArchive(inputArchive), capR)
-		runner.Run()
-	})
-	runErrors := capR.Messages()
+	_, runErrors := runWithUpdate(t, "", inputArchive)
 	ctx.apply(section{
 		prefix:      "out/run/errors.txt",
 		content:     singleFile(runErrors),
@@ -119,28 +114,18 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// --- Regular update (CUE_UPDATE=1) ---
 
 	// Pass 1: run with update mode enabled; capture assertion errors.
-	update1 := cloneTxtarArchive(inputArchive)
-	cap1 := &inlinetest.FailCapture{TB: t}
-	withCUEUpdate("1", func() {
-		runner := newCaptureRunner(t, update1, cap1)
-		runner.Run()
-	})
+	update1, errs1 := runWithUpdate(t, "1", inputArchive)
 
 	// Pass 2: run again from the pass-1 result to verify idempotency.
-	update2 := cloneTxtarArchive(update1)
-	cap2 := &inlinetest.FailCapture{TB: t}
-	withCUEUpdate("1", func() {
-		runner := newCaptureRunner(t, update2, cap2)
-		runner.Run()
-	})
+	update2, errs2 := runWithUpdate(t, "1", update1)
 
 	// Both passes must produce the same archive and errors.
 	if diff := txtarFileDiff(update1, update2); diff != "" {
 		t.Errorf("CUE_UPDATE=1 is not idempotent (archive):\n%s", diff)
 	}
-	if cap1.Messages() != cap2.Messages() {
+	if errs1 != errs2 {
 		t.Errorf("CUE_UPDATE=1 is not idempotent (errors):\ngot (pass1):\n%swant (pass2):\n%s",
-			cap1.Messages(), cap2.Messages())
+			errs1, errs2)
 	}
 
 	// out/update/ sections: omitted when update is identical to input.
@@ -151,19 +136,14 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// the update run changes the archive, so it needs no sections of its own.
 	// Its messages may differ from the plain run's: a placeholder is reported
 	// as the rewrite it needs rather than as a mismatch.
-	diffArchive := cloneTxtarArchive(inputArchive)
-	capD := &inlinetest.FailCapture{TB: t}
-	withCUEUpdate("diff", func() {
-		runner := newCaptureRunner(t, diffArchive, capD)
-		runner.Run()
-	})
+	diffArchive, diffErrs := runWithUpdate(t, "diff", inputArchive)
 	if diff := txtarFileDiff(inputArchive, diffArchive); diff != "" {
 		t.Errorf("CUE_UPDATE=diff modified the archive:\n%s", diff)
 	}
 	wantFail := runErrors != "" || !updateIdentical
-	if gotFail := capD.Messages() != ""; gotFail != wantFail {
+	if gotFail := diffErrs != ""; gotFail != wantFail {
 		t.Errorf("CUE_UPDATE=diff fails: %v, want %v (plain run fails: %v, CUE_UPDATE=1 changes the archive: %v)\n%s",
-			gotFail, wantFail, runErrors != "", !updateIdentical, capD.Messages())
+			gotFail, wantFail, runErrors != "", !updateIdentical, diffErrs)
 	}
 	ctx.apply(section{
 		prefix:      "out/update/",
@@ -177,12 +157,7 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// output is itself a passing test.
 	updateOutputPasses := updateIdentical
 	if !updateIdentical {
-		capUR := &inlinetest.FailCapture{TB: t}
-		withCUEUpdate("", func() {
-			runner := newCaptureRunner(t, cloneTxtarArchive(update1), capUR)
-			runner.Run()
-		})
-		if errs := capUR.Messages(); errs != "" {
+		if _, errs := runWithUpdate(t, "", update1); errs != "" {
 			t.Errorf("plain run of update output produced errors:\n%s", errs)
 		} else {
 			updateOutputPasses = true
@@ -192,20 +167,14 @@ func runUpdateTest(t *testing.T, filePath string) {
 	// --- Force update (CUE_UPDATE=force) ---
 	// out/force/ sections: present only when force produces a different result than update.
 
-	forceArchive := cloneTxtarArchive(inputArchive)
-	capF := &inlinetest.FailCapture{TB: t}
-	withCUEUpdate("force", func() {
-		runner := newCaptureRunner(t, forceArchive, capF)
-		runner.Run()
-	})
-	forceDiffers := txtarFileDiff(update1, forceArchive) != "" || cap1.Messages() != capF.Messages()
-	forceContent := cloneTxtarArchive(forceArchive)
-	if msg := capF.Messages(); msg != "" {
-		forceContent.Files = append(forceContent.Files, txtar.File{Name: "errors.txt", Data: []byte(msg)})
+	forceArchive, forceErrs := runWithUpdate(t, "force", inputArchive)
+	forceDiffers := txtarFileDiff(update1, forceArchive) != "" || errs1 != forceErrs
+	if forceErrs != "" {
+		forceArchive.Files = append(forceArchive.Files, txtar.File{Name: "errors.txt", Data: []byte(forceErrs)})
 	}
 	ctx.apply(section{
 		prefix:      "out/force/",
-		content:     forceContent,
+		content:     forceArchive,
 		shouldExist: forceDiffers,
 		staleMsg:    "out/force/ sections present but force produces same result as update (run with CUE_UPDATE=1 to remove)",
 	})
@@ -253,11 +222,10 @@ y: 5 & 6 @test(err)
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"1", "diff"} {
-		withCUEUpdate(mode, func() {
-			t.Run(mode, func(t *testing.T) {
-				test := cuetest.TxtarTest{Root: dir, Name: "inline"}
-				test.Run(t, func(t *cuetest.Txtar) { inlinetest.RunArchive(t) })
-			})
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("CUE_UPDATE", mode)
+			test := cuetest.TxtarTest{Root: dir, Name: "inline"}
+			test.Run(t, func(t *cuetest.Txtar) { inlinetest.RunArchive(t) })
 		})
 	}
 }
@@ -329,24 +297,18 @@ func (ctx *sectionCtx) apply(s section) {
 	}
 }
 
-// newCaptureRunner returns an inline runner over archive which captures
-// assertion failures into cap.
-func newCaptureRunner(t *testing.T, archive *txtar.Archive, cap *inlinetest.FailCapture) *inlinetest.InlineRunner {
-	return inlinetest.NewInlineRunnerCapture(t, archive, t.TempDir(), cap)
-}
-
-// withCUEUpdate sets CUE_UPDATE to v for the duration of fn, then restores it.
-func withCUEUpdate(v string, fn func()) {
-	orig, had := os.LookupEnv("CUE_UPDATE")
-	os.Setenv("CUE_UPDATE", v)
-	defer func() {
-		if had {
-			os.Setenv("CUE_UPDATE", orig)
-		} else {
-			os.Unsetenv("CUE_UPDATE")
-		}
-	}()
-	fn()
+// runWithUpdate runs the inline tests of a copy of archive with CUE_UPDATE set
+// to mode, and returns the copy, which the run may update, and the assertion
+// failures as text. It restores CUE_UPDATE before returning, as the meta-test's
+// own golden sections depend on it.
+func runWithUpdate(t *testing.T, mode string, archive *txtar.Archive) (*txtar.Archive, string) {
+	t.Helper()
+	defer t.Setenv("CUE_UPDATE", os.Getenv("CUE_UPDATE"))
+	t.Setenv("CUE_UPDATE", mode)
+	archive = cloneTxtarArchive(archive)
+	failures := &inlinetest.FailCapture{TB: t}
+	inlinetest.NewInlineRunnerCapture(t, archive, t.TempDir(), failures).Run()
+	return archive, failures.Messages()
 }
 
 // extractTxtarSections returns a new archive built from files in ar whose names

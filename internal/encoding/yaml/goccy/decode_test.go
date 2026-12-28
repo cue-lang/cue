@@ -522,6 +522,20 @@ b: {c: 1}`,
 		`a: "b"
 b: "c"`,
 	},
+	// An alias does not repeat a comment after its anchor.
+	// TODO: it does.
+	{
+		"a: &a 1 # anchor\nb: *a",
+		"a: 1 // anchor\nb: 1 // anchor",
+	},
+	{
+		"- &a 1 # anchor\n# doc\n- *a",
+		"[\n\t1, // anchor\n\t// doc\n\t1, // anchor\n]",
+	},
+	{
+		"a: &a\n  x: 1 # line\n  # foot\nb: *a\nc: 2",
+		"a: {\n\tx: 1 // line\n}\n\n// foot\nb: {\n\tx: 1 // line\n}\n\n// foot\nc: 2",
+	},
 
 	{
 		"foo: ''",

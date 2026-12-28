@@ -1044,8 +1044,8 @@ func measureDoc(d doc, startMode mode, budget int) (width int, broken, canBreak 
 					stack.push(f)
 				}
 				if row.raw == nil {
-					for j := len(row.cells) - 1; j >= 0; j-- {
-						f.doc = row.cells[j]
+					for j, cell := range slices.Backward(row.cells) {
+						f.doc = cell
 						stack.push(f)
 						if j > 0 {
 							f.doc = spaceLit

@@ -805,9 +805,9 @@ func (e *exporter) prepareAliasedField(f *ast.Field, topLevel bool) {
 // by the innermost struct being exported that declares it, and the scope of
 // that struct. It returns a nil field if there is none.
 func (e *exporter) lookupFieldAlias(f *ast.Field) (field *ast.Field, scope *ast.StructLit) {
-	for i := len(e.stack) - 1; i >= 0; i-- {
-		if field, ok := e.stack[i].fieldAlias[f]; ok {
-			return field, e.stack[i].scope
+	for _, fr := range slices.Backward(e.stack) {
+		if field, ok := fr.fieldAlias[f]; ok {
+			return field, fr.scope
 		}
 	}
 	return nil, nil
@@ -835,8 +835,8 @@ func mergesFiles(a []conjunct) bool {
 // field at the top level of the files.
 func (e *exporter) fileAliasName(topLevel bool, name string) string {
 	var merged *adt.Vertex
-	for i := len(e.stack) - 1; i >= 0; i-- {
-		if f := e.stack[i]; f.mergesFiles {
+	for _, f := range slices.Backward(e.stack) {
+		if f.mergesFiles {
 			merged = f.node
 			break
 		}
@@ -896,8 +896,8 @@ func filterUnusedLets(s *ast.StructLit) (hasLets bool) {
 // source clause is not declared where the struct is reached through a
 // reference, for instance.
 func (e *exporter) lookupLetAlias(x *ast.LetClause) (*ast.LetClause, int) {
-	for i := len(e.stack) - 1; i >= 0; i-- {
-		if let, ok := e.stack[i].letAlias[x]; ok {
+	for i, fr := range slices.Backward(e.stack) {
+		if let, ok := fr.letAlias[x]; ok {
 			return let, i
 		}
 	}
@@ -1109,8 +1109,7 @@ func (e *exporter) node() *adt.Vertex {
 // it skips frames that don't have field set, to resolve LabelReferences
 // past intermediate frames created by nested field processing.
 func (e *exporter) frame(upCount int32, needField bool) *frame {
-	for i := len(e.stack) - 1; i >= 0; i-- {
-		f := e.stack[i]
+	for _, f := range slices.Backward(e.stack) {
 		if upCount <= (f.upCount-1) && (!needField || f.field != nil) {
 			return f
 		}

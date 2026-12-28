@@ -125,8 +125,7 @@ func walkNode(t *testing.T, doc mdast.Node, source []byte) []byte {
 	// Apply edits in reverse order to preserve earlier offsets.
 	// Never edit the source itself, as the caller compares the two.
 	result := bytes.Clone(source)
-	for i := len(edits) - 1; i >= 0; i-- {
-		e := edits[i]
+	for _, e := range slices.Backward(edits) {
 		result = append(result[:e.offset],
 			append([]byte(e.newStr), result[e.offset+e.oldLen:]...)...)
 	}

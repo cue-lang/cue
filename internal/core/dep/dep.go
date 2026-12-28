@@ -16,6 +16,8 @@
 package dep
 
 import (
+	"slices"
+
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/internal/core/adt"
 )
@@ -521,8 +523,7 @@ func (c *visitor) reportDependency(env *adt.Environment, ref adt.Resolver, v *ad
 
 	// Expand path.
 	altRef := reference
-	for i := len(c.pathStack) - 1; i >= 0; i-- {
-		x := c.pathStack[i]
+	for i, x := range slices.Backward(c.pathStack) {
 		var w *adt.Vertex
 		// TODO: instead of setting the reference, the proper thing to do is
 		// to record a path that still needs to be selected into the recorded

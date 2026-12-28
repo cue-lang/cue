@@ -428,8 +428,8 @@ func (e *exporter) resolve(env *adt.Environment, r adt.Resolver) ast.Expr {
 		// The innermost dynamic field with the alias is the one referenced.
 		var f *ast.Field
 	stack:
-		for i := len(e.stack) - 1; i >= 0; i-- {
-			for _, entry := range e.stack[i].dynamicFields {
+		for _, fr := range slices.Backward(e.stack) {
+			for _, entry := range fr.dynamicFields {
 				if entry.alias == name {
 					f = entry.field
 					break stack

@@ -3525,9 +3525,9 @@ func firstFuncParam(params []*ast.FuncParam) ast.Node {
 }
 
 func lastFuncParam(params []*ast.FuncParam) ast.Node {
-	for i := len(params) - 1; i >= 0; i-- {
-		if params[i] != nil {
-			return params[i]
+	for _, param := range slices.Backward(params) {
+		if param != nil {
+			return param
 		}
 	}
 	return nil
@@ -4021,8 +4021,8 @@ func (c *converter) fieldRow(chain []*ast.Field) ([]row, []*ast.CommentGroup) {
 		mergedFirstCell = valDoc
 	}
 	var key doc
-	for i := len(chain) - 1; i >= 0; i-- {
-		fk := c.fieldKey(chain[i])
+	for _, f := range slices.Backward(chain) {
+		fk := c.fieldKey(f)
 		if key == nil {
 			key = fk
 		} else {

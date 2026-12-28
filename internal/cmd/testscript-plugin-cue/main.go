@@ -30,6 +30,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/rogpeppe/go-internal/testscript/plugin"
@@ -133,8 +134,8 @@ func (inst *cueInstance) Close() {
 	inst.closers = nil
 	inst.mu.Unlock()
 	// Close in reverse order of registration.
-	for i := len(closers) - 1; i >= 0; i-- {
-		closers[i]()
+	for _, closer := range slices.Backward(closers) {
+		closer()
 	}
 }
 

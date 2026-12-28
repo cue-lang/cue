@@ -15,6 +15,7 @@
 package literal
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -130,11 +131,7 @@ func (f Form) Append(buf []byte, s string) []byte {
 
 	// Often called with big strings, so preallocate. If there's quoting,
 	// this is conservative but still helps a lot.
-	if cap(buf)-len(buf) < len(s) {
-		nBuf := make([]byte, len(buf), len(buf)+1+len(s)+1)
-		copy(nBuf, buf)
-		buf = nBuf
-	}
+	buf = slices.Grow(buf, 1+len(s)+1)
 	for range f.hashCount {
 		buf = append(buf, '#')
 	}
@@ -185,14 +182,11 @@ func (f Form) AppendEscaped(buf []byte, s string) []byte {
 	// Often called with big strings, so preallocate. If there's quoting,
 	// this is conservative but still helps a lot.
 	if cap(buf)-len(buf) < len(s) {
-		nBuf := make([]byte, len(buf), len(buf)+1+len(s)+1)
-		copy(nBuf, buf)
-		buf = nBuf
+		// Leave room for the delimiter which callers tend to append.
+		buf = slices.Grow(buf, len(s)+2)
 	}
 
-	buf = f.appendEscaped(buf, s)
-
-	return buf
+	return f.appendEscaped(buf, s)
 }
 
 func (f Form) appendEscaped(buf []byte, s string) []byte {

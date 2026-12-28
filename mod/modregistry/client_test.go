@@ -22,10 +22,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -530,50 +529,21 @@ func putModule(t *testing.T, c *Client, mv module.Version, txtarData string) []b
 func createZip(t *testing.T, mv module.Version, txtarData string) []byte {
 	t.Helper()
 	ar := txtar.Parse([]byte(txtarData))
+	fsys, err := txtar.FS(ar)
+	qt.Assert(t, qt.IsNil(err))
 	var zipContent bytes.Buffer
 	//lint:ignore SA1019 no replacement API yet
-	err := modzip.Create(&zipContent, mv, ar.Files, txtarFileIO{})
+	err = modzip.Create(&zipContent, mv, ar.Files, txtarFileIO{fsys})
 	qt.Assert(t, qt.IsNil(err))
 	return zipContent.Bytes()
 }
 
-type txtarFileIO struct{}
+// txtarFileIO implements [modzip.FileIO] for the files of an archive, given its [txtar.FS].
+type txtarFileIO struct{ fsys fs.FS }
 
-func (txtarFileIO) Path(f txtar.File) string {
-	return f.Name
-}
-
-func (txtarFileIO) Lstat(f txtar.File) (os.FileInfo, error) {
-	return txtarFileInfo{f}, nil
-}
-
-func (txtarFileIO) Open(f txtar.File) (io.ReadCloser, error) {
-	return io.NopCloser(bytes.NewReader(f.Data)), nil
-}
-
-func (txtarFileIO) Mode() os.FileMode {
-	return 0o444
-}
-
-type txtarFileInfo struct {
-	f txtar.File
-}
-
-func (fi txtarFileInfo) Name() string {
-	return path.Base(fi.f.Name)
-}
-
-func (fi txtarFileInfo) Size() int64 {
-	return int64(len(fi.f.Data))
-}
-
-func (fi txtarFileInfo) Mode() os.FileMode {
-	return 0o644
-}
-
-func (fi txtarFileInfo) ModTime() time.Time { return time.Time{} }
-func (fi txtarFileInfo) IsDir() bool        { return false }
-func (fi txtarFileInfo) Sys() interface{}   { return nil }
+func (fio txtarFileIO) Path(f txtar.File) string                 { return f.Name }
+func (fio txtarFileIO) Lstat(f txtar.File) (fs.FileInfo, error)  { return fs.Stat(fio.fsys, f.Name) }
+func (fio txtarFileIO) Open(f txtar.File) (io.ReadCloser, error) { return fio.fsys.Open(f.Name) }
 
 func TestMirrorWithReferrers(t *testing.T) {
 	const testMod = `

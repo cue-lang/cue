@@ -24,7 +24,6 @@ import (
 	"cuelabs.dev/go/oci/ociregistry/ocifilter"
 	"cuelabs.dev/go/oci/ociregistry/ocimem"
 	"cuelabs.dev/go/oci/ociregistry/ociserver"
-	"golang.org/x/tools/txtar"
 
 	"cuelang.org/go/mod/modfile"
 	"cuelang.org/go/mod/modregistry"
@@ -429,14 +428,18 @@ func getModules(fsys fs.FS) (map[module.Version]*moduleContent, []byte, error) {
 		}
 		content := modules[modver]
 		if content == nil {
-			content = &moduleContent{}
+			modFS, err := fs.Sub(fsys, modver)
+			if err != nil {
+				return err
+			}
+			content = &moduleContent{fsys: modFS}
 			modules[modver] = content
 		}
-		data, err := fs.ReadFile(fsys, path)
-		if err != nil {
-			return err
-		}
 		if rest == moduleMetaFile {
+			data, err := fs.ReadFile(fsys, path)
+			if err != nil {
+				return err
+			}
 			var meta modregistry.Metadata
 			if err := json.Unmarshal(data, &meta); err != nil {
 				return fmt.Errorf("cannot parse %s in %s: %v", moduleMetaFile, modver, err)
@@ -444,10 +447,16 @@ func getModules(fsys fs.FS) (map[module.Version]*moduleContent, []byte, error) {
 			content.metadata = &meta
 			return nil
 		}
-		content.files = append(content.files, txtar.File{
-			Name: rest,
-			Data: data,
-		})
+		// Follow symbolic links, which may point to a regular file.
+		// Any other file would be left out of the zip without an error.
+		info, err := fs.Stat(fsys, path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%q is not a regular file", path)
+		}
+		content.files = append(content.files, rest)
 		return nil
 	}); err != nil {
 		return nil, nil, err
@@ -466,46 +475,49 @@ func getModules(fsys fs.FS) (map[module.Version]*moduleContent, []byte, error) {
 
 type moduleContent struct {
 	version  module.Version
-	files    []txtar.File
+	fsys     fs.FS    // rooted at the module's directory
+	files    []string // names within fsys
 	modFile  *modfile.File
 	metadata *modregistry.Metadata
 }
 
 func (c *moduleContent) writeZip(w io.Writer) error {
 	//lint:ignore SA1019 no replacement API yet
-	return modzip.Create(w, c.version, c.files, txtarFileIO{})
+	return modzip.Create(w, c.version, c.files, fsFileIO{c.fsys})
 }
+
+// fsFileIO implements [modzip.FileIO] for the names of files in a file system.
+// Its Lstat follows symbolic links, so that zips hold the files they point to.
+type fsFileIO struct{ fsys fs.FS }
+
+func (fio fsFileIO) Path(name string) string                 { return name }
+func (fio fsFileIO) Lstat(name string) (fs.FileInfo, error)  { return fs.Stat(fio.fsys, name) }
+func (fio fsFileIO) Open(name string) (io.ReadCloser, error) { return fio.fsys.Open(name) }
 
 const moduleMetaFile = "_module_meta.json"
 
 func (c *moduleContent) init(versDir string) error {
-	found := false
-	for _, f := range c.files {
-		if f.Name != "cue.mod/module.cue" {
-			continue
-		}
-		modf, err := modfile.Parse(f.Data, f.Name)
-		if err != nil {
-			return err
-		}
-		if found {
-			return fmt.Errorf("multiple module.cue files")
-		}
-		mod := strings.ReplaceAll(modf.ModuleRootPath(), "/", "_") + "_"
-		vers := strings.TrimPrefix(versDir, mod)
-		if len(vers) == len(versDir) {
-			return fmt.Errorf("module path %q in module.cue does not match directory %q", modf.QualifiedModule(), versDir)
-		}
-		v, err := module.NewVersion(modf.QualifiedModule(), vers)
-		if err != nil {
-			return fmt.Errorf("cannot make module version: %v", err)
-		}
-		c.version = v
-		c.modFile = modf
-		found = true
-	}
-	if !found {
+	const moduleFile = "cue.mod/module.cue"
+	data, err := fs.ReadFile(c.fsys, moduleFile)
+	if errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("no module.cue file found in %q", versDir)
+	} else if err != nil {
+		return err
 	}
+	modf, err := modfile.Parse(data, moduleFile)
+	if err != nil {
+		return err
+	}
+	mod := strings.ReplaceAll(modf.ModuleRootPath(), "/", "_") + "_"
+	vers, ok := strings.CutPrefix(versDir, mod)
+	if !ok {
+		return fmt.Errorf("module path %q in module.cue does not match directory %q", modf.QualifiedModule(), versDir)
+	}
+	v, err := module.NewVersion(modf.QualifiedModule(), vers)
+	if err != nil {
+		return fmt.Errorf("cannot make module version: %v", err)
+	}
+	c.version = v
+	c.modFile = modf
 	return nil
 }

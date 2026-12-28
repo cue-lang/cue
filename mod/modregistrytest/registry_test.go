@@ -1,17 +1,23 @@
 package modregistrytest_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"cuelabs.dev/go/oci/ociregistry"
 	"cuelabs.dev/go/oci/ociregistry/ociclient"
 	"cuelabs.dev/go/oci/ociregistry/ocifilter"
+	"cuelabs.dev/go/oci/ociregistry/ocimem"
 	"github.com/go-quicktest/qt"
 	"golang.org/x/tools/txtar"
 
@@ -45,6 +51,37 @@ func TestRegistry(t *testing.T) {
 			runTest(t, ocifilter.Sub(client, "someprefix/other"), string(ar.Comment), ar)
 		})
 	}
+}
+
+// TestSymlinks checks that a module holds the file which a symbolic link
+// points to, and that a link to anything else is an error, as the files
+// below a linked directory are not found.
+func TestSymlinks(t *testing.T) {
+	fsys := fstest.MapFS{
+		"example.com_v0.0.1/cue.mod/module.cue": {Data: []byte("module: \"example.com@v0\"\nlanguage: version: \"v0.8.0\"\n")},
+		"example.com_v0.0.1/pkg/x.cue":          {Data: []byte("package x\n")},
+		"example.com_v0.0.1/link.cue":           {Data: []byte("pkg/x.cue"), Mode: fs.ModeSymlink},
+	}
+
+	ctx := t.Context()
+	r := ocimem.New()
+	qt.Assert(t, qt.IsNil(modregistrytest.Upload(ctx, r, fsys)))
+	m, err := modregistry.NewClient(r).GetModule(ctx, module.MustNewVersion("example.com@v0", "v0.0.1"))
+	qt.Assert(t, qt.IsNil(err))
+	rc, err := m.GetZip(ctx)
+	qt.Assert(t, qt.IsNil(err))
+	defer rc.Close()
+	data, err := io.ReadAll(rc)
+	qt.Assert(t, qt.IsNil(err))
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	qt.Assert(t, qt.IsNil(err))
+	got, err := fs.ReadFile(zr, "link.cue")
+	qt.Assert(t, qt.IsNil(err))
+	qt.Assert(t, qt.Equals(string(got), "package x\n"))
+
+	fsys["example.com_v0.0.1/linkdir"] = &fstest.MapFile{Data: []byte("pkg"), Mode: fs.ModeSymlink}
+	err = modregistrytest.Upload(ctx, ocimem.New(), fsys)
+	qt.Assert(t, qt.ErrorMatches(err, `.*"example.com_v0.0.1/linkdir" is not a regular file`))
 }
 
 func runTest(t *testing.T, registry ociregistry.Interface, script string, ar *txtar.Archive) {

@@ -420,9 +420,10 @@ func getenvFunc(env []string) func(string) string {
 		return os.Getenv
 	}
 	return func(key string) string {
+		prefix := key + "="
 		for _, e := range slices.Backward(env) {
-			if len(e) >= len(key)+1 && e[len(key)] == '=' && e[:len(key)] == key {
-				return e[len(key)+1:]
+			if val, ok := strings.CutPrefix(e, prefix); ok {
+				return val
 			}
 		}
 		return ""

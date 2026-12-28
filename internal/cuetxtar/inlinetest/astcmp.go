@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -403,39 +402,12 @@ func (c *cmpCtx) cmpStruct(path cue.Path, s *ast.StructLit, val cue.Value) error
 					nonTestAttrs = append(nonTestAttrs, a)
 				}
 			}
-			constraint := d.Constraint
 			switch label := d.Label.(type) {
-			case *ast.Ident:
-				name := label.Name
-				// For hidden fields, a $pkg suffix specifies the package scope.
-				// e.g. _foo$mypkg means hidden field _foo scoped to package mypkg,
-				// stored as ":mypkg" in inline-compiled sources (colon-prefixed).
-				var sel cue.Selector
-				if !internal.IsHidden(name) {
-					sel = cue.Label(label)
-				} else {
-					pkg := "_"
-					if i := strings.IndexByte(name, '$'); i >= 0 {
-						pkg = ":" + name[i+1:]
-						name = name[:i]
-					}
-					sel = cue.Hid(name, pkg)
-				}
-				sel = applyConstraint(sel, constraint)
-				fields = append(fields, expectedField{
-					name:      name,
-					sel:       sel,
-					final:     isFinal,
-					ignore:    isIgnore,
-					errChecks: errCks,
-					value:     d.Value,
-					attrs:     nonTestAttrs,
-				})
-			case *ast.BasicLit:
-				sel := cue.Label(label)
+			case *ast.Ident, *ast.BasicLit:
+				sel := labelSelector(label, "")
 				fields = append(fields, expectedField{
 					name:      sel.String(),
-					sel:       applyConstraint(sel, constraint),
+					sel:       applyConstraint(sel, d.Constraint),
 					final:     isFinal,
 					ignore:    isIgnore,
 					errChecks: errCks,

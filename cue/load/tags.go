@@ -134,11 +134,7 @@ func DefaultTagVars() map[string]TagVar {
 			Func: func() (ast.Expr, error) {
 				var b [16]byte
 				rand.Read(b[:])
-				var hx [34]byte
-				hx[0] = '0'
-				hx[1] = 'x'
-				hex.Encode(hx[2:], b[:])
-				return ast.NewLit(token.INT, string(hx[:])), nil
+				return ast.NewLit(token.INT, "0x"+hex.EncodeToString(b[:])), nil
 			},
 		},
 	}

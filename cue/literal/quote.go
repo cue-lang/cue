@@ -418,32 +418,18 @@ func (f *Form) singleLineHashCount(s string) int {
 // that are required to quote the multiline string s.
 func (f *Form) requiredHashCount(s string) int {
 	hashCount := 0
-	i := 0
 	// Find all occurrences of the triple-quote and count
 	// the maximum number of succeeding # characters.
 	for {
-		j := strings.Index(s[i:], f.tripleQuote)
-		if j == -1 {
-			break
+		_, after, ok := strings.Cut(s, f.tripleQuote)
+		if !ok {
+			return hashCount
 		}
-		i += j + 3
 		// Absorb all extra quotes, so we
 		// get to the end of the sequence.
-		for ; i < len(s); i++ {
-			if s[i] != f.quote {
-				break
-			}
-		}
-		e := i - 1
-		// Count succeeding # characters.
-		for ; i < len(s); i++ {
-			if s[i] != '#' {
-				break
-			}
-		}
-		if nhash := i - e; nhash > hashCount {
-			hashCount = nhash
-		}
+		after = strings.TrimLeft(after, string(f.quote))
+		s = strings.TrimLeft(after, "#")
+		// Use one # more than those following the quotes.
+		hashCount = max(hashCount, len(after)-len(s)+1)
 	}
-	return hashCount
 }

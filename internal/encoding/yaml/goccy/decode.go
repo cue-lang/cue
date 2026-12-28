@@ -1512,10 +1512,10 @@ func resolveTagWith(handles map[string]string, tag string) string {
 		return tag
 	}
 	var handle, suffix string
-	if strings.HasPrefix(tag, "!!") {
-		handle, suffix = "!!", tag[2:]
-	} else if i := strings.Index(tag[1:], "!"); i >= 0 {
-		handle, suffix = tag[:i+2], tag[i+2:]
+	if rest, ok := strings.CutPrefix(tag, "!!"); ok {
+		handle, suffix = "!!", rest
+	} else if name, rest, ok := strings.Cut(tag[1:], "!"); ok {
+		handle, suffix = "!"+name+"!", rest
 	} else {
 		// The primary handle, as in "!str" with a `%TAG !` directive.
 		handle, suffix = "!", tag[1:]

@@ -548,11 +548,9 @@ func labelSelector(label ast.Label, hidPkg string) cue.Selector {
 		name := ident.Name
 		pkg := hidPkg
 		if pkg == "" {
-			if i := strings.IndexByte(name, '$'); i >= 0 {
-				pkg = ":" + name[i+1:]
-				name = name[:i]
-			} else {
-				pkg = "_"
+			pkg = "_"
+			if base, suffix, ok := strings.Cut(name, "$"); ok {
+				name, pkg = base, ":"+suffix
 			}
 		}
 		return cue.Hid(name, pkg)
@@ -654,13 +652,12 @@ func parseAtPath(at string) (cue.Path, error) {
 		if internal.IsHidden(seg) {
 			name := seg
 			pkg := "_"
-			if i := strings.IndexByte(name, '$'); i >= 0 {
-				q, err := atPkgQualifier(name[i+1:])
+			if base, suffix, ok := strings.Cut(name, "$"); ok {
+				q, err := atPkgQualifier(suffix)
 				if err != nil {
 					return cue.Path{}, err
 				}
-				pkg = q
-				name = name[:i]
+				name, pkg = base, q
 			}
 			sels = append(sels, cue.Hid(name, pkg))
 		} else if n, err := strconv.Atoi(seg); err == nil {

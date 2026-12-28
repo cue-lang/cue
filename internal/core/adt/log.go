@@ -263,8 +263,5 @@ func getCallerFunctionName(i int) (caller string, line int) {
 	}
 	fullName := fn.Name()
 	name := filepath.Base(fullName)
-	if idx := strings.LastIndex(name, "."); idx != -1 {
-		name = name[idx+1:]
-	}
-	return name, line
+	return name[strings.LastIndex(name, ".")+1:], line
 }

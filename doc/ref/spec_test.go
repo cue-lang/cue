@@ -532,11 +532,8 @@ func splitRow(line string) (left, right string) {
 	for i := 0; i+1 < len(line); i++ {
 		if line[i] == ' ' && line[i+1] == ' ' {
 			left = strings.TrimSpace(line[:i])
-			right = strings.TrimSpace(line[i:])
-			if ci := strings.Index(right, "//"); ci >= 0 {
-				right = strings.TrimSpace(right[:ci])
-			}
-			return left, right
+			right, _, _ = strings.Cut(line[i:], "//")
+			return left, strings.TrimSpace(right)
 		}
 	}
 	return strings.TrimSpace(line), ""

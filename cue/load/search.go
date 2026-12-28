@@ -581,20 +581,18 @@ func cutModulePrefix(p ast.ImportPath, mod string) (ast.ImportPath, bool) {
 		return p, true
 	}
 	modPath, modVers, _ := ast.SplitPackageVersion(mod)
-	if !strings.HasPrefix(p.Path, modPath) {
+	rest, ok := strings.CutPrefix(p.Path, modPath)
+	if !ok || (rest != "" && rest[0] != '/') {
 		return ast.ImportPath{}, false
 	}
-	if p.Path == modPath {
+	if rest == "" {
 		p.Path = "."
 		return p, true
-	}
-	if p.Path[len(modPath)] != '/' {
-		return ast.ImportPath{}, false
 	}
 	if p.Version != "" && modVers != "" && p.Version != modVers {
 		return ast.ImportPath{}, false
 	}
-	p.Path = "." + p.Path[len(modPath):]
+	p.Path = "." + rest
 	p.Version = ""
 	return p, true
 }

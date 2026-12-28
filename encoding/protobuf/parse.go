@@ -249,8 +249,7 @@ func (p *protoConverter) shortName() string {
 		return p.state.pkgName
 	}
 	if p.shortPkgName == "" && p.protoPkg != "" {
-		split := strings.Split(p.protoPkg, ".")
-		p.shortPkgName = split[len(split)-1]
+		p.shortPkgName = p.protoPkg[strings.LastIndex(p.protoPkg, ".")+1:]
 	}
 	return p.shortPkgName
 }
@@ -350,13 +349,11 @@ func (p *protoConverter) resolveUsingScopes(pos scanner.Position, name string, s
 				p.imported[m.pkg.qualifiedImportPath()] = true
 			}
 			expr := m.cue()
-			for i < len(name) {
+			if i < len(name) {
 				// The actual expression is pointing to a nested message, so we need to namespace it:
-				name = name[i+1:]
-				if i = strings.IndexByte(name, '.'); i == -1 {
-					i = len(name)
+				for elem := range strings.SplitSeq(name[i+1:], ".") {
+					expr = ast.NewSel(expr, "#"+elem)
 				}
-				expr = ast.NewSel(expr, "#"+name[:i])
 			}
 
 			ast.SetPos(expr, p.toCUEPos(pos))
@@ -871,13 +868,9 @@ func (p *optionParser) parse(options []*proto.Option) {
 }
 
 func quoteOption(s string) string {
-	needQuote := false
-	for _, r := range s {
-		if !unicode.In(r, unicode.L, unicode.N) {
-			needQuote = true
-			break
-		}
-	}
+	needQuote := strings.ContainsFunc(s, func(r rune) bool {
+		return !unicode.In(r, unicode.L, unicode.N)
+	})
 	if !needQuote {
 		return s
 	}

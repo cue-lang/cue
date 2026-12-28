@@ -73,7 +73,7 @@ func multilineQuoteRuns(lit string, quote byte, numHash int) []quoteRun {
 	var runs []quoteRun
 	for i := start; i < end; {
 		switch {
-		case lit[i] == '\\' && hasHashes(lit[i+1:end], numHash):
+		case lit[i] == '\\' && strings.HasPrefix(lit[i+1:end], hashes):
 			// Skip the escape and the character it escapes.
 			i += 2 + numHash
 		case lit[i] == quote:
@@ -81,7 +81,7 @@ func multilineQuoteRuns(lit string, quote byte, numHash int) []quoteRun {
 			for i+n < end && lit[i+n] == quote {
 				n++
 			}
-			if n >= 3 && hasHashes(lit[i+n:end], numHash) {
+			if n >= 3 && strings.HasPrefix(lit[i+n:end], hashes) {
 				runs = append(runs, quoteRun{Offset: i, Len: n})
 			}
 			i += n
@@ -90,17 +90,4 @@ func multilineQuoteRuns(lit string, quote byte, numHash int) []quoteRun {
 		}
 	}
 	return runs
-}
-
-// hasHashes reports whether s starts with n #s.
-func hasHashes(s string, n int) bool {
-	if len(s) < n {
-		return false
-	}
-	for i := range n {
-		if s[i] != '#' {
-			return false
-		}
-	}
-	return true
 }

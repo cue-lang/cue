@@ -285,11 +285,7 @@ func (r *Replacements) CanonicalImportPath(importPath string) string {
 	parts := ast.ParseImportPath(importPath)
 	for p := parts.Path; ; {
 		if origBase, ok := r.reverse[p]; ok {
-			if len(parts.Path) > len(p) {
-				parts.Path = origBase + parts.Path[len(p):]
-			} else {
-				parts.Path = origBase
-			}
+			parts.Path = origBase + parts.Path[len(p):]
 			return parts.Canonical().String()
 		}
 		i := strings.LastIndex(p, "/")

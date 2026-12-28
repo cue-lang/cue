@@ -1238,21 +1238,13 @@ func makeDoc(g *ast.CommentGroup, isDoc bool) *cueast.CommentGroup {
 
 		case '*':
 			/*-style comment */
-			c = c[2 : len(c)-2]
-			if len(c) > 0 && c[0] == '\n' {
-				c = c[1:]
-			}
+			c = strings.TrimPrefix(c[2:len(c)-2], "\n")
 
 			lines := strings.Split(c, "\n")
 
 			// Find common space prefix
-			i := 0
 			line := lines[0]
-			for ; i < len(line); i++ {
-				if c := line[i]; c != ' ' && c != '\t' {
-					break
-				}
-			}
+			i := len(line) - len(strings.TrimLeft(line, " \t"))
 
 			for _, l := range lines {
 				for j := 0; j < i && j < len(l); j++ {

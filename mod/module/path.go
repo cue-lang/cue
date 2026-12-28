@@ -315,15 +315,7 @@ func checkElem(elem string, kind pathKind) error {
 	// Reject path components that look like Windows short-names.
 	// Those usually end in a tilde followed by one or more ASCII digits.
 	if tilde := strings.LastIndexByte(short, '~'); tilde >= 0 && tilde < len(short)-1 {
-		suffix := short[tilde+1:]
-		suffixIsDigits := true
-		for _, r := range suffix {
-			if r < '0' || r > '9' {
-				suffixIsDigits = false
-				break
-			}
-		}
-		if suffixIsDigits {
+		if strings.TrimLeft(short[tilde+1:], "0123456789") == "" {
 			return fmt.Errorf("trailing tilde and digits in path element")
 		}
 	}

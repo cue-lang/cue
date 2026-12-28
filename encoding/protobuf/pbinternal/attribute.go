@@ -130,8 +130,8 @@ func FromValue(name string, v cue.Value) (info Info, err error) {
 
 	case cue.StructKind:
 		if rest, ok := strings.CutPrefix(info.Type, "map["); ok {
-			a := strings.SplitN(rest, "]", 2)
-			info.KeyTypeString = strings.TrimSpace(a[0])
+			key, _, _ := strings.Cut(rest, "]")
+			info.KeyTypeString = strings.TrimSpace(key)
 			switch info.KeyTypeString {
 			case "string":
 				info.KeyType = String

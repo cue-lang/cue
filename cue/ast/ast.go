@@ -260,26 +260,16 @@ func (g *CommentGroup) Text() string {
 	if g == nil {
 		return ""
 	}
-	comments := make([]string, len(g.List))
-	for i, c := range g.List {
-		comments[i] = c.Text
-	}
 
 	lines := make([]string, 0, 10) // most comments are less than 10 lines
-	for _, c := range comments {
+	for _, comment := range g.List {
 		// Remove comment markers.
 		// The parser has given us exactly the comment text.
-		c = c[2:]
-		// strip first space - required for Example tests
-		if len(c) > 0 && c[0] == ' ' {
-			c = c[1:]
-		}
-
-		// Split on newlines.
-		cl := strings.SplitSeq(c, "\n")
+		// Strip the first space too, as required for Example tests.
+		text := strings.TrimPrefix(comment.Text[2:], " ")
 
 		// Walk lines, stripping trailing white space and adding to list.
-		for l := range cl {
+		for l := range strings.SplitSeq(text, "\n") {
 			lines = append(lines, strings.TrimRight(l, " \t\n\r"))
 		}
 	}

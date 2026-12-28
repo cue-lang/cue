@@ -2177,11 +2177,7 @@ func printParserErrorsWithPaths(buf *bytes.Buffer, file *ast.File, err error) {
 		cueerrors.Print(&single, e, cfg)
 		text := single.String()
 		if path := parserPathForPos(file, e.Position()); path != "" {
-			if i := strings.IndexByte(text, '\n'); i >= 0 {
-				text = path + ": " + text[:i] + text[i:]
-			} else {
-				text = path + ": " + text
-			}
+			text = path + ": " + text
 		}
 		buf.WriteString(text)
 	}

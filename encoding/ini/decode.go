@@ -851,10 +851,7 @@ func (d *Decoder) closesLater(p *property, text string, i int, quote byte) bool 
 // that the one before it does not escape. A run of trailing backslashes
 // therefore continues the value only when its length is odd.
 func continues(text string) bool {
-	n := 0
-	for n < len(text) && text[len(text)-1-n] == '\\' {
-		n++
-	}
+	n := len(text) - len(strings.TrimRight(text, `\`))
 	return n%2 == 1
 }
 

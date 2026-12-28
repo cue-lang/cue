@@ -497,8 +497,7 @@ func newName(filename string, i int) string {
 	if filename == "-" {
 		return filename
 	}
-	ext := filepath.Ext(filename)
-	filename = filename[:len(filename)-len(ext)]
+	filename = strings.TrimSuffix(filename, filepath.Ext(filename))
 	if i > 0 {
 		filename += fmt.Sprintf("-%d", i)
 	}

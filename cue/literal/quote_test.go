@@ -119,6 +119,18 @@ func TestQuote(t *testing.T) {
 			foo
 			"""""###bar"
 			"""####`},
+		// The longest run of #s after any triple quote decides, even if the
+		// string ends in a triple quote.
+		{form: String.WithTabIndent(3), in: "a\"\"\"#b\"\"\"\"##c\"\"\"", out: `###"""
+			a"""#b""""##c"""
+			"""###`},
+		{form: String.WithTabIndent(3), in: "\"\"\"", out: `#"""
+			"""
+			"""#`},
+		// Neither single quotes nor #s after fewer quotes count.
+		{form: String.WithTabIndent(3), in: "'''#\"\"##", out: `"""
+			'''#""##
+			"""`},
 		{form: String.WithTabIndent(3), in: "foo\n\"\"\"\r\f\\", out: `#"""
 			foo
 			"""\#r\#f\#\

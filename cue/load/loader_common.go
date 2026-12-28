@@ -536,15 +536,6 @@ func isMetaPackage(name string) bool {
 // elements in prefix.
 func hasFilepathPrefix(s, prefix string, os pkgpath.OS) bool {
 	sep := separator(os)
-	switch {
-	default:
-		return false
-	case len(s) == len(prefix):
-		return s == prefix
-	case len(s) > len(prefix):
-		if prefix != "" && prefix[len(prefix)-1] == sep {
-			return strings.HasPrefix(s, prefix)
-		}
-		return s[len(prefix)] == sep && s[:len(prefix)] == prefix
-	}
+	rest, ok := strings.CutPrefix(s, prefix)
+	return ok && (rest == "" || rest[0] == sep || strings.HasSuffix(prefix, string(sep)))
 }

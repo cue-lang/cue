@@ -48,7 +48,7 @@ func (s *server) AddFolders(ctx context.Context, folders []protocol.DocumentURI)
 		var errMsg strings.Builder
 		errMsg.WriteString("Error loading workspace folders:\n")
 		for uri, err := range folderErrs {
-			errMsg.WriteString(fmt.Sprintf("failed to load view for %s: %v\n", uri, err))
+			fmt.Fprintf(&errMsg, "failed to load view for %s: %v\n", uri, err)
 		}
 		return errors.New(errMsg.String())
 	}

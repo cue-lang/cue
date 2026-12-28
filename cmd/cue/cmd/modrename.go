@@ -188,13 +188,8 @@ func (mr *modRenamer) rewriteImport(spec *ast.ImportSpec) (changed bool, err err
 // pkgIsUnderneath reports whether pkg1 is a package
 // underneath (or the same as) pkg2.
 func pkgIsUnderneath(pkg1, pkg2 string) bool {
-	if len(pkg1) < len(pkg2) {
-		return false
-	}
-	if !strings.HasPrefix(pkg1, pkg2) {
-		return false
-	}
-	return len(pkg1) == len(pkg2) || pkg1[len(pkg2)] == '/'
+	rest, ok := strings.CutPrefix(pkg1, pkg2)
+	return ok && (rest == "" || rest[0] == '/')
 }
 
 func splitModulePath(path string) (mpath string, mvers string, err error) {

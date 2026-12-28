@@ -120,12 +120,7 @@ func (parts ImportPath) String() string {
 // impliedQualifier returns the package qualifier implied
 // from the last component of the (bare) package path.
 func impliedQualifier(path string) string {
-	var q string
-	if i := strings.LastIndex(path, "/"); i >= 0 {
-		q = path[i+1:]
-	} else {
-		q = path
-	}
+	q := path[strings.LastIndex(path, "/")+1:]
 	if !IsValidIdent(q) || strings.HasPrefix(q, "#") || q == "_" {
 		return ""
 	}

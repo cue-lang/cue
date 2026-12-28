@@ -41,7 +41,6 @@ deps: {
 	// Test two concurrent fetches both using the same directory.
 	var wg sync.WaitGroup
 	fetch := func(r ociregistry.Interface) {
-		defer wg.Done()
 		cr, err := New(modregistry.NewClient(r), dir)
 		if !qt.Check(t, qt.IsNil(err)) {
 			return
@@ -62,13 +61,11 @@ deps: {
 			return
 		}
 	}
-	wg.Add(2)
-	go fetch(r)
-	go fetch(r)
+	wg.Go(func() { fetch(r) })
+	wg.Go(func() { fetch(r) })
 	wg.Wait()
 
 	// Check that it still functions without a functional registry.
-	wg.Add(1)
 	fetch(nil)
 
 	// Check that the file is stored in the expected place.
@@ -145,7 +142,6 @@ package x
 	}
 	var wg sync.WaitGroup
 	fetch := func(r ociregistry.Interface) {
-		defer wg.Done()
 		cr, err := New(modregistry.NewClient(r), dir)
 		if !qt.Check(t, qt.IsNil(err)) {
 			return
@@ -164,12 +160,10 @@ package x
 		}
 		checkContents(t, loc)
 	}
-	wg.Add(2)
-	go fetch(r)
-	go fetch(r)
+	wg.Go(func() { fetch(r) })
+	wg.Go(func() { fetch(r) })
 	wg.Wait()
 	// Check that it still functions without a functional registry.
-	wg.Add(1)
 	fetch(nil)
 }
 

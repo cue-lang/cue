@@ -92,12 +92,10 @@ package b
 `
 
 func writeTree(t *testing.T, archive string) string {
+	fsys, err := txtar.FS(txtar.Parse([]byte(archive)))
+	qt.Assert(t, qt.IsNil(err))
 	dir := t.TempDir()
-	for _, f := range txtar.Parse([]byte(archive)).Files {
-		path := filepath.Join(dir, filepath.FromSlash(f.Name))
-		qt.Assert(t, qt.IsNil(os.MkdirAll(filepath.Dir(path), 0o777)))
-		qt.Assert(t, qt.IsNil(os.WriteFile(path, f.Data, 0o666)))
-	}
+	qt.Assert(t, qt.IsNil(os.CopyFS(dir, fsys)))
 	return dir
 }
 

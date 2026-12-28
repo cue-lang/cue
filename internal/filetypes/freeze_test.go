@@ -42,9 +42,7 @@ func TestFreezeAtomicity(t *testing.T) {
 		var regErr error
 		var resolveErr error
 
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 			regErr = RegisterEncoding(DynamicEncoding{
 				Name:       "zz",
@@ -52,12 +50,11 @@ func TestFreezeAtomicity(t *testing.T) {
 				Info:       DynamicFileInfo{Form: "data"},
 				Codec:      Codec{NewDecoder: stubDecoder},
 			})
-		}()
-		go func() {
-			defer wg.Done()
+		})
+		wg.Go(func() {
 			<-start
 			_, resolveErr = ParseFile("probe.zz", Input)
-		}()
+		})
 		close(start)
 		wg.Wait()
 

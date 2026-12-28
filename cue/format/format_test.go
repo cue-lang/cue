@@ -1115,28 +1115,16 @@ func TestPackage(t *testing.T) {
 	}
 }
 
-// idents is an iterator that returns all idents in f via the result channel.
-func idents(f *ast.File) <-chan *ast.Ident {
-	v := make(chan *ast.Ident)
-	go func() {
-		ast.Walk(f, func(n ast.Node) bool {
-			if ident, ok := n.(*ast.Ident); ok {
-				v <- ident
-			}
-			return true
-		}, nil)
-		close(v)
-	}()
-	return v
-}
-
-// identCount returns the number of identifiers found in f.
-func identCount(f *ast.File) int {
-	n := 0
-	for range idents(f) {
-		n++
-	}
-	return n
+// idents returns all identifiers in f, in order.
+func idents(f *ast.File) []*ast.Ident {
+	var ids []*ast.Ident
+	ast.Walk(f, func(n ast.Node) bool {
+		if ident, ok := n.(*ast.Ident); ok {
+			ids = append(ids, ident)
+		}
+		return true
+	}, nil)
+	return ids
 }
 
 // TestSourcePos checks that formatting a file which is already formatted
@@ -1187,23 +1175,18 @@ e2: c*t.z
 	// match the position information of corresponding identifiers in f1.
 
 	// number of identifiers must be > 0 (test should run) and must match
-	n1 := identCount(f1)
-	n2 := identCount(f2)
-	if n1 == 0 {
+	idents1 := idents(f1)
+	idents2 := idents(f2)
+	if len(idents1) == 0 {
 		t.Fatal("got no idents")
 	}
-	if n2 != n1 {
-		t.Errorf("got %d idents; want %d", n2, n1)
+	if len(idents2) != len(idents1) {
+		t.Fatalf("got %d idents; want %d", len(idents2), len(idents1))
 	}
 
 	// verify that all identifiers have correct line information
-	i2range := idents(f2)
-	for i1 := range idents(f1) {
-		i2 := <-i2range
-
-		if i2 == nil || i1 == nil {
-			t.Fatal("non nil identifiers")
-		}
+	for i, i1 := range idents1 {
+		i2 := idents2[i]
 		if i2.Name != i1.Name {
 			t.Errorf("got ident %s; want %s", i2.Name, i1.Name)
 		}

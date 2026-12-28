@@ -62,38 +62,33 @@ func TestAPI(t *testing.T) {
 func TestConcurrency(t *testing.T) {
 	var wg sync.WaitGroup
 	c := cuecontext.New()
-	wg.Add(2)
-	go func() {
+	wg.Go(func() {
 		c.CompileString(`
 		package foo
 		a: 1
 		`)
-		wg.Done()
-	}()
-	go func() {
+	})
+	wg.Go(func() {
 		c.CompileString(`
 		package bar
 		a: 2
 		`)
-		wg.Done()
-	}()
+	})
 	wg.Wait()
 }
 
 // Separate contexts should be able to load standard library imports without races.
 func TestConcurrentImports(t *testing.T) {
 	var wg sync.WaitGroup
-	wg.Add(5)
 	for range 5 {
-		go func() {
+		wg.Go(func() {
 			ctx := cuecontext.New()
 			ctx.CompileString(`
 				import "strings"
 
 				out: strings.ToUpper("foo")
 			`)
-			wg.Done()
-		}()
+		})
 	}
 	wg.Wait()
 }

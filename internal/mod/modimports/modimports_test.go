@@ -25,24 +25,22 @@ func TestAllPackageFiles(t *testing.T) {
 			qt.Assert(t, qt.IsNil(err))
 			want, err := fs.ReadFile(tfs, "want")
 			qt.Assert(t, qt.IsNil(err))
-			iter := AllModuleFiles(tfs, ".", WalkOptions{})
 			var out strings.Builder
-			iter(func(pf ModuleFile, err error) bool {
+			for pf, err := range AllModuleFiles(tfs, ".", WalkOptions{}) {
 				out.WriteString(pf.FilePath)
 				if err != nil {
 					fmt.Fprintf(&out, ": error: %v\n", err)
-					return true
+					continue
 				}
 				if pf.SyntaxError != nil {
 					fmt.Fprintf(&out, ": error: %v\n", pf.SyntaxError)
-					return true
+					continue
 				}
 				for imp := range pf.Syntax.ImportSpecs() {
 					fmt.Fprintf(&out, " %s", imp.Path.Value)
 				}
 				out.WriteString("\n")
-				return true
-			})
+			}
 			qt.Assert(t, qt.Equals(out.String(), string(want)))
 			wantImports, err := fs.ReadFile(tfs, "want-imports")
 			qt.Assert(t, qt.IsNil(err))

@@ -42,21 +42,18 @@ func TestBuildDataConcurrent(t *testing.T) {
 	// Concurrently read and write the loaded map, which must not race.
 	var wg sync.WaitGroup
 	for range 100 {
-		wg.Add(2)
 		// Writer goroutine
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i, inst := range instances {
 				r.SetBuildData(inst, i)
 			}
-		}()
+		})
 		// Reader goroutine
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for _, inst := range instances {
 				r.BuildData(inst)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

@@ -74,7 +74,7 @@ func TestCommandExtension(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		c.SetOut(&outBuf)
 		c.SetErr(&errBuf)
-		err = c.Run(context.Background())
+		err = c.Run(t.Context())
 		return outBuf.String(), errBuf.String(), err
 	}
 
@@ -105,7 +105,7 @@ func TestNoExtensions(t *testing.T) {
 	qt.Assert(t, qt.IsNil(err))
 	c.SetOut(io.Discard)
 	c.SetErr(io.Discard)
-	qt.Assert(t, qt.IsNil(c.Run(context.Background())))
+	qt.Assert(t, qt.IsNil(c.Run(t.Context())))
 }
 
 // writeFiles writes the given files, a map from slash-separated relative
@@ -185,7 +185,7 @@ func TestExtensionBeforeLoad(t *testing.T) {
 			c.SetOut(&stdout)
 			c.SetErr(&stderr)
 			c.SetInput(strings.NewReader("c: 3\n"))
-			err = c.Run(context.Background())
+			err = c.Run(t.Context())
 
 			qt.Assert(t, qt.Equals(calls, 1))
 			// The command fails with the hook's error, also when asked
@@ -245,7 +245,7 @@ func TestExtensionBeforeLoadSyntaxOnly(t *testing.T) {
 			c.SetOut(io.Discard)
 			c.SetErr(io.Discard)
 			// Whether the command succeeds is not at stake here.
-			_ = c.Run(context.Background())
+			_ = c.Run(t.Context())
 			qt.Assert(t, qt.Equals(calls, 0))
 		})
 	}
@@ -262,7 +262,7 @@ func TestExtensionBeforeLoadCalled(t *testing.T) {
 	qt.Assert(t, qt.IsNil(err))
 	var stdout bytes.Buffer
 	c.SetOut(&stdout)
-	qt.Assert(t, qt.IsNil(c.Run(context.Background())))
+	qt.Assert(t, qt.IsNil(c.Run(t.Context())))
 	qt.Assert(t, qt.Equals(stdout.String(), "1\n"))
 	qt.Assert(t, qt.Equals(calls, 1))
 }
@@ -334,7 +334,7 @@ command: hello: {
 			var stdout bytes.Buffer
 			c.SetOut(&stdout)
 			c.SetErr(io.Discard)
-			qt.Assert(t, qt.IsNil(c.Run(context.Background())))
+			qt.Assert(t, qt.IsNil(c.Run(t.Context())))
 			qt.Assert(t, qt.StringContains(stdout.String(), test.want))
 			qt.Assert(t, qt.Equals(calls, [2]int{1, 1}))
 
@@ -346,7 +346,7 @@ command: hello: {
 			var stderr bytes.Buffer
 			c.SetOut(io.Discard)
 			c.SetErr(&stderr)
-			err = c.Run(context.Background())
+			err = c.Run(t.Context())
 			if !errors.Is(err, refused) {
 				qt.Assert(t, qt.ErrorIs(err, cmd.ErrPrintedError))
 				qt.Assert(t, qt.StringContains(stderr.String(), refused.Error()))
@@ -375,7 +375,7 @@ func TestExtensionBeforePublish(t *testing.T) {
 	qt.Assert(t, qt.IsNil(err))
 	c.SetOut(io.Discard)
 	c.SetErr(io.Discard)
-	qt.Assert(t, qt.ErrorIs(c.Run(context.Background()), refused))
+	qt.Assert(t, qt.ErrorIs(c.Run(t.Context()), refused))
 	qt.Assert(t, qt.Equals(gotRoot, root))
 }
 

@@ -20,6 +20,7 @@ package jsonschema
 
 import (
 	"fmt"
+	"iter"
 	"math"
 	"net/url"
 	"regexp"
@@ -965,9 +966,9 @@ func (s0 *state) schemaState(n cue.Value, types cue.Kind, init func(*state)) (ex
 		value cue.Value
 	}
 	var fields []field
-	s.processMap(n, func(key string, value cue.Value) {
+	for key, value := range fieldsOf(n) {
 		fields = append(fields, field{key, value})
-	})
+	}
 
 	// do multiple passes over the constraints to ensure they are done in order.
 	for pass := range numPhases {
@@ -1190,13 +1191,13 @@ func (s *state) constValue(n cue.Value) ast.Expr {
 
 	case cue.StructKind:
 		a := []ast.Decl{}
-		s.processMap(n, func(key string, n cue.Value) {
+		for key, n := range fieldsOf(n) {
 			a = append(a, &ast.Field{
 				Label:      ast.NewString(key),
 				Value:      s.constValue(n),
 				Constraint: token.NOT,
 			})
-		})
+		}
 		return setPos(ast.NewCall(ast.NewIdent("close"), &ast.StructLit{Elts: a}), n)
 	default:
 		if !n.IsConcrete() {
@@ -1235,11 +1236,15 @@ func constValueKind(n cue.Value) cue.Kind {
 	return k
 }
 
-// processMap calls f for each regular field of n.
-func (s *state) processMap(n cue.Value, f func(key string, n cue.Value)) {
+// fieldsOf iterates over the names and values of the regular fields of n.
+func fieldsOf(n cue.Value) iter.Seq2[string, cue.Value] {
 	// TODO: intercept references to allow for optimized performance.
-	for i, _ := n.Fields(); i.Next(); {
-		f(i.Selector().Unquoted(), i.Value())
+	return func(yield func(string, cue.Value) bool) {
+		for i, _ := n.Fields(); i.Next(); {
+			if !yield(i.Selector().Unquoted(), i.Value()) {
+				return
+			}
+		}
 	}
 }
 

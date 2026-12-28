@@ -62,10 +62,10 @@ func constraintGroupVersionKind(key string, n cue.Value, s *state) {
 		return
 	}
 	var group, version string
-	s.processMap(items[0], func(key string, n cue.Value) {
+	for key, n := range fieldsOf(items[0]) {
 		if strings.HasPrefix(key, "x-") {
 			// TODO are x- extension properties actually allowed in this context?
-			return
+			continue
 		}
 		switch key {
 		case "group":
@@ -77,7 +77,7 @@ func constraintGroupVersionKind(key string, n cue.Value, s *state) {
 		default:
 			s.errf(n, "unknown field %q in x-kubernetes-group-version-kind item", key)
 		}
-	})
+	}
 	if s.k8sResourceKind == "" || version == "" {
 		s.errf(n, "x-kubernetes-group-version-kind needs both kind and version fields")
 	}
@@ -248,7 +248,7 @@ type evaluatedProps struct {
 // addApplicators adds the properties evaluated by the subschemas which
 // the in-place applicators of the schema n apply to the same instance.
 func (ev *evaluatedProps) addApplicators(n cue.Value) {
-	ev.root.processMap(n, func(key string, n cue.Value) {
+	for key, n := range fieldsOf(n) {
 		switch key {
 		case "$ref":
 			if target, ok := ev.root.localRefTarget(n); ok {
@@ -269,15 +269,15 @@ func (ev *evaluatedProps) addApplicators(n cue.Value) {
 			ev.inexact = cmp.Or(ev.inexact, strconv.Quote(key))
 			ev.addSchema(n)
 		case "dependentSchemas", "dependencies":
-			ev.root.processMap(n, func(_ string, n cue.Value) {
+			for _, n := range fieldsOf(n) {
 				if n.Kind() == cue.ListKind {
-					return // Required properties are not evaluated.
+					continue // Required properties are not evaluated.
 				}
 				ev.inexact = cmp.Or(ev.inexact, strconv.Quote(key))
 				ev.addSchema(n)
-			})
+			}
 		}
-	})
+	}
 }
 
 // addSchema adds the properties evaluated by the subschema n itself
@@ -288,7 +288,7 @@ func (ev *evaluatedProps) addSchema(n cue.Value) {
 		return // A boolean schema evaluates no properties.
 	}
 	ev.seen[path] = true
-	ev.root.processMap(n, func(key string, v cue.Value) {
+	for key, v := range fieldsOf(n) {
 		switch key {
 		case "$id":
 			if path != ev.root.pos.Path().String() {
@@ -297,22 +297,22 @@ func (ev *evaluatedProps) addSchema(n cue.Value) {
 				ev.unknown = cmp.Or(ev.unknown, `a nested "$id"`)
 			}
 		case "properties":
-			ev.root.processMap(v, func(name string, _ cue.Value) {
+			for name := range fieldsOf(v) {
 				ev.names = append(ev.names, name)
-			})
+			}
 		case "patternProperties":
-			ev.root.processMap(v, func(pattern string, _ cue.Value) {
+			for pattern := range fieldsOf(v) {
 				terms, err := goPattern(pattern, ev.root.ecmaPatterns())
 				if err != nil {
 					ev.unknown = cmp.Or(ev.unknown, fmt.Sprintf("%q: %q", key, pattern))
-					return
+					continue
 				}
 				ev.patterns = append(ev.patterns, terms)
-			})
+			}
 		case "additionalProperties", "unevaluatedProperties":
 			ev.all = true
 		}
-	})
+	}
 	ev.addApplicators(n)
 }
 
@@ -386,7 +386,8 @@ func constraintDependencies(key string, n cue.Value, s *state) {
 	// aliasv2 is what enables the postfix alias form, whether because the
 	// target language version has it stable or because it names it outright.
 	postfixAliases := s.targetExp.AliasV2
-	s.processMap(n, func(entry string, n cue.Value) {
+entries:
+	for entry, n := range fieldsOf(n) {
 		var ident *ast.Ident
 		// TODO we could potentially avoid declaring the field
 		// by checking whether there's a field already in
@@ -441,7 +442,7 @@ func constraintDependencies(key string, n cue.Value, s *state) {
 			for i, _ := n.List(); i.Next(); {
 				f, ok := s.strValue(i.Value())
 				if !ok {
-					return
+					continue entries
 				}
 				required.Elts = append(required.Elts, &ast.Field{
 					Label:      ast.NewString(f),
@@ -466,7 +467,7 @@ func constraintDependencies(key string, n cue.Value, s *state) {
 			}
 		default:
 			s.errf(n, `value of %q in %q must be %s, found %v`, entry, key, want, k)
-			return
+			continue
 		}
 		obj.Elts = append(obj.Elts, &ast.Comprehension{
 			Clauses: []ast.Clause{
@@ -476,7 +477,7 @@ func constraintDependencies(key string, n cue.Value, s *state) {
 			},
 			Value: consequence,
 		})
-	})
+	}
 	// Note: include an empty struct literal so that the comprehension
 	// does cause the struct to disallow non-struct values.
 	// See https://cuelang.org/issue/3994
@@ -500,14 +501,14 @@ func constraintPatternProperties(key string, n cue.Value, s *state) {
 		s.errf(n, `value of "patternProperties" must be an object, found %v`, n.Kind())
 	}
 	obj := s.object(n)
-	s.processMap(n, func(key string, n cue.Value) {
+	for key, n := range fieldsOf(n) {
 		terms, ok := s.checkRegexp(n, key)
 		if !ok {
 			s.patternSkipped = true
-			return
+			continue
 		}
 		s.addPattern(obj, terms, s.schema(n))
-	})
+	}
 }
 
 // addPattern adds a pattern constraint of the form
@@ -565,7 +566,7 @@ func constraintProperties(key string, n cue.Value, s *state) {
 	}
 	hasKind := false
 	hasAPIVersion := false
-	s.processMap(n, func(key string, n cue.Value) {
+	for key, n := range fieldsOf(n) {
 		// property?: value
 		name := ast.NewString(key)
 		expr, state := s.schemaState(n, allTypes, func(s *state) {
@@ -602,7 +603,7 @@ func constraintProperties(key string, n cue.Value, s *state) {
 			}
 		}
 		obj.Elts = append(obj.Elts, f)
-	})
+	}
 	// It's not entirely clear whether it's OK to have an x-kubernetes-group-version-kind
 	// keyword without the kind and apiVersion properties but be defensive
 	// and add them anyway even if they're not there already.

@@ -33,12 +33,12 @@ func constraintAddDefinitions(key string, n cue.Value, s *state) {
 		s.errf(n, `%q expected an object, found %s`, key, n.Kind())
 	}
 
-	s.processMap(n, func(key string, n cue.Value) {
+	for _, n := range fieldsOf(n) {
 		// Ensure that we are going to make a definition
 		// for this node.
 		s.ensureDefinition(n)
 		s.schema(n)
-	})
+	}
 }
 
 func constraintComment(key string, n cue.Value, s *state) {

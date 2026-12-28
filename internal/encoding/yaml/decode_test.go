@@ -500,14 +500,13 @@ b: {c: 1}`,
 b: "c"`,
 	},
 	// An alias does not repeat a comment after its anchor.
-	// TODO: it does.
 	{
 		"a: &a 1 # anchor\nb: *a",
-		"a: 1 // anchor\nb: 1 // anchor",
+		"a: 1 // anchor\nb: 1",
 	},
 	{
 		"- &a 1 # anchor\n# doc\n- *a",
-		"[\n\t1, // anchor\n\t// doc\n\t1, // anchor\n]",
+		"[\n\t1, // anchor\n\t// doc\n\t1,\n]",
 	},
 
 	{

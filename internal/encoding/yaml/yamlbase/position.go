@@ -192,6 +192,12 @@ func (p *Positions) AtAlias(start, end int, extract func() (ast.Expr, error)) (a
 		return nil, err
 	}
 
+	// Comments after the aliased node stay with its anchor.
+	// Those before it may be the alias's own.
+	ast.SetComments(node, slices.DeleteFunc(ast.Comments(node), func(cg *ast.CommentGroup) bool {
+		return !cg.Doc
+	}))
+
 	// For container types, override brace/bracket positions to reflect
 	// the alias reference site (*name), not the anchor definition site.
 	// The alias is where this value logically appears in the document.

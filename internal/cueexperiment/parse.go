@@ -85,10 +85,7 @@ func parseConfig[T any](flags *T, version string, experiments map[string]bool) e
 	var errs []error
 
 	// Set each field from its experiment's lifecycle and the given experiments.
-	fv := reflect.ValueOf(flags).Elem()
-	ft := fv.Type()
-	for i := range ft.NumField() {
-		field := ft.Field(i)
+	for field, value := range reflect.ValueOf(flags).Elem().Fields() {
 		if tagStr, ok := field.Tag.Lookup("experiment"); ok {
 			name := strings.ToLower(field.Name)
 			explicitlyEnabled, hasExperiment := experiments[name]
@@ -105,19 +102,19 @@ func parseConfig[T any](flags *T, version string, experiments map[string]bool) e
 						errs = append(errs, fmt.Errorf(msg, name, rest))
 					default:
 						// Experiment is explicitly enabled and version allows it
-						fv.Field(i).Set(reflect.ValueOf(true))
+						value.SetBool(true)
 					}
 
 				case "default":
 					if semver.Compare(version, rest) >= 0 {
 						if !explicitlyDisabled {
-							fv.Field(i).Set(reflect.ValueOf(true))
+							value.SetBool(true)
 						}
 					}
 
 				case "stable":
 					if semver.Compare(version, rest) >= 0 {
-						fv.Field(i).Set(reflect.ValueOf(true))
+						value.SetBool(true)
 					}
 					if explicitlyDisabled {
 						errs = append(errs, fmt.Errorf("cannot disable stable experiment %q", name))

@@ -27,12 +27,9 @@ func Parse(s string) (Config, error) {
 // Boolean values are parsed via [strconv.ParseBool], and integers via
 // [strconv.ParseInt].
 func parse[T any](flags *T, env string) error {
-	// Collect the field indices and set the default values.
-	indexByName := make(map[string]int)
-	fv := reflect.ValueOf(flags).Elem()
-	ft := fv.Type()
-	for i := range ft.NumField() {
-		field := ft.Field(i)
+	// Collect the fields and set the default values.
+	fieldByName := make(map[string]reflect.Value)
+	for field, value := range reflect.ValueOf(flags).Elem().Fields() {
 		name := strings.ToLower(field.Name)
 		if tag, ok := field.Tag.Lookup("cuedebug"); ok {
 			def, ok := strings.CutPrefix(tag, "default:")
@@ -43,9 +40,9 @@ func parse[T any](flags *T, env string) error {
 			if err != nil {
 				panic(err)
 			}
-			fv.Field(i).Set(reflect.ValueOf(val))
+			value.Set(reflect.ValueOf(val))
 		}
-		indexByName[name] = i
+		fieldByName[name] = value
 	}
 
 	var errs []error
@@ -61,12 +58,11 @@ func parse[T any](flags *T, env string) error {
 		}
 		name, valueStr, hasValue := strings.Cut(elem, "=")
 
-		index, knownFlag := indexByName[name]
+		field, knownFlag := fieldByName[name]
 		if !knownFlag {
 			errs = append(errs, fmt.Errorf("unknown flag %q", elem))
 			continue
 		}
-		field := fv.Field(index)
 		var val any
 		if hasValue {
 			var err error

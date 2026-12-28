@@ -65,28 +65,23 @@ func TestStatsString(t *testing.T) {
 // randCounts sets all the counts to random values >= 2.
 func randCounts() Counts {
 	s := new(Counts)
-	sv := reflect.ValueOf(s).Elem()
-	for i := range sv.NumField() {
-		f := sv.Field(i).Addr().Interface()
-		switch f := f.(type) {
+	for f, v := range reflect.ValueOf(s).Elem().Fields() {
+		switch p := v.Addr().Interface().(type) {
 		case *int64:
-			*f = rand.Int64N(1000000) + 2
+			*p = rand.Int64N(1000000) + 2
 		case *internal.EvaluatorVersion:
-			*f = zero.EvalVersion
+			*p = zero.EvalVersion
 		default:
-			panic(fmt.Errorf("unexpected field type at field %d", i))
+			panic(fmt.Errorf("unexpected type for field %s", f.Name))
 		}
 	}
 	return *s
 }
 
 func withZeroMax(c Counts) Counts {
-	v := reflect.ValueOf(&c).Elem()
-	t := v.Type()
-	for i := range t.NumField() {
-		if strings.HasPrefix(t.Field(i).Name, "Max") {
-			f := v.Field(i).Addr().Interface().(*int64)
-			*f = 0
+	for f, v := range reflect.ValueOf(&c).Elem().Fields() {
+		if strings.HasPrefix(f.Name, "Max") {
+			v.SetZero()
 		}
 	}
 	return c

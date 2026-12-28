@@ -395,7 +395,7 @@ func (w *walker) joinLines(n ast.Node) {
 		if f.Type() != posType || !f.CanSet() {
 			continue
 		}
-		pos := f.Interface().(token.Pos)
+		pos, _ := reflect.TypeAssert[token.Pos](f)
 		if pos.RelPos() < token.Newline {
 			continue
 		}
@@ -429,7 +429,7 @@ func (w *walker) clearPositions(n ast.Node) {
 		if f.Type() != posType || !f.CanSet() {
 			continue
 		}
-		pos := f.Interface().(token.Pos)
+		pos, _ := reflect.TypeAssert[token.Pos](f)
 		newPos := pos.WithRel(token.NoRelPos).WithComma(false).WithScanned(false)
 		if newPos == pos {
 			continue

@@ -604,6 +604,30 @@ func TestReadCUEFileCache(t *testing.T) {
 	}
 }
 
+// TestLoadNamesSpecialElsewhere checks that the host file system may hold
+// names which are only special on other systems, such as a colon on Unix.
+func TestLoadNamesSpecialElsewhere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("colons and backslashes are not allowed in Windows file names")
+	}
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "cue.mod/module.cue"), `
+module: "test.example/m"
+language: version: "v0.12.0"
+`)
+	writeFile(t, filepath.Join(dir, "x.cue"), "package x\na: 1\n")
+	writeFile(t, filepath.Join(dir, "b:c.cue"), "package x\nb: 2\n")
+	writeFile(t, filepath.Join(dir, `d\e.cue`), "@extern(embed)\npackage x\nc: _ @embed(file=\"data.json\")\n")
+	writeFile(t, filepath.Join(dir, "data.json"), "3\n")
+	writeFile(t, filepath.Join(dir, "notes:old/readme.txt"), "no CUE here\n")
+	writeFile(t, filepath.Join(dir, `back\slash/readme.txt`), "no CUE here\n")
+
+	insts := Instances([]string{"./..."}, &Config{Dir: dir})
+	qt.Assert(t, qt.HasLen(insts, 1))
+	// TODO: these names are valid on this system, so the package should load.
+	qt.Assert(t, qt.ErrorMatches(insts[0].Err, `pattern \./\.\.\.: invalid io/fs path "b:c\.cue"`))
+}
+
 // TestLoadDirWithColon checks that a colon in a directory name is not taken for
 // the start of a package qualifier. As with any other directory which is not
 // a valid import path, only loading a package from it with imports is an error.

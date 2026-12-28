@@ -117,11 +117,7 @@ func (p *printer) findRun(es *EditScript, i int) (start, end int) {
 
 	if i-start > 0 {
 		// Adjust start of run
-		if s := start - p.context; s > lastEnd {
-			start = s
-		} else {
-			start = lastEnd
-		}
+		start = max(start-p.context, lastEnd)
 	}
 	return start, i
 }

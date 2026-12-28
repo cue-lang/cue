@@ -342,9 +342,7 @@ func (c *conjuncts) addValueConjunct(src *adt.Vertex, env *adt.Environment, x ad
 
 func (c *conjuncts) addConjunct(f adt.Feature, t adt.ArcType, env *adt.Environment, n adt.Node) {
 	x := c.getField(f)
-	if t < x.arcType {
-		x.arcType = t
-	}
+	x.arcType = min(x.arcType, t)
 
 	v := adt.MakeRootConjunct(env, n)
 	x.conjuncts = append(x.conjuncts, conjunct{

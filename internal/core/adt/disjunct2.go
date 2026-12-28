@@ -770,9 +770,7 @@ func (n *nodeContext) finalizeDisjunctions() {
 	for _, x := range n.disjuncts {
 		if x.defaultMode == isDefault {
 			hasDefaults = true
-			if x.origPriority > defaultPriority {
-				defaultPriority = x.origPriority
-			}
+			defaultPriority = max(defaultPriority, x.origPriority)
 		}
 	}
 

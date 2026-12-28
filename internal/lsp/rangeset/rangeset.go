@@ -72,14 +72,8 @@ func (rs *RangeSet) Add(start, end int) {
 	// If i < j, newRange overlaps with ranges[i:j].
 	if i < j {
 		// Merge the new range with all the overlapping ranges.
-		// The merged range starts at the minimum of the starts.
-		if ranges[i].Start < newRange.Start {
-			newRange.Start = ranges[i].Start
-		}
-		// And ends at the maximum of the ends.
-		if ranges[j-1].End > newRange.End {
-			newRange.End = ranges[j-1].End
-		}
+		newRange.Start = min(newRange.Start, ranges[i].Start)
+		newRange.End = max(newRange.End, ranges[j-1].End)
 	}
 
 	// Replace the ranges[i:j] with the single newRange.

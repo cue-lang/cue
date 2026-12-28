@@ -261,13 +261,9 @@ func structLayoutVal(t cue.Value) *structLayout {
 	maxalign := 0
 	for _, f := range sl.fields {
 		if f.typ == typStruct {
-			if f.inner.align > maxalign {
-				maxalign = f.inner.align
-			}
-			continue
-		}
-		if sizeof(f.typ) > maxalign {
-			maxalign = sizeof(f.typ)
+			maxalign = max(maxalign, f.inner.align)
+		} else {
+			maxalign = max(maxalign, sizeof(f.typ))
 		}
 	}
 	sl.size = align(off, maxalign)

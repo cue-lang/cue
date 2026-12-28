@@ -164,10 +164,7 @@ const (
 // U1: (v1, d1) & v2       => (v1&v2, d1&v2)
 // U2: (v1, d1) & (v2, d2) => (v1&v2, d1&d2)
 func combineDefault(a, b defaultMode) defaultMode {
-	if a > b {
-		return a
-	}
-	return b
+	return max(a, b)
 }
 
 // disjunctError returns a compound error for a failed disjunction, given the

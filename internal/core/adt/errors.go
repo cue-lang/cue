@@ -154,9 +154,7 @@ func (n *nodeContext) AddChildError(recursive *Bottom) {
 	}
 
 	err.HasRecursive = true
-	if err.Code > recursive.Code {
-		err.Code = recursive.Code
-	}
+	err.Code = min(err.Code, recursive.Code)
 
 	n.setBaseValue(err)
 }

@@ -152,15 +152,9 @@ func (c *Counts) Add(other Counts) {
 
 	c.NumCloseIDs += other.NumCloseIDs
 	c.ConjunctInfos += other.ConjunctInfos
-	if other.MaxConjunctInfos > c.MaxConjunctInfos {
-		c.MaxConjunctInfos = other.MaxConjunctInfos
-	}
-	if other.MaxReqSets > c.MaxReqSets {
-		c.MaxReqSets = other.MaxReqSets
-	}
-	if other.MaxRedirect > c.MaxRedirect {
-		c.MaxRedirect = other.MaxRedirect
-	}
+	c.MaxConjunctInfos = max(c.MaxConjunctInfos, other.MaxConjunctInfos)
+	c.MaxReqSets = max(c.MaxReqSets, other.MaxReqSets)
+	c.MaxRedirect = max(c.MaxRedirect, other.MaxRedirect)
 	c.ResolveDep += other.ResolveDep
 	c.OrderEdges += other.OrderEdges
 

@@ -999,9 +999,7 @@ func (n *nodeContext) containsDefID(node, child defID) bool {
 		n.computedFlatReplaceIDs = true
 		n.containsDefIDCache = nil
 
-		if int64(len(n.flatReplaceIDs)) > c.stats.MaxRedirect {
-			c.stats.MaxRedirect = int64(len(n.flatReplaceIDs))
-		}
+		c.stats.MaxRedirect = max(c.stats.MaxRedirect, int64(len(n.flatReplaceIDs)))
 	}
 
 	// Parents have smaller defIDs, see [nodeContext.addReplacement], so a
@@ -1323,9 +1321,7 @@ outer:
 	a = n.filterTop(a, parentConjuncts)
 
 	n.computedCloseInfo = true
-	if int64(len(a)) > n.ctx.stats.MaxReqSets {
-		n.ctx.stats.MaxReqSets = int64(len(a))
-	}
+	n.ctx.stats.MaxReqSets = max(n.ctx.stats.MaxReqSets, int64(len(a)))
 	n.reqSets = a
 	return a
 }

@@ -1311,9 +1311,7 @@ func (d *decoder) sequence(yn *yast.SequenceNode) (ast.Expr, error) {
 	// elements directly. Advance LastOffset so that element relative
 	// positions are computed against the sequence node, not whatever
 	// came before it.
-	if lbrackOffset >= d.LastOffset {
-		d.LastOffset = lbrackOffset
-	}
+	d.LastOffset = max(d.LastOffset, lbrackOffset)
 
 	multiline := false
 	if n := len(yn.Values); n > 0 {

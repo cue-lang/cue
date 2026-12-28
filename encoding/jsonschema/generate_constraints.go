@@ -269,10 +269,7 @@ func assignPhases(g *graph) {
 			if !ok {
 				continue
 			}
-			pd := constraintDepth(g.Constraints[idx])
-			if pd > maxProd {
-				maxProd = pd
-			}
+			maxProd = max(maxProd, constraintDepth(g.Constraints[idx]))
 		}
 		dataDepth[name] = maxProd + 1
 		return dataDepth[name]
@@ -281,10 +278,7 @@ func assignPhases(g *graph) {
 	constraintDepth = func(c constraint) int {
 		maxCons := 0
 		for _, dn := range c.Consumes {
-			d := visitData(dn)
-			if d > maxCons {
-				maxCons = d
-			}
+			maxCons = max(maxCons, visitData(dn))
 		}
 		return maxCons
 	}
@@ -293,9 +287,7 @@ func assignPhases(g *graph) {
 	for i := range g.Constraints {
 		phase := constraintDepth(g.Constraints[i])
 		g.Constraints[i].Phase = phase
-		if phase > maxPhase {
-			maxPhase = phase
-		}
+		maxPhase = max(maxPhase, phase)
 	}
 	g.NumPhases = maxPhase + 1
 }

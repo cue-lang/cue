@@ -346,9 +346,7 @@ func (d *decoder) sequence(yn *yaml.Node) (ast.Expr, error) {
 	// elements directly. Advance LastOffset so that element relative
 	// positions are computed against the sequence node, not whatever
 	// came before it.
-	if ynOffset := d.yamlOffset(yn); ynOffset >= d.LastOffset {
-		d.LastOffset = ynOffset
-	}
+	d.LastOffset = max(d.LastOffset, d.yamlOffset(yn))
 
 	multiline := false
 	if len(yn.Content) > 0 {

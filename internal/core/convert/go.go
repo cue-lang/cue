@@ -284,30 +284,18 @@ var isZeroerType = reflect.TypeFor[isZeroer]()
 // is the zero value for its type, using the type's IsZero method when one is
 // implemented and falling back to [reflect.Value.IsZero] otherwise.
 func isZero(val reflect.Value) bool {
-	t := val.Type()
-	switch {
-	case t.Kind() == reflect.Interface && t.Implements(isZeroerType):
-		// Avoid panics calling IsZero on a nil interface or
-		// a non-nil interface with a nil pointer.
-		return val.IsNil() ||
-			(val.Elem().Kind() == reflect.Pointer && val.Elem().IsNil()) ||
-			val.Interface().(isZeroer).IsZero()
-	case t.Kind() == reflect.Pointer && t.Implements(isZeroerType):
-		// Avoid panics calling IsZero on a nil pointer.
-		return val.IsNil() || val.Interface().(isZeroer).IsZero()
-	case t.Implements(isZeroerType):
-		return val.Interface().(isZeroer).IsZero()
-	case reflect.PointerTo(t).Implements(isZeroerType):
-		if !val.CanAddr() {
-			// Temporarily box val so we can take its address.
-			v2 := reflect.New(t).Elem()
-			v2.Set(val)
-			val = v2
-		}
-		return val.Addr().Interface().(isZeroer).IsZero()
-	default:
-		return val.IsZero()
+	// Like encoding/json, go by the static type: an any holding a value
+	// with an IsZero method does not count.
+	if val.Kind() == reflect.Interface && !val.IsNil() && val.Type().Implements(isZeroerType) {
+		val = val.Elem()
 	}
+	if val.Kind() == reflect.Pointer && val.IsNil() {
+		return true // calling IsZero on a nil pointer may panic
+	}
+	if v, ok := typeAssert[isZeroer](val); ok {
+		return v.IsZero()
+	}
+	return val.IsZero()
 }
 
 func isNil(x reflect.Value) bool {

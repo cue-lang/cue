@@ -379,10 +379,15 @@ func TestConvert(t *testing.T) {
 			D *isZeroer                  `json:",omitzero"` // nil pointer
 			E *isZeroer                  `json:",omitzero"` // non-nil pointer, IsZero true
 			F interface{ IsZero() bool } `json:",omitzero"` // non-nil interface, IsZero true
-		}{A: isZeroer{-1}, C: ptrIsZeroer{-1}, E: &isZeroer{-1}, F: isZeroer{-1}},
+			G interface{ IsZero() bool } `json:",omitzero"` // non-nil interface holding a nil pointer
+			H any                        `json:",omitzero"` // IsZero true, but not in the static type's method set
+		}{A: isZeroer{-1}, C: ptrIsZeroer{-1}, E: &isZeroer{-1}, F: isZeroer{-1}, G: (*isZeroer)(nil), H: isZeroer{-1}},
 		`(struct){
   B: (struct){
     V: (int){ 0 }
+  }
+  H: (struct){
+    V: (int){ -1 }
   }
 }`,
 	}, {

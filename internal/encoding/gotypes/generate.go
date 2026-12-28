@@ -30,8 +30,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	goastutil "golang.org/x/tools/go/ast/astutil"
-
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
@@ -369,19 +367,18 @@ func (g *generator) emitType(val cue.Value, optionalStg optionalStrategy) (typeF
 		}
 		// Collect any remaining imports from selectors on unquoted single-element std packages
 		// such as `@go(,type=io.Reader)`.
-		expr = goastutil.Apply(expr, func(c *goastutil.Cursor) bool {
-			if sel, _ := c.Node().(*goast.SelectorExpr); sel != nil {
+		for n := range goast.Preorder(expr) {
+			if sel, _ := n.(*goast.SelectorExpr); sel != nil {
 				if imp, _ := sel.X.(*goast.Ident); imp != nil {
 					if importedByName[imp.Name] != "" {
 						// `@go(,type="go/constant".Kind)` ends up being parsed as the Go expression `constant.Kind`;
 						// via importedByName we can tell that "constant" is already provided via "go/constant".
-						return true
+						continue
 					}
 					g.importCuePkgAsGoPkg[imp.Name] = imp.Name
 				}
 			}
-			return true
-		}, nil).(goast.Expr)
+		}
 		var buf bytes.Buffer
 		// We emit in plaintext, so format the parsed Go expression and print it out.
 		if err := goformat.Node(&buf, fset, expr); err != nil {

@@ -270,12 +270,7 @@ func (d *decoder) decode(x reflect.Value, v Value, isPtr bool) {
 		if t.Elem().Kind() == reflect.Uint8 && v.Kind() == BytesKind {
 			b, err := v.Bytes()
 			d.addErr(err)
-			for i, c := range b {
-				if i >= n {
-					break
-				}
-				x.Index(i).SetUint(uint64(c))
-			}
+			copy(x.Bytes(), b)
 			break
 		}
 

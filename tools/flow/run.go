@@ -88,7 +88,7 @@ func (c *Controller) runLoop() {
 				// tree would keep every replaced tree reachable.
 				t.ctxt = adt.NewContext(c.opCtx.Runtime, nil)
 
-				go func(t *Task) {
+				go func() {
 					if err := t.r.Run(t, nil); err != nil {
 						t.err = taskFailed(t, err)
 					}
@@ -99,7 +99,7 @@ func (c *Controller) runLoop() {
 					case t.c.taskCh <- t:
 					case <-t.c.context.Done():
 					}
-				}(t)
+				}()
 
 			case Running:
 				running = true

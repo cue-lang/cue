@@ -158,9 +158,9 @@ type scope struct {
 	signature *scope
 
 	identFn func(s *scope, n *ast.Ident) bool
-	nameFn  func(name string, e entry)
+	nameFn  func(s *scope, name string, e entry)
 	errFn   func(p token.Pos, msg string, args ...interface{})
-	// conflictFn, if set, renames an alias named like a field in scope,
+	// conflictFn, if set, renames an alias named like a field of its block,
 	// and reports whether it did.
 	conflictFn func(alias entry) bool
 
@@ -427,54 +427,34 @@ func (s *scope) insert(name string, n, link ast.Node, f *ast.Field) {
 	kept := e
 	existing, found := s.index[name]
 	// TODO: record both positions.
-	if found && name != "_" {
-		outer := s.declarer(existing)
+	if found && name != "_" && existing.depth == s.depth {
+		// Only the declarations of one block conflict.
 		isAlias := s.isLet(n, link)
-		conflict := isAlias != outer.isLet(existing.node, existing.link)
-		if !conflict && isAlias && outer != s {
-			// A field past the shadowed aliases conflicts too.
-			_, conflict = s.aliasesPast(existing)
-		}
-		if conflict {
+		if isAlias != s.isLet(existing.node, existing.link) {
 			alias := e
 			if !isAlias {
 				alias = existing
 			}
-			ok := s.conflictFn != nil && s.conflictFn(alias)
-			if ok && !isAlias {
-				// The aliases the renamed one shadowed conflict too.
-				aliases, _ := s.aliasesPast(existing)
-				for _, alias := range aliases {
-					if ok = s.conflictFn(alias); !ok {
-						break
-					}
-				}
-			}
-			if !ok {
+			if s.conflictFn == nil || !s.conflictFn(alias) {
 				s.errFn(n.Pos(), "cannot have both alias and field with name %q in same scope", name)
 				return
 			}
-			// In the same scope, the name refers to the field.
-			if outer == s {
-				if isAlias {
-					kept = existing
-				}
-				s.ambiguous = append(s.ambiguous, name)
+			// The name refers to the field.
+			if isAlias {
+				kept = existing
 			}
-		} else if s.mustBeUnique(n, link) || outer.mustBeUnique(existing.node, existing.link) {
-			if outer == s {
-				// Building the instance reports conflicting imports.
-				if _, ok := existing.node.(*ast.ImportSpec); !ok {
-					s.errFn(n.Pos(), "alias %q redeclared in same scope", name)
-				}
-				return
+			s.ambiguous = append(s.ambiguous, name)
+		} else if s.mustBeUnique(n, link) || s.mustBeUnique(existing.node, existing.link) {
+			// Building the instance reports conflicting imports.
+			if _, ok := existing.node.(*ast.ImportSpec); !ok {
+				s.errFn(n.Pos(), "alias %q redeclared in same scope", name)
 			}
-			// The spec allows an inner scope to shadow an outer alias.
+			return
 		}
 	}
 	// nameFn runs after conflictFn, which may mark e for renaming.
 	if s.nameFn != nil {
-		s.nameFn(name, e)
+		s.nameFn(s, name, e)
 	}
 	switch {
 	case !found:
@@ -489,16 +469,15 @@ func (s *scope) insert(name string, n, link ast.Node, f *ast.Field) {
 	s.index[name] = kept
 }
 
-// aliasesPast returns the aliases e shadows, innermost first, and whether a
-// field is past them.
-func (s *scope) aliasesPast(e entry) (aliases []entry, field bool) {
+// aliasesPast returns the aliases e shadows, innermost first, and the field
+// past them, if any.
+func (s *scope) aliasesPast(e entry) (aliases []entry, field entry, ok bool) {
 	for {
-		var ok bool
 		if e, ok = s.shadows(e); !ok {
-			return aliases, false
+			return aliases, entry{}, false
 		}
 		if !s.declarer(e).isLet(e.node, e.link) {
-			return aliases, true
+			return aliases, e, true
 		}
 		aliases = append(aliases, e)
 	}

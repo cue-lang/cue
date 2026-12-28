@@ -1,4 +1,6 @@
 -- in.cue --
+import "strings"
+
 a: {
 	{{
 		b
@@ -47,6 +49,80 @@ schema: {
 }
 
 let _schema_1 = schema
+
+// A name declared in a block may be declared again in an inner block, whatever
+// the two declarations are, and refers to the innermost one in scope.
+shadow: {
+	fieldOverLet: {
+		let x = 1
+		b: {x: 2, y: x}
+		c: x
+		@test(eq, {b: {x: 2, y: 2}, c: 1})
+	}
+	fieldOverAlias: {
+		"foo"~(x): 1
+		b: {x: 2, y: x}
+		c: x
+		@test(eq, {foo: 1, b: {x: 2, y: 2}, c: 1})
+	}
+	fieldOverFileLet: {
+		B: 2
+		y: B
+		@test(eq, {B: 2, y: 2})
+	}
+	forOverLet: {
+		let x = 1
+		b: {for x in [2] {y: x}}
+		c: x
+		@test(eq, {b: y: 2, c: 1})
+	}
+	letOverField: {
+		x: 1
+		b: {
+			let x = 2
+			y: x
+		}
+		c: x
+		@test(eq, {x: 1, b: y: 2, c: 1})
+	}
+	aliasOverField: {
+		x: 1
+		b: {"foo"~(x): 2, y: x}
+		c: x
+		@test(eq, {x: 1, b: {foo: 2, y: 2}, c: 1})
+	}
+	letOverFor: {
+		for x in [1] {
+			b: {
+				let x = 2
+				y: x
+			}
+			c: x
+		}
+		@test(eq, {b: y: 2, c: 1})
+	}
+	letOverImport: {
+		b: {
+			let strings = 2
+			y: strings
+		}
+		c: strings.ToUpper("a")
+		@test(eq, {b: y: 2, c: "A"})
+	}
+	letOverLetOverField: {
+		x: 1
+		b: {
+			let x = 2
+			c: {
+				let x = 3
+				y: x
+			}
+			d: x
+		}
+		e: x
+		@test(eq, {x: 1, b: {c: y: 3, d: 2}, e: 1})
+	}
+}
 -- out/errors.txt --
 [structural_cycle] schema.next: structural cycle
 -- out/eval/stats --

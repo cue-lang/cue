@@ -96,8 +96,9 @@ func labelName(label ast.Label) string {
 //   - unshadows imports associated with idents
 //   - unshadows references for identifiers that were already resolved.
 //   - renames, with their references, let clauses and aliases named by a
-//     keyword such as "in", aliases named like a field in scope, and
-//     comprehension clause variables shadowed where they are referred to.
+//     keyword such as "in", aliases named like a field in scope unless one
+//     source file declares both in different blocks, and clause variables
+//     and aliases shadowed where no let clause can refer to them.
 //
 // Deprecated: use [SanitizeFiles] to sanitize all files in a package together,
 // to avoid issues such as one file shadowing a builtin name in the package scope.
@@ -190,8 +191,65 @@ func declIdent(e entry) *ast.Ident {
 	return nil
 }
 
-// renameAlias marks an alias named like a field in scope for renaming,
-// and reports whether it could.
+// renameNested marks aliases for renaming as e is declared in s, where an
+// alias and a field of one name are declared in nested blocks: the spec
+// allows that, but releases up to v0.18 reject it.
+func (z *sanitizer) renameNested(s *scope, name string, e entry) {
+	existing, ok := s.index[name]
+	if !ok || name == "_" {
+		return
+	}
+	outer := s.declarer(existing)
+	outerAlias := outer.isLet(existing.node, existing.link)
+	if !s.isLet(e.node, e.link) {
+		// A field is in scope of all the aliases it shadows.
+		if outerAlias && (outer == s || z.renameConflict(existing, e)) {
+			aliases, _, _ := s.aliasesPast(existing)
+			for _, alias := range aliases {
+				z.renameConflict(alias, e)
+			}
+		}
+		return
+	}
+	if outer == s {
+		return
+	}
+	field := existing
+	if outerAlias {
+		// A field past the shadowed aliases conflicts too.
+		if _, field, ok = s.aliasesPast(existing); !ok {
+			return
+		}
+	} else if _, ok := existing.node.(*ast.ImportSpec); ok && outer.outer == nil {
+		// The file declares in its own block the imports held in the root scope.
+		if _, ok := s.node.(*ast.File); ok {
+			z.renameAlias(e)
+			return
+		}
+	}
+	z.renameConflict(e, field)
+}
+
+// renameConflict marks alias for renaming and reports whether it did. It
+// keeps a name which the source file of field also declares, as the releases
+// in question reject that source already.
+func (z *sanitizer) renameConflict(alias, field entry) bool {
+	if src := declPos(alias).File(); src != nil && src == declPos(field).File() {
+		return false
+	}
+	return z.renameAlias(alias)
+}
+
+// declPos returns the position of the name which e declares.
+func declPos(e entry) token.Pos {
+	if id := declIdent(e); id != nil {
+		return id.Pos()
+	}
+	return e.link.Pos()
+}
+
+// renameAlias marks an alias or clause variable for renaming, and reports
+// whether it could.
 func (z *sanitizer) renameAlias(alias entry) bool {
 	id := declIdent(alias)
 	if id == nil {
@@ -203,7 +261,8 @@ func (z *sanitizer) renameAlias(alias entry) bool {
 
 // newName picks a new name for a declaration marked for renaming, which
 // the walk gives its references, and the declaration once it is done.
-func (z *sanitizer) newName(name string, e entry) {
+func (z *sanitizer) newName(s *scope, name string, e entry) {
+	z.renameNested(s, name, e)
 	id := declIdent(e)
 	if id == nil || !z.toRename[id] {
 		return
@@ -259,7 +318,8 @@ func (z *sanitizer) errf(p token.Pos, msg string, args ...interface{}) {
 	z.errs = errors.Append(z.errs, errors.Newf(p, msg, args...))
 }
 
-func (z *sanitizer) addName(name string, e entry) {
+func (z *sanitizer) addName(s *scope, name string, e entry) {
+	z.renameNested(s, name, e)
 	z.names[name] = true
 	id := declIdent(e)
 	if id == nil {
@@ -270,7 +330,28 @@ func (z *sanitizer) addName(name string, e entry) {
 	}
 }
 
-func (z *sanitizer) unshadow(parent ast.Node, base string, link ast.Node) string {
+// letDecls returns where a let clause can bind another name to e, declared
+// in the scope of node: its file or struct, or nil for any other scope and
+// for the label alias of a dynamic field, which has no value outside it.
+func letDecls(node ast.Node, e entry) *[]ast.Decl {
+	if e.field != nil {
+		switch e.field.Label.(type) {
+		case *ast.ParenExpr, *ast.Interpolation:
+			return nil
+		}
+	}
+	switch x := node.(type) {
+	case *ast.File:
+		return &x.Decls
+	case *ast.StructLit:
+		return &x.Elts
+	}
+	return nil
+}
+
+// unshadow returns a new name for base as declared by link, which a let
+// clause added to decls binds to it.
+func (z *sanitizer) unshadow(decls *[]ast.Decl, base string, link ast.Node) string {
 	name, ok := z.altMap[link]
 	if !ok {
 		name = z.uniqueName(base)
@@ -281,21 +362,6 @@ func (z *sanitizer) unshadow(parent ast.Node, base string, link ast.Node) string
 		let := &ast.LetClause{
 			Ident: ast.NewIdent(name),
 			Expr:  ast.NewIdent(base),
-		}
-
-		var decls *[]ast.Decl
-
-		switch x := parent.(type) {
-		case *ast.File:
-			decls = &x.Decls
-		case *ast.StructLit:
-			decls = &x.Elts
-		default:
-			// A Field scope declares a pattern constraint's label alias or a
-			// value alias. The exporter links a reference past a value
-			// alias, and names a label alias so that no field in its value
-			// shadows it, so no reference is unshadowed within a Field.
-			panic(fmt.Sprintf("impossible scope type %T", parent))
 		}
 
 		i := 0
@@ -325,14 +391,14 @@ func (z *sanitizer) unshadow(parent ast.Node, base string, link ast.Node) string
 // aliasName returns a name by which a reference in s refers to the value
 // bound by link and named by id: its new name if renamed, its name if
 // visible, or else a new name bound to it by a let clause.
-func (z *sanitizer) aliasName(s *scope, parent ast.Node, id *ast.Ident, link ast.Node) string {
+func (z *sanitizer) aliasName(s *scope, decls *[]ast.Decl, id *ast.Ident, link ast.Node) string {
 	if name, ok := z.newNames[id]; ok {
 		return name
 	}
 	if _, _, e := s.lookup(id.Name); e.link == link {
 		return id.Name
 	}
-	return z.unshadow(parent, id.Name, link)
+	return z.unshadow(decls, id.Name, link)
 }
 
 func (z *sanitizer) markUsed(s *scope, n *ast.Ident) bool {
@@ -347,8 +413,9 @@ func (z *sanitizer) markUsed(s *scope, n *ast.Ident) bool {
 					z.imports[info.Ident] = spec
 				}
 			}
+			return false
 		}
-		z.markShadowedClauseVar(s, n)
+		z.markShadowed(s, n)
 		return false
 	}
 	_, _, entry := s.lookup(n.String())
@@ -356,20 +423,14 @@ func (z *sanitizer) markUsed(s *scope, n *ast.Ident) bool {
 	return true
 }
 
-// markShadowedClauseVar marks the clause variable n refers to for renaming
-// if another declaration shadows it at n: a clause has no struct to insert
-// a let clause in, so renaming is the only way to reach the variable.
-func (z *sanitizer) markShadowedClauseVar(s *scope, n *ast.Ident) {
-	id, ok := n.Node.(*ast.Ident)
-	if !ok {
-		return
-	}
+// markShadowed marks the declaration n refers to for renaming if another
+// shadows it at n and no let clause can reach it; see [letDecls].
+func (z *sanitizer) markShadowed(s *scope, n *ast.Ident) {
 	if _, _, cur := s.lookup(n.Name); cur.node == n.Node {
 		return
 	}
-	switch node, _, _ := s.resolveScope(n.Name, n.Node); node.(type) {
-	case *ast.ForClause, *ast.LetClause, *ast.TryClause:
-		z.toRename[id] = true
+	if node, e, ok := s.resolveScope(n.Name, n.Node); ok && letDecls(node, e) == nil {
+		z.renameAlias(e)
 	}
 }
 
@@ -532,11 +593,17 @@ func (z *sanitizer) handleIdent(s *scope, n *ast.Ident) bool {
 		// TODO(apply): better would be to have resolve use Apply so that we can replace
 		// the entire ast.Ident, rather than modifying it.
 		// TODO: resolve to new node or rely on another pass of Resolve?
-		n.Name = z.unshadow(z.file, n.Name, n)
+		n.Name = z.unshadow(&z.file.Decls, n.Name, n)
 		n.Node = nil
 		n.Scope = nil
 
 		return false
+	}
+
+	decls := letDecls(parent, e)
+	if decls == nil {
+		// The first walk renames such a declaration; see markShadowed.
+		panic(fmt.Sprintf("no let clause can reach the %T declared in a %T", e.link, parent))
 	}
 
 	var name string
@@ -550,12 +617,12 @@ func (z *sanitizer) handleIdent(s *scope, n *ast.Ident) bool {
 		// unshadowing it where needed. Otherwise introduce an alias with a
 		// unique name.
 		if a := x.Alias; a != nil && a.Field != nil && a.Field.Name != "_" {
-			name = z.aliasName(s, parent, a.Field, a)
+			name = z.aliasName(s, decls, a.Field, a)
 			break
 		}
 		switch y := x.Label.(type) {
 		case *ast.Alias:
-			name = z.aliasName(s, parent, y.Ident, y)
+			name = z.aliasName(s, decls, y.Ident, y)
 
 		case *ast.Ident:
 			name = z.uniqueName(y.Name)
@@ -568,15 +635,15 @@ func (z *sanitizer) handleIdent(s *scope, n *ast.Ident) bool {
 		}
 
 	case *ast.LetClause:
-		name = z.unshadow(parent, x.Ident.Name, x)
+		name = z.unshadow(decls, x.Ident.Name, x)
 
 	case *ast.Alias:
-		name = z.unshadow(parent, x.Ident.Name, x)
+		name = z.unshadow(decls, x.Ident.Name, x)
 
 	case *ast.PostfixAlias:
 		// n resolved to either half of the alias, so it already holds the
 		// name that half was inserted under.
-		name = z.unshadow(parent, n.Name, x)
+		name = z.unshadow(decls, n.Name, x)
 
 	default:
 		panic(fmt.Sprintf("unexpected link type %T", e.link))

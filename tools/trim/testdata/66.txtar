@@ -1,0 +1,20 @@
+A let clause keeps its name where a nested field has the same one.
+
+-- a.cue --
+let x = 1
+#D: {n: 5, x: int, y: int}
+a: #D & {
+	n: 5
+	x: 2
+	y: x
+}
+b: x
+-- out/trim --
+== a.cue
+let x = 1
+#D: {n: 5, x: int, y: int}
+a: #D & {
+	x: 2
+	y: x
+}
+b: x

@@ -1,4 +1,6 @@
 -- in.cue --
+import "strings"
+
 a: {
 	{{
 		b
@@ -38,6 +40,71 @@ schema: {
 }
 
 let _schema_1 = schema
+
+// A name declared in a block may be declared again in an inner block, whatever
+// the two declarations are, and refers to the innermost one in scope.
+shadow: {
+	fieldOverLet: {
+		let x = 1
+		b: {x: 2, y: x}
+		c: x
+	}
+	fieldOverAlias: {
+		"foo"~(x): 1
+		b: {x: 2, y: x}
+		c: x
+	}
+	fieldOverFileLet: {
+		B: 2
+		y: B
+	}
+	forOverLet: {
+		let x = 1
+		b: {for x in [2] {y: x}}
+		c: x
+	}
+	letOverField: {
+		x: 1
+		b: {
+			let x = 2
+			y: x
+		}
+		c: x
+	}
+	aliasOverField: {
+		x: 1
+		b: {"foo"~(x): 2, y: x}
+		c: x
+	}
+	letOverFor: {
+		for x in [1] {
+			b: {
+				let x = 2
+				y: x
+			}
+			c: x
+		}
+	}
+	letOverImport: {
+		b: {
+			let strings = 2
+			y: strings
+		}
+		c: strings.ToUpper("a")
+	}
+	letOverLetOverField: {
+		x: 1
+		b: {
+			let x = 2
+			c: {
+				let x = 3
+				y: x
+			}
+			d: x
+		}
+		e: x
+	}
+}
 -- out/compile --
 --- in.cue
 {
@@ -82,4 +149,83 @@ let _schema_1 = schema
     next: 〈1;let _schema_1#2〉
   }
   let _schema_1#2 = 〈0;schema〉
+  shadow: {
+    fieldOverLet: {
+      let x#3 = 1
+      b: {
+        x: 2
+        y: 〈0;x〉
+      }
+      c: 〈0;let x#3〉
+    }
+    fieldOverAlias: {
+      foo: 1
+      b: {
+        x: 2
+        y: 〈0;x〉
+      }
+      c: 〈0;foo〉
+    }
+    fieldOverFileLet: {
+      B: 2
+      y: 〈0;B〉
+    }
+    forOverLet: {
+      let x#4 = 1
+      b: {
+        for _, x in [
+          2,
+        ] {
+          y: 〈1;x〉
+        }
+      }
+      c: 〈0;let x#4〉
+    }
+    letOverField: {
+      x: 1
+      b: {
+        let x#5 = 2
+        y: 〈0;let x#5〉
+      }
+      c: 〈0;x〉
+    }
+    aliasOverField: {
+      x: 1
+      b: {
+        foo: 2
+        y: 〈0;foo〉
+      }
+      c: 〈0;x〉
+    }
+    letOverFor: {
+      for _, x in [
+        1,
+      ] {
+        b: {
+          let x#6 = 2
+          y: 〈0;let x#6〉
+        }
+        c: 〈1;x〉
+      }
+    }
+    letOverImport: {
+      b: {
+        let strings#7 = 2
+        y: 〈0;let strings#7〉
+      }
+      c: 〈import;strings〉.ToUpper("a")
+    }
+    letOverLetOverField: {
+      x: 1
+      b: {
+        let x#8 = 2
+        c: {
+          let x#9 = 3
+          y: 〈0;let x#9〉
+        }
+        d: 〈0;let x#8〉
+      }
+      e: 〈0;x〉
+    }
+  }
 }

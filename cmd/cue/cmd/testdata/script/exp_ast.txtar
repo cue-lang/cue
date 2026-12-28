@@ -23,6 +23,11 @@ cmp stdout join.stdout
 exec cue exp ast join ./c
 cmp stdout join-let.stdout
 
+# A let named like a nested field is renamed if the field is in another file,
+# as releases up to v0.18 load the two files, but not joined with one name.
+exec cue exp ast join ./nested
+cmp stdout join-nested.stdout
+
 ! exec cue exp ast join ./a ./b
 stderr '^joining multiple instances is not possible yet$'
 
@@ -263,6 +268,34 @@ x: 1
 package d
 
 y: x
+-- nested/one.cue --
+package nested
+
+let x = 1
+a: {
+	b: x
+}
+-- nested/two.cue --
+package nested
+
+let y = 2
+c: {
+	x: 3
+	y: x
+}
+d: y
+-- join-nested.stdout --
+let x_1 = 1
+a: {
+	b: x_1
+}
+
+let y = 2
+c: {
+	x: 3
+	y: x
+}
+d: y
 -- join-let.stdout --
 let x_1 = 1
 y: x_1

@@ -1,7 +1,7 @@
 A name declared in a block may be declared again in an inner block,
 whatever the two declarations are: a let clause or alias on one side,
 and a field, comprehension variable or import on the other.
-Resolve rejects each of these files as a conflict in one scope.
+Each reference resolves to the innermost declaration in scope.
 -- field_over_let.cue --
 a: {
 	let x = 1
@@ -56,24 +56,86 @@ a: {
 	c: x
 }
 d: x
--- out/resolve/errors --
-cannot have both alias and field with name "x" in same scope:
-    ./alias_over_field.cue:3:6
-cannot have both alias and field with name "x" in same scope:
-    ./field_over_alias.cue:3:9
-cannot have both alias and field with name "x" in same scope:
-    ./field_over_file_let.cue:2:11
-cannot have both alias and field with name "x" in same scope:
-    ./field_over_let.cue:3:9
-cannot have both alias and field with name "x" in same scope:
-    ./forvar_over_let.cue:3:10
-cannot have both alias and field with name "x" in same scope:
-    ./let_over_field.cue:3:6
-cannot have both alias and field with name "x" in same scope:
-    ./let_over_forvar.cue:3:7
-cannot have both alias and field with name "strings" in same scope:
-    ./let_over_import.cue:3:5
-cannot have both alias and field with name "x" in same scope:
-    ./let_over_let_over_field.cue:3:2
-cannot have both alias and field with name "x" in same scope:
-    ./let_over_let_over_field.cue:4:6
+-- out/resolve/alias_over_field --
+3[a]:  Scope: 0[<nil>]          Node: 0[]
+6[x]:  Scope: 0[<nil>]          Node: 0[]
+8[b]:  Scope: 0[<nil>]          Node: 0[]
+11[x]: Scope: 0[<nil>]          Node: 0[]
+13[y]: Scope: 0[<nil>]          Node: 0[]
+14[x]: Scope: 9[*ast.StructLit] Node: 10["foo"~x: 2]
+16[c]: Scope: 0[<nil>]          Node: 0[]
+17[x]: Scope: 4[*ast.StructLit] Node: 0[1]
+-- out/resolve/field_over_alias --
+3[a]:  Scope: 0[<nil>]          Node: 0[]
+6[x]:  Scope: 0[<nil>]          Node: 0[]
+8[b]:  Scope: 0[<nil>]          Node: 0[]
+11[x]: Scope: 0[<nil>]          Node: 0[]
+13[y]: Scope: 0[<nil>]          Node: 0[]
+14[x]: Scope: 9[*ast.StructLit] Node: 0[2]
+16[c]: Scope: 0[<nil>]          Node: 0[]
+17[x]: Scope: 4[*ast.StructLit] Node: 5["foo"~x: 1]
+-- out/resolve/field_over_file_let --
+3[x]:  Scope: 0[<nil>]          Node: 0[]
+5[a]:  Scope: 0[<nil>]          Node: 0[]
+8[b]:  Scope: 0[<nil>]          Node: 0[]
+11[x]: Scope: 0[<nil>]          Node: 0[]
+13[y]: Scope: 0[<nil>]          Node: 0[]
+14[x]: Scope: 9[*ast.StructLit] Node: 0[2]
+16[c]: Scope: 0[<nil>]          Node: 0[]
+17[x]: Scope: 1[*ast.File]      Node: 2[let x=1]
+-- out/resolve/field_over_let --
+3[a]:  Scope: 0[<nil>]          Node: 0[]
+6[x]:  Scope: 0[<nil>]          Node: 0[]
+8[b]:  Scope: 0[<nil>]          Node: 0[]
+11[x]: Scope: 0[<nil>]          Node: 0[]
+13[y]: Scope: 0[<nil>]          Node: 0[]
+14[x]: Scope: 9[*ast.StructLit] Node: 0[2]
+16[c]: Scope: 0[<nil>]          Node: 0[]
+17[x]: Scope: 4[*ast.StructLit] Node: 5[let x=1]
+-- out/resolve/forvar_over_let --
+3[a]:  Scope: 0[<nil>]           Node: 0[]
+6[x]:  Scope: 0[<nil>]           Node: 0[]
+8[b]:  Scope: 0[<nil>]           Node: 0[]
+11[x]: Scope: 0[<nil>]           Node: 0[]
+14[y]: Scope: 0[<nil>]           Node: 0[]
+15[x]: Scope: 10[*ast.ForClause] Node: 11[x]
+17[c]: Scope: 0[<nil>]           Node: 0[]
+18[x]: Scope: 4[*ast.StructLit]  Node: 5[let x=1]
+-- out/resolve/let_over_field --
+3[a]:  Scope: 0[<nil>]          Node: 0[]
+6[x]:  Scope: 0[<nil>]          Node: 0[]
+8[b]:  Scope: 0[<nil>]          Node: 0[]
+11[x]: Scope: 0[<nil>]          Node: 0[]
+13[y]: Scope: 0[<nil>]          Node: 0[]
+14[x]: Scope: 9[*ast.StructLit] Node: 10[let x=2]
+16[c]: Scope: 0[<nil>]          Node: 0[]
+17[x]: Scope: 4[*ast.StructLit] Node: 0[1]
+-- out/resolve/let_over_forvar --
+3[a]:  Scope: 0[<nil>]           Node: 0[]
+6[x]:  Scope: 0[<nil>]           Node: 0[]
+9[b]:  Scope: 0[<nil>]           Node: 0[]
+12[x]: Scope: 0[<nil>]           Node: 0[]
+14[y]: Scope: 0[<nil>]           Node: 0[]
+15[x]: Scope: 10[*ast.StructLit] Node: 11[let x=2]
+17[c]: Scope: 0[<nil>]           Node: 0[]
+18[x]: Scope: 5[*ast.ForClause]  Node: 6[x]
+-- out/resolve/let_over_import --
+4[a]:        Scope: 0[<nil>]          Node: 0[]
+7[strings]:  Scope: 0[<nil>]          Node: 0[]
+9[y]:        Scope: 0[<nil>]          Node: 0[]
+10[strings]: Scope: 5[*ast.StructLit] Node: 6[let strings=2]
+12[c]:       Scope: 0[<nil>]          Node: 0[]
+13[strings]: Scope: 0[<nil>]          Node: 2["strings"]
+14[ToUpper]: Scope: 0[<nil>]          Node: 0[]
+-- out/resolve/let_over_let_over_field --
+3[x]:  Scope: 0[<nil>]           Node: 0[]
+5[a]:  Scope: 0[<nil>]           Node: 0[]
+8[x]:  Scope: 0[<nil>]           Node: 0[]
+10[b]: Scope: 0[<nil>]           Node: 0[]
+13[x]: Scope: 0[<nil>]           Node: 0[]
+15[y]: Scope: 0[<nil>]           Node: 0[]
+16[x]: Scope: 11[*ast.StructLit] Node: 12[let x=3]
+18[c]: Scope: 0[<nil>]           Node: 0[]
+19[x]: Scope: 6[*ast.StructLit]  Node: 7[let x=2]
+21[d]: Scope: 0[<nil>]           Node: 0[]
+22[x]: Scope: 1[*ast.File]       Node: 0[1]

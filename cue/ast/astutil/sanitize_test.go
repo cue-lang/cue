@@ -15,6 +15,7 @@
 package astutil_test
 
 import (
+	"cmp"
 	"testing"
 
 	"cuelang.org/go/cue/ast"
@@ -1410,6 +1411,269 @@ b: {for X in [1] {
 			// The output must be well-formed, as Sanitize promises.
 			_, err = parser.ParseFile("out.cue", b, parser.Version(tc.version))
 			qt.Assert(t, qt.IsNil(err))
+		})
+	}
+}
+
+// TestSanitizeParsed checks that Sanitize keeps the names of a parsed file
+// where an inner block declares one again, unless a declaration was added or
+// a moved reference cannot reach its alias otherwise.
+func TestSanitizeParsed(t *testing.T) {
+	testCases := []struct {
+		desc string
+		// A reference named moved is linked to what the value of c refers to,
+		// and one named imported to an import of strings. The name generated
+		// is x without a position.
+		in string
+		// Empty if the same as in.
+		want string
+	}{{
+		desc: "names declared again",
+		in: `import "strings"
+
+let x = 1
+a: {
+	x: 2
+	y: x
+	b: {
+		let x = 3
+		y: x
+		for x in [4] {y: x}
+	}
+}
+"d"~(X): {X: 5, y: X}
+e: {
+	let strings = 6
+	y: strings
+}
+c: strings.ToUpper("x")
+`,
+	}, {
+		desc: "let clause shadowed by a field",
+		in: `let x = 1
+c: x
+a: {
+	x: 2
+	r: moved
+}
+`,
+		want: `let x_1 = x
+let x = 1
+c: x
+a: {
+	x: 2
+	r: x_1
+}
+`,
+	}, {
+		desc: "let clause named like an added import",
+		in: `let strings = imported.ToUpper
+b: strings
+`,
+		want: `import "strings"
+
+let strings_1 = strings.ToUpper
+b: strings_1
+`,
+	}, {
+		// Releases up to v0.18 load the parsed file, so they must load this.
+		desc: "nested let clause named like an added import",
+		in: `a: {
+	let strings = 1
+	y: strings
+}
+b: imported.ToUpper("x")
+`,
+		want: `import "strings"
+
+a: {
+	let strings_1 = 1
+	y: strings_1
+}
+b: strings.ToUpper("x")
+`,
+	}, {
+		desc: "pattern label alias shadowed by a field",
+		in: `[string]~(x,_): {
+	c: x
+	a: {
+		x: 2
+		r: moved
+	}
+}
+`,
+		want: `[string]~(x_1,_): {
+	c: x_1
+	a: {
+		x: 2
+		r: x_1
+	}
+}
+`,
+	}, {
+		desc: "pattern label alias shadowed by a let clause",
+		in: `[string]~(x,_): {
+	c: x
+	a: {
+		let x = 2
+		y: x
+		r: moved
+	}
+}
+`,
+		want: `[string]~(x_1,_): {
+	c: x_1
+	a: {
+		let x = 2
+		y: x
+		r: x_1
+	}
+}
+`,
+	}, {
+		desc: "generated let clause between a parsed one and a field",
+		in: `let x = 1
+c: x
+a: {
+	let generated = 2
+	y: generated
+	b: {
+		x: 3
+		y: x
+	}
+}
+`,
+		want: `let x = 1
+c: x
+a: {
+	let x_1 = 2
+	y: x_1
+	b: {
+		x: 3
+		y: x
+	}
+}
+`,
+	}, {
+		desc: "try clause variable shadowed by a field",
+		in: `@experiment(try)
+
+try x = 1 {
+	c: x
+	a: {
+		x: 2
+		r: moved
+	}
+}
+`,
+		want: `@experiment(try)
+
+try x_1 = 1 {
+	c: x_1
+	a: {
+		x: 2
+		r: x_1
+	}
+}
+`,
+	}, {
+		// A dynamic label has no value outside its field for a let clause to hold.
+		desc: "dynamic label alias shadowed by a field",
+		in: `("d")~(x,_): {
+	c: x
+	a: {
+		x: 2
+		r: moved
+	}
+}
+`,
+		want: `("d")~(x_1,_): {
+	c: x_1
+	a: {
+		x: 2
+		r: x_1
+	}
+}
+`,
+	}, {
+		desc: "dynamic label alias shadowed by a let clause",
+		in: `("d")~(x,_): {
+	c: x
+	a: {
+		let x = 2
+		y: x
+		r: moved
+	}
+}
+`,
+		want: `("d")~(x_1,_): {
+	c: x_1
+	a: {
+		let x = 2
+		y: x
+		r: x_1
+	}
+}
+`,
+	}, {
+		desc: "interpolated label alias shadowed by a field",
+		in: `"\(1)d"~(x,_): {
+	c: x
+	a: {
+		x: 2
+		r: moved
+	}
+}
+`,
+		want: `"\(1)d"~(x_1,_): {
+	c: x_1
+	a: {
+		x: 2
+		r: x_1
+	}
+}
+`,
+	}}
+	for _, tc := range testCases {
+		t.Run(tc.desc, func(t *testing.T) {
+			f, err := parser.ParseFile("in.cue", tc.in)
+			qt.Assert(t, qt.IsNil(err))
+			var target *ast.Ident
+			ast.Walk(f, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.Field:
+					if label, ok := n.Label.(*ast.Ident); ok && label.Name == "c" {
+						target, _ = n.Value.(*ast.Ident)
+					}
+				case *ast.Ident:
+					switch n.Name {
+					case "moved":
+						n.Name, n.Node = target.Name, target.Node
+					case "imported":
+						n.Name, n.Node = "strings", ast.NewImport(nil, "strings")
+					case "generated":
+						n.Name = "x"
+						ast.SetPos(n, token.NoPos)
+					}
+				}
+				return true
+			}, nil)
+
+			err = astutil.SanitizeFiles([]*ast.File{f})
+			qt.Assert(t, qt.IsNil(err))
+			want := cmp.Or(tc.want, tc.in)
+			b, err := format.Node(f)
+			qt.Assert(t, qt.IsNil(err))
+			qt.Assert(t, qt.Equals(string(b), want))
+
+			// The result needs no further changes.
+			f, err = parser.ParseFile("out.cue", b)
+			qt.Assert(t, qt.IsNil(err))
+			err = astutil.SanitizeFiles([]*ast.File{f})
+			qt.Assert(t, qt.IsNil(err))
+			b, err = format.Node(f)
+			qt.Assert(t, qt.IsNil(err))
+			qt.Assert(t, qt.Equals(string(b), want))
 		})
 	}
 }

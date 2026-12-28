@@ -472,15 +472,14 @@ func (w *Workspace) DidModifyFiles(ctx context.Context, modifications []file.Mod
 	if errorsFound := w.publishDiagnostics(true); errorsFound {
 		w.diagnosticsCounter++
 		reloadCounter := w.diagnosticsCounter
-		go func() {
-			time.Sleep(w.diagnosticsDelay)
+		time.AfterFunc(w.diagnosticsDelay, func() {
 			w.enqueue(func() {
 				if reloadCounter != w.diagnosticsCounter {
 					return
 				}
 				w.publishDiagnostics(false)
 			})
-		}()
+		})
 	}
 
 	return nil

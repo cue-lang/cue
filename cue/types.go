@@ -493,44 +493,23 @@ func (v Value) Uint64() (uint64, error) {
 	return i, nil
 }
 
-// The bounds of float64 used by [Value.Float64].
+// float64Bounds returns the smallest and largest positive float64 values.
 // They are built on first use, as parsing them is costly at init time.
-var (
-	float64BoundsOnce sync.Once
-
-	smallestPosFloat64 *apd.Decimal
-	smallestNegFloat64 *apd.Decimal
-	maxPosFloat64      *apd.Decimal
-	maxNegFloat64      *apd.Decimal
-)
-
-func initFloat64Bounds() {
-	const (
-		// math.SmallestNonzeroFloat64: 1 / 2**(1023 - 1 + 52)
-		smallest = "4.940656458412465441765687928682213723651e-324"
-		// math.MaxFloat64: 2**1023 * (2**53 - 1) / 2**52
-		max = "1.797693134862315708145274237317043567981e+308"
-	)
+var float64Bounds = sync.OnceValues(func() (smallest, largest *apd.Decimal) {
 	ctx := internal.BaseContext.WithPrecision(40)
-
-	var err error
-	smallestPosFloat64, _, err = ctx.NewFromString(smallest)
-	if err != nil {
-		panic(err)
+	parse := func(s string) *apd.Decimal {
+		d, _, err := ctx.NewFromString(s)
+		if err != nil {
+			panic(err)
+		}
+		return d
 	}
-	smallestNegFloat64, _, err = ctx.NewFromString("-" + smallest)
-	if err != nil {
-		panic(err)
-	}
-	maxPosFloat64, _, err = ctx.NewFromString(max)
-	if err != nil {
-		panic(err)
-	}
-	maxNegFloat64, _, err = ctx.NewFromString("-" + max)
-	if err != nil {
-		panic(err)
-	}
-}
+	// math.SmallestNonzeroFloat64: 1 / 2**(1023 - 1 + 52)
+	smallest = parse("4.940656458412465441765687928682213723651e-324")
+	// math.MaxFloat64: 2**1023 * (2**53 - 1) / 2**52
+	largest = parse("1.797693134862315708145274237317043567981e+308")
+	return smallest, largest
+})
 
 // Float returns a big.Float nearest to x. It reports an error if v is
 // not a number. If a non-nil *Float argument f is provided, Float stores the result in f
@@ -564,21 +543,20 @@ func (v Value) Float64() (float64, error) {
 	if n.X.IsZero() {
 		return 0.0, nil
 	}
-	float64BoundsOnce.Do(initFloat64Bounds)
-	if n.X.Negative {
-		if n.X.Cmp(smallestNegFloat64) == 1 {
+	smallest, largest := float64Bounds()
+	var abs apd.Decimal
+	abs.Abs(&n.X)
+	if abs.Cmp(smallest) < 0 {
+		if n.X.Negative {
 			return math.Copysign(0, -1), ErrAbove
 		}
-		if n.X.Cmp(maxNegFloat64) == -1 {
+		return 0, ErrBelow
+	}
+	if abs.Cmp(largest) > 0 {
+		if n.X.Negative {
 			return math.Inf(-1), ErrBelow
 		}
-	} else {
-		if n.X.Cmp(smallestPosFloat64) == -1 {
-			return 0, ErrBelow
-		}
-		if n.X.Cmp(maxPosFloat64) == 1 {
-			return math.Inf(1), ErrAbove
-		}
+		return math.Inf(1), ErrAbove
 	}
 	f, _ := n.X.Float64()
 	return f, nil

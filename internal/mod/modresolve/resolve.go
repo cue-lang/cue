@@ -172,13 +172,19 @@ func (r *registryConfig) init() error {
 	return nil
 }
 
-var (
-	configSchemaOnce sync.Once // guards the creation of _configSchema
-	_configSchema    cue.Value
-)
-
 //go:embed schema.cue
 var configSchemaData string
+
+// configSchema returns the CUE schema which [ParseConfig] validates against.
+var configSchema = sync.OnceValue(func() cue.Value {
+	ctx := cuecontext.New()
+	schemav := ctx.CompileString(configSchemaData, cue.Filename("cuelang.org/go/internal/mod/modresolve/schema.cue"))
+	schemav = schemav.LookupPath(cue.MakePath(cue.Def("#file")))
+	if err := schemav.Validate(); err != nil {
+		panic(fmt.Errorf("internal error: invalid CUE registry config schema: %v", errors.Details(err, nil)))
+	}
+	return schemav
+})
 
 // RegistryConfigSchema returns the CUE schema
 // for the configuration parsed by [ParseConfig].
@@ -198,20 +204,12 @@ func RegistryConfigSchema() string {
 // If there is no default registry, then the single registry specified in catchAllDefault
 // will be used as a default.
 func ParseConfig(configFile []byte, filename string, catchAllDefault string) (LocationResolver, error) {
-	configSchemaOnce.Do(func() {
-		ctx := cuecontext.New()
-		schemav := ctx.CompileString(configSchemaData, cue.Filename("cuelang.org/go/internal/mod/modresolve/schema.cue"))
-		schemav = schemav.LookupPath(cue.MakePath(cue.Def("#file")))
-		if err := schemav.Validate(); err != nil {
-			panic(fmt.Errorf("internal error: invalid CUE registry config schema: %v", errors.Details(err, nil)))
-		}
-		_configSchema = schemav
-	})
-	v := value.Context(_configSchema).CompileBytes(configFile, cue.Filename(filename))
+	schema := configSchema()
+	v := value.Context(schema).CompileBytes(configFile, cue.Filename(filename))
 	if err := v.Err(); err != nil {
 		return nil, errors.Wrapf(err, token.NoPos, "invalid registry configuration file")
 	}
-	v = v.Unify(_configSchema)
+	v = v.Unify(schema)
 	if err := v.Err(); err != nil {
 		return nil, errors.Wrapf(err, token.NoPos, "invalid configuration file")
 	}

@@ -625,27 +625,22 @@ language: version: "v0.12.0"
 	}{{
 		name:    "Pattern",
 		pattern: "./...",
-		// TODO: the colon is taken as the start of a qualifier.
-		want: []string{"test.example/m@v0:x", `malformed import path "test.example/m/a:b@v0": package qualifier must not contain a version; use path@version:qualifier syntax` + "\n" +
-			`non-matching package names (b@v0 != b)` + "\n"},
+		want:    []string{"test.example/m@v0:x", `malformed import path "test.example/m/a:b@v0:": invalid char ':'` + "\n"},
 	}, {
 		name:    "ConfigPackage",
 		cfg:     Config{Dir: "/a:b", Package: "b"},
 		pattern: ".",
-		// TODO: the colon is taken as the start of a qualifier.
-		want: []string{`malformed import path "": empty string` + "\n"},
+		want:    []string{`malformed import path "test.example/m/a:b@v0:b": invalid char ':'` + "\n"},
 	}, {
 		name:    "SkipImports",
 		cfg:     Config{SkipImports: true},
 		pattern: "./...",
-		// TODO: the colon is taken as the start of a qualifier.
-		want: []string{"test.example/m@v0:x", "non-matching package names (b@v0 != b)\n"},
+		want:    []string{"test.example/m@v0:x", "test.example/m/a:b@v0:b"},
 	}, {
 		name:    "AllPackages",
 		cfg:     Config{SkipImports: true, Package: "*"},
 		pattern: "./...",
-		// TODO: the colon is taken as the start of a qualifier.
-		want: []string{"test.example/m@v0:x", "test.example/m/a:b@v0:b", "non-matching package names (e@v0 != _)\n"},
+		want:    []string{"test.example/m@v0:x", "test.example/m/a:b@v0:b", "test.example/m/d:e@v0:_"},
 	}}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

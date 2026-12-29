@@ -405,6 +405,11 @@ func importPathFromAbsDir(c *Config, absDir string, origPath string) (importPath
 		impPath.Qualifier = ""
 		pkg = impPath.String()
 	}
+	if ast.ParseImportPath(pkg).ExplicitQualifier {
+		// Add an empty qualifier, as otherwise the colon in the directory name
+		// would be taken as the start of one.
+		pkg += ":"
+	}
 	return importPath(pkg), nil
 }
 

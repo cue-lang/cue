@@ -362,7 +362,10 @@ func (fp *fileProcessor) add(root string, file *build.File, mode importMode) boo
 			q = fp.c.Context.NewInstance(p.Dir, nil)
 			q.PkgName = pkg
 			q.DisplayPath = p.DisplayPath
-			q.ImportPath = p.ImportPath + ":" + pkg
+			ip := ast.ParseImportPath(p.ImportPath)
+			ip.Qualifier = pkg
+			ip.ExplicitQualifier = true
+			q.ImportPath = ip.String()
 			q.Root = p.Root
 			q.DirLoc = p.DirLoc
 			q.RootLoc = p.RootLoc

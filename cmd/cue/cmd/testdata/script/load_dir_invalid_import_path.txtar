@@ -6,25 +6,22 @@
 stderr 'malformed import path "mod.example/my config:p": invalid char '' '''
 
 # So is the directory, whether or not the package has any imports.
-# TODO: the first error is misleading, and the others are missing.
 ! exec cue export './my config'
 cmp stderr want-stderr-imports
-exec cue export ./日本
-cmp stdout want-stdout
+! exec cue export ./日本
+cmp stderr want-stderr-no-imports
 cd 日本
-exec cue export
-cmp stdout ../want-stdout
+! exec cue export
+cmp stderr ../want-stderr-no-imports
 cd ..
 
 # An '@' in a directory name is not allowed either.
-# TODO: the error is misleading.
 ! exec cue export ./pkg@v1
 cmp stderr want-stderr-at
 
 # Nor can a pattern match such a package.
-# TODO: it does, and mod.example/lib is found as the pattern matches it too.
-exec cue export ./...
-! stderr .
+! exec cue export ./...
+cmp stderr want-stderr-imports
 
 # A directory without a package may have any name,
 # such as when it only holds data files or CUE files without a package.
@@ -60,11 +57,11 @@ exec cue export ./日本
 cmp stdout want-stdout
 
 -- want-stderr-imports --
-mod.example/my config@v0: import failed: no dependency found for package "mod.example/lib":
-    ./my config/x.cue:3:8
+malformed import path "mod.example/my config@v0": invalid char ' '
+-- want-stderr-no-imports --
+malformed import path "mod.example/日本@v0": invalid char '日'
 -- want-stderr-at --
-mod.example/pkg@v1@v0: import failed: no dependency found for package "mod.example/lib":
-    ./pkg@v1/x.cue:3:8
+malformed import path "mod.example/pkg@v1@v0": import paths can only contain a major version specifier
 -- want-stdout --
 {
     "x": 1

@@ -156,7 +156,9 @@ named package in this directory.
 CUE packages are specified as an import path. An import path
 that begins with a "." or ".." element is a relative import path,
 is interpreted as a file system path, and denotes the
-package instance in that directory.
+package instance in that directory. Inside a module, the directory
+must also form a valid absolute import path when joined with the
+module path, so its name cannot contain spaces, for example.
 
 Otherwise, the import path P is absolute and denotes a package that
 may be external, usually found in an external registry. It may also

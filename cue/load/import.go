@@ -182,6 +182,13 @@ func (l *loader) importPkg(pos token.Pos, p *build.Instance) []*build.Instance {
 
 	all := []*build.Instance{}
 
+	// Packages in a module need a valid import path when loading imports.
+	// Data files, or CUE files without a package, do not.
+	var importPathErr error
+	if l.pkgs != nil {
+		importPathErr = module.CheckImportPath(p.ImportPath)
+	}
+
 	for _, p := range fp.pkgs {
 		impPath, err := addImportQualifier(importPath(p.ImportPath), p.PkgName)
 		p.ImportPath = string(impPath)
@@ -209,6 +216,10 @@ func (l *loader) importPkg(pos token.Pos, p *build.Instance) []*build.Instance {
 		setFSLoc(cfg, p)
 		if errs := fp.finalize(p); errs != nil {
 			p.ReportError(errs)
+			continue
+		}
+		if importPathErr != nil && p.PkgName != "_" && len(p.BuildFiles) > 0 {
+			p.ReportError(errors.Promote(importPathErr, ""))
 			continue
 		}
 

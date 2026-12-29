@@ -2,8 +2,7 @@
 
 # This test tests behaviour around symbolic links:
 # - symbolic links are followed for files that are directly part of the build.
-# - symbolic links are disallowed for embedded files.
-# - symbolic links are silently dropped when publishing modules.
+# - symbolic links are dropped with a warning when publishing modules.
 # - symbolic links are followed only at the root of a ./... pattern.
 
 # TODO this does not test behavior when a zip file contains
@@ -34,6 +33,7 @@ cmp stdout want-stdout-2
 memregistry MEMREGISTRY
 env CUE_REGISTRY=test.example=$MEMREGISTRY+insecure,$CUE_REGISTRY
 exec cue mod publish v0.0.1
+cmp stderr want-stderr-publish
 cd _use_main
 exec cue mod tidy
 cmp cue.mod/module.cue $WORK/want-module-2
@@ -69,6 +69,10 @@ deps: "test.example/main@v0": {
 x: true
 z: true
 dep: self: "deps.example/d1"
+-- want-stderr-publish --
+warning: symbolic links are not published:
+    y.cue
+    z.cue
 -- want-stdout-3 --
 x: true
 -- want-stdout-4 --

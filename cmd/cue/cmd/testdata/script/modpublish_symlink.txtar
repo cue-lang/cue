@@ -1,0 +1,92 @@
+# Publishing a module warns about the symbolic links it leaves out.
+
+[!symlink] skip 'no symbolic links available for this test'
+[!exec:git] skip 'no git command found'
+
+memregistry MEMREGISTRY
+env CUE_REGISTRY=$MEMREGISTRY
+
+cd repo/mod
+symlink embed/link.json -> ../data.json
+symlink linkdir -> pkg
+symlink dangling -> missing
+symlink LICENSE -> ../LICENSE
+# Nothing in a nested module is published, so its links are not listed.
+symlink nested/link.cue -> nested.cue
+
+exec git init ..
+exec git add ..
+exec git -c user.name=noone -c user.email=noone@example.com commit -m 'initial commit'
+
+exec cue mod publish v0.0.1
+stdout '^published x.example@v0.0.1 to '
+cmp stderr $WORK/want-stderr
+
+# The JSON output does not include any of the links.
+exec cue mod publish --json v0.0.1
+cmp stderr $WORK/want-stderr
+stdout '"embed/embed.cue"'
+! stdout 'link|dangling|LICENSE|warning'
+
+exec cue mod edit --source self
+exec cue mod publish --dry-run v0.0.2
+cmp stderr $WORK/want-stderr
+
+# There is no warning without links.
+rm embed/link.json linkdir dangling LICENSE
+exec cue mod publish --dry-run v0.0.2
+! stderr .
+
+# A directory is not a nested module if git does not track its cue.mod.
+cd $WORK/untracked
+symlink sub/link.cue -> sub.cue
+exec git init .
+exec git add .
+exec git -c user.name=noone -c user.email=noone@example.com commit -m 'initial commit'
+exec cue mod publish --json v0.0.1
+stdout '"sub/sub.cue"'
+cmp stderr $WORK/want-stderr-untracked
+
+-- want-stderr --
+warning: symbolic links are not published:
+    LICENSE
+    dangling
+    embed/link.json
+    linkdir
+-- want-stderr-untracked --
+warning: symbolic links are not published:
+    sub/link.cue
+-- repo/LICENSE --
+some license
+-- repo/mod/cue.mod/module.cue --
+module: "x.example@v0"
+language: version: "v0.14.0"
+source: kind: "git"
+-- repo/mod/data.json --
+{"a": 1}
+-- repo/mod/embed/embed.cue --
+@extern(embed)
+
+package embed
+
+x: _ @embed(file="link.json")
+-- repo/mod/pkg/pkg.cue --
+package pkg
+
+x: 1
+-- repo/mod/nested/cue.mod/module.cue --
+module: "nested.example@v0"
+language: version: "v0.14.0"
+-- repo/mod/nested/nested.cue --
+package nested
+-- untracked/.gitignore --
+/sub/cue.mod
+-- untracked/cue.mod/module.cue --
+module: "untracked.example@v0"
+language: version: "v0.14.0"
+source: kind: "git"
+-- untracked/sub/cue.mod/module.cue --
+module: "sub.example@v0"
+language: version: "v0.14.0"
+-- untracked/sub/sub.cue --
+package sub

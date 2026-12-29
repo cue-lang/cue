@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"cuelabs.dev/go/oci/ociregistry"
 	"cuelabs.dev/go/oci/ociregistry/ocimem"
@@ -53,6 +54,8 @@ $CUE_REGISTRY to determine where the module should be published (see
 "cue help environment" for details). The module must be tidy (see
 "cue help mod tidy"), and, unless its source kind is "self", its VCS
 state must be clean.
+
+Symbolic links are not published; a warning lists any left out.
 
 When the --dry-run flag is specified, nothing will actually be written
 to a registry, but all other checks will take place.
@@ -169,11 +172,24 @@ func runModUpload(cmd *Command, args []string) error {
 	// TODO verify that all dependencies exist in the registry.
 
 	var meta *modregistry.Metadata
+	var linkCandidates []string // for moduleSymlinks
 
 	switch mf.Source.Kind {
 	case "self":
 		if err := modzip.CreateFromDir(zf, mv, modRoot); err != nil {
 			return err
+		}
+		//lint:ignore SA1019 no replacement API yet
+		checked, err := modzip.CheckDir(modRoot)
+		if err != nil {
+			return err
+		}
+		for _, f := range checked.Omitted {
+			rel, err := filepath.Rel(modRoot, f.Path)
+			if err != nil {
+				return err
+			}
+			linkCandidates = append(linkCandidates, filepath.ToSlash(rel))
 		}
 	default:
 		vcsImpl, err := vcs.New(mf.Source.Kind, modRoot)
@@ -242,11 +258,16 @@ func runModUpload(cmd *Command, args []string) error {
 		if err := modzip.Create(zf, mv, archive, pathAbsPairIO{}); err != nil {
 			return err
 		}
+		linkCandidates = files
 		meta = &modregistry.Metadata{
 			VCSType:       mf.Source.Kind,
 			VCSCommit:     status.Revision,
 			VCSCommitTime: status.CommitTime,
 		}
+	}
+	symlinks, err := moduleSymlinks(modRoot, linkCandidates)
+	if err != nil {
+		return err
 	}
 	for _, ext := range cmd.extensions {
 		if ext.BeforePublish == nil {
@@ -298,6 +319,16 @@ func runModUpload(cmd *Command, args []string) error {
 		fmt.Fprintln(cmd.ErrOrStderr(), "note: cue.mod/local-module.cue is not published; it only affects local development")
 	}
 
+	// Loading and embedding follow symbolic links, so a module relying on them
+	// works locally but breaks once published. This does not set the exit code.
+	if len(symlinks) > 0 {
+		stderr := cmd.ErrOrStderr()
+		fmt.Fprintln(stderr, "warning: symbolic links are not published:")
+		for _, name := range symlinks {
+			fmt.Fprintf(stderr, "    %s\n", name)
+		}
+	}
+
 	// Do not output full OCI references by default without --json, as sources
 	// like git may cause non-deterministic digests due to commit hashes
 	// including timestamps. Most users shouldn't care about full digests in
@@ -339,6 +370,31 @@ func runModUpload(cmd *Command, args []string) error {
 		fmt.Printf("published %s to %v\n", mv, ref)
 	}
 	return nil
+}
+
+// moduleSymlinks returns the sorted symbolic links among files, which are
+// slash-separated paths relative to modRoot, leaving out any in nested modules.
+// Nested modules are found from files, as in [modzip.Create], and not from disk,
+// where a cue.mod directory may not be tracked by the VCS.
+func moduleSymlinks(modRoot string, files []string) ([]string, error) {
+	inNested := func(name string) bool {
+		return slices.ContainsFunc(files, func(file string) bool {
+			dir, ok := strings.CutSuffix(file, "/cue.mod/module.cue")
+			return ok && strings.HasPrefix(name, dir+"/")
+		})
+	}
+	var symlinks []string
+	for _, name := range files {
+		info, err := os.Lstat(filepath.Join(modRoot, name))
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 && !inNested(name) {
+			symlinks = append(symlinks, name)
+		}
+	}
+	slices.Sort(symlinks)
+	return symlinks, nil
 }
 
 // rootLICENSEFile returns the absolute path of a LICENSE file if one

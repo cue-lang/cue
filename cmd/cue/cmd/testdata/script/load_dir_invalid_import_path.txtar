@@ -1,0 +1,118 @@
+# A directory whose name is not allowed in an import path
+# cannot hold a package, no matter how it is loaded.
+
+# An import path is rejected as malformed.
+! exec cue export 'mod.example/my config:p'
+stderr 'malformed import path "mod.example/my config:p": invalid char '' '''
+
+# So is the directory, whether or not the package has any imports.
+# TODO: the first error is misleading, and the others are missing.
+! exec cue export './my config'
+cmp stderr want-stderr-imports
+exec cue export ./日本
+cmp stdout want-stdout
+cd 日本
+exec cue export
+cmp stdout ../want-stdout
+cd ..
+
+# An '@' in a directory name is not allowed either.
+# TODO: the error is misleading.
+! exec cue export ./pkg@v1
+cmp stderr want-stderr-at
+
+# Nor can a pattern match such a package.
+# TODO: it does, and mod.example/lib is found as the pattern matches it too.
+exec cue export ./...
+! stderr .
+
+# A directory without a package may have any name,
+# such as when it only holds data files or CUE files without a package.
+cd ok
+exec cue export ./...
+cmp stdout ../want-stdout
+exec cue fix ./...
+exec cue fix './docs and notes' './no package'
+exec cue import --dry-run -p foo ./...
+stderr 'importing into @scope[/\\]pkg[/\\]package\.cue'
+stderr 'importing into my data[/\\]x\.cue'
+exec cue import --dry-run './my data'
+stderr 'importing into my data[/\\]x\.cue'
+cd ..
+
+# Nor does one matter if all of the package's files are excluded.
+! exec cue cmd hello './excluded tool'
+stderr 'field not found: hello'
+
+# Listing files does not need an import path.
+exec cue export './my config/x.cue'
+cmp stdout want-stdout
+
+# Neither does formatting a package, as it ignores imports.
+exec cue fmt --check ./...
+
+# Without a module, a directory has no import path.
+rm cue.mod/module.cue
+exec cue export './cue.mod/pkg/foo.com/my dir'
+cmp stdout want-stdout
+rm cue.mod
+exec cue export ./日本
+cmp stdout want-stdout
+
+-- want-stderr-imports --
+mod.example/my config@v0: import failed: no dependency found for package "mod.example/lib":
+    ./my config/x.cue:3:8
+-- want-stderr-at --
+mod.example/pkg@v1@v0: import failed: no dependency found for package "mod.example/lib":
+    ./pkg@v1/x.cue:3:8
+-- want-stdout --
+{
+    "x": 1
+}
+-- cue.mod/module.cue --
+module: "mod.example@v0"
+language: version: "v0.18.0"
+-- cue.mod/pkg/foo.com/my dir/x.cue --
+package p
+
+x: 1
+-- excluded tool/x_tool.cue --
+@if(excluded)
+
+package p
+
+command: hello: {}
+-- ok/docs and notes/readme.txt --
+This is not a package.
+-- ok/my data/x.yaml --
+x: 1
+-- ok/no package/x.cue --
+x: 1
+-- ok/ignored files/_x.cue --
+package p
+-- ok/@scope/pkg/package.json --
+{}
+-- lib/lib.cue --
+package lib
+
+a: 1
+-- ok/good/x.cue --
+package p
+
+x: 1
+-- my config/x.cue --
+package p
+
+import "mod.example/lib"
+
+x: lib.a
+-- pkg@v1/x.cue --
+package p
+
+import "mod.example/lib"
+
+x: lib.a
+-- 日本/x.cue --
+package p
+
+x: 1

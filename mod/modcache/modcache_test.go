@@ -211,6 +211,60 @@ package example
 	qt.Assert(t, qt.IsNil(err))
 }
 
+func TestFetchRemovesStaleTempFiles(t *testing.T) {
+	// The backslash separates directories on Windows, and is part of
+	// the directory name elsewhere.
+	for _, test := range []struct {
+		name string
+		// The errors from looking for each file after a fetch.
+		wantStaleErr, wantOtherErr error
+	}{
+		{"cache", fs.ErrNotExist, fs.ErrNotExist}, // TODO: the other version's file should be kept
+		{`cache[1]\x`, nil, nil},                  // TODO: the stale file should be removed
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), test.name)
+			t.Cleanup(func() {
+				RemoveAll(dir)
+			})
+			registryFS, err := txtar.FS(txtar.Parse([]byte(`
+-- example.com_foo_v0.0.1-a/cue.mod/module.cue --
+module: "example.com/foo@v0"
+language: version: "v0.8.0"
+`)))
+			qt.Assert(t, qt.IsNil(err))
+			cr, err := New(modregistry.NewClient(newRegistry(t, registryFS)), dir)
+			qt.Assert(t, qt.IsNil(err))
+			mv := module.MustNewVersion("example.com/foo", "v0.0.1-a")
+
+			// Leave a temporary file behind, like an interrupted download does.
+			zipfile, err := cr.cachePath(mv, "zip")
+			qt.Assert(t, qt.IsNil(err))
+			err = os.MkdirAll(filepath.Dir(zipfile), 0o777)
+			qt.Assert(t, qt.IsNil(err))
+			stale := zipfile + "123.tmp"
+			err = os.WriteFile(stale, nil, 0o666)
+			qt.Assert(t, qt.IsNil(err))
+
+			// Another version's temporary file is not guarded by this
+			// version's lock, so it must be left alone,
+			// even when its name starts like this version's zip file.
+			otherZip, err := cr.cachePath(module.MustNewVersion("example.com/foo", "v0.0.1-a.zip5"), "zip")
+			qt.Assert(t, qt.IsNil(err))
+			other := otherZip + "123.tmp"
+			err = os.WriteFile(other, nil, 0o666)
+			qt.Assert(t, qt.IsNil(err))
+
+			_, err = cr.Fetch(t.Context(), mv)
+			qt.Assert(t, qt.IsNil(err))
+			_, err = os.Stat(stale)
+			qt.Assert(t, qt.ErrorIs(err, test.wantStaleErr))
+			_, err = os.Stat(other)
+			qt.Assert(t, qt.ErrorIs(err, test.wantOtherErr))
+		})
+	}
+}
+
 func TestCanceledNotMemoized(t *testing.T) {
 	// A failure caused by one caller's context being canceled
 	// must not be returned to later callers with a live context.

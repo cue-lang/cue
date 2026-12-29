@@ -20,6 +20,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 	"cuelang.org/go/mod/module"
@@ -599,6 +600,61 @@ func TestReadCUEFileCache(t *testing.T) {
 			f2, err := cueFS.ReadCUEFile("a.cue", pcfg)
 			qt.Assert(t, qt.IsNil(err))
 			qt.Assert(t, qt.Equals(f2, f1))
+		})
+	}
+}
+
+// TestLoadDirWithColon checks that a colon in a directory name is not taken for
+// the start of a package qualifier. As with any other directory which is not
+// a valid import path, only loading a package from it with imports is an error.
+func TestLoadDirWithColon(t *testing.T) {
+	mapFS := fstest.MapFS{
+		"cue.mod/module.cue": {Data: []byte(`
+module: "test.example/m@v0"
+language: version: "v0.12.0"
+`)},
+		"x.cue":     {Data: []byte("package x\na: 1\n")},
+		"a:b/y.cue": {Data: []byte("package b\ny: 2\n")},
+		"d:e/z.cue": {Data: []byte("z: 3\n")},
+	}
+	tests := []struct {
+		name    string
+		cfg     Config
+		pattern string
+		want    []string // the error or else the import path of each instance
+	}{{
+		name:    "Pattern",
+		pattern: "./...",
+		// TODO: the colon is taken as the start of a qualifier.
+		want: []string{"test.example/m@v0:x", `malformed import path "test.example/m/a:b@v0": package qualifier must not contain a version; use path@version:qualifier syntax` + "\n" +
+			`non-matching package names (b@v0 != b)` + "\n"},
+	}, {
+		name:    "ConfigPackage",
+		cfg:     Config{Dir: "/a:b", Package: "b"},
+		pattern: ".",
+		// TODO: the colon is taken as the start of a qualifier.
+		want: []string{`malformed import path "": empty string` + "\n"},
+	}, {
+		name:    "SkipImports",
+		cfg:     Config{SkipImports: true},
+		pattern: "./...",
+		// TODO: the colon is taken as the start of a qualifier.
+		want: []string{"test.example/m@v0:x", "non-matching package names (b@v0 != b)\n"},
+	}, {
+		name:    "AllPackages",
+		cfg:     Config{SkipImports: true, Package: "*"},
+		pattern: "./...",
+		// TODO: the colon is taken as the start of a qualifier.
+		want: []string{"test.example/m@v0:x", "test.example/m/a:b@v0:b", "non-matching package names (e@v0 != _)\n"},
+	}}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			test.cfg.FS = mapFS
+			var got []string
+			for _, inst := range Instances([]string{test.pattern}, &test.cfg) {
+				got = append(got, cmp.Or(errors.Details(inst.Err, nil), inst.ImportPath))
+			}
+			qt.Assert(t, qt.DeepEquals(got, test.want))
 		})
 	}
 }

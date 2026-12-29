@@ -219,8 +219,8 @@ func TestFetchRemovesStaleTempFiles(t *testing.T) {
 		// The errors from looking for each file after a fetch.
 		wantStaleErr, wantOtherErr error
 	}{
-		{"cache", fs.ErrNotExist, fs.ErrNotExist}, // TODO: the other version's file should be kept
-		{`cache[1]\x`, nil, nil},                  // TODO: the stale file should be removed
+		{"cache", fs.ErrNotExist, nil},
+		{`cache[1]\x`, fs.ErrNotExist, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), test.name)

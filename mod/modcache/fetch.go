@@ -230,10 +230,11 @@ func (c *Cache) downloadZip1(ctx context.Context, mod module.Version, zipfile st
 	// Clean up any remaining tempfiles from previous runs.
 	// This is only safe to do because the lock file ensures that their
 	// writers are no longer active.
-	tmpPattern := filepath.Base(zipfile) + "*.tmp"
-	if old, err := filepath.Glob(filepath.Join(quoteGlob(filepath.Dir(zipfile)), tmpPattern)); err == nil {
-		for _, path := range old {
-			os.Remove(path) // best effort
+	zipDir, zipBase := filepath.Split(zipfile)
+	entries, _ := os.ReadDir(zipDir) // best effort
+	for _, entry := range entries {
+		if isTempFile(entry.Name(), zipBase) {
+			os.Remove(filepath.Join(zipDir, entry.Name()))
 		}
 	}
 
@@ -241,7 +242,7 @@ func (c *Cache) downloadZip1(ctx context.Context, mod module.Version, zipfile st
 	// renameio.WriteToFile. We avoid using that so that we have control over the
 	// names of the temporary files (see the cleanup above) and to avoid adding
 	// renameio as an extra dependency.
-	f, err := tempFile(ctx, filepath.Dir(zipfile), filepath.Base(zipfile), 0666)
+	f, err := tempFile(ctx, zipDir, zipBase, 0666)
 	if err != nil {
 		return err
 	}
@@ -365,24 +366,6 @@ func RemoveAll(dir string) error {
 	return robustio.RemoveAll(dir)
 }
 
-// quoteGlob returns s with all Glob metacharacters quoted.
-// We don't try to handle backslash here, as that can appear in a
-// file path on Windows.
-func quoteGlob(s string) string {
-	if !strings.ContainsAny(s, `*?[]`) {
-		return s
-	}
-	var sb strings.Builder
-	for _, c := range s {
-		switch c {
-		case '*', '?', '[', ']':
-			sb.WriteByte('\\')
-		}
-		sb.WriteRune(c)
-	}
-	return sb.String()
-}
-
 // tempFile creates a new temporary file with given permission bits.
 func tempFile(ctx context.Context, dir, prefix string, perm fs.FileMode) (f *os.File, err error) {
 	for range 10000 {
@@ -397,6 +380,15 @@ func tempFile(ctx context.Context, dir, prefix string, perm fs.FileMode) (f *os.
 		break
 	}
 	return
+}
+
+// isTempFile reports whether name is one that [tempFile] generates for prefix.
+// The random part has no dots, unlike the rest of a longer cache file name,
+// such as a.zip5.zip for a.zip.
+func isTempFile(name, prefix string) bool {
+	random, hasPrefix := strings.CutPrefix(name, prefix)
+	random, hasSuffix := strings.CutSuffix(random, ".tmp")
+	return hasPrefix && hasSuffix && !strings.Contains(random, ".")
 }
 
 func logf(f string, a ...any) {

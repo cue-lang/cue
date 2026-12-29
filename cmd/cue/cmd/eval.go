@@ -103,6 +103,11 @@ func runEval(cmd *Command, args []string) error {
 		cue.Attributes(flagAttributes.Bool(cmd)),
 		cue.Optional(flagAll.Bool(cmd) || flagOptional.Bool(cmd)),
 		cue.ErrorsAsValues(flagIgnore.Bool(cmd)),
+		cue.Concrete(flagConcrete.Bool(cmd)),
+	}
+	// Hidden(false) would also omit definitions.
+	if flagHidden.Bool(cmd) || flagAll.Bool(cmd) {
+		syn = append(syn, cue.Hidden(true))
 	}
 
 	// Keep for legacy reasons. Note that `cue eval` is to be deprecated by
@@ -143,13 +148,6 @@ func runEval(cmd *Command, args []string) error {
 				printError(cmd, err)
 			}
 			continue
-		}
-
-		if flagConcrete.Bool(cmd) {
-			syn = append(syn, cue.Concrete(true))
-		}
-		if flagHidden.Bool(cmd) || flagAll.Bool(cmd) {
-			syn = append(syn, cue.Hidden(true))
 		}
 
 		if len(b.expressions) > 1 {

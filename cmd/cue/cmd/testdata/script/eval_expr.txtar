@@ -2,6 +2,10 @@
 cmp stderr expect-stderr
 cmp stdout expect-stdout
 
+# Each expression is evaluated in each package.
+exec cue eval -e x -e y ./p1 ./p2
+cmp stdout packages-stdout
+
 -- expect-stdout --
 // b.a.b
 4
@@ -25,3 +29,22 @@ a: {
 	c: 4
 }
 c: b & {str: "b"}
+-- packages-stdout --
+// x
+1
+// y
+2
+// x
+"a"
+// y
+"ab"
+-- p1/p1.cue --
+package p1
+
+x: 1
+y: x + 1
+-- p2/p2.cue --
+package p2
+
+x: "a"
+y: x + "b"

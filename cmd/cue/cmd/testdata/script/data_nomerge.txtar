@@ -1,0 +1,115 @@
+# With --merge=false, each document in the data files is a value of its own.
+# An error decoding a document ends the command, and any documents
+# before it have already been handled.
+
+# Without a schema, cue def shows the syntax of each document.
+# Files without any documents are skipped.
+exec cue def --merge=false one.yaml empty.jsonl two.jsonl
+cmp stdout def.stdout
+
+# Each expression is evaluated in each document, with or without a schema.
+exec cue eval --merge=false -e a -e b one.yaml two.jsonl
+cmp stdout expr.stdout
+exec cue eval --merge=false -e a -e b schema.cue one.yaml two.jsonl
+cmp stdout expr.stdout
+
+# A document which fails to decode, or which conflicts with itself,
+# prevents any further documents or files from being used.
+! exec cue export --merge=false one.yaml syntax.jsonl two.jsonl
+cmp stdout partial.stdout
+cmp stderr syntax.stderr
+! exec cue export --merge=false one.yaml self.jsonl two.jsonl
+cmp stdout partial.stdout
+cmp stderr self.stderr
+! exec cue eval --merge=false -e a one.yaml syntax.jsonl two.jsonl
+cmp stdout partial-expr.stdout
+cmp stderr syntax.stderr
+
+# A document which conflicts with the schema does not, so a later decoding
+# error is reported after it.
+! exec cue vet schema.cue conflict.jsonl syntax.jsonl
+cmp stderr conflict.stderr
+
+-- schema.cue --
+a: int
+b: string
+-- one.yaml --
+a: 1 # the first
+b: one
+---
+a: 2 # the second
+b: two
+-- two.jsonl --
+{"a": 3, "b": "three"}
+-- empty.jsonl --
+-- syntax.jsonl --
+{"a": 4, "b": "four"}
+{"a": 5,, "b": "five"}
+{"a": 6, "b": "six"}
+-- self.jsonl --
+{"a": 4, "b": "four"}
+{"a": 5, "a": 6, "b": "five"}
+{"a": 7, "b": "seven"}
+-- conflict.jsonl --
+{"a": "four", "b": "four"}
+{"a": 5, "b": 5}
+-- def.stdout --
+a: 1 // the first
+b: "one"
+// ---
+a: 2 // the second
+b: "two"
+// ---
+a: 3
+b: "three"
+-- expr.stdout --
+// a
+1
+// b
+"one"
+// a
+2
+// b
+"two"
+// a
+3
+// b
+"three"
+-- partial.stdout --
+{
+    "a": 1,
+    "b": "one"
+}
+{
+    "a": 2,
+    "b": "two"
+}
+{
+    "a": 4,
+    "b": "four"
+}
+-- partial-expr.stdout --
+1
+// ---
+2
+// ---
+4
+-- syntax.stderr --
+invalid JSON: invalid character ',' looking for beginning of object key string:
+    ./syntax.jsonl:2:9
+-- self.stderr --
+a: conflicting values 6 and 5:
+    ./self.jsonl:2:1
+    ./self.jsonl:2:7
+    ./self.jsonl:2:15
+-- conflict.stderr --
+a: conflicting values "four" and int (mismatched types string and int):
+    ./conflict.jsonl:1:1
+    ./conflict.jsonl:1:7
+    ./schema.cue:1:4
+b: conflicting values 5 and string (mismatched types int and string):
+    ./conflict.jsonl:2:1
+    ./conflict.jsonl:2:15
+    ./schema.cue:2:4
+invalid JSON: invalid character ',' looking for beginning of object key string:
+    ./syntax.jsonl:2:9

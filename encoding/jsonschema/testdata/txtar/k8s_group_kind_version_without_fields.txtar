@@ -1,5 +1,6 @@
 Check that the x-kubernetes-group-version-kind keyword works
-even when the kind and apiVersion properties aren't defined.
+even when the kind and apiVersion properties aren't defined,
+and that it ignores extension keywords next to its fields.
 
 #version: k8sAPI
 
@@ -37,6 +38,7 @@ even when the kind and apiVersion properties aren't defined.
         "type": "object",
         "x-kubernetes-group-version-kind": [
           {
+            "x-example": "ignored",
             "group": "",
             "kind": "APIVersions",
             "version": "v1"

@@ -1,13 +1,20 @@
 Entries of a dependencies keyword must be arrays of strings or schemas.
+An invalid entry does not hide the errors of the entries after it.
 
 -- schema.json --
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "dependencies": {
-        "a": 1234
+        "a": 1234,
+        "b": ["c", 5, true],
+        "d": 5678
     }
 }
 -- out/decode/extract --
 ERROR:
 value of "a" in "dependencies" must be an array of strings, an object, or a boolean, found int:
     schema.json:4:10
+invalid string:
+    schema.json:5:20
+value of "d" in "dependencies" must be an array of strings, an object, or a boolean, found int:
+    schema.json:6:10

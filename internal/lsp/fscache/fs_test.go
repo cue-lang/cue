@@ -69,6 +69,23 @@ func TestCUECacheFS(t *testing.T) {
 	qt.Assert(t, qt.IsNil(err))
 }
 
+// TestCUECacheFSInvalidName checks that the errors for a name which the host
+// cannot represent, such as one with a NUL byte, hold the name.
+func TestCUECacheFSInvalidName(t *testing.T) {
+	const name = "foo\x00bar.cue"
+	fs := fscache.NewCUECachedFS().IoFS(t.TempDir())
+
+	_, readFileErr := fs.ReadFile(name)
+	_, readCUEFileErr := fs.ReadCUEFile(name, parser.NewConfig())
+	_, isDirErr := fs.IsDirWithCUEFiles(name)
+	for _, err := range []error{readFileErr, readCUEFileErr, isDirErr} {
+		var pathErr *iofs.PathError
+		qt.Assert(t, qt.ErrorAs(err, &pathErr))
+		// TODO: the name is missing.
+		qt.Assert(t, qt.Equals(pathErr.Path, ""))
+	}
+}
+
 func TestOverlayFSURI(t *testing.T) {
 	_, _, onDiskFilesAbs := setup(t)
 

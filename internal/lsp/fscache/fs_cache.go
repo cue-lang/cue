@@ -415,19 +415,25 @@ func (fs *rootedCUECacheFS) Sub(dir string) (iofs.FS, error) {
 	return fs.cuecachefs.IoFS(root), nil
 }
 
+// absPath returns the GOOS-appropriate absolute path for name.
+// Any error is an [iofs.PathError] for op.
+func (fs *rootedCUECacheFS) absPath(op, name string) (string, error) {
+	local, err := filepath.Localize(name)
+	if err != nil {
+		return "", &iofs.PathError{Op: op, Path: name, Err: iofs.ErrInvalid}
+	}
+	return filepath.Join(fs.root, local), nil
+}
+
 // Open implements [iofs.FS]
 func (fs *rootedCUECacheFS) Open(name string) (iofs.File, error) { return fs.delegatefs.Open(name) }
 
 // ReadCUEFile implements [module.ReadCUEFS]
 func (fs *rootedCUECacheFS) ReadCUEFile(name string, config parser.Config) (*ast.File, error) {
-	if !iofs.ValidPath(name) {
-		return nil, &iofs.PathError{Op: "ReadCUEFile", Path: name, Err: iofs.ErrInvalid}
-	}
-	name, err := filepath.Localize(name)
+	name, err := fs.absPath("ReadCUEFile", name)
 	if err != nil {
-		return nil, &iofs.PathError{Op: "ReadCUEFile", Path: name, Err: err}
+		return nil, err
 	}
-	name = filepath.Join(fs.root, name)
 	// Reading anything else, such as a symbolic link to a directory,
 	// might fail or block, and would be for nothing.
 	if !hasCUESyntaxName(name) {
@@ -445,14 +451,10 @@ func (fs *rootedCUECacheFS) ReadCUEFile(name string, config parser.Config) (*ast
 
 // IsDirWithCUEFiles implements [module.ReadCUEFS]
 func (fs *rootedCUECacheFS) IsDirWithCUEFiles(path string) (bool, error) {
-	if !iofs.ValidPath(path) {
-		return false, &iofs.PathError{Op: "IsDirWithCUEFiles", Path: path, Err: iofs.ErrInvalid}
-	}
-	path, err := filepath.Localize(path)
+	path, err := fs.absPath("IsDirWithCUEFiles", path)
 	if err != nil {
-		return false, &iofs.PathError{Op: "IsDirWithCUEFiles", Path: path, Err: err}
+		return false, err
 	}
-	path = filepath.Join(fs.root, path)
 
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -514,14 +516,11 @@ func (fs *rootedCUECacheFS) ReadDir(name string) ([]iofs.DirEntry, error) {
 
 // ReadFile implements [iofs.ReadFileFS]
 func (fs *rootedCUECacheFS) ReadFile(name string) ([]byte, error) {
-	if !iofs.ValidPath(name) {
-		return nil, &iofs.PathError{Op: "ReadFile", Path: name, Err: iofs.ErrInvalid}
-	}
-	name, err := filepath.Localize(name)
+	path, err := fs.absPath("ReadFile", name)
 	if err != nil {
-		return nil, &iofs.PathError{Op: "ReadFile", Path: name, Err: err}
+		return nil, err
 	}
-	uri := protocol.URIFromPath(filepath.Join(fs.root, name))
+	uri := protocol.URIFromPath(path)
 	fh, err := fs.cuecachefs.ReadFile(uri)
 	if err != nil {
 		return nil, err

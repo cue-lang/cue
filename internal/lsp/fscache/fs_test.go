@@ -81,8 +81,7 @@ func TestCUECacheFSInvalidName(t *testing.T) {
 	for _, err := range []error{readFileErr, readCUEFileErr, isDirErr} {
 		var pathErr *iofs.PathError
 		qt.Assert(t, qt.ErrorAs(err, &pathErr))
-		// TODO: the name is missing.
-		qt.Assert(t, qt.Equals(pathErr.Path, ""))
+		qt.Assert(t, qt.Equals(pathErr.Path, name))
 	}
 }
 

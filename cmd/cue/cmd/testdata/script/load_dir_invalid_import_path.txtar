@@ -18,23 +18,20 @@ cd ..
 # An '@' in a directory name is not allowed either.
 ! exec cue export ./pkg@v1
 cmp stderr want-stderr-at
-# TODO: loading it from inside should not be an internal error.
 cd pkg@v1
 ! exec cue export
-cmp stderr ../want-stderr-at-inside
+cmp stderr ../want-stderr-at
 ! exec cue export ./...
-cmp stderr ../want-stderr-at-inside-pattern
+cmp stderr ../want-stderr-at
 cd ..
 
 # Nor is it a version of a directory without one.
-# TODO: the files in that other directory should not matter,
-# and a directory in @scope should not be mistaken for a file.
 ! exec cue export ./other@v1
 cmp stderr want-stderr-at-other
 ! exec cue export ./npm/@scope/pkg
 cmp stderr want-stderr-at-scope
 ! exec cue export ./npm/@scope/...
-cmp stderr want-stderr-at-scope-pattern
+cmp stderr want-stderr-at-scope
 
 # Nor can a pattern match such a package.
 ! exec cue export ./...
@@ -52,11 +49,10 @@ stderr 'importing into @scope[/\\]pkg[/\\]package\.cue'
 stderr 'importing into my data[/\\]x\.cue'
 exec cue import --dry-run './my data'
 stderr 'importing into my data[/\\]x\.cue'
-# TODO: these should work too.
-! exec cue import --dry-run -p foo ./@scope/...
-stderr 'unknown file extension'
+exec cue import --dry-run -p foo ./@scope/...
+stderr 'importing into @scope[/\\]pkg[/\\]package\.cue'
 cd @scope/pkg
-! exec cue import --dry-run -p foo
+exec cue import --dry-run -p foo
 cmp stderr ../../../want-stderr-import-at
 cd ../../..
 
@@ -67,9 +63,8 @@ stderr 'field not found: hello'
 # Listing files does not need an import path.
 exec cue export './my config/x.cue'
 cmp stdout want-stdout
-# TODO: a filename may contain an '@' too.
-! exec cue export ./file@v1.yaml
-stderr 'malformed import path "./file"'
+exec cue export ./file@v1.yaml
+cmp stdout want-stdout
 
 # Neither does formatting a package, as it ignores imports.
 exec cue fmt --check ./...
@@ -81,29 +76,21 @@ cmp stdout want-stdout
 rm cue.mod
 exec cue export ./日本
 cmp stdout want-stdout
-# TODO: this should work as well.
-! exec cue export ./other@v1
-stderr 'v1 is not a valid version'
+exec cue export ./other@v1
+cmp stdout want-stdout
 
 -- want-stderr-imports --
 malformed import path "mod.example/my config@v0": invalid char ' '
 -- want-stderr-no-imports --
 malformed import path "mod.example/日本@v0": invalid char '日'
 -- want-stderr-at --
-malformed import path "mod.example/pkg@v1@v0": import paths can only contain a major version specifier
--- want-stderr-at-inside --
-internal error: local import path "." in module "mod.example@v0" has resulted in non-internal package "mod.example/pkg@v1@v0"
--- want-stderr-at-inside-pattern --
-internal error: local import path "./..." in module "mod.example@v0" has resulted in non-internal package "mod.example/pkg@v1/...@v0"
--- want-stderr-at-scope-pattern --
-unknown file extension .
+malformed import path "mod.example/pkg@v1@v0": invalid char '@'
 -- want-stderr-at-other --
-build constraints exclude all CUE files in ./other@v1:
-    ./other@v1/x.cue: package is p, want other
+malformed import path "mod.example/other@v1@v0": invalid char '@'
 -- want-stderr-at-scope --
-no encoding specified for file "./npm/@scope/pkg"
+malformed import path "mod.example/npm/@scope/pkg@v0": invalid char '@'
 -- want-stderr-import-at --
-internal error: local import path "." in module "mod.example@v0" has resulted in non-internal package "mod.example/ok/@scope/pkg@v0"
+importing into package.cue
 -- want-stdout --
 {
     "x": 1

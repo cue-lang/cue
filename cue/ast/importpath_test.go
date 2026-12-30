@@ -135,22 +135,19 @@ var parseImportPathTests = []struct {
 	wantCanonicalString: "foo.com/bar@v0",
 }, {
 	// An '@' is not valid in a path, but a directory name may contain one.
-	// TODO: only v0 is the version.
 	testName: "WithAtSignAndMajorVersion",
 	path:     "foo.com/b@r@v0:bar",
 	want: ast.ImportPath{
-		Path:              "foo.com/b",
-		Version:           "r@v0",
+		Path:              "foo.com/b@r",
+		Version:           "v0",
 		ExplicitQualifier: true,
 		Qualifier:         "bar",
 	},
 }, {
-	// TODO: a directory has no version.
 	testName: "LocalWithAtSign",
 	path:     "./foo@v0/bar@v1:baz",
 	want: ast.ImportPath{
-		Path:              "./foo",
-		Version:           "v0/bar@v1",
+		Path:              "./foo@v0/bar@v1",
 		ExplicitQualifier: true,
 		Qualifier:         "baz",
 	},

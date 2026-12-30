@@ -7,6 +7,9 @@ import (
 
 // ParseImportPath returns the various components of an import path.
 // It does not check the result for validity.
+//
+// A path starting with "./" or "../" is a directory, which has no version,
+// so any '@' is part of Path.
 func ParseImportPath(p string) ImportPath {
 	var parts ImportPath
 	pathWithoutQualifier := p
@@ -21,9 +24,11 @@ func ParseImportPath(p string) ImportPath {
 		parts.ExplicitQualifier = true
 	}
 	parts.Path = pathWithoutQualifier
-	if path, version, ok := SplitPackageVersion(pathWithoutQualifier); ok {
-		parts.Version = version
-		parts.Path = path
+	if !strings.HasPrefix(p, "./") && !strings.HasPrefix(p, "../") {
+		// Split at the last '@', as directory names may contain others.
+		if i := strings.LastIndexByte(parts.Path, '@'); i >= 0 && i < len(parts.Path)-1 {
+			parts.Path, parts.Version = parts.Path[:i], parts.Path[i+1:]
+		}
 	}
 	if !parts.ExplicitQualifier {
 		parts.Qualifier = impliedQualifier(parts.Path)

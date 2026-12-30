@@ -18,6 +18,23 @@ cd ..
 # An '@' in a directory name is not allowed either.
 ! exec cue export ./pkg@v1
 cmp stderr want-stderr-at
+# TODO: loading it from inside should not be an internal error.
+cd pkg@v1
+! exec cue export
+cmp stderr ../want-stderr-at-inside
+! exec cue export ./...
+cmp stderr ../want-stderr-at-inside-pattern
+cd ..
+
+# Nor is it a version of a directory without one.
+# TODO: the files in that other directory should not matter,
+# and a directory in @scope should not be mistaken for a file.
+! exec cue export ./other@v1
+cmp stderr want-stderr-at-other
+! exec cue export ./npm/@scope/pkg
+cmp stderr want-stderr-at-scope
+! exec cue export ./npm/@scope/...
+cmp stderr want-stderr-at-scope-pattern
 
 # Nor can a pattern match such a package.
 ! exec cue export ./...
@@ -35,7 +52,13 @@ stderr 'importing into @scope[/\\]pkg[/\\]package\.cue'
 stderr 'importing into my data[/\\]x\.cue'
 exec cue import --dry-run './my data'
 stderr 'importing into my data[/\\]x\.cue'
-cd ..
+# TODO: these should work too.
+! exec cue import --dry-run -p foo ./@scope/...
+stderr 'unknown file extension'
+cd @scope/pkg
+! exec cue import --dry-run -p foo
+cmp stderr ../../../want-stderr-import-at
+cd ../../..
 
 # Nor does one matter if all of the package's files are excluded.
 ! exec cue cmd hello './excluded tool'
@@ -44,6 +67,9 @@ stderr 'field not found: hello'
 # Listing files does not need an import path.
 exec cue export './my config/x.cue'
 cmp stdout want-stdout
+# TODO: a filename may contain an '@' too.
+! exec cue export ./file@v1.yaml
+stderr 'malformed import path "./file"'
 
 # Neither does formatting a package, as it ignores imports.
 exec cue fmt --check ./...
@@ -55,6 +81,9 @@ cmp stdout want-stdout
 rm cue.mod
 exec cue export ./日本
 cmp stdout want-stdout
+# TODO: this should work as well.
+! exec cue export ./other@v1
+stderr 'v1 is not a valid version'
 
 -- want-stderr-imports --
 malformed import path "mod.example/my config@v0": invalid char ' '
@@ -62,6 +91,19 @@ malformed import path "mod.example/my config@v0": invalid char ' '
 malformed import path "mod.example/日本@v0": invalid char '日'
 -- want-stderr-at --
 malformed import path "mod.example/pkg@v1@v0": import paths can only contain a major version specifier
+-- want-stderr-at-inside --
+internal error: local import path "." in module "mod.example@v0" has resulted in non-internal package "mod.example/pkg@v1@v0"
+-- want-stderr-at-inside-pattern --
+internal error: local import path "./..." in module "mod.example@v0" has resulted in non-internal package "mod.example/pkg@v1/...@v0"
+-- want-stderr-at-scope-pattern --
+unknown file extension .
+-- want-stderr-at-other --
+build constraints exclude all CUE files in ./other@v1:
+    ./other@v1/x.cue: package is p, want other
+-- want-stderr-at-scope --
+no encoding specified for file "./npm/@scope/pkg"
+-- want-stderr-import-at --
+internal error: local import path "." in module "mod.example@v0" has resulted in non-internal package "mod.example/ok/@scope/pkg@v0"
 -- want-stdout --
 {
     "x": 1
@@ -73,12 +115,18 @@ language: version: "v0.18.0"
 package p
 
 x: 1
+-- file@v1.yaml --
+x: 1
 -- excluded tool/x_tool.cue --
 @if(excluded)
 
 package p
 
 command: hello: {}
+-- npm/@scope/pkg/x.cue --
+package p
+
+x: 1
 -- ok/docs and notes/readme.txt --
 This is not a package.
 -- ok/my data/x.yaml --
@@ -109,6 +157,14 @@ package p
 import "mod.example/lib"
 
 x: lib.a
+-- other/x.cue --
+package other
+
+x: 1
+-- other@v1/x.cue --
+package p
+
+x: 1
 -- 日本/x.cue --
 package p
 

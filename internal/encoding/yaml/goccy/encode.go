@@ -58,12 +58,12 @@ import (
 //     escaped, and a key longer than 1024 characters is explicit.
 //  2. It decodes back to the same values, both with this package and
 //     with YAML 1.2's core schema: for example, "\n" is never a literal
-//     block, and a number literal is normalized unless the core schema
-//     reads it as a number.
+//     block.
 //  3. Strings are quoted wherever YAML 1.1 decoders or the go-yaml
 //     decoders would read them as other values, such as "yes", "1_:0",
-//     or "0X1F", even where YAML 1.2 reads them as strings. Beyond
-//     that, decoders which deviate from YAML 1.2 are not accommodated.
+//     or "0X1F", even where YAML 1.2 reads them as strings, and numbers
+//     are normalized by [yamlbase.NormalizeNum]. Beyond that, decoders
+//     which deviate from YAML 1.2 are not accommodated.
 
 // Encode converts a CUE AST to YAML.
 //
@@ -583,10 +583,11 @@ func encode(n ast.Node) (v any, info *encInfo, err error) {
 		if ok && x.Op == token.SUB && (b.Kind == token.INT || b.Kind == token.FLOAT) &&
 			!strings.HasPrefix(b.Value, "-") {
 			var s string
-			s, err = yamlNumber(b, "-")
+			s, err = yamlbase.NormalizeNum(b)
 			if err != nil {
 				return nil, nil, err
 			}
+			s = "-" + s
 			v, info = s, &encInfo{rendered: s}
 			break
 		}
@@ -708,7 +709,7 @@ func quoteScalar(s string) string {
 func encodeScalar(b *ast.BasicLit) (any, *encInfo, error) {
 	switch b.Kind {
 	case token.INT, token.FLOAT:
-		s, err := yamlNumber(b, "")
+		s, err := yamlbase.NormalizeNum(b)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -753,31 +754,6 @@ func encodeScalar(b *ast.BasicLit) (any, *encInfo, error) {
 		return nil, nil, errors.Newf(b.Pos(), "unknown literal type %v", b.Kind)
 	}
 }
-
-// yamlNumber returns the YAML form of a CUE number literal, prefixed by
-// sign: the literal itself when YAML's core schema resolves it as a
-// number, or its normalized form otherwise (for example, 1K becomes
-// 1000 and 0b101 becomes 5).
-func yamlNumber(b *ast.BasicLit, sign string) (string, error) {
-	if s := sign + b.Value; rxCoreNumber().MatchString(s) {
-		return s, nil
-	}
-	var ni literal.NumInfo
-	if err := literal.ParseNum(b.Value, &ni); err != nil {
-		return "", errors.Newf(b.Pos(), "invalid number literal %q: %v", b.Value, err)
-	}
-	return sign + ni.String(), nil
-}
-
-// rxCoreNumber matches the integers and floats of YAML's core schema,
-// leaving out infinities and NaN, which CUE numbers cannot be.
-var rxCoreNumber = sync.OnceValue(func() *regexp.Regexp {
-	return regexp.MustCompile(`^(?:0o[0-7]+|0x[0-9a-fA-F]+|` + coreFloat + `)$`)
-})
-
-// coreFloat matches the floats of YAML's core schema, which include its
-// decimal integers, leaving out infinities and NaN.
-const coreFloat = `[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?`
 
 // singleToken lexes s and returns its token when s lexes as exactly
 // one token.
@@ -935,9 +911,9 @@ func goYAMLNumber(s string) bool {
 }
 
 // rxGoYAMLFloat is the regular expression go-yaml uses for floats, which
-// is the core schema's.
+// is the core schema's, leaving out infinities and NaN.
 var rxGoYAMLFloat = sync.OnceValue(func() *regexp.Regexp {
-	return regexp.MustCompile(`^` + coreFloat + `$`)
+	return regexp.MustCompile(`^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?$`)
 })
 
 func encodeExprs(exprs []ast.Expr) ([]any, *encInfo, error) {

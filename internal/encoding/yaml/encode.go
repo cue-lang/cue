@@ -17,7 +17,6 @@ package yaml
 import (
 	"bytes"
 	"encoding/base64"
-	"math/big"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -142,15 +141,9 @@ func encodeScalar(b *ast.BasicLit) (n *yaml.Node, err error) {
 	// TODO: use cue.Value and support attributes for setting YAML tags.
 
 	switch b.Kind {
-	case token.INT:
-		_, ok := new(big.Int).SetString(b.Value, 0)
-		if err := setNum(n, b.Value, ok); err != nil {
-			return nil, err
-		}
-
-	case token.FLOAT:
-		_, _, perr := new(big.Float).Parse(b.Value, 0)
-		if err := setNum(n, b.Value, perr == nil); err != nil {
+	case token.INT, token.FLOAT:
+		n.Value, err = yamlbase.NormalizeNum(b)
+		if err != nil {
 			return nil, err
 		}
 
@@ -187,22 +180,6 @@ func encodeScalar(b *ast.BasicLit) (n *yaml.Node, err error) {
 		return nil, errors.Newf(b.Pos(), "unknown literal type %v", b.Kind)
 	}
 	return n, nil
-}
-
-// setNum sets n to the number literal s, kept as written if Go's math/big
-// parses it, as decoding s with yaml.Unmarshal would, and normalized otherwise.
-func setNum(n *yaml.Node, s string, parsed bool) error {
-	if parsed {
-		n.Value = s
-		return nil
-	}
-
-	var ni literal.NumInfo
-	if err := literal.ParseNum(s, &ni); err != nil {
-		return err
-	}
-	n.Value = ni.String()
-	return nil
 }
 
 func encodeExprs(exprs []ast.Expr) (n *yaml.Node, err error) {

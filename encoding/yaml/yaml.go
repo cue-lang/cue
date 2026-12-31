@@ -66,7 +66,8 @@ func Extract(filename string, src any) (*ast.File, error) {
 // rejects some valid YAML, such as literal blocks of only newlines.
 // Strings are also quoted wherever YAML 1.1 decoders, or the widely used
 // go-yaml decoders, would read them as values of other types, such as
-// "yes", "0755", or "0X1F".
+// "yes", "0755", or "0X1F", and numbers are written in a form which they
+// read as numbers, such as 15 for 0o17 and 1.0E+3 for 1e3.
 //
 // A @yaml(,tag=T) attribute tags the encoding of the value it applies
 // to: T must either be a local tag, starting with "!", or a global tag

@@ -86,8 +86,8 @@ map: {a: 3}
 str: str
 int: 1000
 bin: 3
-hex: 0x11
-dec: .3
+hex: 17
+dec: 0.3
 dat: !!binary gA==
 nil: null
 "yes": true
@@ -242,7 +242,7 @@ f4: {} # line 4
 	`,
 		out: `
 # hex
-0xabc # line
+2748 # line
 # trail
 `,
 	}, {
@@ -605,8 +605,6 @@ l:
 a: {'?0': x, b: '?y', c: ['a?b']}
 		`,
 	}, {
-		// Number literals are kept only in forms which YAML's core
-		// schema resolves as numbers.
 		name: "number_literals",
 		in: `
 		a: 0b101
@@ -624,8 +622,8 @@ b: 1000
 c: 31
 d: -31
 e: -15
-"f": 0o17
-g: 1.5e3
+"f": 15
+g: 1.5E+3
 h: 1024
 		`,
 	}, {
@@ -794,6 +792,10 @@ true
 - first
 - !Env second
 		`,
+	}, {
+		// The decoders turn `!!float 0x1E` into a float literal.
+		in:  &ast.BasicLit{Kind: token.FLOAT, Value: "0x1E"},
+		out: `30`,
 	}, {
 		// A hand-built AST can hold a string literal which the parser rejects.
 		in:  &ast.BasicLit{Kind: token.STRING, Value: `"\z"`},

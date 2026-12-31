@@ -202,6 +202,33 @@ func YAML11OctalToCUE(value string) string {
 	return sign + "0o" + rest
 }
 
+// NormalizeNum returns the CUE number literal b in a decimal form which both
+// YAML 1.1 and 1.2 read as a number, such as 15 for 0o17 and 1.0E+3 for 1e3.
+// YAML 1.1 requires an exponent to have a sign and follow a decimal point.
+//
+// TODO: consider giving users control over the notation, such as keeping 0o17
+// if they only need YAML 1.2. The exporter only keeps it within lists.
+func NormalizeNum(b *ast.BasicLit) (string, error) {
+	var info literal.NumInfo
+	if err := literal.ParseNum(b.Value, &info); err != nil {
+		return "", errors.Newf(b.Pos(), "invalid number literal %q: %v", b.Value, err)
+	}
+	mantissa, exponent, ok := strings.Cut(info.String(), "e")
+	if strings.HasSuffix(mantissa, ".") {
+		mantissa += "0"
+	}
+	if !ok {
+		return mantissa, nil
+	}
+	if !strings.Contains(mantissa, ".") {
+		mantissa += ".0"
+	}
+	if !strings.ContainsAny(exponent, "+-") {
+		exponent = "+" + exponent
+	}
+	return mantissa + "E" + exponent, nil
+}
+
 // IsYAML11NonString reports whether YAML 1.1 decoders read the plain
 // scalar str as a value other than a string, such as a boolean, a
 // number, or a timestamp, or fail to decode it.

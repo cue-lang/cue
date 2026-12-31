@@ -84,17 +84,15 @@ seq: [1, 2, 3]
 map: {a: 3}
 str: str
 int: 1000
-bin: 0b11
-hex: 0x11
-dec: .3
+bin: 3
+hex: 17
+dec: 0.3
 dat: !!binary gA==
 nil: null
 "yes": true
 non: false
 `,
 	}, {
-		// Numbers are kept as written where Go's math/big parses them,
-		// and normalized otherwise.
 		name: "numberForms",
 		in: `
 		a: 1_000
@@ -114,17 +112,17 @@ non: false
 		o: 123456789012345678901234567890
 		`,
 		out: `
-a: 1_000
-b: 0o17
-c: 0XFF
-d: 0b1_01
-e: 0x1_F
-"f": 1e10
-g: 1.5E3
-h: 1_000.5
-i: 2e-3
-j: .5e3
-k: 1.
+a: 1000
+b: 15
+c: 255
+d: 5
+e: 31
+"f": 1.0E+10
+g: 1.5E+3
+h: 1000.5
+i: 2.0E-3
+j: 0.5E+3
+k: 1.0
 l: 1024
 m: 1500000
 "n": 10240
@@ -241,7 +239,7 @@ f4: {} # line 4
 	`,
 		out: `
 # hex
-0xabc # line
+2748 # line
 # trail
 `,
 	}, {
@@ -651,7 +649,11 @@ true
 			Op: token.SUB,
 			X:  &ast.BasicLit{Kind: token.INT, Value: "1__0"},
 		},
-		out: `illegal '_' in number`,
+		out: `invalid number literal "1__0": illegal '_' in number`,
+	}, {
+		// The decoders turn `!!float 0x1E` into a float literal.
+		in:  &ast.BasicLit{Kind: token.FLOAT, Value: "0x1E"},
+		out: `30`,
 	}, {
 		// A hand-built AST can hold a string literal which the parser rejects.
 		in:  &ast.BasicLit{Kind: token.STRING, Value: `"\z"`},

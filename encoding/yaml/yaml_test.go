@@ -569,10 +569,25 @@ func TestYAMLValues(t *testing.T) {
 		// binary
 		{`'no'`, `!!binary bm8=`},
 
+		// integers
+		{`0x1E`, `30`},
+		// The exporter keeps the literals in a list as written. YAML 1.2 lacks
+		// the forms 0b11 and 1_000, and YAML 1.1 lacks 0o17.
+		{`[0b11, 1_000, 0o17, 0x1E]`, "- 0b11\n- 1_000\n- 0o17\n- 0x1E"},
+
 		// floats
 		{`.2`, "0.2"},
 		{`2.`, "2.0"},
 		{`685_230.15`, `685230.15`},
+		// YAML 1.1 requires an exponent to have a sign and follow a decimal point.
+		{`1e3`, `1E+3`},
+		{`-1e3`, `-1E+3`},
+		{`1e-7`, `1E-7`},
+		{`0e5`, `0E+5`},
+		{`2.5e3`, `2.5E+3`},
+		{`3 * 1e3`, `3E+3`},
+		{`1e30 / 1e10`, `1E+20`},
+		{`[1e3, 25e-9, 2.5e3, .5e3, 1.e3]`, "- 1e3\n- 25e-9\n- 2.5e3\n- .5e3\n- 1.e3"},
 
 		// Date and time-like
 		{`"2001-12-15T02:59:43.1Z"`, `"2001-12-15T02:59:43.1Z"`},
@@ -649,6 +664,8 @@ func TestYAMLValues(t *testing.T) {
 		`{a: "\n\n", b: 1}`: `a: "\n\n"` + "\nb: 1",
 
 		`a: ''`: `a: !!binary ""`,
+
+		`[0b11, 1_000, 0o17, 0x1E]`: "- 3\n- 1000\n- 0o17\n- 0x1E",
 	}
 	inputs := make(map[string]bool)
 	for _, tc := range testCases {

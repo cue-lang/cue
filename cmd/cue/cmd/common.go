@@ -604,11 +604,21 @@ func parseArgs(cmd *Command, args []string, cfg *config) (p *buildPlan, err erro
 		}
 
 		if schema != nil && len(schema.Files) > 0 {
-			insts, err := buildInstances(p.cmd, []*build.Instance{schema})
+			inputs := []*build.Instance{schema}
+			if cfg.noMerge && !p.usePlacement() && len(values) > 0 && len(b.Files) > 0 {
+				// vet checks each data document separately. Include any CUE
+				// files named alongside the package in its schema, but build
+				// them in their own package scope.
+				inputs = append(inputs, b)
+			}
+			insts, err := buildInstances(p.cmd, inputs)
 			if err != nil {
 				return nil, err
 			}
 			inst := insts[0]
+			if len(insts) == 2 {
+				inst.val = inst.val.Unify(insts[1].val)
+			}
 			p.instance = inst
 			p.encConfig.Schema = inst.Value()
 			// Each -d/--schema expression selects a schema within the

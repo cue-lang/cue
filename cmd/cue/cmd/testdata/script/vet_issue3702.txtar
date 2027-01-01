@@ -1,0 +1,45 @@
+# Individual CUE files still constrain the named package when data is present.
+! exec cue vet .:p one.cue two.cue first.yaml
+stderr 'x: conflicting values'
+
+# Each data document must satisfy the combined schema, independently.
+exec cue vet .:p extra.cue first.yaml second.yaml
+! exec cue vet .:p extra.cue first.yaml bad.yaml
+stderr 'y: conflicting values'
+! exec cue vet .:p extra.cue wrong-x.yaml
+stderr 'x: conflicting values'
+
+# Schema selection sees definitions from the individual files too.
+exec cue vet -d '#Record' .:p extra.cue record.yaml
+
+# Only the individual CUE files must agree on their package name.
+! exec cue vet .:p one.cue p.cue first.yaml
+stderr 'found packages'
+
+-- p.cue --
+package p
+x: 0
+-- one.cue --
+package bar
+x: 1
+-- two.cue --
+package bar
+x: 2
+-- extra.cue --
+package bar
+y!: int
+#Record: v!: string
+-- first.yaml --
+x: 0
+y: 1
+-- second.yaml --
+x: 0
+y: 2
+-- bad.yaml --
+x: 0
+y: wrong
+-- wrong-x.yaml --
+x: 1
+y: 2
+-- record.yaml --
+v: text

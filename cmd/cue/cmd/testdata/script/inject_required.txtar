@@ -1,0 +1,132 @@
+# Both regular and required fields get materialized by a tag injection.
+exec cue export -t field=value regular.cue
+cmp stdout expect-value
+exec cue export -t field=value required.cue
+cmp stdout expect-value
+
+# A malformed tag or unknown key is reported, not silently satisfied.
+! exec cue export -t unknown=value required.cue
+stderr 'no tag for "unknown"'
+! exec cue export -t field=value bad_type.cue
+stderr 'invalid type "unknown"'
+! exec cue export bad_key.cue
+stderr 'invalid identifier "123"'
+! exec cue export bad_short.cue
+stderr 'invalid shorthand ""'
+! exec cue export -T bad_var.cue
+stderr 'tag variable .not_known. not found'
+
+# Without injection a required field remains a constraint, not a value.
+! exec cue export missing.cue
+stderr 'field is required but not present'
+exec cue export missing.cue fulfilled.cue
+cmp stdout expect-fulfilled
+exec cue export missing.cue fulfilled.cue -t field=existing
+cmp stdout expect-fulfilled
+! exec cue export missing.cue fulfilled.cue -t field=conflict
+stderr 'field: conflicting values'
+
+# A shorthand and a typed value use the same path, including in nested structs.
+exec cue export -t prod -t count=2 nested.cue
+cmp stdout expect-nested
+! exec cue export -t prod -t count=bad nested.cue
+stderr 'count'
+! exec cue export -t env=other -t count=2 nested.cue
+stderr 'environment'
+
+# A single tag may target both kinds of fields, and all constraints still apply.
+exec cue export -t field=one -t field=one shared.cue
+cmp stdout expect-shared
+! exec cue export -t field=one -t field=two shared.cue
+stderr 'conflicting values'
+
+# Required fields inside definitions can supply values when the definition is used.
+exec cue export -t enabled=true definition.cue
+cmp stdout expect-definition
+! exec cue export definition.cue
+stderr 'flag: field is required but not present'
+
+# Variable injection fills a required field, and an explicit value takes precedence.
+exec cue export -T vars.cue
+stdout '"field": "'$GOARCH'"'
+exec cue export -T -t field=override vars.cue
+stdout '"field": "override"'
+
+# Still reject injection in optional fields and inside a required ancestor.
+! exec cue export -t field=value optional.cue
+stderr '@tag not allowed within optional field'
+! exec cue export -t field=value optional_ancestor.cue
+stderr '@tag not allowed within optional field'
+! exec cue export -t field=value required_ancestor.cue
+stderr '@tag not allowed within required field'
+
+-- regular.cue --
+field: string @tag(field)
+other: field
+-- required.cue --
+field!: string @tag(field)
+other: field
+-- expect-value --
+{
+    "field": "value",
+    "other": "value"
+}
+-- bad_type.cue --
+field!: string @tag(field,type=unknown)
+-- bad_key.cue --
+field!: string @tag(123)
+-- bad_short.cue --
+field!: string @tag(field,short=one|)
+-- bad_var.cue --
+field!: string @tag(field,var=not_known)
+-- missing.cue --
+field!: string @tag(field)
+-- fulfilled.cue --
+field: "existing"
+-- expect-fulfilled --
+{
+    "field": "existing"
+}
+-- nested.cue --
+obj: {
+	environment!: "prod" | "staging" @tag(env,short=prod|staging)
+	"count"!: int @tag(count,type=int)
+}
+-- expect-nested --
+{
+    "obj": {
+        "environment": "prod",
+        "count": 2
+    }
+}
+-- shared.cue --
+a!: string @tag(field)
+b: string @tag(field)
+-- expect-shared --
+{
+    "a": "one",
+    "b": "one"
+}
+-- definition.cue --
+#Config: {
+	flag!: bool @tag(enabled,type=bool)
+}
+obj: #Config
+-- expect-definition --
+{
+    "obj": {
+        "flag": true
+    }
+}
+-- vars.cue --
+field!: string @tag(field,var=arch)
+-- optional.cue --
+field?: string @tag(field)
+-- optional_ancestor.cue --
+obj?: {
+	field!: string @tag(field)
+}
+-- required_ancestor.cue --
+obj!: {
+	field: string @tag(field)
+}

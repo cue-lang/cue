@@ -254,6 +254,9 @@ type Config struct {
 	//
 	//   field: x & "value"
 	//
+	// A required field (field!: x @tag(key)) becomes the same regular field
+	// when a value is injected. Without injection it remains required.
+	//
 	// By default, the injected value is treated as a string. Alternatively, a
 	// "type" option of the @tag attribute allows a value to be interpreted as
 	// an int, number, or bool. For instance, for a field

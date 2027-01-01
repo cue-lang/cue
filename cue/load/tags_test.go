@@ -107,6 +107,17 @@ func TestTags(t *testing.T) {
 		}`,
 	}, {
 		in: `
+		env!: {[string]: string} @tag(bar,var=env)
+		`,
+		out: `{
+			env: {
+				"#Y": ""
+				HOME: "/home/cueser"
+				"_X": "a=b"
+			}
+		}`,
+	}, {
+		in: `
 		env: _ @tag(bar,var=badenv)
 		`,
 		err: `error getting tag variable 'badenv': environment variable "BAD" is not valid UTF-8`,

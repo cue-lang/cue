@@ -742,13 +742,17 @@ The injection mechanism allows values to be injected into fields
 that are marked with a "tag" attribute, that are labeled with an
 identifier or a double-quoted string, and that are not defined
 within a comprehension, list, pattern constraint, dynamic field,
-optional field, or required field. For any field of the form
+optional field, or required field. The marked field itself can be
+required. For any field of the form
 
 	field: x @tag(key)
 
 an "--inject key=value" flag will modify the field to
 
 	field: x & "value"
+
+A required field (field!: x @tag(key)) becomes the same regular field
+when a value is injected. Without injection it remains required.
 
 By default, the injected value is treated as a string.
 Alternatively, the "type" option allows a value to be interpreted

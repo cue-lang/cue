@@ -264,6 +264,10 @@ func (t *tag) injectValue(x ast.Expr, tg *tagger) {
 	}
 	tg.replacements[t.field.Value] = t.field
 	t.field.Value = injected
+	if t.field.Constraint == token.NOT {
+		// The injection supplies the required field, so make it present.
+		t.field.Constraint = token.ILLEGAL
+	}
 	t.hasReplacement = true
 }
 
@@ -314,11 +318,6 @@ func findTags(f *ast.File) (tags []*tag, errs errors.Error) {
 				findInvalidTags(n, "@tag not allowed within optional field")
 				return false
 			}
-			if x.Constraint == token.NOT {
-				findInvalidTags(n, "@tag not allowed within required field")
-				return false
-			}
-
 			for _, a := range x.Attrs {
 				if a.Name() != "tag" {
 					continue
@@ -330,6 +329,11 @@ func findTags(f *ast.File) (tags []*tag, errs errors.Error) {
 				}
 				t.field = x
 				tags = append(tags, t)
+			}
+			if x.Constraint == token.NOT {
+				// A tag within a required field cannot make its parent present.
+				findInvalidTags(x.Value, "@tag not allowed within required field")
+				return false
 			}
 		}
 		return true
